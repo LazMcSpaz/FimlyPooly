@@ -1,0 +1,160 @@
+roduro | child | My grandmother is a hundred and four, and she says I am the loudest thing in our house since the roof grew.
+roduro | child | Are you a Tadoro? You walk like one. My uncle says they walk like the road owes them money.
+roduro | child | Stranger, if you see a grey kid with one horn, it is ours. Its name is Stubborn, and it is.
+roduro | child | We put my great grandfather under the floor this winter. Mother says he can hear us now, so I have stopped swearing in the kitchen.
+roduro | child | Do you want to see a beetle? It lives in a crack in our wall and I feed it barley every morning.
+roduro | child | I found a stone with a face in it. Father says every stone has a face if you are patient, which is the sort of thing he says.
+roduro | child | My brother says the old delvings go all the way down to where the dead sit and eat supper. I do not believe him. Do you?
+roduro | child | The Turiyu calf licked my whole head this morning, and now my hair stands straight up on this side.
+roduro | child | Traveller, are you lost? Everybody who looks about like that is lost. The inn is that way, past the big stone.
+roduro | child | Have you been anywhere bigger than {here}? Is it very loud? I would like somewhere loud.
+roduro | elder | Stone keep you, traveller. Sit if you like. That wall has held up older bones than mine.
+roduro | elder | My knees tell me the rain before the sky does. They have been right for ninety years, and nobody thanks them.
+roduro | elder | My father lies under my floor, and his mother under his. I sleep well. I am never alone in that house.
+roduro | elder | You walk quickly, stranger. The road will still be there when you are old.
+roduro | elder | The young ones laugh at me for speaking to the hearth. The hearth has never once laughed at me.
+roduro | elder | When I was a girl this whole slope was barley. Now look at it. Gorse, and Tadoro.
+roduro | elder | You have the look of someone who is owed something. I hope they pay you. Most do, in the end.
+roduro | elder | In my day a stranger stopped at the first door and said who his people were. I am only telling you what was done.
+roduro | elder | I buried two husbands from that house. Both told me I would outlive them, and both of them were right.
+roduro | elder | This {season_now} is colder than the one my mother died in. I remember that one well. I was seventy.
+roduro | worker | Mind the scaffold, traveller. We are growing a new wall, and stone does not like to be hurried.
+roduro | worker | I have been on this lintel since the new moon, and it has grown the width of a thumbnail. My master calls that a good month.
+roduro | worker | The quarry dust gets into everything. My wife says she can taste it in my beard when I come home.
+roduro | worker | I have carried sacks since first light, and my back has things to say about it.
+roduro | worker | If you are looking for work, the mill wants hands. If you are looking for the miller, he is asleep behind it.
+roduro | worker | My grandfather delved under these hills and came back with one hand. I work above ground, and I keep both.
+roduro | worker | The tannery sits downwind of the inn for a reason. You will understand when the wind turns.
+roduro | worker | Stone keep you. Do not lean on that wall. It is still soft at the top.
+roduro | worker | We are rebuilding the byre a Wallowback walked through. It took the beast an afternoon. It will take us the rest of {season_now}.
+roduro | worker | I mend roofs. Nobody notices a roof until it leaks. That is the whole of the trade.
+roduro | carter | Out of the road, traveller, unless you would like to carry these barrels yourself.
+roduro | carter | The ford was up to the axles this morning. The ox has not forgiven me, and my wife will not either.
+roduro | carter | I carry slate down and barley up. I have done it so long the ox knows the way without me.
+roduro | carter | A Tadoro paid me with a written promise last week. I have it in my coat. I do not know what to do with it.
+roduro | carter | If you see a wheel in the ditch on the hill road, it is mine. Leave it there. I am going back for it.
+roduro | carter | The hill road is all mud and the valley road is all tolls. I have stopped choosing and started complaining.
+roduro | carter | You walked? All that way? Stone keep your feet, then. Mine would have left me.
+roduro | carter | My ox is older than my son and has more sense. I would be grateful if you did not tell my son.
+roduro | carter | They say the west road is bad this {season_now}. They say that every season. I go anyway.
+roduro | carter | Every carter in {here} has a story about the barrow road at night. Mine is that I took the long way round.
+roduro | farmer | The barley is coming on slowly. Everything here comes on slowly, and it lasts for it.
+roduro | farmer | The rooks have had half the seed. I stood in that field and shouted until I had no voice left, and they watched me do it.
+roduro | farmer | You came by the lower fields? Did you shut the gate? Somebody never shuts the gate.
+roduro | farmer | My father farmed this field, and his mother before him. Both lie under my kitchen, so I hear about it when I plough crooked.
+roduro | farmer | Too wet to cut and too wet to sow. I spend the days mending things that were never broken.
+roduro | farmer | A Wallowback came up out of the river and lay down in my turnips. I have decided they are its turnips now.
+roduro | farmer | The soil here is thin over slate, traveller. You grow what the stone allows you.
+roduro | farmer | Bless the earth and curse the hill wind. My grandmother said both every morning, and I have kept it up.
+roduro | farmer | If you want work, come back at harvest. Nobody in {here} turns away a pair of hands then.
+roduro | farmer | I sold my best cow to pay a debt my uncle made. That is how it goes with debts in a family.
+roduro | guard | Stranger. Take your business to the inn, and you will have no trouble from me.
+roduro | guard | Keep to the lanes after dark. We do not chase people off the barrows. We fetch them off in the morning.
+roduro | guard | A quiet day. I like a quiet day. They are rarer than people think.
+roduro | guard | I have stood this post since the wardens were twice as many. Now it is me and my knees.
+roduro | guard | Your weapon stays at your side in {here}, traveller. We have long memories about drawn steel.
+roduro | guard | A Qotiro came through last year and wanted a duel over the toll. I let him pay it instead. He has not forgiven me.
+roduro | guard | If you see smoke on the hill at night, tell the hall. I only stand here.
+roduro | guard | Stone keep you, traveller. Mud to the knee, so you came by the bog road. Few do.
+roduro | guard | They pay me in barley and a bed. It is honest pay and a dull life, and I would change neither.
+roduro | guard | My captain says to watch strangers. I am watching you, and you seem well enough.
+roduro | trader | Good cloth, traveller, woven in this valley and dyed with bog alder. It will outlast you.
+roduro | trader | I do not haggle in the rain. Come back when it stops, or pay what I ask.
+roduro | trader | Slate, wool, honey. For anything else, the Tadoro down the lane will find it for you and charge you for the finding.
+roduro | trader | Prices are up since the bridge washed out. I like it no better than you do.
+roduro | trader | My mother kept this stall, and her father before her. The board I sell from is older than the inn.
+roduro | trader | A stranger who buys nothing is still a stranger who saw my goods. Tell them in the next town.
+roduro | trader | That is Turiyu horn, carved in my own house. My grandson did the little ones. You can tell which.
+roduro | trader | I gave a Tadoro credit once. I have a very fine letter from her, and no money.
+roduro | trader | Quiet market this {season_now}. Half of {here} is in the fields, and the other half is complaining about it.
+roduro | trader | Stone keep you, traveller. Look all you want. Looking costs nothing. The honey does.
+roduro | herder | Come away, old girl, come away from the road. She does not care for strangers, traveller. She cares for very little.
+roduro | herder | Get up the bank, you great slow thing! Forgive me, traveller. I was speaking to the cow.
+roduro | herder | Have you seen a Turiyu with a notched ear? She went over the ridge at dawn, and she is carrying a calf.
+roduro | herder | The Turiyu know the weather before anyone. When they lie down on the hill, I go and fetch my coat.
+roduro | herder | A Ridgehound took a kid off the high grazing two nights ago. I sit up with them now and talk to stay awake.
+roduro | herder | Easy now, Broadhorn, easy. He is only a traveller. He means you no harm.
+roduro | herder | We bring them down from the high grazing before the snow. They know it, and they come down sulking.
+roduro | herder | Her name is Ashfoot. She is older than my marriage and better tempered.
+roduro | herder | Mind where you step, traveller. They have been along this lane all morning.
+roduro | herder | The Turiyu were on these hills before us. My grandfather said we are their guests, and I believe him still.
+tadoro | child | Are you a letter carrier? Is that what you are? You have ink on your hand, or is that mud? It is mud.
+tadoro | child | I can write my name and my mother's name and the word for wind. Do you want to see? I will write it in the dirt for you.
+tadoro | child | Do the Roduro really keep their grandparents under the floor? Do they talk to them? Do the grandparents answer?
+tadoro | child | We are leaving {here} soon, I think, or maybe we are staying, my mother keeps changing her mind. Where are you going?
+tadoro | elder | Ah, a traveller. I walked the north coast all last season and spoke to nobody for a month. I am making up for it now.
+tadoro | elder | The road allows, they say. The road allowed my knees about as far as this bench, and here I am.
+tadoro | elder | I have letters from a lifetime of friends in a box I cannot lift anymore. Somebody will have to read them all after me. I hope they laugh.
+tadoro | elder | You look like somebody from the coast. No? The hills, then. No? Well, you came from somewhere, and you can tell me over supper.
+tadoro | worker | Are you going past the hall? Could you take this note? No, wait, I have spelled his name wrong again.
+tadoro | worker | I copy deeds for the Roduro houses, every boundary and every debt back to their great grandmothers. They forget nothing and still want it written.
+tadoro | worker | Ink is dear this {season_now}, so I have been mixing it with soot. The elders say my letters look as if they are in mourning.
+tadoro | worker | Who keeps the coin? I keep the coin. Who counts it? I count it twice, because the first time I was talking.
+tadoro | carter | Letters, parcels, a cheese for somebody's aunt. Is any of it for you? What is your name? Nothing, sorry.
+tadoro | carter | Wind take this road. I have broken a spoke and a promise since the last town.
+tadoro | carter | I carry the post between the hill towns. Ask me anything about anyone. Within reason. Mostly within reason.
+tadoro | carter | Which way are you going? I could use the company. I could also use a push up this hill, if you are offering.
+tadoro | farmer | I am farming this strip for a Roduro family while their son is away. I keep notes on every row. The barley does not seem to have read them.
+tadoro | farmer | Do you know anything about turnips? Anything at all? I am asking everyone in {here}.
+tadoro | farmer | The house I lodge with lets me have the corner field, and I pay them in letters written for them. A fair trade, I think. They think so too, I think.
+tadoro | farmer | It is blight, or it is frost. Or both. Or neither, and I am watering them wrong. What would you say?
+tadoro | guard | I am only standing in for the warden while he eats. Is anything wrong? Please say nothing is wrong.
+tadoro | guard | Halt? Is that what I say? Halt, then. Where from? Lovely. Go on through.
+tadoro | guard | I keep the gate book. Your name goes in, and where you came from, and what you look like, which I am putting down as tired.
+tadoro | guard | They gave me a spear and no instructions. I have been leaning on it since breakfast and it seems to be working.
+tadoro | trader | Paper, ink, thread, needles, a very good knife I cannot explain. Something for you? A letter written?
+tadoro | trader | I will tell you the price, then why it is fair, then what the Roduro down the lane charges, which is more.
+tadoro | trader | I have news from three towns and salt from the coast. The news comes free with the salt.
+tadoro | trader | I write letters for a coin. Love letters cost more, because they take longer and I cry.
+tadoro | herder | Are these my goats? I think these are my goats. One of them is somebody else's, and she knows it.
+tadoro | herder | Come here, little one, come on, you know my voice. She does not know my voice. Nobody has told her.
+tadoro | herder | I mind Turiyu for a Roduro house in return for a bed. They are sacred to the family, so I speak to them very politely.
+tadoro | herder | Wind take it, the bell has come off again. If you hear a cow and no bell, she is mine.
+horaro | child | Have you eaten? My grandmother says to ask everyone if they have eaten. So have you?
+horaro | child | I caught a crab as big as my two hands and it got away. Will you tell the others you saw it?
+horaro | child | Do you have boats where you live? We have lots. You could borrow one, maybe, when the tide is right.
+horaro | elder | Sea keep you, love. You are wet through, aren't you. We have a fire going down on the deck if you wanted to...
+horaro | elder | We have always said the gulls come inland before a blow. They are inland now. You might want a roof by evening, that is all.
+horaro | elder | My knees went out with the tide years ago. We sit and mend nets now, and the young ones bring us the gossip.
+horaro | worker | Mind the net, friend, it is only half mended. Step over, there, that is it. Where are you headed?
+horaro | worker | The catch was thin this morning. We will manage. Somebody always has a bit extra.
+horaro | worker | Salt in the bread, salt in your hair, salt in everything. You get used to it. You will smell of fish yourself by tomorrow.
+horaro | carter | Fish going inland, slate coming back. Want a ride as far as the ford? There is room on the barrels, if you don't mind the smell.
+horaro | carter | The hill folk pay well for dried fish, but they look at me like I am the weather. Kind people, underneath.
+horaro | carter | The tide was wrong for the boats, so we are carting it round by the road. Slow, but it gets there.
+horaro | farmer | The kelp has come in thick on the beach, good for the beds. You haven't come to help carry it, have you? No, of course.
+horaro | farmer | Our gardens are on the shore, and the salt gets into the roots. We grow what likes it. Not much does.
+horaro | farmer | You look hungry, friend. There are onions in that basket. Take one, we never count them.
+horaro | guard | Evening, friend. Staying in the village tonight? We would want to know, only so somebody can bring you something hot.
+horaro | guard | I am meant to be watching the walkway. Mostly I watch the water. It comes to the same thing, near enough.
+horaro | guard | Bad sign this morning, a dead gull on the steps. We would stay in tonight, if we were you. Only a thought.
+horaro | trader | Salt fish, smoked eel, a bit of amber off the beach. Come and look, friend. Nobody has to buy.
+horaro | trader | Come back when the boats are in and I can give you a good price. Today I would only be robbing you, and I wouldn't like that.
+horaro | trader | The Tadoro down the way say I give too much away. Maybe I do. We all sleep fine.
+horaro | herder | Have you seen a goose with a blue thread on her leg? She wanders off along the shore. She always comes back, but we worry.
+horaro | herder | Out of the boats, you silly things, come on now. Goats, friend. They will climb into anything that floats.
+horaro | herder | We keep a few sheep on the dunes. Everyone says they taste of salt, and everyone asks for more.
+qotiro | child | I can beat you in a race. To the well. Go.
+qotiro | child | My brother fought a duel yesterday. He lost. You did not hear it from me.
+qotiro | child | Is it always this wet here? My mother says it is. Fire take the rain.
+qotiro | elder | Sit. You walk badly. Rest the leg.
+qotiro | elder | Fifty winters, each wetter than the last. By the summit, I will see one more.
+qotiro | elder | You. Stranger. Where is your block? None? Then you are nobody's. Be careful here.
+qotiro | worker | Move. Hot iron coming through.
+qotiro | worker | The forge eats charcoal and this damp eats the forge. I curse it twice a day, and the fire still lights.
+qotiro | worker | A dozen bowls before noon, fixed price. Buy one or step aside.
+qotiro | carter | My wheel hubs are rotting on this road. Fire take this country.
+qotiro | carter | Stamped goods, fixed weight. I do not unload for haggling. Off the road.
+qotiro | carter | You look strong. Push. There is a bowl for you at the top.
+qotiro | farmer | This soil is mud. At home it was sand, and we grew more. Do not ask me how.
+qotiro | farmer | My block planted early and the rain drowned it. We plant again tomorrow.
+qotiro | farmer | You want work? Dig that ditch. A bowl of grain and a place at the fire when it is done.
+qotiro | guard | Stop. Name and block. Fine. Go.
+qotiro | guard | Weapon down, or draw it and we settle this now. Good choice.
+qotiro | guard | Third watch tonight and the wet is in my bones. By the summit, stranger, keep walking.
+qotiro | trader | Fixed price. Stamped. Pay it or leave it.
+qotiro | trader | Good knives, Qotiro steel, folded in fire. Roduro blades bend. Mine do not.
+qotiro | trader | If you haggle with me I hear an insult. Buy or go. If you buy, the tea is free.
+qotiro | herder | Stand still. They do not like quick movement. Neither do I.
+qotiro | herder | Back to the line, you damp brute! Hai! Back in line!
+qotiro | herder | My beasts came out of the desert like me, and like me they hate this rain. We complain together.
