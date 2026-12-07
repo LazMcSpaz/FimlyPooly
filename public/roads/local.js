@@ -175,13 +175,18 @@
     const spr = (n, x, y) => { const s = idx[n]; if (s) c.drawImage(atlas, s.x, s.y, s.w, s.h, (x - ox) * T, (y - oy) * T, s.w, s.h); };
     const lit = (x, y) => !m.dark || Math.hypot(x - st.px, y - st.py) <= 5.5 || st.seen.has(I(m, x, y));
     const near = (x, y) => !m.dark || Math.hypot(x - st.px, y - st.py) <= 5.5;
+    // roofs: hide every building's rooms except the one the player stands in (or in the doorway of)
+    const R = m.roofOf, here = R ? (R[I(m, st.px, st.py)] || ((m.roofs || []).findIndex(r => r.door && r.door[0] === st.px && r.door[1] === st.py) + 1)) : 0;
+    const roofed = (x, y) => R && inb(m, x, y) && R[I(m, x, y)] && R[I(m, x, y)] !== here;
+    const roofTile = (x, y) => { const r = m.roofs[R[I(m, x, y)] - 1], k = 'roof_' + r.kind, iy0 = r.y0 + 1, iy1 = r.y0 + r.h - 2, ix0 = r.x0 + 1, ix1 = r.x0 + r.w - 2;
+      if (y === iy1 && iy1 > iy0) return k + '_e'; if (r.ridge === 'h' && y === ((iy0 + iy1) >> 1)) return k + '_rh'; if (r.ridge === 'v' && x === ((ix0 + ix1) >> 1)) return k + '_rv'; return ((x * 7 + y * 13) % 4 === 0) ? k + '_v' : k; };
     for (let y = oy; y < oy + vh; y++) for (let x = ox; x < ox + vw; x++) { if (!inb(m, x, y)) { if (m.edge === 'treeline') { spr('grass4', x, y); spr((x * 7 + y * 3) % 5 ? 'tree' : 'bush', x, y); } else spr(m.edge === 'walltop' ? 'walltop' : 'cavetop', x, y); continue; }
-      if (!lit(x, y)) { spr('dark', x, y); continue; } spr(groundName(m, x, y), x, y); const o = m.obj[I(m, x, y)]; if (o && o !== 'big') spr(o, x, y); if (near(x, y)) st.seen.add(I(m, x, y)); }
+      if (!lit(x, y)) { spr('dark', x, y); continue; } if (roofed(x, y)) { spr(roofTile(x, y), x, y); continue; } spr(groundName(m, x, y), x, y); const o = m.obj[I(m, x, y)]; if (o && o !== 'big') spr(o, x, y); if (near(x, y)) st.seen.add(I(m, x, y)); }
     for (const e of m.exits) if (lit(e.x, e.y)) spr('exit', e.x, e.y);
-    for (const t of m.things) if (!st.taken.has(t.id) && lit(t.x, t.y)) spr(t.sprite, t.x, t.y);
+    for (const t of m.things) if (!st.taken.has(t.id) && lit(t.x, t.y) && !roofed(t.x, t.y)) spr(t.sprite, t.x, t.y);
     // people, creatures and big pieces drawn back to front, so a tree's top hides whoever stands behind it
     const layer = [...m.big.filter(b => lit(b.x, b.y + b.h - 1) && b.x + b.w > ox && b.x < ox + vw && b.y + b.h > oy && b.y < oy + vh).map(b => ({ y: b.y + b.h - 1, f: () => spr(b.n, b.x, b.y) })),
-      ...m.ents.filter(e => !st.dead.has(e.id) && near(e.x, e.y)).map(e => ({ y: e.y + (e.size || 1) - 1, f: () => spr(e.sprite, e.x, e.y) })), { y: st.py + .1, f: () => spr('player', st.px, st.py) }];
+      ...m.ents.filter(e => !st.dead.has(e.id) && near(e.x, e.y) && !roofed(e.x, e.y)).map(e => ({ y: e.y + (e.size || 1) - 1, f: () => spr(e.sprite, e.x, e.y) })), { y: st.py + .1, f: () => spr('player', st.px, st.py) }];
     layer.sort((a, b) => a.y - b.y).forEach(l => l.f());
     if (m.dark) { c.fillStyle = 'rgba(12,10,16,.5)'; for (let y = oy; y < oy + vh; y++) for (let x = ox; x < ox + vw; x++) if (inb(m, x, y) && lit(x, y) && !near(x, y)) c.fillRect((x - ox) * T, (y - oy) * T, T, T); }
     if (st.goal) { c.strokeStyle = '#f1d877'; c.lineWidth = 1; c.strokeRect((st.goal[0] - ox) * T + .5, (st.goal[1] - oy) * T + .5, T - 1, T - 1); }
