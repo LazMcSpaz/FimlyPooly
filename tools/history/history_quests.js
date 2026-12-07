@@ -61,7 +61,8 @@ const pubOf = id => LOG.filter(f => f.vis === 'public' && (f.actor === id || f.t
 
 // ======== case files: everything a quest says comes from a logged event ========
 const kinOf = p => p ? [p.spouse, ...(p.parents || []), ...(p.children || [])].filter(Boolean) : [];
-const isLeader = p => (p.offices || []).includes('leader'), onCouncil = p => (p.offices || []).includes('council');
+const LEADERS = new Set((ST.factions || []).filter(f => f.leader && f.leader.alive).map(f => f.leader.id));
+const isLeader = p => (p.offices || []).includes('leader') || LEADERS.has(p.id), onCouncil = p => (p.offices || []).includes('council');
 const heirFact = p => LOG.filter(t => t.verb === 'heirNamed' && t.target === p.id).pop();
 const deeds = p => LOG.filter(t => t.vis === 'public' && t.actor === p.id && ['healed', 'beastSlain', 'beastChampion', 'founded', 'buildHall', 'risen', 'seat', 'helpGiven'].includes(t.verb));
 // a person's standing in a few words: the label the game shows, and how they'd describe themselves
@@ -79,7 +80,7 @@ function deedLine(t, p) { const s = he(p);
     case 'seat': return `${s} took the leading seat of ${t.faction || p.faction} in ${t.y}`; default: return null; } }
 // why the killer did it, read from the log's own words for the killing
 function motiveOf(f, K, V) { const w = (f.why || [])[0] || '';
-  let m = /^answering (\d+): (.+)$/.exec(w); if (m) return { kind: 'answer', year: +m[1], what: m[2].replace(/ \(\d+ of 10\)$/, ''), cause: f.cause != null ? LOG[f.cause] : null };
+  let m = /^answering (\d+): (.+)$/.exec(w); if (m) return { kind: 'answer', fy: f.y, year: +m[1], what: m[2].replace(/ \(\d+ of 10\)$/, ''), cause: f.cause != null ? LOG[f.cause] : null };
   m = /^passed over for (.+)$/.exec(w); if (m) { const h = LOG.filter(t => t.verb === 'heirNamed' && t.target === V.id && t.y <= f.y).pop(); return { kind: 'passed', for: m[1], year: h && h.y, fac: h && h.fac }; }
   m = /^to silence a witness to the secret killing of (.+)$/.exec(w); if (m) return { kind: 'silence', what: m[1] };
   m = /^the killing of (.+?) among their own people/.exec(w); if (m) return { kind: 'kin', what: m[1] };
@@ -90,14 +91,17 @@ const GRUDGE = { attackFail: 'tried to kill', killOpen: 'killed', capture: 'took
 // the motive as the killer would say it, or as someone who knew them would
 function motiveSay(mo, K, V, speaker) { const vn = first(V), self = speaker === K;
   switch (mo.kind) {
-    case 'answer': { const c = mo.cause, part = !c ? null : c.actor === V.id ? `${vn} did that` : c.fac === V.faction ? `${vn}'s people did that` : null;
-      return self ? `In ${mo.year} there was ${mo.what}.${part ? ` ${part}, and nobody ever answered for it.` : ''} Somebody had to answer it.` : `${first(K)} never forgot ${mo.what}, back in ${mo.year}${part ? `, and ${part.replace(/ did that$/, ' was behind it').replace("people was", "people were")}` : ''}.`; }
+    case 'answer': { const fy = mo.fy, gap = fy - mo.year, whenM = gap <= 0 ? 'earlier that same year' : gap === 1 ? 'the year before' : `in ${mo.year}`; const c = mo.cause, part = !c ? null : c.actor === V.id ? `${vn} did that` : c.fac === V.faction ? `${vn}'s people did that` : null;
+      return self ? `${cap(whenM)} there was ${mo.what}.${part ? ` ${part}, and nobody ever answered for it.` : ''} ${fresh('ms' + K.id, ['Somebody had to answer it.', 'I answered it myself.', 'So I settled it.'])}` : `${first(K)} had cause: ${mo.what}, ${whenM}${part ? `, and ${part.replace(/ did that$/, ' was behind it').replace("people was", "people were")}` : ''}.`; }
     case 'passed': return self ? `${mo.year ? `In ${mo.year} ` : ''}${mo.fac || 'the council'} named ${vn} heir instead of me. I had waited my whole life for that seat.` : `${first(K)} was passed over for ${vn}${mo.year ? ` when ${mo.fac || 'the council'} named an heir in ${mo.year}` : ''}.`;
     case 'silence': return self ? `${vn} knew something about me. About ${mo.what}. ${He(V)} would have talked sooner or later.` : null;
     case 'kin': return self ? `${vn} killed ${mo.what}. Our own people let it pass.` : `${first(K)} blamed ${vn} for the death of ${mo.what}.`;
     case 'grudge': return mo.ev ? (self ? `In ${mo.ev.y} ${vn} ${GRUDGE[mo.ev.verb]} ${mo.ev.target === K.id ? 'me' : `my ${rel(P[mo.ev.target], K) || 'kin'} ${first(P[mo.ev.target] || { name: 'kin' })}`}. I don't forgive things like that.` : `In ${mo.ev.y} ${vn} ${GRUDGE[mo.ev.verb]} ${mo.ev.target === K.id ? first(K) : `${first(K)}'s ${rel(P[mo.ev.target], K) || 'kin'}`}.`)
       : (self ? `That was between ${him(V)} and me. It's not your business why.` : null);
     default: return self ? `I had my reasons.` : null; } }
+const tieOf = (a, b) => !a || !b ? null : rel(a, b) || (a.house && a.house === b.house ? `housemate` : null);
+const tieMy = (a, b) => { const t = tieOf(a, b); return !t ? '' : t === 'housemate' ? `of my own house` : `my own ${t}`; };
+const tieSay = (a, b) => { const t = tieOf(a, b); return !t ? '' : t === 'housemate' ? `of ${his(b)} own house` : `${his(b)} own ${t}`; };
 // pick a line no one else in this world has said yet
 const SAID = new Set(); function fresh(key, opts) { const st = [...key].reduce((a, c) => a + c.charCodeAt(0), 0) % opts.length; const o = [...opts.slice(st), ...opts.slice(0, st)].find(x => x && !SAID.has(x)) || opts[st]; SAID.add(o); return o; }
 
@@ -112,6 +116,7 @@ function killThread(f) {
   const G = ST.persons.find(p => !p.died && inGame(p.id) && (p.goals || []).some(g => g.type === 'truth' && g.target === f.id) && !attacked(p.id)) || kin[0]; if (!G || !rel(V, G)) return miss(5);
   const wit = watcher(f.place); if (!wit) return miss(7);
   const mo = motiveOf(f, K, V), r = rel(V, G), vn = first(V);
+  const knew = LOG.find(t => t.verb === 'truthFound' && t.actor === G.id && t.about === f.id);
   const motivePublic0 = (mo.kind === 'answer' && f.cause != null && LOG[f.cause] && LOG[f.cause].vis === 'public') || (mo.kind === 'passed' && mo.year) || (mo.kind === 'grudge' && mo.ev && mo.ev.vis === 'public');
   if (!hand && !motivePublic0 && K.place === f.place) return miss(26); // nothing anyone could honestly point to
   const blamed = f.shown && f.shown !== f.actor ? P[f.shown] : null, blamedLive = blamed && live(blamed.id) && inGame(blamed.id) && !used.has(blamed.id) ? blamed : null;
@@ -129,16 +134,16 @@ function killThread(f) {
   const publicSays = blamed ? `Everyone says ${blamed.full} did it${blamed.faction !== V.faction ? `, one of ${blamed.faction}` : ''}.${after ? ` ${after.actor === G.id ? 'I' : `My ${rel(P[after.actor], G) || 'kin'}`} ${({ raid: 'raided them', attackFail: `went after ${him(blamed)}`, capture: 'took one of theirs', cattleRaid: 'drove off their herds', killOpen: 'killed one of theirs', shamed: `shamed ${him(blamed)} in public` })[after.verb]} over it in ${after.y}.` : ''} I'm no longer sure it's true.` : `No one was ever named for it.`;
   const giverScene = { beats: {
     open: fresh('open' + G.id, Gbig ? [`${G.full}. ${RG.self}. Say what you've come about.`, `(${first(G)} sends the others out of the room.) ${G.full}. You may speak freely.`] : by(G, { warm: [`I'm ${G.full}. Come in, if you're coming.`, `${G.full}. You've caught me at a bad time, but come in.`], blunt: [`${G.full}. What is it?`, `${G.full}. If you're selling something, I don't want it.`], guarded: [`(${first(G)} keeps a hand on the door.) ${G.full}. Who sent you?`, `${G.full}. I don't know you.`] })),
-    trouble: `My ${r}, ${vn}, was killed ${when}, at ${f.place}. ${publicSays}`,
+    trouble: `My ${r}, ${vn}, was killed ${when}, at ${f.place}. ${knew ? `${publicSays.replace(/ I'm no longer sure it's true\.$/, '')} I know better. In ${knew.y} I found out who it was: ${K.full}.` : publicSays}`,
     aside: [tie, ...vLife].join(' ') || `${He(V)} was ${num(V.died - V.born)} when ${he(V)} died.`,
-    ask: `${Gbig ? `If I send my own people to ask questions, it will look like I'm looking for a war, and maybe I would be.` : `I've asked, and people stop talking when they see me coming.`} I want to know who killed ${him(V)}, for certain. Find out and tell me. I'll pay {pay}.`,
+    ask: knew ? `Knowing isn't proof. Nobody will act on my word against ${first(K)}${isLeader(K) ? `, who leads ${K.faction}` : ''}. Find me proof: someone who will say it, or ${first(K)}'s own admission. I'll pay {pay}.` : `${Gbig ? `If I send my own people to ask questions, it will look like I'm looking for a war, and maybe I would be.` : fresh('ga' + G.id, [`I've asked, and people stop talking when they see me coming.`, `Everyone I ask has somewhere else to be.`, `I've tried asking. I'm too close to it.`])} I want to know who killed ${him(V)}, for certain. Find out and tell me. I'll pay {pay}.`,
     why: fresh('why' + G.id, [`Because you have no side in this.`, `Because nobody here owes you anything, and nobody here is afraid of you yet.`, `Because I can't do it without being seen to do it.`]),
     where: `Start in ${f.place}. ${wit.full}, ${keeps(wit)}, knows everyone who comes and goes there.`,
     accept: fresh('acc' + G.id, [`Thank you. Come back whatever you find.`, `Good. Be careful who you ask.`, `Then go. I'll be here.`]), refuse: `Then I'll keep waiting.`, wait: `Have you learned anything about ${vn}?`,
     more_yes: `All right. A little more.`, more_no: `That's what I can pay.`,
-    'done.the_whole_truth_told': `${K.full}.${mo.kind === 'passed' ? ` Over the heirship.` : mo.kind === 'answer' ? ` Over ${mo.what}.` : ''}${hand ? ` And ${hand.full} did it for ${him(K)}.` : ''}${blamed ? ` Then ${first(blamed)} had nothing to do with it${after ? `, and we ${after.actor === G.id ? 'were wrong to go after them' : 'went after the wrong people'}` : ''}.` : ''} Thank you. I'll have to decide what to do about it.`,
+    'done.the_whole_truth_told': `${knew ? `So I was right.` : `${K.full}.`}${tieOf(K, G) ? ` ${first(K)}, ${tieMy(K, G)}.` : tieOf(K, V) ? ` ${first(K)} was ${tieSay(K, V)}.` : ''}${mo.kind === 'passed' ? ` Over the heirship.` : mo.kind === 'answer' ? ` Over ${mo.what}.` : ''}${hand ? ` And ${hand.full} did it for ${him(K)}.` : ''}${blamed ? ` Then ${first(blamed)} had nothing to do with it${after ? `, and we ${after.actor === G.id ? 'were wrong to go after them' : 'went after the wrong people'}` : ''}.` : ''} ${fresh('gd' + G.id, [`Thank you. I'll have to decide what to do about it.`, `I won't forget this.`, `Now at least I know where to look when I'm angry.`])}`,
     'done.the_one_who_paid_named': `${K.full} paid someone, and you won't tell me who. I don't like it. But it's ${first(K)} I want. Here.`,
-    'done.never_found': `Nothing. Well. Thank you for trying.` } };
+    'done.never_found': fresh('gn' + G.id, [`Nothing. Well. Thank you for trying.`, `Then we're where we started.`, `I see. Here's something for your time anyway.`]) } };
   const leads = {};
   const motivePublic = (mo.kind === 'answer' && mo.cause && mo.cause.vis === 'public') || (mo.kind === 'passed' && mo.year) || (mo.kind === 'grudge' && mo.ev && mo.ev.vis === 'public');
   leads[wit.id] = { town: f.place, ask: `I'm asking about ${vn} of the ${V.house}${/Line$/.test(V.house) ? '' : ' House'}, who was killed here ${ago(f.y)}.`,
@@ -155,8 +160,10 @@ function killThread(f) {
     open: [Gbig || isLeader(K) ? `(${first(K)} doesn't send for the guard, which surprises you.) ${RK.self ? RK.self + '. ' : ''}You're a long way from home to be asking questions like that.` : by(K, { blunt: `Then you're wasting my time.`, guarded: `I had nothing to do with ${f.place}.`, warm: `I heard about that. A sad thing. Why come to me?` })],
     ...(hand ? {} : { gate: { stat: 'grace', dc: 15, alt: { stat: 'might', dc: 15 }, fail: [fresh('kf' + K.id, [`You have a guess and nothing else. Leave.`, `Come back with more than talk.`, `I think we're done here.`])] },
       tell: [`${fresh('kc' + K.id, [`(${first(K)} is quiet for a while.) Yes. It was me.`, `(${first(K)} looks away.) All right. I did it.`, `You won't stop, will you. Yes, it was me.`, `(${first(K)} sits down heavily.) It was me.`])} ${motiveSay(mo, K, V, K)}`], clue: 'truth' }),
-    confront: [hand ? `So ${first(hand)} talked. ${motiveSay(mo, K, V, K)}` : `You know, then.`, `I can make it worth your while to tell ${first(G)} you found nothing.`],
+    confront: [hand ? `So someone talked. ${motiveSay(mo, K, V, K)}` : fresh('kcf' + K.id, [`You know, then.`, `Now you know. What will you do with it?`]), `I can make it worth your while to tell ${first(G)} you found nothing.`],
     bribe: Math.round(Math.min(250, Math.max(40, (K.coin || 0) * 0.02))), takeLine: `Then we never spoke.`, refuseLine: fresh('kr' + K.id, [`Then do what you like. I know what I did and why.`, `Tell ${him(G)}, then.`, `As you wish.`]) };
+  const kw = !hand && ST.persons.find(p => !p.died && adult(p) && inGame(p.id) && (p.knows || []).includes(f.id) && ![K.id, G.id, V.id].includes(p.id) && !used.has(p.id) && f.truthKnowers > 1);
+  if (kw) { const kwid = npc(kw.id, rank(kw).label, 'a home'); if (kwid) { used.add(kw.id); leads[wit.id].points.push(kwid); leads[kwid] = { town: kw.place, needs: ['lead'], ask: `Do you know anything about how ${vn} died?`, open: [by(kw, { blunt: `Why would I?`, guarded: `Who told you to ask me?`, warm: `(${first(kw)} looks away.) I've been waiting years for someone to ask.` })], gate: { stat: 'grace', dc: 13, fail: [`Not today.`] }, tell: [`It was ${K.full}${tieOf(K, kw) ? `, ${tieSay(K, kw)}` : ''}. I've known since it happened. I never said so, because nobody asked and I was afraid of what would happen if I did.`], clue: 'truth' }; } }
   if (blamedLive) leads[bid] = { town: blamedLive.place, ask: `People say you killed ${vn} at ${f.place}.`, open: [`I've heard it said for ${NOW - f.y === 1 ? 'a year' : num(NOW - f.y) + ' years'}. I didn't do it.${after ? ` ${after.verb === 'raid' ? 'My people were raided over it.' : `${first(G)}'s people came after us over it.`}` : ''} If you find who did, tell people. Loudly.`] };
   const report = [{ ending: 'the whole truth told', label: hand ? `"${K.full} paid ${hand.full} to do it."` : `"It was ${K.full}. ${He(K)} told me so ${him(K)}self."`, needs: ['truth'], betray: !!hand },
     hand ? { ending: 'the one who paid named', label: `"${K.full} paid someone to do it. I won't say who."`, needs: ['truth'] } : null,
@@ -279,7 +286,7 @@ function clearThread(f) {
     'done.never_found': `Then I go on carrying it.` } };
   const leads = {};
   leads[wit.id] = { town: pub ? f.place : kinW.place, ask: `I'm asking about the death of ${V.full}, ${ago(f.y)}.`,
-    tell: [pub ? `People said ${B.full}. I never understood why. Before ${vn} died, ${kName} tried to kill ${him(V)} ${times}, and not in secret: ${tries.map(t => `in ${t.y}${t.r2 && t.r2.text ? `, when ${t.r2.text}` : ''}`).join('; ')}.` : `(${first(kinW)} is silent for a moment.) ${vn} made me promise not to tell anyone. ${kName} tried to kill ${him(V)} ${times} before the end: ${tries.map(t => `in ${t.y}${t.r2 && t.r2.text ? `, when ${t.r2.text}` : ''}`).join('; ')}. ${vn} said that if people knew, there would be a war over it. Then ${he(V)} died, and they blamed ${B.full}, and I said nothing. I've been ashamed of that ever since.`, kAlive ? `${kName} lives in ${kAlive.place} now. Ask ${him(kAlive)}.` : `${kName} is dead now${K && K.died ? `, since ${K.died}` : ''}. ${pub ? `But that's what happened, and anyone old enough here remembers it.` : `I can't prove the last time was ${him(K || V)} too. But who else would it have been?`}`],
+    tell: [pub ? `People said ${B.full}. I never understood why. Before ${vn} died, ${kName} tried to kill ${him(V)} ${times}, and not in secret: ${tries.map(t => `in ${t.y}${t.r2 && t.r2.text ? `, when ${t.r2.text}` : ''}`).join('; ')}.` : `(${first(kinW)} is silent for a moment.) ${vn} made me promise not to tell anyone. ${kName} tried to kill ${him(V)} ${times} before the end: ${tries.map(t => `in ${t.y}${t.r2 && t.r2.text ? `, when ${t.r2.text.split(V.full).join(he(V))}` : ''}`).join('; ')}. ${vn} said that if people knew, there would be a war over it. Then ${he(V)} died, and they blamed ${B.full}, and I said nothing. I've been ashamed of that ever since.`, kAlive ? `${kName} lives in ${kAlive.place} now. Ask ${him(kAlive)}.` : `${kName} is dead now${K && K.died ? `, since ${K.died}` : ''}. ${pub ? `But that's what happened, and anyone old enough here remembers it.` : `I can't prove the last time was ${him(K || V)} too. But who else would it have been?`}`],
     clue: kAlive ? 'lead' : 'truth', points: kid ? [kid] : [] };
   if (kAlive) leads[kid] = { town: kAlive.place, needs: ['lead'], culprit: true, ask: `You tried to kill ${V.full} ${times}. Then ${he(V)} was killed, and ${B.full} was blamed.`,
     open: [by(kAlive, { blunt: `Trying isn't doing.`, guarded: `That was a long time ago.`, warm: `I'd hoped people had forgotten that.` })],
@@ -294,6 +301,8 @@ function clearThread(f) {
 // ======== a founding relic the Silent Hearth has hidden for generations ========
 function relicThread(f) {
   const obj = ST.objects.find(o => o.name === f.what && o.hidden); if (!obj || !TOWNS.has(obj.place)) return miss(20);
+  // if the record shows the stone again afterwards (shown, stolen, forged, fought over), this simple story would contradict it
+  if (LOG.some(t => t.what === obj.name && t.y > f.y && ['objectShown', 'objectStolen', 'objectTaken', 'forgery', 'objectTheftFailed', 'objectRuling', 'objectSold'].includes(t.verb))) return miss(29);
   const ord = f.order, members = ST.persons.filter(p => !p.died && (p.orders || []).includes(ord) && inGame(p.id) && adult(p));
   if (!members.length) return miss(21);
   const keeper = members.filter(p => p.place === obj.place).sort((a, b) => (b.offices.includes('leader') - a.offices.includes('leader')) || b.age - a.age)[0] || members.sort((a, b) => b.age - a.age)[0];
@@ -314,7 +323,7 @@ function relicThread(f) {
   const giverScene = { beats: {
     open: by(G, { warm: `${G.full}. Come in; you've caught me with my accounts.`, blunt: `${G.full}. What brings you to ${obj.place}?`, guarded: `(${first(G)} looks up from a ledger.) ${G.full}. Yes?` }),
     trouble: `${cap(stone)} has been missing for ${yrs} years. It was the relic our founders kept in the hall, and in the year ${gone} it was simply gone. No one broke in. No one was ever named.`,
-    aside: [`Every generation since has looked for it, in its own way. My grandparents searched the hill farms. Their grandparents questioned everyone who had held a key to the hall that year.`,
+    aside: [`People have looked for it ever since, on and off. Nobody has found so much as a rumour of where it went.`,
       rum.length ? `And for as long as anyone can remember there have been whispers about a hidden fellowship called ${ord}. They were first heard in ${rum[0].y}. Most people laugh at them. I don't.` : ''].filter(Boolean).join(' '),
     ask: `I want ${short} found, and if it can be done, brought home to ${obj.place}. If it can't be brought home, I want to know who has it. I'll pay {pay}.`,
     why: by(G, { warm: `Because I'm old enough now to know I won't find it myself.`, blunt: `Because everyone here has already given up.`, guarded: `Because you don't belong to any house here, and so nobody has a reason to lie to you yet.` }),
@@ -322,7 +331,7 @@ function relicThread(f) {
     accept: `Thank you. Bring me anything you learn, however small.`, refuse: `It's waited ${yrs} years. It can wait longer.`, wait: `Any word of ${short}?`,
     more_yes: `All right. It's worth that to me.`, more_no: `That's all the hall can spare.`,
     'done.brought_home': `(${first(G)} puts both hands on it and doesn't speak for a while.) ${cap(stone)}. After ${yrs} years. Thank you.`,
-    'done.the_keeper_named': `${keeper.full}. ${sameLeader ? `Our own head of council. All this time it was kept by the person who sits at the head of our table.` : `In ${keeper.place}.`} And ${ord} is real, then. Thank you. I'll have to think hard about what to do with this.`,
+    'done.the_keeper_named': `${keeper.full}.${tieOf(keeper, G) ? ` ${first(keeper)}, ${tieMy(keeper, G)}.` : ''} ${sameLeader ? `Our own head of council. All this time it was kept by the person who sits at the head of our table.` : `In ${keeper.place}.`} And ${ord} is real, then. Thank you. I'll have to think hard about what to do with this.`,
     'done.never_found': `Nothing. Well, you're not the first.` } };
   const leads = {};
   leads[wit.id] = { town: obj.place, ask: `I'm looking for ${stone}. I'm told you know the old hall records.`,
@@ -358,9 +367,11 @@ for (const f of LOG.filter(f => f.verb === 'theft' && f.vis !== 'public').revers
   for (const ch of Object.values(byFramer)) { const q = blameThread(ch); if (q) quests.push(q); } }
 // rumours: the giver's town talks about it
 for (const q of quests) { const t = placeOf(q.town), n = t.detail.named.find(n => /innkeeper/.test(n.role)); if (n && n.id !== q.giver) { q.heardFrom.push(`${n.full} at ${q.town}`); W.rumours.push({ about: q.id, who: n.full, where: q.town, says: `${q.giverName.split(' ')[0]} has been asking people to look into something for ${q.giverName.includes('Sun-born') ? 'them' : 'a while'}: ${q.title[0].toLowerCase() + q.title.slice(1)}` }); } }
+// quests inspired by the world rather than its open threads (heroes' relics, outlaw camps, trade runs)
+if (!process.env.NO_NARRATIVE) { const nq = require('./narrative_quests.js')({ ST, LOG, W, P, NOW, live, inGame, adult, npc, watcher, keeps, rank, isLeader, kinOf, he, him, his, He, first, cap, num, ago, SEASON, peo, by, fresh, used, rel, placeOf, TOWNS, miss }); quests.push(...nq); }
 const tidy = o => typeof o === 'string' ? o.replace(/ {2,}/g, ' ').replace(/ \./g, '.').replace(/ ,/g, ',').trim() : Array.isArray(o) ? o.map(tidy) : o && typeof o === 'object' ? Object.fromEntries(Object.entries(o).map(([k, v]) => [k, tidy(v)])) : o;
 for (let i = 0; i < quests.length; i++) quests[i] = tidy(quests[i]);
-W.quests = W.quests.filter(q => !/^h\d+$/.test(q.id || '')).concat(quests);
+W.quests = W.quests.filter(q => !/^[hn]\d+$/.test(q.id || '')).concat(quests);
 fs.writeFileSync(WF, JSON.stringify(W));
 if (process.env.DEBUG) console.error('misses', JSON.stringify(MISS));
 console.log(quests.length, 'history quests:', quests.map(q => `${q.id} ${q.title} (${q.giverName}, ${q.town})`).join(' | '), '| people added', added.size);
