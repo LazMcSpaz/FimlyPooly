@@ -8,7 +8,7 @@ H = lambda s: tuple(int(s[i:i + 2], 16) for i in (1, 3, 5)) + (255,)
 CLEAR = (0, 0, 0, 0)
 a = json.load(open(f'{ROOT}/art/atlas.json')); im = Image.open(f'{ROOT}/art/atlas.png').convert('RGBA')
 for k in list(a.keys()):
-    if k.startswith(('fr_deep', 'pathflat', 'path_v', 'dirt_v', 'water_v', 'waterflat', 'deep_v', 'deepflat', 'fr_', 'floor_v', 'floorR_v', 'floorQ_v', 'floorL_v', 'dirtflat2')): del a[k]
+    if k.startswith(('fr_moss', 'fr_sand', 'fr_dirt', 'fr_wet', 'fr_deep', 'pathflat', 'path_v', 'dirt_v', 'water_v', 'waterflat', 'deep_v', 'deepflat', 'fr_', 'floor_v', 'floorR_v', 'floorQ_v', 'floorL_v', 'dirtflat2')): del a[k]
 tiles = {}
 def grid(fill): return [[fill] * 8 for _ in range(8)]
 def from_pat(pat, pal): return [[pal[c] if c != '.' else CLEAR for c in row] for row in pat]
@@ -72,6 +72,12 @@ def rot(t, side):  # pattern is drawn on the north edge; turn it to face s/e/w
     if side == 'e': return [[t[7 - x][y] for x in range(8)] for y in range(8)]
 for v in range(3):
     dpf = fringe(300 + v, [H('#18284a'), H('#18284a'), H('#18284a'), H('#24467a')], (1, 3), .9)
+    sdf = fringe(400 + v, [H('#c4a571'), H('#e3cc98'), H('#ad8a5f'), H('#c4a571')], (1, 3), .85)   # sand creeping onto water and paths
+    drf = fringe(500 + v, [H('#57351f'), H('#5c4230'), H('#57351f'), H('#3b2a22')], (1, 3), .8)    # dirt bleeding into a path
+    wet = fringe(600 + v, [H('#ad8a5f'), H('#73acd0'), H('#9a7c52'), H('#3a72a8')], (1, 2), .9)    # wet sand and foam at the waterline
+    msf = fringe(700 + v, [H('#4a5a2a'), H('#7a8a3a'), H('#4a5a2a'), H('#35603a')], (2, 4), .9)   # moss creeping over slate
+    for side in 'nsew': tiles[f'fr_moss_{side}{v}'] = rot(msf, side)
+    for side in 'nsew': tiles[f'fr_sand_{side}{v}'] = rot(sdf, side); tiles[f'fr_dirt_{side}{v}'] = rot(drf, side); tiles[f'fr_wet_{side}{v}'] = rot(wet, side)
     for side in 'nsew': tiles[f'fr_deep_{side}{v}'] = rot(dpf, side)
     g = fringe(100 + v, G); sh = fringe(200 + v, [H('#3a72a8'), H('#73acd0'), H('#3a72a8'), H('#3a72a8')], (1, 2), .7)
     for side in 'nsew':
