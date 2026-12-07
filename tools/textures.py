@@ -75,6 +75,8 @@ for v in range(3):
     sdf = fringe(400 + v, [H('#c4a571'), H('#e3cc98'), H('#ad8a5f'), H('#c4a571')], (1, 3), .85)   # sand creeping onto water and paths
     drf = fringe(500 + v, [H('#57351f'), H('#5c4230'), H('#57351f'), H('#3b2a22')], (1, 3), .8)    # dirt bleeding into a path
     wet = fringe(600 + v, [H('#ad8a5f'), H('#73acd0'), H('#9a7c52'), H('#3a72a8')], (1, 2), .9)    # wet sand and foam at the waterline
+    ptf = fringe(800 + v, [H('#80542b'), H('#836043'), H('#80542b'), H('#ad7d3c')], (1, 3), .8)    # a dirt path spilling onto paving
+    for side in 'nsew': tiles[f'fr_path_{side}{v}'] = rot(ptf, side)
     msf = fringe(700 + v, [H('#4a5a2a'), H('#7a8a3a'), H('#4a5a2a'), H('#35603a')], (2, 4), .9)   # moss creeping over slate
     for side in 'nsew': tiles[f'fr_moss_{side}{v}'] = rot(msf, side)
     for side in 'nsew': tiles[f'fr_sand_{side}{v}'] = rot(sdf, side); tiles[f'fr_dirt_{side}{v}'] = rot(drf, side); tiles[f'fr_wet_{side}{v}'] = rot(wet, side)
