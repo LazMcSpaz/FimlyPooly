@@ -176,7 +176,7 @@ const d20 = () => 1 + Math.floor(Math.random() * 20), d6 = () => 1 + Math.floor(
 let W = null, S = null, view = 'walk', talk = null, fight = null, shop = null, trip = null, sheetSize = 'half';
 
 // ---------- the world and the traveller ----------
-const PEOPLE = { Roduro: { might: 0, wits: 1, grace: 0, hp: 2, note: 'slow to anger, long-lived, at home in this land' }, Qotiro: { might: 2, wits: 0, grace: -1, hp: 0, note: 'bold, a long way from the desert, not always welcome' }, Horaro: { might: 0, wits: 0, grace: 2, hp: 0, note: 'warm, liked almost everywhere, at ease by the sea' }, Tadoro: { might: -1, wits: 1, grace: 1, hp: 0, note: 'curious, welcome on every road, owns no town' } };
+const PEOPLE = { Roduro: { might: 0, wits: 1, grace: 0, hp: 2, note: 'slow to anger, long-lived, at home in this land' }, Qotiro: { might: 2, wits: 0, grace: -1, hp: 0, note: 'bold, a long way from the desert, not always welcome' }, Horaro: { might: 0, wits: 0, grace: 2, hp: 0, note: 'warm, liked almost everywhere, at ease by the sea' }, Tadoro: { might: -1, wits: 1, grace: 1, hp: 0, note: 'curious, welcome on every road' } };
 // a calling: what you did before the road. A stat, a kit, a purse, and one thing you are better at
 const CALLINGS = {
   guard: { name: 'Caravan guard', stat: 'might', kit: ['bronze spear', 'padded coat', 'bandages (5)'], coin: 25, perk: 'Road-hardened: +2 to act first in a fight.', note: 'You walked beside the wagons and slept with a spear.' },
