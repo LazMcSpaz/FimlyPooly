@@ -9,6 +9,8 @@ def tile(rows, pal): return [[pal[ch] for ch in row] for row in rows]
 RAMPS = {
   'roduro': {'d': '#23402c', 'm': '#4a5a2a', 'l': '#7a8a3a', 'h': '#86b45e', 's': '#5d6474', 't': '#8a92a0', 'k': '#262833'},  # turf over stone
   'qotiro': {'d': '#5e3a2b', 'm': '#9c6446', 'l': '#ad7d3c', 'h': '#d39a70', 's': '#83604 3'.replace(' ', ''), 't': '#cf6340', 'k': '#3b2a22'},  # fired clay tiles, red-brown, nothing like beach sand
+  'qotirob': {'d': '#3b2a22', 'm': '#836043', 'l': '#9a7c52', 'h': '#c4a571', 's': '#5c4230', 't': '#ad8a5f', 'k': '#33201a'},  # brown clay
+  'qotiroc': {'d': '#3e4250', 'm': '#8c86a0', 'l': '#bdb8cc', 'h': '#d9d0b4', 's': '#5e5870', 't': '#bdb8cc', 'k': '#262833'},  # grey-lilac glazed tile
   'log':    {'d': '#57351f', 'm': '#80542b', 'l': '#ad7d3c', 'h': '#c4a571', 's': '#5c4230', 't': '#9c6446', 'k': '#33201a'},  # wooden shingles
   'horaro': {'d': '#9c7418', 'm': '#c4a571', 'l': '#e3cc98', 'h': '#f1d877', 's': '#ad8a5f', 't': '#d1a62a', 'k': '#5c4230'},  # reed thatch
   'slate':  {'d': '#262833', 'm': '#5d6474', 'l': '#8a92a0', 'h': '#bdb8cc', 's': '#4a5a2a', 't': '#7a8a3a', 'k': '#3e4250'},  # stone slates with moss in the joints
@@ -19,6 +21,10 @@ PAT = {  # base, variant (for the 1 in 4 tiles that carry detail), horizontal ri
   'roduro2': ['mmlmmmlm', 'mlhlmmmm', 'mmmstmmm', 'dmsstdmm', 'mmmssmmm', 'mmlmmmml', 'mmmmmdmm', 'ddmmdmmd'],
   'qotiro': ['mlmmmlmm', 'mlmdmlmd', 'kkkkkkkk', 'mmmlmmml', 'dmmlmdml', 'kkkkkkkk', 'mlmmmlmm', 'mlmdmlmd'],
   'qotiro2': ['mlmmmlmm', 'mlhdmlmd', 'kkkkkkkk', 'mmmlmmml', 'dmmlmdml', 'kkkkkkkk', 'mlmmmlmm', 'mlmdmlmd'],
+  'qotirob': ['mlmmmlmm', 'mlmdmlmd', 'kkkkkkkk', 'mmmlmmml', 'dmmlmdml', 'kkkkkkkk', 'mlmmmlmm', 'mlmdmlmd'],
+  'qotirob2': ['mlmmmlmm', 'mlhdmlmd', 'kkkkkkkk', 'mmmlmmml', 'dmmlmdml', 'kkkkkkkk', 'mlmmmlmm', 'mlmdmlmd'],
+  'qotiroc': ['mlmmmlmm', 'mlmdmlmd', 'kkkkkkkk', 'mmmlmmml', 'dmmlmdml', 'kkkkkkkk', 'mlmmmlmm', 'mlmdmlmd'],
+  'qotiroc2': ['mlmmmlmm', 'mlhdmlmd', 'kkkkkkkk', 'mmmlmmml', 'dmmlmdml', 'kkkkkkkk', 'mlmmmlmm', 'mlmdmlmd'],
   'log': ['lmmmlmmm', 'mmmdmmmd', 'mmmdmmmd', 'kkkkkkkk', 'mlmmmlmm', 'dmmmdmmm', 'dmmmdmmm', 'kkkkkkkk'],
   'log2': ['lmmmlmmm', 'mmmdmmmd', 'mtmdmmmd', 'kkkkkkkk', 'mlmmmlmm', 'dmmmdmtm', 'dmmmdmmm', 'kkkkkkkk'],
   'horaro': ['lmlmmlml', 'mmdmmmdm', 'mlmmlmmm', 'dmmdmmdm', 'lmlmmlml', 'mmdmmmdm', 'mlmmlmmm', 'dmmdmmdm'],

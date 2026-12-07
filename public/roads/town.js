@@ -15,7 +15,7 @@
     [/^hall$|moot-hall|charter hall|long-hall|fire-hall|mages' hall/, { kind: 'bld', w: [9, 11, 13, 15], h: [7, 7, 8, 9], at: 'head', furn: ['table', 'table', 'banner', 'chest'], label: 'hall', keep: /rules|eldest|head of|chancellor|speaker|priestess, who|arbiter|lord|steward|warden-captain|archivist, who|master/ }],
     [/back room/, { kind: 'room', host: 'home', label: 'hidden fire-shrine' }],
     [/^inn\b/, { kind: 'bld', w: [9, 11, 11, 13], h: [7, 7, 8, 8], at: 'square', furn: ['table', 'table', 'barrel', 'barrel', 'bed', 'bed'], label: 'inn', keep: /innkeeper/ }],
-    [/^smithy$/, { kind: 'bld', w: [7, 8, 9, 9], h: [6, 6, 7, 7], at: 'road', furn: ['anvil', 'fire', 'barrel', 'crate'], out: 'anvil', label: 'smithy', keep: /^smith/ }],
+    [/^smithy$/, { kind: 'bld', w: [7, 8, 9, 9], h: [6, 6, 7, 7], at: 'entry', furn: ['anvil', 'fire', 'barrel', 'crate'], out: 'anvil', label: 'smithy', keep: /^smith/ }],
     [/^granary$|great granaries/, { kind: 'bld', w: [7, 8, 10, 12], h: [6, 6, 7, 7], at: 'road', furn: ['sacks', 'sacks', 'sacks', 'barrel', 'crate'], label: 'granary' }],
     [/^mill/, { kind: 'mill', w: [7, 7, 8, 8], h: [6, 6, 6, 7], furn: ['sacks', 'sacks', 'crate'], label: 'mill' }],
     [/watch-house|gatehouse barracks|stockade/, { kind: 'bld', w: [7, 7, 8, 9], h: [6, 6, 6, 7], at: 'entry', furn: ['bed', 'table', 'crate'], label: 'watch-house', guards: 2 }],
@@ -60,6 +60,12 @@
     const road = []; const isRoad = (x, y) => inb(m, x, y) && res[I(m, x, y)] === 2;
     let DRY = false; const pave = (x, y, t = 'path') => { if (!inb(m, x, y)) return; const i = I(m, x, y); if (res[i] === 1) return; if (DRY && WET.has(m.ground[i])) return; if (WET.has(m.ground[i])) { m.ground[i] = 'bridge'; } else if (m.ground[i] !== 'bridge') m.ground[i] = t; m.obj[i] = null; if (res[i] !== 2) { res[i] = 2; road.push([x, y]); } };
     const line = (x0, y0, x1, y1, wide = 1, t = 'path') => { let x = x0, y = y0; const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)); for (let k = 0; k <= n; k++) { const xx = Math.round(x0 + (x1 - x0) * k / (n || 1)), yy = Math.round(y0 + (y1 - y0) * k / (n || 1)); if (k && xx !== x && yy !== y) for (let a2 = 0; a2 < wide; a2++) pave(xx + (Math.abs(x1 - x0) >= Math.abs(y1 - y0) ? 0 : a2), y + (Math.abs(x1 - x0) >= Math.abs(y1 - y0) ? a2 : 0), t); for (let a = 0; a < wide; a++) for (let b = 0; b < wide; b++) pave(xx + (Math.abs(x1 - x0) >= Math.abs(y1 - y0) ? 0 : a), yy + (Math.abs(x1 - x0) >= Math.abs(y1 - y0) ? b : 0), t); x = xx; y = yy; } };
+    // a road or street that drifts either side of its line; each step joins edge to edge
+    const nWand = noise1(r, 9), nWand2 = noise1(r, 3.5);
+    const wline = (x0, y0, x1, y1, wide = 1, amp = 2.2, keep = null) => { const horiz = y0 === y1; if (!(horiz || x0 === x1)) return line(x0, y0, x1, y1, wide); const a = horiz ? x0 : y0, b = horiz ? x1 : y1, f = horiz ? y0 : x0, sgn = Math.sign(b - a) || 1, seed = (x0 * 31 + y0 * 17) % 400;
+      let prev = null; for (let t = a; t !== b + sgn; t += sgn) { const fade = Math.min(1, Math.abs(t - a) / 10, Math.abs(b - t) / 10, keep ? Math.abs(t - keep) / 8 : 1), o = Math.round((nWand(t + seed) * amp + nWand2(t + seed) * .6) * fade);
+        const x = horiz ? t : f + o, y = horiz ? f + o : t; if (prev != null && prev !== o) { const st = Math.sign(o - prev); for (let q = prev + st; q !== o; q += st) for (let k = 0; k < wide; k++) pave(horiz ? t : f + q + k, horiz ? f + q + k : t); for (let k = 0; k < wide; k++) pave(horiz ? t : f + prev + k, horiz ? f + prev + k : t); }
+        for (let k = 0; k < wide; k++) pave(horiz ? x : x + k, horiz ? y + k : y); prev = o; } };
     const exits = [];
     const exitAt = (x, y) => { if (!exits.some(e => Math.abs(e.x - x) + Math.abs(e.y - y) < 3)) exits.push({ x, y, to: 'out' }); };
     // ---- the land
@@ -77,7 +83,7 @@
       for (let y = 0; y < H; y++) { const w0 = rwAt(y), lo = Math.round(nRe(y) * .6), hi = Math.round(nRe(y + 50) * .6); for (let k = lo; k < w0 + hi; k++) water(riv(y) + k, y, k > lo && k < w0 + hi - 1 && w0 >= 4 && tier >= 2); }
       if (site === 'river mouth') sea(3, 8);
       const by = cy; bridgeAt = [riv(by) - 1, by]; line(2, by, W - 3, by, 2); mainRoads.push([[2, by], [W - 3, by]]); exitAt(1, by); exitAt(W - 2, by);
-      square = [Math.min(W - 14, riv(by) + rw + 8), by]; line(square[0], 3, square[0], H - 3, 2); exitAt(square[0], H - 2); if (site !== 'river mouth') exitAt(square[0], 1); mainRoads.push([[square[0], 3], [square[0], H - 3]]);
+      square = [Math.min(W - 14, riv(by) + rw + 8), by]; wline(square[0], 3, square[0], H - 3, 2, 2.2, by); exitAt(square[0], H - 2); if (site !== 'river mouth') exitAt(square[0], 1); mainRoads.push([[square[0], 3], [square[0], H - 3]]);
       m.river = { x: riv, w: rw }; }
     else if (site === 'stream valley') { const nSv = noise1(r, 12); const sy = y => Math.round(cy + 4 + Math.sin(y / 8) * 2 + nSv(y) * 1.5);
       const nSw = noise1(r, 6); for (let x = 0; x < W; x++) { const s = sy(x), sw = Math.max(1, Math.min(3, Math.round(2 + nSw(x) * 1.3))); for (let k = 0; k < sw; k++) water(x, s + k); for (let y = 0; y < 4 + Math.round(2 + Math.sin(x / 5) * 2); y++) cliff(x, y); for (let y = H - 1; y > H - 5 - Math.round(2 + Math.cos(x / 6) * 2); y--) cliff(x, y); }
@@ -97,7 +103,7 @@
       for (let y = 0; y < H; y++) { const half = Math.round(W * (.3 + .1 * Math.sin(y / 9))); for (let x = 0; x < W; x++) if (Math.abs(x - cx) > half) cliff(x, y); }
       line(cx, 1, cx, H - 2, 2); exitAt(cx, 1); exitAt(cx, H - 2); mainRoads.push([[cx, 1], [cx, H - 2]]); square = [cx, cy]; m.pass = true; const gy = Math.round(H * .78); for (let x = 0; x < W; x++) if (res[I(m, x, gy)] !== 2 && m.ground[I(m, x, gy)] !== 'cliff') m.ground[I(m, x, gy)] = 'wall'; m.gateY = gy; }
     else if (site === 'forest clearing') { for (let i = 0; i < W * H; i++) { const x = i % W, y = (i / W) | 0; if (!inTown(x, y) && r() < .92) m.obj[i] = r() < .8 ? 'tree' : 'bush'; else if (inTown(x, y) && m.obj[i] === 'tree') m.obj[i] = null; }
-      line(cx, H - 2, cx, cy, 2); exitAt(cx, H - 2); line(Math.round(cx - townR * W / H * .9), cy, Math.round(cx + townR * W / H * .9), cy, 1); mainRoads.push([[cx, H - 2], [cx, cy]]); square = [cx, cy - 1]; m.clearing = true; }
+      wline(cx, H - 2, cx, cy, 2, 2.5); exitAt(cx, H - 2); wline(Math.round(cx - townR * W / H * .9), cy, Math.round(cx + townR * W / H * .9), cy, 1, 2, cx); mainRoads.push([[cx, H - 2], [cx, cy]]); square = [cx, cy - 1]; m.clearing = true; }
     else if (/stilt town|skerry haven|lake shore|open shore|cove harbour|cliff town|headland|bog margin/.test(site)) {
       if (site === 'bog margin') { for (let i = 0; i < W * H; i++) { const x = i % W, y = (i / W) | 0; if (!inTown(x, y)) { m.ground[i] = 'bog'; if (m.obj[i] === 'tree' && r() < .7) m.obj[i] = r() < .5 ? 'reeds' : null; } }
         line(cx, cy, cx, H - 2, 2, 'path'); line(cx, cy, 1, cy - 6, 1, 'path'); line(cx, cy, W - 2, cy - 4, 1, 'path'); exitAt(cx, H - 2); exitAt(1, cy - 6); exitAt(W - 2, cy - 4); square = [cx, cy]; mainRoads.push([[cx, cy], [cx, H - 2]]); }
@@ -111,7 +117,7 @@
         line(2, shoreY + 2, W - 3, shoreY + 2, 2); exitAt(1, shoreY + 2); exitAt(W - 2, shoreY + 2); line(cx, shoreY + 2, cx, H - 2, 1); exitAt(cx, H - 2); mainRoads.push([[2, shoreY + 2], [W - 3, shoreY + 2]]);
         square = [cx, shoreY + (stilt ? 4 : 6)]; m.stilt = stilt; } }
     else { // open country: a crossroads, the hall on its rise
-      line(2, cy, W - 3, cy, 2); line(cx, 2, cx, H - 3, 2); exitAt(1, cy); exitAt(W - 2, cy); exitAt(cx, H - 2); exitAt(cx, 1); mainRoads.push([[2, cy], [W - 3, cy]], [[cx, 2], [cx, H - 3]]); square = [cx + 1, cy]; head = [cx + 1, cy - 8]; }
+      wline(2, cy, W - 3, cy, 2, 2.5, cx); wline(cx, 2, cx, H - 3, 2, 2.5, cy); exitAt(1, cy); exitAt(W - 2, cy); exitAt(cx, H - 2); exitAt(cx, 1); mainRoads.push([[2, cy], [W - 3, cy]], [[cx, 2], [cx, H - 3]]); square = [cx + 1, cy]; head = [cx + 1, cy - 8]; }
     // a town with a water mill or a great bridge has running water, even if its land type has none
     const hasWet = () => { for (let i = 0; i < W * H; i++) if (m.ground[i] === 'water') return true; return false; };
     if (svc.some(s => /water mill|great bridge/.test(s)) && !m.river && !m.stream) { const by = Math.min(H - 6, cy + 9 + Math.floor(r() * 4)); const nMs = noise1(r, 10), nMw = noise1(r, 5); const sy = x => by + Math.round(Math.sin(x / 8) * 1.5 + nMs(x) * 1.5); for (let x = 0; x < W; x++) { const y0 = sy(x); for (const k of Array.from({ length: Math.max(1, Math.min(3, Math.round(2 + nMw(x) * 1.2))) }, (_, q) => q)) { const i = I(m, x, y0 + k); if (inb(m, x, y0 + k)) { if (res[i] === 2) m.ground[i] = 'bridge'; else { m.ground[i] = 'water'; m.obj[i] = null; } } } } m.stream = sy; }
@@ -129,7 +135,9 @@
     // cross streets; each is laid only over dry, open ground inside the town, and trimmed later if nothing fronts it
     const side2 = new Set(); const inTownS = (x, y) => Math.hypot((x - cx) * (H / W), y - cy) < townR * 1.08;
     const openS = (x, y) => inb(m, x, y) && Math.min(x, y, W - 1 - x, H - 1 - y) >= 3 && !res[I(m, x, y)] && !HARD.has(m.ground[I(m, x, y)]) && !WET.has(m.ground[I(m, x, y)]) && m.ground[I(m, x, y)] !== 'bridge' && inTownS(x, y);
-    const runAt = (fixed, horiz, from, to) => { const cells = []; for (let t = from; t <= to; t++) { const x = horiz ? t : fixed, y = horiz ? fixed : t; if (openS(x, y) || isRoad(x, y)) cells.push([x, y]); else if (cells.length) { if (cells.some(([a, b2]) => isRoad(a, b2))) break; cells.length = 0; } } return cells; };
+    const runAt = (fixed, horiz, from, to) => { const cells = [], sd = fixed * 13; let prev = null; for (let t = from; t <= to; t++) { const o = Math.round(nWand(t + sd) * 1.8 + nWand2(t + sd) * .5), x = horiz ? t : fixed + o, y = horiz ? fixed + o : t;
+        const step = []; if (prev != null && prev !== o) { const st = Math.sign(o - prev); for (let q = prev; q !== o; q += st) step.push(horiz ? [t, fixed + q] : [fixed + q, t]); } step.push([x, y]); prev = o;
+        if (step.every(([a, b2]) => openS(a, b2) || isRoad(a, b2))) cells.push(...step); else if (cells.length) { if (cells.some(([a, b2]) => isRoad(a, b2))) break; cells.length = 0; prev = null; } } return cells; };
     const layStreet = cells => { if (cells.length < 6) return false; for (const [x, y] of cells) if (!isRoad(x, y)) { pave(x, y); side2.add(I(m, x, y)); } return true; };
     function streets() { const len = ([[ax, ay], [bx, by]]) => Math.abs(ax - bx) + Math.abs(ay - by); const axis = mainRoads.filter(([[ax, ay], [bx, by]]) => (ax === bx || ay === by) && len([[ax, ay], [bx, by]]) > 10).sort((p1, p2) => len(p2) - len(p1)).slice(0, 1); let frontage = road.length * 2, need = houses * 9;
       for (const [[ax, ay], [bx, by]] of axis) { const horiz = ay === by, fixed = horiz ? ay : ax, lo = Math.min(horiz ? ax : ay, horiz ? bx : by), hi = Math.max(horiz ? ax : ay, horiz ? bx : by);
@@ -143,14 +151,14 @@
       for (let k = road.length - 1; k >= 0; k--) if (res[I(m, road[k][0], road[k][1])] !== 2) road.splice(k, 1); }
     // a house row: walk the streets nearest the square first, and set each house square to the street, door to it
     let roadSorted = null;
-    function rowPlot(w, h) { if (!roadSorted || roadSorted.n !== road.length) { roadSorted = sortBy(road, square); roadSorted.n = road.length; }
-      for (const [rx, ry] of roadSorted) { if (Math.hypot((rx - cx) * (H / W), ry - cy) > townR * 1.15) continue; const horiz = isRoad(rx - 1, ry) || isRoad(rx + 1, ry), vert = isRoad(rx, ry - 1) || isRoad(rx, ry + 1);
+    const rsCache = {}; function rowPlot(w, h, anc = square) { const ck = anc.join(','); let rs = rsCache[ck]; if (!rs || rs.n !== road.length) { rs = rsCache[ck] = sortBy(road, anc); rs.n = road.length; }
+      for (const [rx, ry] of rs) { if (Math.hypot((rx - cx) * (H / W), ry - cy) > townR * 1.15) continue; const horiz = isRoad(rx - 1, ry) || isRoad(rx + 1, ry), vert = isRoad(rx, ry - 1) || isRoad(rx, ry + 1);
         for (const sg of [1, -1]) { const opts = []; if (horiz && !vert) opts.push('h'); else if (vert && !horiz) opts.push('v'); else continue;
           for (const o of opts) { const dw = (o === 'h' ? w : h) >> 1; let x0, y0, door, side;
             if (o === 'h') { x0 = rx - dw; y0 = sg > 0 ? ry + 1 : ry - h; door = [rx, sg > 0 ? y0 : y0 + h - 1]; side = sg > 0 ? 'N' : 'S'; }
             else { y0 = ry - dw; x0 = sg > 0 ? rx + 1 : rx - w; door = [sg > 0 ? x0 : x0 + w - 1, ry]; side = sg > 0 ? 'W' : 'E'; }
             // keep the row straight: the house front must lie wholly along the street
-            let front = true; for (let k = 0; k < (o === 'h' ? w : h); k++) { const fx = o === 'h' ? x0 + k : rx, fy = o === 'h' ? ry : y0 + k; if (!isRoad(fx, fy)) { front = false; break; } } if (!front) continue;
+            let front = 0; for (let k = 0; k < (o === 'h' ? w : h); k++) { const fx = o === 'h' ? x0 + k : rx, fy = o === 'h' ? ry : y0 + k; if (isRoad(fx, fy) || (o === 'h' ? isRoad(fx, fy - sg) : isRoad(fx - sg, fy))) front++; } if (front < (o === 'h' ? w : h) - 1) continue;
             if (fits(x0, y0, w, h, canBuild)) return { x0, y0, w, h, door, side, street: [rx, ry] }; } } } return null; }
 
     const canBuild = (x, y) => inb(m, x, y) && Math.min(x, y, W - 1 - x, H - 1 - y) >= 2 && !res[I(m, x, y)] && !HARD.has(m.ground[I(m, x, y)]) && !WET.has(m.ground[I(m, x, y)]) && m.ground[I(m, x, y)] !== 'bridge' && m.ground[I(m, x, y)] !== 'sand' && !DIRS.some(([a, c]) => inb(m, x + a, y + c) && WET.has(m.ground[I(m, x + a, y + c)]));
@@ -158,6 +166,7 @@
     const canDeck = (x, y) => inb(m, x, y) && Math.min(x, y, W - 1 - x, H - 1 - y) >= 2 && !res[I(m, x, y)] && m.ground[I(m, x, y)] === 'water';
     const fits = (x0, y0, w, h, ok) => { if (!ok(x0, y0) || !ok(x0 + w - 1, y0) || !ok(x0, y0 + h - 1) || !ok(x0 + w - 1, y0 + h - 1) || !ok(x0 + (w >> 1), y0 + (h >> 1))) return false; for (let y = y0 - 1; y <= y0 + h; y++) for (let x = x0 - 1; x <= x0 + w; x++) { const edge = y === y0 - 1 || y === y0 + h || x === x0 - 1 || x === x0 + w; if (edge) { if (!inb(m, x, y) || res[I(m, x, y)] === 1) return false; } else if (!ok(x, y)) return false; } return true; };
     const sortBy = (pts, [ax, ay]) => pts.slice().sort((a, b) => Math.hypot(a[0] - ax, a[1] - ay) - Math.hypot(b[0] - ax, b[1] - ay));
+    const pick3 = a => a[Math.floor(r() * a.length)];
     const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
     function plot(w, h, anchor, o = {}) { const ok = o.deck ? canDeck : canBuild; let lastR = -1, budget = o.budget || 500;
       for (const rad of [8, 16, 30, 55, 1e9]) { if (o.within && lastR >= o.within) break; const cand = sortBy(road.filter(([x, y]) => { const dd = Math.hypot(x - anchor[0], y - anchor[1]); return dd > lastR && dd <= rad; }), anchor); lastR = rad;
@@ -181,9 +190,9 @@
         if (!goal) continue; const b = { x0, y0, w, h, door, side: dx > 0 ? 'E' : dx < 0 ? 'W' : dy > 0 ? 'S' : 'N', wheel: wheelOk ? [wx, wy] : null };
         b.pathFrom = []; for (let k = I(m, goal[0], goal[1]); k !== -1 && k != null; k = prev.get(k)) b.pathFrom.push([k % W, (k / W) | 0]); return b; }
       return null; }
-    function raise(b, st, furn = [], kind = '') { const { x0, y0, w, h } = b; b.roof = /qotiro/.test(st.wall) ? 'qotiro' : /log/.test(st.wall) ? 'log' : /horaro/.test(st.wall) ? 'horaro' : /tadoro/.test(st.wall) ? 'tadoro' : 'roduro'; for (let y = y0 - 1; y <= y0 + h; y++) for (let x = x0 - 1; x <= x0 + w; x++) if (inb(m, x, y) && !res[I(m, x, y)]) res[I(m, x, y)] = 3;
+    function raise(b, st, furn = [], kind = '') { const { x0, y0, w, h } = b; b.roof = /qotiro/.test(st.wall) ? ['qotiro', 'qotiro', 'qotirob', 'qotiroc'][(x0 * 7 + y0 * 3) % 4] : /log/.test(st.wall) ? 'log' : /horaro/.test(st.wall) ? 'horaro' : /tadoro/.test(st.wall) ? 'tadoro' : 'roduro'; for (let y = y0 - 1; y <= y0 + h; y++) for (let x = x0 - 1; x <= x0 + w; x++) if (inb(m, x, y) && !res[I(m, x, y)]) res[I(m, x, y)] = 3;
       // rounded footprints: Roduro domes and vaults, Horaro egg huts, tents. The radius grows with the building, and is not always full
-      const vr = (x0 * 3 + y0 * 5) % 3, rad = !st.round ? 0 : Math.max(1, Math.min(st.rmax || 5, Math.floor((Math.min(w, h) - 2) / 2) - (vr === 2 ? 1 : 0))), dOff = b.door ? ((b.side === 'N' || b.side === 'S') ? Math.min(b.door[0] - x0, x0 + w - 1 - b.door[0]) : Math.min(b.door[1] - y0, y0 + h - 1 - b.door[1])) : 9, radD = Math.min(rad, Math.max(0, dOff));
+      const vr = (x0 * 3 + y0 * 5) % 3, rad = !st.round || b.deck ? 0 : Math.max(1, Math.min(st.rmax || 2, Math.floor((Math.min(w, h) - 2) / 2) - (vr === 2 ? 1 : 0))), dOff = b.door ? ((b.side === 'N' || b.side === 'S') ? Math.min(b.door[0] - x0, x0 + w - 1 - b.door[0]) : Math.min(b.door[1] - y0, y0 + h - 1 - b.door[1])) : 9, radD = Math.min(rad, Math.max(0, dOff));
       const inShape = (x, y) => { const R = radD; if (!R) return true; const px = x - x0 + .5, py = y - y0 + .5, qx = Math.max(R - px, 0, px - (w - R)), qy = Math.max(R - py, 0, py - (h - R)); return qx * qx + qy * qy <= (R - .5) * (R - .5) + .1; };
       for (let y = y0; y < y0 + h; y++) for (let x = x0; x < x0 + w; x++) { res[I(m, x, y)] = 1; const edge = x === x0 || y === y0 || x === x0 + w - 1 || y === y0 + h - 1 || [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, c]) => !inShape(x + a, y + c));
         m.obj[I(m, x, y)] = null; if (!inShape(x, y)) { m.ground[I(m, x, y)] = b.deck ? 'water' : 'grass'; continue; } m.ground[I(m, x, y)] = edge ? (st.wall2 && ((x * 7 + y * 13) % 5 === 0) ? st.wall2 : st.wall) : st.floor; }
@@ -209,8 +218,10 @@
       const along = (items, spots) => { let k = 0; for (const [u, v] of spots) { if (k >= items.length) break; if (put(u, v, items[k])) k++; } return k; };
       const tableSet = (u, v, chairs = 2) => { if (!put(u, v, 'table')) return false; if (chairs > 0) put(u - 1, v, 'chair'); if (chairs > 1) put(u + 1, v, 'chair'); return true; };
       const back = id - 1, cnt = it => furn.filter(f => f === it).length;
-      if (/^home/.test(kind)) { const pe = kind.split(':')[1] || 'Roduro', focus = furn[0], rest = furn.slice(1);
-        if (focus === 'hearth') { put(du, back, 'hearth') || put(Math.min(iw - 2, du + 1), back, 'hearth'); if (id >= 4) put(du, back - 1, 'rug'); }
+      const partition = v => { for (let u = 0; u < iw; u++) { const [x, y] = at(u, v), i = I(m, x, y); if (m.ground[i] !== st.floor) continue; if (u === du) { m.obj[i] = st.door || 'door'; continue; } m.ground[i] = st.wall; m.obj[i] = null; } };
+      if ((/inn/.test(kind) || /^home/.test(kind) && b.great) && id >= 5 && iw >= 4) { partition(id - 3); b.bedroom = true; for (let u = 0, n = 0; u < iw && n < Math.max(2, cnt('bed')); u += 2) if (Math.abs(u - du) > 0 && put(u, id - 1, 'bed')) n++; put(du === 0 ? iw - 1 : 0, id - 2, 'chest'); if (/inn/.test(kind)) { put(du, id - 4, 'hearth'); for (let v = 1; v < id - 4 && v < 5; v++) put(R0, v, 'barrel'); for (let v = 1; v < id - 4; v += 3) for (const uu of [du - 3, du + 3]) tableSet(uu, v, 2); put(L0, 1, 'crate'); return; } }
+      if (/^home/.test(kind)) { const pe = kind.split(':')[1] || 'Roduro', focus = furn[0], rest = furn.slice(1).filter(f => !(b.bedroom && f === 'bed'));
+        const bk = b.bedroom ? id - 4 : back; if (focus === 'hearth') { put(du, bk, 'hearth') || put(Math.min(iw - 2, du + 1), bk, 'hearth'); put(du + 1, bk, 'pot') || put(du - 1, bk, 'pot'); if (bk >= 3) put(du, bk - 1, 'rug'); }
         else if (focus === 'scrolls') { put(du, back, 'scrolls'); if (id >= 4) put(du, back - 1, 'rug'); }
         else if (focus === 'nets') { put(R0, Math.max(1, back - 1), 'nets'); }
         for (const it of rest) { if (it === 'bed' || it === 'cradle') { put(L0, back, it) || put(L0, back - 1, it) || put(R0, back, it); continue; }
@@ -287,7 +298,7 @@
         if (/chime|deck/.test(ldm) && c.kind === 'deck') m.obj[I(m, ax + dir[0] * 2, ay + dir[1] * 2)] = 'banner';
         m.features.push({ service: s, label: labelOf(c, s), x: ax, y: ay, end: [ax + dir[0] * (len - 1), ay + dir[1] * (len - 1)] }); return; }
       if (c.kind === 'mine') { const b = plot(6, 4, anchors().edge, {}); if (!b) { m.failed.push(s); return; } for (let y = b.y0; y < b.y0 + 4; y++) for (let x = b.x0; x < b.x0 + 6; x++) { res[I(m, x, y)] = 1; m.ground[I(m, x, y)] = y === b.y0 ? 'cliff' : 'dirt'; m.obj[I(m, x, y)] = y > b.y0 && r() < .2 ? 'rubble' : null; } m.ground[I(m, b.x0 + 2, b.y0)] = 'stairs'; m.features.push({ service: s, label: 'mine-heads', x: b.x0 + 2, y: b.y0 + 1 }); return; }
-      if (c.kind === 'pens') { const b = plot(8, 6, anchors().edge, {}); if (!b) { m.failed.push(s); return; } for (let y = b.y0; y < b.y0 + 6; y++) for (let x = b.x0; x < b.x0 + 8; x++) { res[I(m, x, y)] = 1; const e = x === b.x0 || y === b.y0 || x === b.x0 + 7 || y === b.y0 + 5; m.ground[I(m, x, y)] = 'dirt'; m.obj[I(m, x, y)] = e && !(x === b.door[0] && y === b.door[1]) ? 'fence' : null; } m.features.push({ service: s, label: labelOf(c, s), x: b.door[0], y: b.door[1] }); return; }
+      if (c.kind === 'pens') { const b = plot(8, 6, anchors().edge, {}); if (!b) { m.failed.push(s); return; } for (let y = b.y0; y < b.y0 + 6; y++) for (let x = b.x0; x < b.x0 + 8; x++) { res[I(m, x, y)] = 1; const e = x === b.x0 || y === b.y0 || x === b.x0 + 7 || y === b.y0 + 5; m.ground[I(m, x, y)] = 'dirt'; m.obj[I(m, x, y)] = e && !(x === b.door[0] && y === b.door[1]) ? 'fence' : null; } (m.pens = m.pens || []).push({ x0: b.x0, y0: b.y0, w: 8, h: 6 }); m.features.push({ service: s, label: labelOf(c, s), x: b.door[0], y: b.door[1] }); return; }
         }
     for (const s of order) buildService(s);
     if (/cove|open shore|lake shore|headland|river mouth|cliff town|skerry/.test(site) && !m.features.some(f => f.end)) for (let k = 0; k < 1 + (tier >> 1); k++) buildService('the quay');
@@ -309,37 +320,62 @@
       const [x, y] = spot || [-9, -9]; if (spot) { m.big.push({ n: 'statue', x, y: y - 2, w: 2, h: 3 }); m.obj[I(m, x, y)] = 'big'; m.obj[I(m, x + 1, y)] = 'big'; for (let a = -1; a <= 2; a++) for (let b2 = -1; b2 <= 1; b2++) if (inb(m, x + a, y + b2) && res[I(m, x + a, y + b2)] !== 2) res[I(m, x + a, y + b2)] = 1; } m.landmark = { label: d.landmark, x, y }; }
     if (!m.landmark) { const b = m.buildings.find(b => b.label && ldm.includes(b.label.toLowerCase().split(' ').slice(-1)[0])); m.landmark = b ? { label: d.landmark, x: b.door[0], y: b.door[1] } : { label: d.landmark, x: square[0], y: square[1] }; if (b) b.landmark = true; }
     // ---- houses: as many as the town's size, each built the way its people build
+
+    // ---- camps: a fire in the middle, tents round it facing in, packs and pots and a cart about; each camp has its own colours
+    let camp = null; const campColours = ['red', 'ochre', 'blue', 'plain'];
+    const free2 = (x, y, w, h, pad = 1) => { for (let yy = y - pad; yy < y + h + pad; yy++) for (let xx = x - pad; xx < x + w + pad; xx++) if (!canBuild(xx, yy)) return false; return true; };
+    function makeCamp() { const rs = sortBy(road, square); for (const [rx, ry] of rs) { if (r() < .5) continue; for (const [dx, dy] of shuffle(DIRS.slice())) { const cxp = rx + dx * 6, cyp = ry + dy * 6; let ok = 0, tot = 0; for (let yy = cyp - 5; yy <= cyp + 5; yy++) for (let xx = cxp - 5; xx <= cxp + 5; xx++) { if (Math.hypot(xx - cxp, yy - cyp) > 5) continue; tot++; if (canBuild(xx, yy)) ok++; } if (ok < tot * .85 || !free2(cxp - 1, cyp - 1, 2, 2, 0)) continue;
+          // the fire, a trodden ring round it, and a path out to the street
+          for (let yy = cyp - 2; yy <= cyp + 1; yy++) for (let xx = cxp - 2; xx <= cxp + 1; xx++) if (canBuild(xx, yy) && Math.hypot(xx + .5 - cxp, yy + .5 - cyp) < 2.4) m.ground[I(m, xx, yy)] = 'dirt';
+          m.big.push({ n: 'bonfire', x: cxp - 1, y: cyp - 1, w: 2, h: 2 }); for (const [a, c] of [[-1, -1], [0, -1], [-1, 0], [0, 0]]) { res[I(m, cxp + a, cyp + c)] = 1; m.obj[I(m, cxp + a, cyp + c)] = 'big'; }
+          let [px, py] = [cxp - dx * 2, cyp - dy * 2]; for (let k = 0; k < 8 && !isRoad(px, py); k++) { if (canBuild(px, py)) { m.ground[I(m, px, py)] = 'path'; } px -= dx; py -= dy; }
+          const c0 = { x: cxp, y: cyp, n: 0, cap: 4 + Math.floor(r() * 4), col: campColours[Math.floor(r() * campColours.length)], ang: r() * 6.28, spots: [] };
+          // the camp's gear: within the ring, never on the way to the street
+          const gear = shuffle(['crate', 'barrel', 'pot', 'sacks', 'rug', 'woodpile', 'basket', 'jar']).slice(0, 3 + Math.floor(r() * 3));
+          for (const g of gear) for (let tries = 0; tries < 12; tries++) { const a = r() * 6.28, rad = 2 + r() * 1.6, gx = Math.round(cxp - .5 + Math.cos(a) * rad), gy = Math.round(cyp - .5 + Math.sin(a) * rad); if (canBuild(gx, gy) && !(Math.sign(gx - cxp) === -dx && dx) && !(Math.sign(gy - cyp) === -dy && dy)) { m.obj[I(m, gx, gy)] = g; res[I(m, gx, gy)] = 3; break; } }
+          if (r() < .5) { const a = r() * 6.28, gx = Math.round(cxp + Math.cos(a) * 5.5), gy = Math.round(cyp + Math.sin(a) * 5.5); if (canBuild(gx, gy) && canBuild(gx + 1, gy)) { m.obj[I(m, gx, gy)] = 'cart'; res[I(m, gx, gy)] = 3; } }
+          return c0; } } return null; }
+    function pitchTent(c) { for (let tries = 0; tries < 24; tries++) { const a = c.ang + c.n * (6.28 / c.cap) + (r() - .5) * .5, rad = 3 + r() * 1, kind = r() < .2 ? 'S' : r() < .1 ? 'P' : 'T';
+        const sz = kind === 'S' ? 1 : 2, tx = Math.round(c.x - sz / 2 + Math.cos(a) * rad), ty = Math.round(c.y - sz / 2 + Math.sin(a) * rad); if (!free2(tx, ty, sz, sz, 0) || [[-1, 0], [sz, 0], [0, -1], [0, sz]].some(([a2, b2]) => res[I(m, tx + a2, ty + b2)] === 1)) continue;
+        const col = r() < .7 ? c.col : campColours[Math.floor(r() * campColours.length)], horiz = Math.abs(Math.cos(a)) > Math.abs(Math.sin(a));
+        const name = kind === 'S' ? `tentS_${col}` : kind === 'P' ? `pav_${col}` : col === 'red' && r() < .3 ? 'tentA_stripe' : `tent${horiz ? 'B' : 'A'}_${col}`;
+        for (let yy = ty; yy < ty + sz; yy++) for (let xx = tx; xx < tx + sz; xx++) { res[I(m, xx, yy)] = 1; m.obj[I(m, xx, yy)] = 'big'; }
+        m.big.push({ n: name, x: tx, y: ty, w: sz, h: sz, top: true }); c.n++; return true; } return false; }
     let built = 0, tents = 0, campAt = null, campMiss = 0; const want = houses; const homeAt = () => road[Math.floor(r() * road.length)];
     for (let tries = 0, miss = 0; built < want && tries < want * 14; tries++) { if (miss > 8) { lanes(8); miss = 0; } const pe = pickPeople(d.mix || { Roduro: 1 }, r), st = STYLE[pe] || STYLE.Roduro; const anchor = tries < want * 4 ? sortBy(road, square)[Math.floor(r() * Math.min(road.length, 40 + tries * 4))] || square : homeAt();
-      if (st.tent) { // Ṭaḍoro homes are tents pitched together in a camp, on a grid three paces apart, beside a street
-        let b = null; if (!campAt) { const f = rowPlot(4, 4); if (f) campAt = [f.x0, f.y0]; }
-        if (campAt) { const cand = []; for (let i = -10; i <= 10; i++) for (let j = -10; j <= 10; j++) { const jx = Math.floor(r() * 3) - 1, jy = Math.floor(r() * 3) - 1; cand.push([campAt[0] + i * 3 + jx, campAt[1] + j * 3 + jy, r() * 4]); } cand.sort((p1, p2) => Math.hypot(p1[0] - campAt[0], p1[1] - campAt[1]) + p1[2] - Math.hypot(p2[0] - campAt[0], p2[1] - campAt[1]) - p2[2]);
-          for (const [x, y] of cand) { let ok = true; for (let yy = y; yy < y + 3 && ok; yy++) for (let xx = x; xx < x + 3; xx++) if (!canBuild(xx, yy)) { ok = false; break; } if (ok) { b = { x0: x - 1, y0: y - 1, w: 4, h: 4 }; break; } } }
-        if (!b) { campAt = null; b = plot(4, 4, anchor, { within: 30, budget: 120 }); } if (!b) { miss++; continue; } for (let y = b.y0 - 1; y <= b.y0 + 4; y++) for (let x = b.x0 - 1; x <= b.x0 + 4; x++) if (inb(m, x, y) && !res[I(m, x, y)]) res[I(m, x, y)] = 3; for (let y = b.y0; y < b.y0 + 4; y++) for (let x = b.x0; x < b.x0 + 4; x++) { res[I(m, x, y)] = 1; m.obj[I(m, x, y)] = null; } m.big.push({ n: 'tent2', x: b.x0 + 1, y: b.y0 + 1, w: 2, h: 2 }); m.obj[I(m, b.x0 + 1, b.y0 + 2)] = 'big'; m.obj[I(m, b.x0 + 2, b.y0 + 2)] = 'big'; built++; tents++; continue; }
-      const deck = m.stilt && pe === 'Horaro' && r() < .8; const w = 5 + Math.floor(r() * 3) + (tier >= 2 ? 1 : 0), h = 5 + (r() < .3 ? 1 : 0);
-      let b = deck ? plotDeck(w, h) : (rowPlot(w, h) || (tries > want * 3 ? plot(w, h, anchor, { within: 20 + tries / 3, budget: 120 }) : null)); if (!b) { miss++; continue; }
+      if (st.tent) { // Ṭaḍoro homes are tents, pitched in small camps round a fire beside a street, with the camp's gear lying about
+        if (!camp || camp.n >= camp.cap) { camp = makeCamp(); if (!camp) { miss++; continue; } }
+        const t = pitchTent(camp); if (!t) { camp.cap = camp.n; miss++; continue; } built++; tents++; continue; }
+      const deck = m.stilt && pe === 'Horaro' && r() < .8;
+      // the town grew outward: the first houses are the old core near the hall, a few of them the great houses of the leading families; later ones are newer, on the edge
+      const kk = built / Math.max(1, want), great = built < 1 + tier, core = !great && kk < .5;
+      const w = great ? 8 + (tier >= 2 ? 1 : 0) : core ? 5 + (r() < .4 ? 1 : 0) : 5 + Math.floor(r() * 2) + (tier >= 2 && r() < .3 ? 1 : 0), h = great ? 6 + (r() < .5 ? 1 : 0) : 5 + (!core && r() < .25 ? 1 : 0);
+      const wetA = pe === 'Horaro' && !deck ? nearestWet(square) : null, ancH = great ? head : wetA || square;
+      let b = deck ? plotDeck(w, h) : (rowPlot(w, h, ancH) || (tries > want * 3 ? plot(w, h, anchor, { within: 20 + tries / 3, budget: 120 }) : null)); if (!b) { miss++; continue; }
       const FURN = { Roduro: [['hearth', 'bed', 'shrinelet', 'chest'], ['hearth', 'bed', 'table', 'pot'], ['hearth', 'bed', 'loom', 'jar'], ['hearth', 'cradle', 'bed', 'chest']], Qotiro: [['bed', 'table', 'chest', 'lamp'], ['bed', 'chair', 'table', 'jar']], Horaro: [['nets', 'bed', 'basket', 'jar'], ['nets', 'bed', 'pot', 'basket']], Tadoro: [['scrolls', 'bed', 'chair', 'rug'], ['scrolls', 'bed', 'basket', 'lamp']] }, fl = (FURN[pe] || FURN.Roduro), pickF = fl[Math.floor(r() * fl.length)];
-      raise(b, pe === 'Horaro' && !b.deck ? STYLE.Roduro : st, pickF.slice(0, Math.max(3, Math.min(pickF.length + 1, (w * h) >> 2))), 'home:' + pe); b.home = pe; m.buildings.push(b); built++;
-      if (!deck && pe === 'Roduro' && r() < .35) { const gx = b.x0 + b.w + 1, gy = b.y0 + 1; let ok = true; for (let y = gy; y < gy + 3; y++) for (let x = gx; x < gx + 3; x++) if (!canBuild(x, y)) ok = false; if (ok) for (let y = gy; y < gy + 3; y++) for (let x = gx; x < gx + 3; x++) { m.obj[I(m, x, y)] = r() < .7 ? 'crops' : 'flowers'; res[I(m, x, y)] = 3; } } }
+      b.great = great; raise(b, pe === 'Horaro' && !b.deck ? STYLE.Roduro : st, great ? [...pickF, 'table', 'chest', 'rug'] : pickF.slice(0, Math.max(3, Math.min(pickF.length + 1, (w * h) >> 2))), 'home:' + pe); b.home = pe; b.age = great || core ? .75 + r() * .25 : .15 + r() * .45; m.buildings.push(b); built++;
+      if (!deck && pe !== 'Tadoro' && r() < .3) { const sx = r() < .5 ? b.x0 + b.w : b.x0 - 3, sy = b.y0 + b.h - 3; let ok = true; for (let y = sy; y < sy + 3; y++) for (let x = sx; x < sx + 3; x++) if (!inb(m, x, y) || res[I(m, x, y)] === 1 || res[I(m, x, y)] === 2 || !canBuildW(x, y) && res[I(m, x, y)] !== 3) ok = false;
+        if (ok) { for (let y = sy; y < sy + 3; y++) for (let x = sx; x < sx + 3; x++) { res[I(m, x, y)] = 1; m.obj[I(m, x, y)] = null; m.ground[I(m, x, y)] = (x === sx + 1 && y === sy + 1) ? 'floor_log' : 'wall_log'; } m.buildings.push({ x0: sx, y0: sy, w: 3, h: 3, shed: true, roof: 'log', label: 'woodshed', age: b.age }); } }
+      if (!deck && pe !== 'Tadoro' && r() < (great ? 1 : core ? .2 : .5)) { const gs = great ? 4 : 3, side = r() < .5; const gx = side ? b.x0 + b.w + 1 : b.x0 - gs - 1, gy = b.y0 + 1; let ok = true; for (let y = gy; y < gy + gs; y++) for (let x = gx; x < gx + gs; x++) if (!canBuild(x, y)) ok = false; if (ok) for (let y = gy; y < gy + gs; y++) for (let x = gx; x < gx + gs; x++) { m.obj[I(m, x, y)] = r() < .7 ? 'crops' : 'flowers'; res[I(m, x, y)] = 3; } } }
     m.homes = built; m.wantHomes = want; trimStreets();
     // locks: stores of goods are always locked; about a third of homes are shut while their people are out
     m.locked = []; for (const b of m.buildings) { if (!b.door || b.yard || b.deck) continue; const store = /granar|warehouse|armour|counting|exchange|archive|toll|customs|store/.test((b.service || '') + ' ' + (b.label || '')); if (store || (b.home && (b.x0 * 7 + b.y0 * 11) % 3 === 0)) { b.locked = store ? 'store' : 'home'; m.locked.push(I(m, b.door[0], b.door[1])); } }
     // roofs: every walled building is roofed over its rooms; the map shows the roof until you stand in the doorway or inside
-    m.roofOf = new Int16Array(W * H); m.roofs = []; for (const b of m.buildings) { if (!b.roof || b.yard) continue; const k = m.roofs.length + 1; m.roofs.push({ kind: b.roof, x0: b.x0, y0: b.y0, w: b.w, h: b.h, ridge: b.w >= b.h ? 'h' : 'v', door: b.door });
+    m.roofOf = new Int16Array(W * H); m.roofs = []; for (const b of m.buildings) { if (!b.roof || b.yard) continue; const k = m.roofs.length + 1; m.roofs.push({ kind: b.roof, x0: b.x0, y0: b.y0, w: b.w, h: b.h, ridge: b.w >= b.h ? 'h' : 'v', door: b.door, age: b.age != null ? b.age : .6 });
       for (let y = b.y0; y < b.y0 + b.h; y++) for (let x = b.x0; x < b.x0 + b.w; x++) { const i = I(m, x, y); if (b.door && x === b.door[0] && y === b.door[1]) continue; if (/floor|wall|window/.test(m.ground[i])) m.roofOf[i] = k; } }
     for (const s2 of later) { let hs = m.buildings.filter(b => b.home && !b.deck && b.free && b.free.length > 2); if (!hs.length) hs = m.buildings.filter(b => !b.yard && !b.deck && b.free && b.free.length > 2 && !/hall|temple|palace|keep/.test(b.service || '')); if (!hs.length) hs = m.buildings.filter(b => !b.yard && !b.deck && b.free && b.free.length > 2); const h = hs[Math.floor(r() * hs.length)]; if (!h) { m.failed.push(s2); continue; } const f = h.free.find(([x, y]) => roomStaysWhole(h, x, y)); if (f) { m.obj[I(m, f[0], f[1])] = 'altar'; h.free = h.free.filter(q => q !== f); } h.room = 'hidden fire-shrine'; h.backRoom = true; m.features.push({ service: s2, label: 'hidden fire-shrine', x: h.door[0], y: h.door[1] }); }
     // stilt houses: decks over the shallows, joined to the shore by boardwalks
     function plotDeck(w, h) { for (let t = 0; t < 200; t++) { const x0 = 3 + Math.floor(r() * (W - w - 6)), y0 = (shoreY || 10) - h - 3 - Math.floor(r() * 10); if (y0 < 3 || !fits(x0, y0, w, h, canDeck)) continue; const dx = x0 + (w >> 1); let y = y0 + h; while (inb(m, dx, y) && WET.has(m.ground[I(m, dx, y)])) { m.ground[I(m, dx, y)] = 'plank'; res[I(m, dx, y)] = 2; road.push([dx, y]); y++; }
         const near = sortBy(road.filter(([a, b2]) => !WET.has(m.ground[I(m, a, b2)]) && m.ground[I(m, a, b2)] !== 'plank'), [dx, y])[0]; if (near) { let a = dx, b2 = y; while (Math.abs(a - near[0]) + Math.abs(b2 - near[1]) > 0) { if (b2 !== near[1]) b2 += Math.sign(near[1] - b2); else a += Math.sign(near[0] - a); if (!inb(m, a, b2) || res[I(m, a, b2)] === 1) break; pave(a, b2); } }
-        const b = { x0, y0, w, h, door: [dx, y0 + h - 1], side: 'S', deck: true }; return b; } return null; }
+        const b = { x0, y0, w, h, door: [dx, y0 + h - 1], side: 'S', deck: true }; for (let yy = y0 - 1; yy <= y0 + h; yy++) for (let xx = x0 - 1; xx <= x0 + w; xx++) { const e = yy === y0 - 1 || yy === y0 + h || xx === x0 - 1 || xx === x0 + w; if (e && inb(m, xx, yy) && WET.has(m.ground[I(m, xx, yy)]) && !res[I(m, xx, yy)]) { m.ground[I(m, xx, yy)] = 'plank'; res[I(m, xx, yy)] = 2; if ((xx === x0 - 1 || xx === x0 + w) && (yy === y0 - 1 || yy === y0 + h)) m.obj[I(m, xx, yy)] = 'stilt'; } } return b; } return null; }
     // ---- the edge of town: what the town makes
     const mk = (d.makes || []).join(' ');
     // a field gets a cart track from its gate to the nearest street
     const trackTo = ([gx, gy]) => { if (!inb(m, gx, gy)) return; const prev = new Map([[I(m, gx, gy), -1]]), q = [[gx, gy]]; let goal = null;
       while (q.length && prev.size < 2500) { const [x, y] = q.shift(); if (isRoad(x, y)) { goal = I(m, x, y); break; } for (const [a, c] of DIRS) { const nx = x + a, ny = y + c, j = I(m, nx, ny); if (!inb(m, nx, ny) || prev.has(j) || res[j] === 1 || res[j] === 3 && !isRoad(nx, ny) && m.ground[j] === 'dirt' || HARD.has(m.ground[j]) || WET.has(m.ground[j])) continue; prev.set(j, I(m, x, y)); q.push([nx, ny]); } }
       if (goal == null) return; for (let k = prev.get(goal); k !== -1 && k != null; k = prev.get(k)) { const x = k % W, y = (k / W) | 0; if (res[k] !== 2) { m.ground[k] = 'path'; m.obj[k] = null; res[k] = 2; } } };
-    const fieldAt = (n, obj, fence) => { for (let k = 0; k < n; k++) { for (let t = 0; t < 60; t++) { const x0 = 3 + Math.floor(r() * (W - 14)), y0 = 3 + Math.floor(r() * (H - 10)), w = 6 + Math.floor(r() * 5), h = 4 + Math.floor(r() * 3); if (inTown(x0 + (w >> 1), y0 + (h >> 1)) && t < 50) continue; let ok = true; for (let y = y0 - 1; y <= y0 + h; y++) for (let x = x0 - 1; x <= x0 + w; x++) if (!inb(m, x, y) || res[I(m, x, y)] || HARD.has(m.ground[I(m, x, y)]) || WET.has(m.ground[I(m, x, y)])) ok = false; if (!ok) continue;
-          for (let y = y0; y < y0 + h; y++) for (let x = x0; x < x0 + w; x++) { const e = x === x0 || y === y0 || x === x0 + w - 1 || y === y0 + h - 1; m.ground[I(m, x, y)] = 'dirt'; m.obj[I(m, x, y)] = e ? (fence && !(x === x0 + (w >> 1) && y === y0 + h - 1) ? 'fence' : null) : obj; res[I(m, x, y)] = 3; } trackTo([x0 + (w >> 1), y0 + h]); break; } } };
+    const fieldAt = (n, obj, fence) => { for (let k = 0; k < n; k++) { for (let t = 0; t < 60; t++) { const fa = r() * 6.28, fr = townR * (1.05 + r() * .35) + (t > 40 ? t - 40 : 0), x0 = Math.max(3, Math.min(W - 14, Math.round(cx + Math.cos(fa) * fr * W / H) - 4)), y0 = Math.max(3, Math.min(H - 10, Math.round(cy + Math.sin(fa) * fr) - 2)), w = 6 + Math.floor(r() * 5), h = 4 + Math.floor(r() * 3); if (inTown(x0 + (w >> 1), y0 + (h >> 1)) && t < 50) continue; let ok = true; for (let y = y0 - 1; y <= y0 + h; y++) for (let x = x0 - 1; x <= x0 + w; x++) if (!inb(m, x, y) || res[I(m, x, y)] || HARD.has(m.ground[I(m, x, y)]) || WET.has(m.ground[I(m, x, y)])) ok = false; if (!ok) continue;
+          for (let y = y0; y < y0 + h; y++) for (let x = x0; x < x0 + w; x++) { const e = x === x0 || y === y0 || x === x0 + w - 1 || y === y0 + h - 1; m.ground[I(m, x, y)] = 'dirt'; m.obj[I(m, x, y)] = e ? (fence && !(x === x0 + (w >> 1) && y === y0 + h - 1) ? 'fence' : null) : obj; res[I(m, x, y)] = 3; } if (fence) (m.pens = m.pens || []).push({ x0, y0, w, h }); trackTo([x0 + (w >> 1), y0 + h]); break; } } };
     if (/grain|fibre/.test(mk)) fieldAt(2 + tier, 'crops', false);
     if (/hides|wool|herd/.test(mk)) fieldAt(1 + (tier >> 1), null, true);
     if (/timber|charcoal/.test(mk)) for (let k = 0; k < 20; k++) { const x = 3 + Math.floor(r() * (W - 6)), y = 3 + Math.floor(r() * (H - 6)); if (!res[I(m, x, y)] && !inTown(x, y) && m.obj[I(m, x, y)] === 'tree') m.obj[I(m, x, y)] = 'stump'; }
@@ -363,6 +399,28 @@
       for (let k = 1; k < 6; k++) { const x = e.x + ix * k, y = e.y + iy * k; if (!inb(m, x, y)) break; if (res[I(m, x, y)] === 2 && k > 1) break; if (res[I(m, x, y)] === 1) break; m.obj[I(m, x, y)] = null; if (HARD.has(m.ground[I(m, x, y)]) || WET.has(m.ground[I(m, x, y)])) m.ground[I(m, x, y)] = WET.has(m.ground[I(m, x, y)]) ? 'bridge' : 'path'; else if (m.ground[I(m, x, y)] !== 'bridge') m.ground[I(m, x, y)] = 'path'; } }
     const e0 = m.exits.slice().sort((a, b) => (b.y - a.y) || (Math.abs(a.x - cx) - Math.abs(b.x - cx)))[0], inw = DIRS.map(([a, b]) => [e0.x + a, e0.y + b]).find(([x, y]) => inb(m, x, y) && Math.min(x, y, W - 1 - x, H - 1 - y) >= 1) || [cx, H - 2];
     m.start = inw; m.obj[I(m, inw[0], inw[1])] = null; if (WET.has(m.ground[I(m, inw[0], inw[1])])) m.ground[I(m, inw[0], inw[1])] = 'path'; m.focus = square; m.edge = 'treeline';
+    // ---- life between the buildings: trodden ground at doors and round the well, a woodpile or barrel against a wall,
+    // a bench by a door, carts and goods outside the workshops, beasts in the pens, a dog or two about the streets
+    { const okG = (x, y) => inb(m, x, y) && (!res[I(m, x, y)] || res[I(m, x, y)] === 3) && !m.obj[I(m, x, y)] && m.ground[I(m, x, y)] === 'grass';
+      const OUT = { N: [0, -1], S: [0, 1], W: [-1, 0], E: [1, 0] };
+      const ring = b => { const out = []; for (let x = b.x0; x < b.x0 + b.w; x++) out.push([x, b.y0 - 1], [x, b.y0 + b.h]); for (let y = b.y0; y < b.y0 + b.h; y++) out.push([b.x0 - 1, y], [b.x0 + b.w, y]); return out; };
+      const nearDoor = (b, x, y) => b.door && Math.abs(x - b.door[0]) + Math.abs(y - b.door[1]) <= 2;
+      for (const b of m.buildings) { if (!b.door || b.yard || b.deck) continue; const d = OUT[b.side] || [0, 1], ox = b.door[0] + d[0], oy = b.door[1] + d[1];
+        // the ground in front of a door is worn bare
+        for (const [x, y] of [[ox, oy], [ox + d[0], oy + d[1]]]) if (inb(m, x, y) && m.ground[I(m, x, y)] === 'grass' && res[I(m, x, y)] !== 1 && !m.obj[I(m, x, y)]) m.ground[I(m, x, y)] = 'path';
+        const svc = (b.service || '') + ' ' + (b.label || ''), work = WORK.test(svc), inn = /\binn\b/.test(svc);
+        const goods = work ? ['cart', 'woodpile', 'crate', 'barrel', 'sacks'] : inn ? ['barrel', 'barrel', 'crate'] : b.home && r() < .45 ? [pick3(['woodpile', 'woodpile', 'barrel', 'crate'])] : [];
+        const n = work ? 2 + Math.floor(r() * 2) : goods.length; const spots = shuffle(ring(b).filter(([x, y]) => okG(x, y) && !nearDoor(b, x, y)));
+        for (let k = 0; k < n && k < spots.length; k++) { const [x, y] = spots[k], o = goods[k % goods.length]; if (o === 'cart') { const nx = [x + 1, y]; if (!okG(nx[0], nx[1])) continue; } m.obj[I(m, x, y)] = o; res[I(m, x, y)] = 3; }
+        if ((inn || (b.home && r() < .18)) && b.door) { const bs = [[ox + (d[1] ? 1 : 0), oy + (d[0] ? 1 : 0)], [ox - (d[1] ? 1 : 0), oy - (d[0] ? 1 : 0)]].find(([x, y]) => okG(x, y) && !isRoad(x, y)); if (bs) m.obj[I(m, bs[0], bs[1])] = 'chair'; }
+        if (inn || /smith/.test(svc)) { const sg = [[ox + (d[1] ? 2 : 0), oy + (d[0] ? 2 : 0)]].find(([x, y]) => okG(x, y) && !isRoad(x, y)); if (sg) m.obj[I(m, sg[0], sg[1])] = 'sign'; } }
+      // round the well, the ground is trodden, and there is a bench
+      const wf = m.features.find(f => f.label === 'well'); if (wf) { for (const [a, c] of [[-1, 0], [1, 0], [0, 1], [-1, 1], [1, 1], [0, -1]]) { const x = wf.x + a, y = wf.y + c; if (inb(m, x, y) && m.ground[I(m, x, y)] === 'grass') m.ground[I(m, x, y)] = 'path'; } const bn = [[wf.x + 2, wf.y], [wf.x - 2, wf.y]].find(([x, y]) => inb(m, x, y) && !m.obj[I(m, x, y)] && res[I(m, x, y)] !== 1); if (bn) m.obj[I(m, bn[0], bn[1])] = 'chair'; }
+      // beasts in the pens
+      for (const pn of (m.pens || [])) { const cells = []; for (let y = pn.y0 + 1; y < pn.y0 + pn.h - 1; y++) for (let x = pn.x0 + 1; x < pn.x0 + pn.w - 1; x++) if (!m.obj[I(m, x, y)]) cells.push([x, y]); shuffle(cells); for (let k = 0; k < Math.min(cells.length, 2 + Math.floor(r() * 3)); k++) m.ents.push({ id: 'beast' + m.ents.length, x: cells[k][0], y: cells[k][1], sprite: 'bull', hostile: false, name: 'a long-horned cow', talk: 'it chews, and watches you with one eye', tame: true }); }
+      // a dog or two about the streets
+      const hs = m.buildings.filter(b => b.home && b.door); for (let k = 0; k < 1 + (tier >> 1) && hs.length; k++) { const b = hs[Math.floor(r() * hs.length)], d = OUT[b.side] || [0, 1], x = b.door[0] + d[0] * 2, y = b.door[1] + d[1] * 2; if (inb(m, x, y) && walkable(m, x, y) && !m.ents.some(e => e.x === x && e.y === y)) m.ents.push({ id: 'dog' + m.ents.length, x, y, sprite: 'hound', hostile: false, name: 'a dog', talk: 'it sniffs your hand, decides you will do, and lies down again', tame: true }); } }
+    Hh.bigTrees(m, r);
     // clear trees off roads, join anything cut off, vary the ground
     for (const [x, y] of road) if (m.obj[I(m, x, y)] && SOLID.has(m.obj[I(m, x, y)]) && !['stall', 'well', 'big', 'fence', 'palisade', 'pillar'].includes(m.obj[I(m, x, y)])) m.obj[I(m, x, y)] = null;
     for (let pass = 0; pass < 30; pass++) { const R = new Set(reach(m, m.start[0], m.start[1]).map(([x, y]) => I(m, x, y))); let lone = -1;
