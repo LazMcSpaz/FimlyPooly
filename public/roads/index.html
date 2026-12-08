@@ -270,9 +270,9 @@ function tripRoll(i) { return new Promise(res => { if (!trip) return res(); cons
   if (r < .63) { const c = 1 + Math.floor(Math.random() * 5); S.coin += c; const t = pickOne([`Something glints in the ditch: ${words(c)} coin, dropped by someone in a hurry.`, `A carter going the other way pays you ${words(c)} coin to help free a wheel from the mud.`, `In the lee of a wall someone has left a small offering, and ${words(c)} coin with it. Nobody is about.`]); log(t); trip.event = { text: t, then: res }; sheetSize = 'half'; render(); return; }
   res(); }); }
 function arrive() { if (!trip) return; const n = trip.to; trip = null; sheetSize = 'peek'; travel(n, true); }
-function travel(n, quiet) { for (const c of activeQ()) { const q = S.quests[c.id]; if (c.family === 'Rescue' && q.carrying && !q.ending && S.at === tgtOf(c)) finish(c, 'freed', `You bring ${qvals(c).captive} away from ${S.at}.`); } const a = P(S.at) || X(S.at), b = P(n) || X(n), days = Math.max(1, Math.round(dist(a, b) / 18)) + (quiet && stacks().length > capOf() ? 1 : 0);
+function travel(n, quiet) { for (const c of activeQ()) { const q = S.quests[c.id]; if (c.family === 'Rescue' && q.carrying && !q.ending && S.at === tgtOf(c)) finish(c, 'freed', `You bring ${qvals(c).captive} away from ${S.at}.`); } const a = P(S.at) || X(S.at), b = P(n) || X(n), how = FAST && FAST.how, days = FAST ? FAST.days : Math.max(1, Math.round(dist(a, b) / 18)) + (quiet && stacks().length > capOf() ? 1 : 0); FAST = null;
   const old = season(); S.day += days; S.at = n; S.dest = null; talk = null; shop = null;
-  for (const c of activeQ().filter(c => c.family === 'Inquiry' && c.inq && c.inq.sites)) if (sceneReady(c, n)) for (const t of c.inq.sites[n].arrive || []) log(t); log(`Travelled ${Math.round(dist(a, b))} miles to ${n} (${days} day${days > 1 ? 's' : ''}).`); flash(`${days} day${days > 1 ? 's' : ''} on the road to ${n}.`);
+  for (const c of activeQ().filter(c => c.family === 'Inquiry' && c.inq && c.inq.sites)) if (sceneReady(c, n)) for (const t of c.inq.sites[n].arrive || []) log(t); if (how === 'gate') { log(`Stepped through the gate to ${n}. The floor of another hall, the same hour.`); flash(`Through the gate to ${n}.`); } else { log(`Travelled ${Math.round(dist(a, b))} miles to ${n}${how ? ' by ' + how : ''} (${days} day${days > 1 ? 's' : ''}).`); flash(`${days} day${days > 1 ? 's' : ''} ${how ? 'by ' + how : 'on the road'} to ${n}.`); }
   know(...W.sites.filter(x => x.nearTown === n || Math.hypot(x.x - b.x, x.y - b.y) < 15).map(x => x.name));
   tick(old); const danger = W.sites.some(x => Math.hypot(x.x - b.x, x.y - b.y) < 10 && /bandits|robbers|deserters|creature/.test(x.occupant.kind) && !S.cleared.includes(x.name));
   const fightNow = !quiet && !S.guide && Math.random() < Math.min(.5, .08 * days + (danger ? .15 : 0));
@@ -898,6 +898,25 @@ function mapView() { const p = P(S.at), x = X(S.at); let h = (mapChoice ? `<div 
   return h; }
 function tripView() { const t = trip; let h = `<h2>On the road to ${esc(t.to)}</h2><p class="sub">${Math.round(t.miles)} miles, about ${t.days} day${t.days > 1 ? 's' : ''}.</p>`;
   if (t.event) h += `<div class="say">${esc(t.event.text)}</div><div class="chips"><button class="go" data-a="tripgo">Go on</button></div>`; else h += `<div class="chips"><button data-a="tripskip">Hurry on</button></div>`; return h; }
+let FAST = null;
+const GKIND = { swords: 'a sword company', magic: "a mages' guild", crime: 'a syndicate' };
+const guildsAt = n => (W.guilds || []).filter(g => g.halls.includes(n));
+const coastal = p => p && /harbour|fishing|stilt|cove|coast/.test((p.kind || '') + ' ' + ((p.detail || {}).site || ''));
+const fastOpts = (here) => { const p = P(here); if (!p) return []; const out = [];
+  for (const g of guildsAt(here).filter(g => g.kind === 'magic')) for (const t of g.halls.filter(t => t !== here && P(t))) out.push({ how: 'gate', to: t, days: 0, cost: 30, via: g.name });
+  if (/large/.test(p.tier)) for (const t of W.places.filter(t => t.name !== here)) { const m = dist(p, t), d0 = Math.max(1, Math.round(m / 18)); out.push({ how: 'wagon', to: t.name, days: Math.max(1, Math.ceil(d0 / 2)), cost: Math.max(5, Math.round(m / 4)) }); }
+  if (coastal(p)) for (const t of W.places.filter(t => t.name !== here && coastal(t))) { const m = dist(p, t), d0 = Math.max(1, Math.round(m / 18)); out.push({ how: 'boat', to: t.name, days: Math.max(1, Math.ceil(d0 / 2)), cost: Math.max(4, Math.round(m / 5)) }); }
+  return out; };
+function guildView(p) { const gs = guildsAt(p.name); const fo = fastOpts(p.name); if (!gs.length && !fo.length) return '';
+  let h = '<div class="sec"><h3>Halls and passage</h3>';
+  for (const g of gs) { const r = (g.rep || {})[p.faction] || 0, mood = r >= 3 ? 'are welcome here' : r <= -3 ? 'are barely tolerated here' : r <= -1 ? 'are watched closely here' : 'keep to themselves here';
+    h += g.kind === 'crime' ? `<p class="sub"><b>${esc(cap(g.name))}</b>: everyone knows they work out of ${esc(p.name)}, and nobody says where. ${esc(cap(g.why || ''))}.</p>`
+      : `<p class="sub"><b>${esc(cap(g.name))}</b>, ${GKIND[g.kind]}, keeps a hall here${g.hq === p.name ? ' (their first hall)' : ''}. Founded in ${g.y}: ${esc(g.why || '')}. They ${mood}.${g.rivalOf ? ` They will not share a table with ${esc(g.rivalOf)}.` : ''}</p>`; }
+  if (fo.length) { const by = k => fo.filter(o => o.how === k); h += '<div class="choices">';
+    for (const [k, lab] of [['gate', 'The gate'], ['wagon', "The carters' yard"], ['boat', 'The boats']]) { const xs = by(k); if (!xs.length) continue;
+      h += `<details><summary>${lab}${k === 'gate' ? ' (' + esc(xs[0].via) + ')' : ''}</summary>${xs.sort((a, b) => a.cost - b.cost).map(o => `<button data-a="fast" data-v="${esc(o.how + '|' + o.to)}" ${S.coin < o.cost ? 'disabled' : ''}><span class="row" style="border:0;padding:0"><span>${esc(o.to)}${o.days ? ' · ' + o.days + ' day' + (o.days > 1 ? 's' : '') : ' · at once'}</span><span>${esc(coin(o.cost))}</span></span></button>`).join('')}</details>`; }
+    h += '</div>'; }
+  return h + '</div>'; }
 function hereView() { const p = P(S.at), x = X(S.at); let h = '';
   const lst = localMap().st, acts = `<div class="chips">${questHere().map(([a, v, t]) => `<button class="go" data-a="${a}" data-v="${esc(v)}">${esc(t)}</button>`).join('')}<button data-a="sneak">${lst.sneak ? 'Walk normally' : 'Creep'}</button></div>`;
   if (p) { const d = p.detail; h += `<h2>${esc(p.name)}</h2>${acts}<div class="native">${esc(p.native || '')}${p.say ? ' (' + esc(p.say) + ', "' + esc(p.meaning) + '")' : ''}</div><p class="sub">${esc(cap(p.tier))}, ${esc(d.site)}, about ${d.population} people; ${esc(Object.entries(d.mix).map(([k, v]) => (k === 'Tadoro' ? 'Ṭaḍoro' : k) + ' ' + v + '%').join(', '))}. Held by ${esc(p.faction === 'independent valleys' ? 'no lord: one of the independent valleys' : p.faction)}.</p>
@@ -905,6 +924,7 @@ function hereView() { const p = P(S.at), x = X(S.at); let h = '';
     ${(S.changed[p.name] || []).length ? `<div class="say">Since the last season: ${S.changed[p.name].map(esc).join('; ')}.</div>` : ''}
     ${d.troubles.length ? `<div class="sec"><h3>Talk of the town</h3><ul class="plain">${d.troubles.map(t => `<li>${esc(t)}</li>`).join('')}</ul></div>` : ''}
     <div class="sec"><h3>People to meet</h3><div class="choices">${d.named.map(n => `<button data-a="talk" data-v="${esc(n.id)}"><span class="who"><b>${esc(n.full)}</b><small>${esc(n.role)}${(n.wants || (S.guide && (W.quests.find(c => c.id === S.guide) || {}).giver === n.id)) && !(S.quests[questOf(n.id)] || {}).state ? ' · seems troubled' : ''}</small></span></button>`).join('')}</div></div>
+    ${guildView(p)}
     <details class="sec"><summary>The town in detail</summary><p class="sub">${esc(d.districts.join('; '))}.</p><p class="sub">Makes ${esc(d.makes.join(', '))}. Has ${esc(d.services.join(', '))}.</p><p class="sub">Founded ${p.founded < 0 ? 'before the records' : 'in ' + p.founded} by ${esc(p.founder || 'unknown hands')}: ${esc(p.why)}.${p.fate.length ? ' Since: ' + esc(p.fate.map(f => f.year + ', ' + f.what).join('; ')) + '.' : ''}</p></details>`;
     }
   if (x) { const isH = hostile(x);
@@ -1133,6 +1153,7 @@ const ACT = {
   face: v => { const [id, stat] = v.split('|'), c = W.quests.find(c => c.id === id), { n } = person(talk.id); youSay(stat === 'grace' ? 'Give up your claim.' : 'Back down, or answer for it.'); talk.lines.push(speak('stand', n, c, { role: 'rival' })); const [ok, txt] = check(stat, 15); talk.lines.push(`(${txt}.)`);
     if (ok) { talk.lines.push(speak('yield', n, c, { role: 'rival' })); finish(c, "the giver's side wins"); } else { talk.lines.push(speak('defy', n, c, { role: 'rival' })); finish(c, stat === 'might' ? 'it turns to blood' : 'split by an arbiter'); } render(); },
   begin: v => { const nm = (($('#nm') && $('#nm').value) || (CC && CC.name) || 'Ashe').trim().slice(0, 30) || 'Ashe'; S = CC ? fresh(nm, CC.people, CC) : fresh(nm, v); CC = null; W._base = W._base || W.quests.slice(); W.quests = W._base.slice(); W._for = S; const c0 = P(W.center); know(...W.sites.filter(x => x.nearTown === W.center || Math.hypot(x.x - c0.x, x.y - c0.y) < 15).map(x => x.name)); firstJob(); save(); render(); },
+  fast: v => { const [how, to] = v.split('|'); const o = fastOpts(S.at).find(o => o.how === how && o.to === to); if (!o || S.coin < o.cost || trip || fight) return; S.coin -= o.cost; FAST = { days: o.days, how: how === 'gate' ? 'gate' : how }; travel(to, true); save(); render(); },
   go: n => startTrip(n), cancel: () => { S.dest = null; render(); },
   talk: id => openTalk(id),
   rumours: () => { const rs = W.rumours.filter(r => r.where === S.at && okQuest(W.quests.find(c => c.id === r.about)) && !W.quests.some(t => t.id !== r.about && t.title === (W.quests.find(c => c.id === r.about) || {}).title && ['done', 'report', 'failed', 'active'].includes((S.quests[t.id] || {}).state)) && !['done', 'failed', 'closed', 'report', 'active'].includes((S.quests[r.about] || {}).state)); rs.forEach(r => { const c = W.quests.find(c => c.id === r.about); if (c) know(c.town); }); talkLine(rs.length ? rs.slice(0, 3).map(r => cap(r.says) + '.').join(' ') : 'Nothing worth the breath.'); },
