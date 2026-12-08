@@ -221,7 +221,7 @@ module.exports = {
   objectTheftFailed: f => `${C(f.fac)} were caught trying to steal ${f.what}${f.tfac ? ' from ' + f.tfac : ''}.`,
   objectRaidFailed: f => `${C(f.fac)} attacked ${f.tfac} at ${f.place} to take ${f.what} and were driven off.`,
   forgery: () => null,
-  objectShown: f => `${C(f.fac)} showed ${f.what} in public.`,
+  objectShown: f => `${C(f.fac)} showed ${f.what} in public.`, // a copy when f.fake; the log keeps the truth
   objectGiven: f => `${C(f.fac)} gave ${f.what} to ${f.tfac} in return for an old favour.`,
   objectRuling: (f, x) => `The arbiter ${x.short(f.actor)} heard ${pos(f.fac)} claim to ${f.what}, held by ${f.tfac}; ${f.ruling ? (f.accepted ? 'it was returned' : `the ruling went to ${f.fac}, but ${f.tfac} kept it`) : 'the claim failed'}.`,
   // faith
@@ -239,7 +239,8 @@ module.exports = {
   joinedGuild: () => null,
   guildHired: (f, x) => `${C(f.fac)} hired ${f.guild} ${({ guard: 'to guard their herds against', escort: 'to escort their carts past', hold: 'to hold a crossing against', raid: 'to answer a raid by', ward: 'to ward their walls against', curse: 'to lift a curse they blamed on', truth: 'to read the truth out of a witness in their quarrel with', haunt: 'to clear a haunting from land they shared with' })[f.job] || 'against'} ${f.tfac}.`,
   guildRefused: (f, x) => `${C(f.fac)} offered ${f.guild} a fortune to turn on ${f.tfac}, who had hired them first; ${x.a} refused.`,
-  guildFell: (f, x) => `${x.t} of ${f.guild} was killed on a contract for ${f.fac} against ${f.tfac}.`,
+  guildFell: (f, x) => f.brawl ? `${x.t} of ${f.guild} was killed in a street fight with ${f.rival} at ${f.place}.` : `${x.t} of ${f.guild} was killed on a contract for ${f.fac} against ${f.tfac}.`,
+  guildHallLost: (f, x) => `${C(f.rival)} lost its hall at ${f.place} to ${f.guild}, after ${x.a} won a contest against ${x.t}.`,
   guildCrime: (f, x) => `${C(f.guild)} ${f.what}: ${f.tfac} were the losers${f.vis === 'hidden' ? ', and never learned who did it' : ''}.`,
   guildHunt: (f, x) => `${C(f.fac)} paid ${f.guild} to hunt down ${f.quarry}'s people.`,
   guildClash: (f, x) => ({ poached: `${C(f.guild)} drew members away from ${f.rival} at ${f.place}.`, brawl: `People of ${f.guild} and ${f.rival} fought in the street at ${f.place}.`, undercut: `${C(f.guild)} took a contract from under ${f.rival} at ${f.place}.`, contest: `${x.a} of ${f.guild} challenged ${x.t} of ${f.rival} to a contest at ${f.place}, and the town took sides.` })[f.how],

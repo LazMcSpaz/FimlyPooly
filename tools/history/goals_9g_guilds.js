@@ -42,9 +42,12 @@
         const seen = rnd() < .3; fact({ verb: 'guildCrime', actor: m.id, tfac: v.name, harmFaction: v.name, place: v.places && v.places[0] || m.place, size: 2, vis: seen ? 'public' : 'hidden', guild: g.name, what }); rep(g, v.name, seen ? -1 : 0);
         if (seen) for (const o of W.guilds.filter(o => o.kind === 'swords' && !o.gone)) if (rnd() < .3) { fact({ verb: 'guildHunt', actor: (headOf(o) || {}).id, fac: v.name, place: v.places && v.places[0], size: 2, guild: o.name, quarry: g.name }); rep(o, v.name, 1); } }
       // rivals clash over contracts, members and halls
-      if (g.rivalOf && rnd() < .15) { const o = W.guilds.find(x => x.name === g.rivalOf && !x.gone); const oh = o && headOf(o); if (!oh) continue;
+      if (g.rivalOf && rnd() < .08) { const o = W.guilds.find(x => x.name === g.rivalOf && !x.gone); const oh = o && headOf(o); if (!oh) continue;
         const hall = [...g.halls, ...o.halls][Math.floor(rnd() * (g.halls.length + o.halls.length))]; const how = ['poached', 'brawl', 'undercut', 'contest'][Math.floor(rnd() * 4)];
         fact({ verb: 'guildClash', actor: h.id, target: oh.id, place: hall, size: 3, guild: g.name, rival: o.name, how });
+        g.clashes = (g.clashes || 0) + 1;
+        if (how === 'brawl' && rnd() < .3) { const v = live(o).filter(p => p !== oh)[Math.floor(rnd() * Math.max(1, live(o).length - 1))]; if (v) { kill(v, h.id); fact({ verb: 'guildFell', target: v.id, actor: h.id, place: hall, size: 3, guild: o.name, rival: g.name, brawl: true }); } }
+        if (how === 'contest' && o.halls.length > 1 && rnd() < .35) { const lost = o.halls.find(x => x !== o.hq) || o.halls[o.halls.length - 1]; o.halls = o.halls.filter(x => x !== lost); if (!g.halls.includes(lost)) g.halls.push(lost); fact({ verb: 'guildHallLost', actor: h.id, target: oh.id, place: lost, size: 4, guild: g.name, rival: o.name }); }
         if (how === 'poached') { const t = live(o).find(p => p !== oh); if (t) { o.members = o.members.filter(id => id !== t.id); t.guild = null; join(g, t); } } } }
   });
   // the watcher: the last five years should hold a live rivalry the player can step into
