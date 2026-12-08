@@ -212,7 +212,7 @@ const stand = (f, v) => { if (!f) return; S.standing[f] = (S.standing[f] || 0) +
 // ---------- the map ----------
 let WM = null;
 function drawMap() { if (!window.WorldMap) return drawMapSvg(); if (!WM) { WM = WorldMap.create($('#wc')); WM.onTap = hit => { if (!hit || fight || trip) return; if (hit.names) { mapChoice = hit.names.slice(0, 3); view = 'map'; render(); } else pick(hit.name); }; WM._first = true; }
-  const here = P(S.at) || X(S.at), d = S.dest && (P(S.dest) || X(S.dest)), marks = activeQ().map(c => { const q = S.quests[c.id]; return q.state === 'report' ? c.town : c.stops ? c.stops[Math.min((S.trail || {})[c.id] || 0, c.stops.length - 1)] : tgtOf(c); }).filter(Boolean);
+  const here = P(S.at) || X(S.at), d = S.dest && (P(S.dest) || X(S.dest)), marks = activeQ().map(c => { const q = S.quests[c.id]; const scn = c.family === 'Inquiry' && c.inq && c.inq.sites && Object.keys(c.inq.sites).find(nm => sceneReady(c, nm)); if (scn) { if (!S.known.includes(scn)) S.known.push(scn); return scn; } return q.state === 'report' ? c.town : c.stops ? c.stops[Math.min((S.trail || {})[c.id] || 0, c.stops.length - 1)] : tgtOf(c); }).filter(Boolean);
   WM.set({ land: W.land, roads: W.roads, places: W.places.map(p => ({ name: p.name, x: p.x, y: p.y, tier: p.tier, people: mainPeople(p), coast: onCoast(p) })), sites: W.sites.filter(x => S.known.includes(x.name)).map(x => ({ name: x.name, x: x.x, y: x.y, hostile: hostile(x), cleared: S.cleared.includes(x.name), kind: x.kind, type: x.type })), here: here ? { x: here.x, y: here.y, name: S.at } : null, dest: d ? { x: d.x, y: d.y, name: S.dest } : null, marks, season: seasonName(season()).replace(/ \d+$/, '') });
   if (WM._first && here) { WM._first = false; WM.centerOn(here.x, here.y); } }
 function drawMapSvg() {
@@ -271,7 +271,8 @@ function tripRoll(i) { return new Promise(res => { if (!trip) return res(); cons
   res(); }); }
 function arrive() { if (!trip) return; const n = trip.to; trip = null; sheetSize = 'peek'; travel(n, true); }
 function travel(n, quiet) { for (const c of activeQ()) { const q = S.quests[c.id]; if (c.family === 'Rescue' && q.carrying && !q.ending && S.at === tgtOf(c)) finish(c, 'freed', `You bring ${qvals(c).captive} away from ${S.at}.`); } const a = P(S.at) || X(S.at), b = P(n) || X(n), days = Math.max(1, Math.round(dist(a, b) / 18)) + (quiet && stacks().length > capOf() ? 1 : 0);
-  const old = season(); S.day += days; S.at = n; S.dest = null; talk = null; shop = null; log(`Travelled ${Math.round(dist(a, b))} miles to ${n} (${days} day${days > 1 ? 's' : ''}).`); flash(`${days} day${days > 1 ? 's' : ''} on the road to ${n}.`);
+  const old = season(); S.day += days; S.at = n; S.dest = null; talk = null; shop = null;
+  for (const c of activeQ().filter(c => c.family === 'Inquiry' && c.inq && c.inq.sites)) if (sceneReady(c, n)) for (const t of c.inq.sites[n].arrive || []) log(t); log(`Travelled ${Math.round(dist(a, b))} miles to ${n} (${days} day${days > 1 ? 's' : ''}).`); flash(`${days} day${days > 1 ? 's' : ''} on the road to ${n}.`);
   know(...W.sites.filter(x => x.nearTown === n || Math.hypot(x.x - b.x, x.y - b.y) < 15).map(x => x.name));
   tick(old); const danger = W.sites.some(x => Math.hypot(x.x - b.x, x.y - b.y) < 10 && /bandits|robbers|deserters|creature/.test(x.occupant.kind) && !S.cleared.includes(x.name));
   const fightNow = !quiet && !S.guide && Math.random() < Math.min(.5, .08 * days + (danger ? .15 : 0));
@@ -423,7 +424,7 @@ function choose(kind, id) { if (!fight || fight.order[fight.at] !== 'you') retur
 function buryFallen(f) { const fell = f.units.filter(u => u.side === 'foe' && u.hp <= 0 && !u.looted && !/dead|necro|witch|hound|beast|bat|crawler|moth|bull|nibbler|big/.test(u.sprite || '')); let got = 0; for (const u of fell) { u.looted = 1; got += Math.floor(Math.random() * 4); } if (got) { S.coin += got; log(`Took ${got} coin off the fallen.`); } const me0 = f.units.find(u => u.id === 'you'); if (f.local && me0) S.carry = { at: S.at, day: S.day, focus: me0.focus ?? 2 + S.wits, gift: !!f.gift }; const st = f.local && (S.local || {})[f.local.key]; if (!st) return st; for (const u of f.units) if (u.lid && u.hp <= 0 && !st.dead.includes(u.lid)) st.dead.push(u.lid); st.alert = []; return st; }
 function gainXp(n, why) { S.xp = (S.xp || 0) + n; S.lvl = S.lvl || 1; const need = l => 6 + l * l * 3; while (S.xp >= need(S.lvl)) { S.xp -= need(S.lvl); S.lvl++; S.maxhp += 3; S.hp = Math.min(S.maxhp, S.hp + 3); let up = ''; if (S.lvl % 2 === 1) { S.points = (S.points || 0) + 1; up = ', and a point to spend on Might, Wits or Grace (in the Pack)'; } log(`You are getting better at this (level ${S.lvl}): health ${S.maxhp}${up}.`); setTimeout(() => flash(`You are getting better at this: health ${S.maxhp}${up}.`), 0); } }
 function win() { const r = trip && trip.fightRes; winCore(); if (r && trip) { trip.fightRes = null; if (trip.ctl && trip.ctl.resume) trip.ctl.resume(); render(); r(); } }
-function winCore() { const f = fight; gainXp(f.units.filter(u => u.side === 'foe').length + (f.units.some(u => u.side === 'foe' && u.big) ? 3 : 0)); log(`Beat ${f.label}${f.site ? ' at ' + f.site : ''}.`);
+function winCore() { const f = fight; { const c = f.quest && W.quests.find(c => c.id === f.quest), q = c && S.quests[c.id], sf = q && q.sceneFight; if (sf) { if (--sf.rounds > 0) { fight = null; log(`More come at ${sf.name}. Hold the line.`); save(); startFight({ ...f.units.find(u => u.side === 'foe'), hp: 10, max: 10 }, c.id); return render(); } q.sceneFight = null; sceneGain(c, sf.name, sf.gives, [`At ${sf.name}: you won through.`]); } } gainXp(f.units.filter(u => u.side === 'foe').length + (f.units.some(u => u.side === 'foe' && u.big) ? 3 : 0)); log(`Beat ${f.label}${f.site ? ' at ' + f.site : ''}.`);
   if (f.local) { const st = buryFallen(f); const left = st && lkey() === f.local.key ? localMap().m.ents.filter(e => e.hostile && !st.dead.includes(e.id)).length : 0;
     if (left > 0) { flash(`You won. ${left} more ${left === 1 ? 'is' : 'are'} still somewhere here.${S.hired ? ' Your hired swords stay with you until the place is clear.' : ''}`); fight = null; save(); render(); return; } f.noLoot = true; }
   if (S.hired) S.hired--;
@@ -433,7 +434,7 @@ function winCore() { const f = fight; gainXp(f.units.filter(u => u.side === 'foe
   const qs = new Set([f.quest, ...W.quests.filter(c => f.site && tgtOf(c) === f.site && c.family === 'Threat' && S.quests[c.id] && S.quests[c.id].state === 'active').map(c => c.id)].filter(Boolean)); for (const id of qs) { const c = W.quests.find(c => c.id === id); if (c.family === 'Threat') finish(c, 'destroyed'); else if (c.stops && c.giver) finish(c, 'found what they were after', `The way is clear, and you find what the notes led to. ${qvals(c).giver} will want to hear it.`); else if (c.stops) resolve(id, true); }
   flash(`You won. ${f.road ? cap(f.label) + ' scatter' : cap(f.site && X(f.site) && X(f.site).occupant ? (X(f.site).occupant.who || f.label) : f.label) + ' will trouble no one now'}.${f.site && !f.noLoot ? ' You search ' + f.site + '.' : f.noLoot ? ' The place is yours to search.' : ''}${[...qs].some(id => (W.quests.find(c => c.id === id) || {}).giver) ? ' Your business here is done: go back and be paid.' : qs.size ? ' The notes led here, and now you know why.' : ''}`); fight = null; save(); render(); }
 function lose() { if (trip) { if (trip.ctl && trip.ctl.stop) trip.ctl.stop(); trip = null; } loseCore(); }
-function loseCore() { for (const c of activeQ()) { const q = S.quests[c.id]; if (c.family === 'Rescue' && q.carrying && !q.ending) { q.carrying = 0; log(`${qvals(c).captive} is taken back by ${qvals(c).foe}.`); } } for (const c of activeQ()) if (c.family === 'Passage' && S.quests[c.id].carrying) finish(c, 'arrives short', `Some of the ${qvals(c).cargo} is lost while you lie beaten.`); const home = W.places.filter(p => p.tier !== 'village').sort((a, b) => dist(a, P(S.at) || X(S.at)) - dist(b, P(S.at) || X(S.at)))[0]; S.hp = Math.ceil(S.maxhp / 2); const lost = Math.floor(S.coin / 4); S.coin -= lost; const L = fight.local, st = buryFallen(fight); if (st && lkey() === L.key) { const m = localMap().m; st.px = m.start[0]; st.py = m.start[1]; } if (st && st.dead.length && !(L && L.revived)) st.dead = st.dead.filter((d, i) => i % 2 === 1); S.at = home.name; advance(3); log(`Beaten by ${fight.label}. Woke in ${home.name} three days later, ${lost} coin lighter.`); flash(`You were beaten by ${fight.label}, and woke in ${home.name} three days later, ${lost} coin lighter.`); S.hired = 0; if (fight.quest) { const q = S.quests[fight.quest] || {}; if (!q.tried) { q.tried = 1; S.quests[fight.quest] = { ...q, state: 'active' }; } else resolve(fight.quest, false); } fight = null; save(); render(); }
+function loseCore() { for (const c of activeQ()) { const q = S.quests[c.id]; if (q && q.sceneFight) { const sf = q.sceneFight; q.sceneFight = null; if (sf.fail) sceneGain(c, sf.name, sf.fail, [`At ${sf.name}: you were beaten back.`]); } } for (const c of activeQ()) { const q = S.quests[c.id]; if (c.family === 'Rescue' && q.carrying && !q.ending) { q.carrying = 0; log(`${qvals(c).captive} is taken back by ${qvals(c).foe}.`); } } for (const c of activeQ()) if (c.family === 'Passage' && S.quests[c.id].carrying) finish(c, 'arrives short', `Some of the ${qvals(c).cargo} is lost while you lie beaten.`); const home = W.places.filter(p => p.tier !== 'village').sort((a, b) => dist(a, P(S.at) || X(S.at)) - dist(b, P(S.at) || X(S.at)))[0]; S.hp = Math.ceil(S.maxhp / 2); const lost = Math.floor(S.coin / 4); S.coin -= lost; const L = fight.local, st = buryFallen(fight); if (st && lkey() === L.key) { const m = localMap().m; st.px = m.start[0]; st.py = m.start[1]; } if (st && st.dead.length && !(L && L.revived)) st.dead = st.dead.filter((d, i) => i % 2 === 1); S.at = home.name; advance(3); log(`Beaten by ${fight.label}. Woke in ${home.name} three days later, ${lost} coin lighter.`); flash(`You were beaten by ${fight.label}, and woke in ${home.name} three days later, ${lost} coin lighter.`); S.hired = 0; if (fight.quest) { const q = S.quests[fight.quest] || {}; if (!q.tried) { q.tried = 1; S.quests[fight.quest] = { ...q, state: 'active' }; } else resolve(fight.quest, false); } fight = null; save(); render(); }
 // the battle picture: them on the left, your side on the right, drawn from the same 8x8 sprites at four times size
 let BRECT = [];
 function drawBattle() { const cv = document.getElementById('bc'); if (!cv || !fight || !window.Local) return; const SC = 5, W0 = 128, H0 = 80; cv.width = W0 * SC; cv.height = H0 * SC; fitStage(cv, cv.width, cv.height); const c = cv.getContext('2d'); c.imageSmoothingEnabled = false;
@@ -617,6 +618,7 @@ function nextStep(c) { const q = S.quests[c.id] || {}, v = qvals(c), at = S.at;
   if (f === 'Threat') return go(v.target) + (hostile(X(v.target)) ? (X(v.target).occupant.kind === 'creature' ? `Kill or drive off ${v.foe}.` : `Clear out ${v.foe}: fight them, or call their leader out and make them leave.`) : 'Make sure the place is clear.') + (q.locals ? ' People from ' + c.town + ' go with you.' : '');
   if (f === 'Rescue') return q.carrying ? `Bring ${v.captive} out of ${v.target}: walk out through the gate.` : go(v.target) + `Find ${v.captive} and bring ${v.them} out, or pay the ransom to the one in charge.`;
   if (f === 'Acquire') return go(v.target) + `Find ${v.thing} there and take it, or ask a trader whether it can be bought back.`;
+  if (f === 'Inquiry' && c.inq.sites) { const scn = Object.keys(c.inq.sites).find(nm => sceneReady(c, nm)); if (scn) { const sc = c.inq.sites[scn]; return go(scn) + (sc.task || `At ${scn}: ${sc.does || 'see it through'}.`); } }
   if (f === 'Inquiry') { const L = c.inq.leads, k = inqKnown(c), open = k.filter(id => !(q.asked || []).includes(id) && inqReady(c, id)).map(id => { const pp = person(id); return pp ? `${pp.n.full} in ${pp.p.name}` : null; }).filter(Boolean);
     return (q.clues || []).includes('truth') ? `You know what happened. Go back to ${v.giver} in ${c.town} and decide what to tell ${(person(c.giver) || { n: {} }).n.gender === 'Female' ? 'her' : 'him'}${open.length ? `, or first speak to ${open.join(', ')}` : ''}.` : open.length ? `Ask ${open.join(', or ')} about ${c.inq.about}.` : `Go back to ${v.giver} in ${c.town}.`; }
   if (f === 'Investigate') return go(v.target) + `Look for what is left there and find out what happened.`;
@@ -628,6 +630,7 @@ function nextStep(c) { const q = S.quests[c.id] || {}, v = qvals(c), at = S.at;
   return go(v.target); }
 // what you can do here and now for the jobs you hold (buttons under the map)
 function questHere() { const out = [], p = P(S.at), x = X(S.at);
+  for (const c of activeQ().filter(c => c.family === 'Inquiry' && c.inq && c.inq.sites)) if (x && sceneReady(c, x.name)) sceneOpts(c.inq.sites[x.name]).forEach((o, i) => out.push(['scene', `${c.id}|${x.name}|${i}`, o.label]));
   for (const c of activeQ()) { const v = qvals(c), q = S.quests[c.id];
     if (c.family === 'Threat' && x && x.name === v.target && hostile(x)) { const L = leaderEnt(); if (L) out.push(['parley', c.id, `Call out to their leader`]); }
     if (c.family === 'Threat' && S.at === c.town && !q.locals && c.ways.some(w => w.kind === 'protect')) out.push(['locals', c.id, `Raise people from ${c.town} to go with you`]);
@@ -993,6 +996,48 @@ function drawMapBlank() { S = { at: W.center, known: [], cleared: [], dest: null
 
 // ---------- asking questions: jobs built from the history (family Inquiry) ----------
 const inqQ = c => S.quests[c.id] = S.quests[c.id] || {};
+// ---------- scenes at places: a quest step played at a site (see SCENES.md) ----------
+// default choices for each kind of scene, used when a quest gives none of its own
+const SCENE_DEF = {
+  rescue: [['Dig them out (might)', 'force', ['might', 13]], ['Find another way in (wits)', 'stealth', ['wits', 13]]],
+  trial: [['Undertake the trial (might)', 'force', ['might', 14]], ['Answer the keeper\'s questions (wits)', 'talk', ['wits', 14]]],
+  release: [['Break the seal (might)', 'force', ['might', 13]], ['Unbind it properly (wits)', 'rite', ['wits', 14]]],
+  seal: [['Mend the ward (wits)', 'rite', ['wits', 13]], ['Drive back what is coming through', 'fight', null]],
+  breakin: [['Slip in unseen (wits)', 'stealth', ['wits', 14]], ['Fight your way in', 'fight', null], ['Bribe whoever keeps the door', 'coin', null]],
+  breakout: [['Get them out quietly (wits)', 'stealth', ['wits', 14]], ['Fight them free', 'fight', null], ['Pay for their release', 'coin', null]],
+  delve: [['Go down and search (wits)', 'stealth', ['wits', 13]], ['Clear what guards it', 'fight', null]],
+  hold: [['Hold the line', 'hold', null], ['Find what keeps it coming (wits)', 'talk', ['wits', 15]]],
+  hunt: [['Hunt it down', 'fight', null], ['Track it and lay a trap (wits)', 'stealth', ['wits', 13]]],
+  journey: [['Lead them through (wits)', 'talk', ['wits', 12]], ['Clear the road ahead', 'fight', null]],
+  infiltrate: [['Pass as one of them (grace)', 'talk', ['grace', 14]], ['Listen from hiding (wits)', 'stealth', ['wits', 14]]],
+  contest: [['Take them on before witnesses', 'fight', null], ['Win it with words (grace)', 'talk', ['grace', 14]]],
+  ambush: [['Lie in wait and strike', 'fight', null], ['Stop them with a lie (grace)', 'talk', ['grace', 14]]],
+  sabotage: [['Ruin it unseen (wits)', 'stealth', ['wits', 14]], ['Wreck it openly', 'fight', null]],
+  storm: [['Storm the place', 'hold', null], ['Offer terms (grace)', 'talk', ['grace', 15]]],
+  cure: [['Find the cause (wits)', 'talk', ['wits', 14]], ['Burn it out', 'rite', ['might', 13]]],
+  ghost: [['Learn what holds them (wits)', 'talk', ['wits', 13]], ['Perform the rite for the dead', 'rite', ['grace', 13]], ['Put them down by force', 'fight', null]],
+  embassy: [['Argue the case (grace)', 'talk', ['grace', 14]], ['Make a show of strength (might)', 'force', ['might', 14]], ['Bring a gift', 'coin', null]],
+  plead: [['Plead before them (grace)', 'talk', ['grace', 14]], ['Lay out the proof (wits)', 'talk', ['wits', 13]]],
+  bounty: [['Take them by force', 'fight', null], ['Talk them into coming (grace)', 'talk', ['grace', 15]]],
+  gather: [['Search the place (wits)', 'stealth', ['wits', 13]], ['Take it from whoever got there first', 'fight', null]],
+  smuggle: [['Slip past the watch (wits)', 'stealth', ['wits', 14]], ['Pay the watch', 'coin', null]],
+  tame: [['Win it over slowly (grace)', 'talk', ['grace', 15]], ['Give up and kill it', 'fight', null]],
+  rally: [['Speak to them (grace)', 'talk', ['grace', 14]], ['Buy their support', 'coin', null]],
+  exchange: [['Make the trade carefully (wits)', 'talk', ['wits', 13]], ['Be ready when they break faith', 'fight', null]],
+  rite: [['Perform the rite (grace)', 'rite', ['grace', 13]], ['Keep off what would spoil it', 'fight', null]],
+  survive: [['Find the way out (wits)', 'stealth', ['wits', 13]], ['Fight your way out', 'hold', null]] };
+const sceneOpts = sc => (sc.options && sc.options.length ? sc.options : (SCENE_DEF[sc.kind] || SCENE_DEF.delve).map(([label, approach, check]) => ({ label, approach, check })));
+const sceneReady = (c, name) => { const sc = ((c.inq || {}).sites || {})[name], q = inqQ(c); return sc && !(q.scenes || []).includes(name) && (sc.needs || []).every(k => (q.clues || []).includes(k)); };
+function sceneGain(c, name, clue, lines) { const q = inqQ(c), sc = c.inq.sites[name]; q.scenes = [...new Set([...(q.scenes || []), name])]; const add = [clue, ...(clue === (sc.gives || clue) ? [] : [])].filter(Boolean); q.clues = [...new Set([...(q.clues || []), ...add, sc.gives].filter(Boolean))];
+  for (const t of lines || []) log(t); if (sc.after) for (const t of sc.after) log(t); q.leads = [...new Set([...(q.leads || []), ...(sc.points || [])])]; save(); }
+function sceneAct(v) { const [cid, name, i] = v.split('|'), c = W.quests.find(c => c.id === cid), sc = c.inq.sites[name], o = sceneOpts(sc)[+i], x = X(name), q = inqQ(c); if (!sceneReady(c, name)) return render(); advance(1);
+  const gives = o.gives || sc.gives || 'scene:' + name;
+  if (o.approach === 'coin') { const cost = o.cost || 40; if (S.coin < cost) { flash(`That needs ${cost} coin you do not have.`); return render(); } S.coin -= cost; sceneGain(c, name, gives, [`At ${name}: ${o.label.replace(/\s*\(.*\)$/, '')}, for ${cost} coin.`]); flash(o.done || `It is done.`); return render(); }
+  if (o.approach === 'fight' || o.approach === 'hold') { q.sceneFight = { name, gives, rounds: o.approach === 'hold' ? (o.rounds || 3) : 1, fail: o.failGives }; const foe = x && hostile(x) ? enemyOf(x) : { name: o.foe || (x && x.occupant && (x.occupant.whoA || x.occupant.who)) || 'what waits there', hp: 10 + (o.fightSize || 0) * 4, max: 10 + (o.fightSize || 0) * 4, atk: 2, def: 2, dmg: 5, site: name, sprite: 'bandit' }; startFight(foe, cid); return render(); }
+  const [st, dc] = o.check || ['wits', 13], [ok, txt] = check(st, dc, (o.approach === 'rite' && S.pack.some(p => /candle|incense|salt|offering/i.test(p.item))) ? 2 : 0);
+  if (ok) { sceneGain(c, name, gives, [`At ${name}: ${o.label.replace(/\s*\(.*\)$/, '')} (${txt}). It works.`]); flash(o.done || `It works. (${txt})`); }
+  else { q.sceneTries = (q.sceneTries || 0) + 1; log(`At ${name}: ${o.label.replace(/\s*\(.*\)$/, '')} (${txt}). It goes wrong.`); if (o.failGives) sceneGain(c, name, o.failGives, []); else flash((o.fail || 'It goes wrong.') + ' You can try again, another way or the same.'); if (o.approach === 'rite' || o.approach === 'force') S.hp = Math.max(1, S.hp - 2); }
+  save(); render(); }
 const inqKnown = c => { const q = inqQ(c); return [...new Set([...(c.inq.start || []), ...(q.leads || [])])]; };
 const inqReady = (c, id) => { const l = c.inq.leads[id], q = inqQ(c); return l && (l.needs || []).every(k => (q.clues || []).includes(k)); };
 function inqButtons(n) { let h = '';
@@ -1001,7 +1046,7 @@ function inqButtons(n) { let h = '';
     if (talk.inq === c.id && talk.bribe) { h += `<button data-a="inqbribe" data-v="${c.id}">Take the coin (${words(l.bribe)})</button><button data-a="inqrefuse" data-v="${c.id}">"Keep your coin."</button>`; continue; }
     if (!(q.asked || []).includes(n.id) && inqReady(c, n.id) && !(talk.inqTried || []).includes(c.id)) h += `<button data-a="inq" data-v="${c.id}">"${esc(l.ask)}"</button>`;
     if (l.confront && (q.clues || []).includes('truth') && !q.confronted) h += `<button data-a="inqconf" data-v="${c.id}">"I know what you did."</button>`; }
-  const mine = activeQ().find(c => c.family === 'Inquiry' && c.giver === n.id); if (mine) { const q = inqQ(mine); for (const [i, r] of mine.inq.report.entries()) if (r.needs.every(k => (q.clues || []).includes(k)) && (r.needs.length || !(q.clues || []).includes('truth'))) h += `<button class="${r.needs.length ? 'go' : ''}" data-a="inqreport" data-v="${mine.id}|${i}">${esc(r.label)}</button>`; }
+  const mine = activeQ().find(c => c.family === 'Inquiry' && c.giver === n.id); if (mine) { const q = inqQ(mine); for (const [i, r] of mine.inq.report.entries()) if (r.needs.every(k => (q.clues || []).includes(k)) && (r.needs.length || (!(q.clues || []).includes('truth') && !(q.scenes || []).length))) h += `<button class="${r.needs.length ? 'go' : ''}" data-a="inqreport" data-v="${mine.id}|${i}">${esc(r.label)}</button>`; }
   return h; }
 function inqLearn(c, l, id) { const q = inqQ(c); q.asked = [...new Set([...(q.asked || []), id])]; if (l.clue) q.clues = [...new Set([...(q.clues || []), l.clue])]; q.leads = [...new Set([...(q.leads || []), ...(l.points || []).filter(Boolean)])]; for (const t of l.tell || []) talk.lines.push(t); for (const p of (l.points || []).map(person).filter(Boolean)) know(p.p.name); talk.inq = null; save(); drawMap(); render(); }
 const ACT = {
@@ -1073,6 +1118,7 @@ const ACT = {
   ccroll: () => { const ks = Object.keys(PEOPLE), cs = Object.keys(CALLINGS); CC.people = ks[Math.floor(Math.random() * ks.length)]; CC.calling = cs[Math.floor(Math.random() * cs.length)]; CC.pts = { might: 0, wits: 0, grace: 0 }; for (let g = 0; g < 50 && ccFree() > 0; g++) { const k = ['might', 'wits', 'grace'][Math.floor(Math.random() * 3)]; if (ccStat(k) < 5) CC.pts[k]++; } ccView(); },
   noguide: () => { S.guide = null; save(); render(); },
   talkall: () => { if (talk) talk.all = 1; render(); },
+  scene: v => sceneAct(v),
   parley: id => { const q = S.quests[id]; if (q && q.defied === S.day) { flash('They have heard you once today and will not hear you again. Fight, or come back another day.'); return render(); } openParley(id); }, plgo: () => { if (talk && talk.after) { const f = talk.after; talk.after = null; talk.busy = 1; f(); } },
   locals: id => { const c = W.quests.find(c => c.id === id); S.quests[id].locals = 1; S.hired = Math.max(S.hired || 0, 1); log(`People from ${c.town} will go with you to ${tgtOf(c)}.`); flash(`A handful of people from ${c.town} take up whatever they have and say they will come.`); save(); render(); },
   contest: id => { const c = W.quests.find(c => c.id === id), q = S.quests[id], [ok, txt] = check('grace', 14); advance(1); if (ok) finish(c, 'won fairly', `You speak in the square at ${S.at} (${txt}).`); else if (!q.triedSq) { q.triedSq = 1; flash(`The crowd isn't with you today (${txt}). You could try again another day, or try a trick.`); save(); } else finish(c, 'lost', `The square turns against you again (${txt}).`); render(); },
