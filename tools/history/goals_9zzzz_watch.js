@@ -16,6 +16,35 @@
     n += (W.captives || []).filter(c => c.place === place || (P(c.id) && P(c.id).place === place)).length * .5;
     return n; };
   const want = pl => 1 + Math.min(3, Math.floor((pl.size || 0) / 900));
+  // the raw stuff complications are made of: ties across the lines, kindnesses owed, secret orders with a foot in more than one camp.
+  // Once a year in the window, if the world is short of any of these, the watchers make one more through things the sim already does.
+  let lastC = -1; W.watchC = [];
+  HOOKS.economy.push(() => {
+    if (W.year < FROM || W.season !== 2 || W.year === lastC) return; lastC = W.year;
+    const facs = Object.values(W.factions).filter(f => !f.gone), F = facs.length;
+    // 1. marriages across the lines
+    const cross = [...W.persons.values()].filter(p => !p.died && p.spouse && P(p.spouse) && !P(p.spouse).died && P(p.spouse).faction !== p.faction).length / 2;
+    if (cross < Math.max(2, F)) {
+      const single = [...W.persons.values()].filter(p => !p.died && !p.spouse && !p.captive && age(p) >= PEOPLES[p.people].adult && age(p) < PEOPLES[p.people].life * .55);
+      const pairs = []; for (const x of single) for (const y of single) if (x.sex === 'M' && y.sex === 'F' && x.people === y.people && x.faction !== y.faction && Math.abs(age(x) - age(y)) <= 15 && age(x) < PEOPLES[x.people].life * .45 && age(y) < PEOPLES[y.people].life * .45 && !kin(x).some(k => k.id === y.id)) pairs.push([x, y, (x.place === y.place ? 2 : 0) + Math.min(3, peek(x.faction, y.faction).griev)]);
+      pairs.sort((a, b) => b[2] - a[2]); const pk = pairs[Math.floor(wr() * Math.min(4, pairs.length))];
+      if (pk) { marry(pk[0], pk[1], ['a match made at market, across the old lines', 'a match their families argued over for a year', 'a match made at a feast, against advice', 'a match that surprised both their houses'][Math.floor(wr() * 4)]); W.watchC.push({ y: W.year, kind: 'marriage', a: pk[0].id, b: pk[1].id }); } }
+    // 2. kindnesses owed between peoples
+    const kind = W.facts.filter(f => ['helpGiven', 'sheltered', 'forgiven', 'healed'].includes(f.verb) && f.y >= W.year - 40).length;
+    if (kind < Math.ceil(F / 2)) {
+      const needy = facs.filter(f => spare(f) < 1).sort((a, b) => spare(a) - spare(b))[0];
+      const giver = needy && facs.filter(f => f !== needy && spare(f) > 1.5 && !needy.wars.has(f.name) && !cutBetween(needy.name, f.name)).sort((x, y) => spare(y) - spare(x))[0];
+      if (giver && leaderOf(giver) && leaderOf(needy)) { const lead = leaderOf(giver);
+        fact({ verb: 'helpGiven', actor: lead.id, target: needy.leader, place: lead.place, size: 3, tags: 'welcome' });
+        const gift = Math.max(0, Math.min(shortfall(needy) * needy.size, (spare(giver) - 1) * giver.size)); giver.grain -= gift; needy.grain += gift; hungerOf(needy);
+        L(needy.name, giver.name).debts.push({ what: 'grain', y: W.year }); L(needy.name, giver.name).trust += 1; W.watchC.push({ y: W.year, kind: 'kindness', from: giver.name, to: needy.name }); }
+      else { // nobody hungry: a merciful leader lets a small wrong go instead, which leaves the other side in their debt
+        const w = W.wrongs.filter(w => w.open && !w.escalated && !['land', 'death'].includes(w.kind) && w.size <= 3 && W.factions[w.to] && !W.factions[w.to].gone && W.factions[w.by] && !W.factions[w.by].gone && W.facts[w.factId] && !['capture', 'hostage'].includes(W.facts[w.factId].verb)).sort((x, y) => leaderOf(W.factions[y.to]).vals.mercy - leaderOf(W.factions[x.to]).vals.mercy)[0];
+        if (w) { const a = W.factions[w.to]; fact({ verb: 'forgiven', fac: a.name, tfac: w.by, actor: a.leader, place: P(a.leader).place, size: 3, tags: 'peace', what: wrongText(w), clause: W.facts[w.factId].verb === 'incident', why: [] }); closeWrong(w, 'forgiven'); L(w.by, a.name).trust += 1; W.watchC.push({ y: W.year, kind: 'forgiveness', from: a.name, to: w.by }); } } }
+    // 3. secret orders with members on more than one side
+    for (const o of W.orders || []) { const ms = [...W.persons.values()].filter(p => !p.died && (p.orders || []).includes(o.name)); const sides = new Set(ms.map(p => p.faction));
+      const head = P(o.head); if (sides.size < 2 && head && !head.died && !head.goals.some(g => g.type === 'orderRecruit')) { addGoal(head, 'orderRecruit', null, [`${o.name} needs a foot in another camp`], { urg: 1 }); W.watchC.push({ y: W.year, kind: 'order', order: o.name }); } }
+  });
   let last = -1;
   HOOKS.economy.push(() => {
     if (W.year < FROM || W.year === last) return; if (W.season !== 1) return; last = W.year;

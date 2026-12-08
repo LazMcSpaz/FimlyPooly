@@ -19,7 +19,7 @@
     W.objects.push({ id: W.objects.length, name, kind, people: f.people, origin: f.name, holder: f.leader, holderFac: f.name, place: pl, hidden: false, real: true, aboutPlace: kind === 'deed' ? pl : null });
   }
   const objHolderFac = o => { const p = P(o.holder); if (p && !p.died && p.faction !== o.holderFac && !o.lastMove) { const f = W.factions[o.holderFac]; if (f && !f.gone && f.leader) { o.holder = f.leader; return o.holderFac; } } return p && !p.died ? p.faction : o.holderFac; }; // a relic stays with its people when its keeper marries or moves away
-  const giveObj = (o, to, how) => { const was = objHolderFac(o); if (was) { o.gaveAway = o.gaveAway || {}; o.gaveAway[was] = W.year; } o.holder = to.id || to.leader; o.holderFac = to.id ? to.faction : to.name; o.hidden = false; o.lastMove = { y: W.year, how }; };
+  const giveObj = (o, to, how) => { const was = objHolderFac(o); if (was) { o.gaveAway = o.gaveAway || {}; o.gaveAway[was] = W.year; } o.holder = to.id || to.leader; o.holderFac = to.id ? to.faction : to.name; o.hidden = false; o.hiddenBy = null; o.lastMove = { y: W.year, how }; };
   // a holder's death passes the object to kin or the faction; a place taken by force loses the objects kept there
   HOOKS.economy.push(() => {
     for (const o of W.objects) {
@@ -114,7 +114,7 @@
     steps: [(a, g) => { const lost = alive().filter(q => q.people === 'Roduro' && age(q) < 18 && !q.captive && q.parents.every(id => !P(id) || P(id).died)).sort((x, y) => infl(y) - infl(x))[0];
       const obj = W.objects.find(o => o.real && o.people === 'Roduro' && o.kind === 'relic' && !o.hidden && objHolderFac(o) && W.factions[objHolderFac(o)] && W.factions[objHolderFac(o)].people !== 'Roduro') || W.objects.find(o => o.real && o.people === 'Roduro' && o.kind === 'relic' && !o.hidden);
       if (lost && rnd() < .5) { lost.hidden = ord.name; lost.guarded = W.year + 20; ord.guarding = { kind: 'heir', id: lost.id }; fact({ verb: 'orderHides', actor: a.id, target: lost.id, place: a.place, size: 4, vis: 'hidden', order: ord.name, what: 'heir', helpers: live(ord).filter(q => q !== a).slice(0, 2).map(q => q.id) }); return 'done'; }
-      if (obj) { obj.hidden = true; obj.guarded = true; const old = objHolderFac(obj); obj.holder = a.id; obj.holderFac = a.faction; ord.guarding = { kind: 'object', id: obj.id }; fact({ verb: 'orderHides', actor: a.id, place: obj.place, size: 4, vis: 'hidden', order: ord.name, what: obj.name, fromFac: old, helpers: live(ord).filter(q => q !== a).slice(0, 2).map(q => q.id) }); return 'done'; }
+      if (obj) { obj.hidden = true; obj.hiddenBy = ord.name; obj.hiddenY = W.year; obj.guarded = true; const old = objHolderFac(obj); obj.holder = a.id; obj.holderFac = a.faction; ord.guarding = { kind: 'object', id: obj.id }; fact({ verb: 'orderHides', actor: a.id, place: obj.place, size: 4, vis: 'hidden', order: ord.name, what: obj.name, fromFac: old, helpers: live(ord).filter(q => q !== a).slice(0, 2).map(q => q.id) }); return 'done'; }
       return 'fail'; }] });
   recipe({ goal: 'orderPlace', key: 'order.place', who: 'p', time: 2, cost: 0,
     steps: [(a, g) => { const m = live(ord).filter(q => q.role === 'head' && !q.offices.length).sort((x, y) => infl(y) - infl(x))[0]; if (!m) return 'fail'; g.placed = m.id; const f = fac(m); const l = lead(f); if (!l) return 'fail'; // the order's quiet backing: coin and voices
