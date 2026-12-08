@@ -67,6 +67,7 @@ const chains = Object.values(groups).filter(g => g.length >= 3).map(evs => {
   return { id: 'c' + evs[0].id, shape, score: Math.round(score), from: evs[0].y, to: evs[evs.length - 1].y, open, evs, cast };
 }).sort((a, b) => b.score - a.score);
 
+{ const kept = []; for (const c of chains) { const ids = new Set(c.evs.map(f => f.id)); if (kept.some(k => { const kid = new Set(k.evs.map(f => f.id)); let n = 0; for (const i of ids) if (kid.has(i)) n++; return n / ids.size > .6; })) continue; kept.push(c); } chains.length = 0; chains.push(...kept); }
 // ---- 3. dossiers
 const HI = .15; const VWORD = { honour: ['proud and honour-bound', 'careless of honour'], order: ['a stickler for custom', 'impatient with custom'], mercy: ['merciful', 'unforgiving'], fair: ['fair-minded', 'grasping'], piety: ['devout', 'scornful of the gods'], kin: ['devoted to family', 'cold to family'], outsiders: ['open to strangers', 'wary of strangers'] };
 const card = id => { const p = P[id]; const vs = Object.entries(p.vals || {}); const traits = vs.filter(([k, v]) => v >= 1 + HI).map(([k]) => VWORD[k][0]).concat(vs.filter(([k, v]) => v <= 1 - HI).map(([k]) => VWORD[k][1]));

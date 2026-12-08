@@ -605,7 +605,7 @@ function pressures() {
     if ((p.rep[p.faction] || 0) < -2 && rnd() < .3) addGoal(p, 'standing', null, ['reputation ' + (p.rep[p.faction] || 0).toFixed(0)]);
     if (PEOPLES[p.people].duels && p.vals.honour > 1.3 && age(p) < 40 && rnd() < .02) addGoal(p, 'standing', null, ['to win a name']);
     // my own hidden act is leaking
-    for (const fid of p.knows) { const fc = W.facts[fid]; if (fc.actor === p.id && fc.vis === 'hidden' && !fc.revealed && spreadOf(fc) > 2 && fc.size >= 3 && !fc.hushTried) addGoal(p, 'hush', fid, [spreadOf(fc) + ' people know']); }
+    for (const fid of p.knows) { const fc = W.facts[fid]; if (fc.actor === p.id && fc.vis === 'hidden' && !fc.revealed && spreadOf(fc) > 2 && fc.size >= 3 && !fc.hushTried && !['blameSpread', 'buriedEvidence', 'hushThreat', 'forgery', 'orderSteers'].includes(fc.verb)) addGoal(p, 'hush', fid, [spreadOf(fc) + ' people know']); }
     // someone close to me was killed in secret and I doubt the story
     for (const fid of p.knows) { const fc = W.facts[fid]; if (fc.verb === 'killHidden' && !fc.revealed && fc.actor !== p.id && !(fc.helpers || []).includes(p.id) && fc.target && kin(P(fc.target) || { parents: [], children: [] }).includes(p) && rnd() < .2 * p.vals.fair) addGoal(p, 'truth', fid, ['a death in the family, never explained']); }
   }

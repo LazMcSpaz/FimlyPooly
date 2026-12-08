@@ -16,7 +16,7 @@
   const join = (g, p) => { if (p.guild) return; p.guild = g.name; g.members.push(p.id); fact({ verb: 'joinedGuild', actor: p.id, place: p.place, size: 1, vis: g.kind === 'crime' ? 'hidden' : 'private', guild: g.name }); };
   const recruit = g => { const need = TARGET[g.kind] - live(g).length; if (need <= 0) return;
     const pool = alive().filter(p => !p.guild && !p.captive && adult(p) && g.halls.includes(p.place) && p.role !== 'head' && !(W.factions[p.faction] && W.factions[p.faction].leader === p.id)).sort((a, b) => fitFor(g, b) - fitFor(g, a));
-    if (!pool.length && !live(g).length) { const pl = Object.values(W.places).filter(p => p.holder && p.size > 0 && !g.halls.includes(p.name)).sort((a, b) => b.size - a.size)[0]; if (pl) { g.halls.push(pl.name); if (!g.hq || !W.places[g.hq]) g.hq = pl.name; } return; }
+    if (!pool.length && !live(g).length && g.halls.length < (g.kind === 'crime' ? 3 : 5)) { const pl = Object.values(W.places).filter(p => p.holder && p.size > 0 && !g.halls.includes(p.name)).sort((a, b) => b.size - a.size)[0]; if (pl) { g.halls.push(pl.name); if (!g.hq || !W.places[g.hq]) g.hq = pl.name; } return; }
     for (const p of pool.slice(0, Math.min(need, 2))) join(g, p); };
   const headOf = g => { if (!P(g.head) || P(g.head).died) { const ms = live(g).sort((a, b) => age(b) - age(a)); g.head = ms[0] ? ms[0].id : null; } return P(g.head); };
   for (const g of W.guilds) for (let i = 0; i < 5; i++) recruit(g);

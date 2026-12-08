@@ -91,7 +91,7 @@ HOOKS.person.push(p => { if (p.spouse && !p.affair && p.defiance > 1.3 && p.vals
     steps: [a => { const f = [...a.knows].map(id => W.facts[id]).find(f => f.actor === a.id && f.revealed); addGoal(a, 'hush', f.id, ['to bury the disgrace']); return 'done'; }] });
   recipe({ goal: 'honour', key: 'honour.blame', who: 'p', time: 1, cost: 0, ok: a => [...a.knows].some(id => W.facts[id].actor === a.id && W.facts[id].size >= 3 && !W.facts[id].blameTried && W.year - W.facts[id].y < 10),
     w: a => mult(1 / a.vals.fair, 1 / a.vals.honour, a.temper === 'sharp' ? 1.5 : 1),
-    steps: [a => { const f = [...a.knows].map(id => W.facts[id]).filter(f => f.actor === a.id && f.size >= 3 && !f.blameTried && W.year - f.y < 10).pop(); addGoal(a, 'shiftBlame', f.id, ['to turn a disgrace around']); return 'done'; }] });
+    steps: [a => { const f = [...a.knows].map(id => W.facts[id]).filter(f => f.actor === a.id && f.size >= 3 && !f.blameTried && W.year - f.y < 10 && !COVER.has(f.verb)).pop(); if (!f) return 'fail'; addGoal(a, 'shiftBlame', f.id, ['to turn a disgrace around']); return 'done'; }] });
 
   // ======== get leverage over someone (20) ========
   GOALS.leverage = { who: 'p', maxAge: 12, done: (a, g) => !!(a.lever && a.lever[g.target]), gone: g => isGone(g.target) };
@@ -124,9 +124,10 @@ HOOKS.person.push(p => { if (p.spouse && !p.affair && p.defiance > 1.3 && p.vals
     w: a => mult(a.vals.order, a.temper === 'wary' ? 1.4 : 1),
     steps: [(a, g) => { const f = W.facts[g.target]; f.hushTried = true; f.buried = true; for (const pl of Object.keys(W.places)) f.hushed[pl] = (f.hushed[pl] || 0) + 1; fact({ verb: 'buriedEvidence', actor: a.id, place: a.place, vis: 'hidden', size: 1, about: f.id, tags: 'buryEvidence' }); return 'done'; }] });
 
+  const COVER = new Set(['blameSpread', 'buriedEvidence', 'hushThreat', 'forgery', 'orderSteers', 'joinedOrder', 'joinedGuild']); // covering up a cover-up isn't a new secret
   // ======== shift blame (32) ========
   GOALS.shiftBlame = { who: 'p', maxAge: 6, done: (a, g) => W.facts[g.target].shown !== a.id || !!W.facts[g.target].revealed };
-  HOOKS.person.push(p => { for (const fid of p.knows) { const f = W.facts[fid]; if (f.actor === p.id && f.vis === 'hidden' && !f.revealed && f.shown === p.id && !['blameSpread', 'buriedEvidence', 'hushThreat'].includes(f.verb) && spreadOf(f) > 3 && f.size >= 3 && !f.blameTried && p.vals.fair < 1.1 && rnd() < .2) { addGoal(p, 'shiftBlame', fid, ['the truth was getting out']); break; } } });
+  HOOKS.person.push(p => { for (const fid of p.knows) { const f = W.facts[fid]; if (f.actor === p.id && f.vis === 'hidden' && !f.revealed && f.shown === p.id && !COVER.has(f.verb) && spreadOf(f) > 3 && f.size >= 3 && !f.blameTried && p.vals.fair < 1.1 && rnd() < .2) { addGoal(p, 'shiftBlame', fid, ['the truth was getting out']); break; } } });
   recipe({ goal: 'shiftBlame', key: 'blame.spread', who: 'p', time: 1, cost: 0,
     w: a => mult(a.charisma, 1 / a.vals.fair),
     steps: [(a, g) => { const f = W.facts[g.target]; if (f.blameTried) return 'done'; f.blameTried = true; const victimFac = (P(f.target) || {}).faction || f.harmFaction; const scape = alive().filter(q => q.faction !== a.faction && q.faction !== victimFac && !q.captive && (peek(victimFac, q.faction).griev + peek(victimFac, q.faction).fear) > 1).sort((x, y) => peek(victimFac, y.faction).griev - peek(victimFac, x.faction).griev)[0]; if (!scape) return 'fail';
