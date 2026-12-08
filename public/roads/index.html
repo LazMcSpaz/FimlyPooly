@@ -631,7 +631,7 @@ function nextStep(c) { const q = S.quests[c.id] || {}, v = qvals(c), at = S.at;
   return go(v.target); }
 // what you can do here and now for the jobs you hold (buttons under the map)
 function questHere() { const out = [], p = P(S.at), x = X(S.at);
-  for (const c of activeQ().filter(c => c.family === 'Inquiry' && c.inq && c.inq.sites)) if (x && sceneReady(c, x.name)) sceneOpts(c.inq.sites[x.name]).forEach((o, i) => out.push(['scene', `${c.id}|${x.name}|${i}`, o.label]));
+  for (const c of activeQ().filter(c => c.family === 'Inquiry' && c.inq && c.inq.sites)) { const here = (x && x.name) || S.at; if (sceneReady(c, here)) sceneOpts(c.inq.sites[here]).forEach((o, i) => out.push(['scene', `${c.id}|${here}|${i}`, o.label])); }
   for (const c of activeQ()) { const v = qvals(c), q = S.quests[c.id];
     if (c.family === 'Threat' && x && x.name === v.target && hostile(x)) { const L = leaderEnt(); if (L) out.push(['parley', c.id, `Call out to their leader`]); }
     if (c.family === 'Threat' && S.at === c.town && !q.locals && c.ways.some(w => w.kind === 'protect')) out.push(['locals', c.id, `Raise people from ${c.town} to go with you`]);
@@ -1055,7 +1055,8 @@ function sceneAct(v) { const [cid, name, i] = v.split('|'), c = W.quests.find(c 
   const gives = o.gives || sc.gives || 'scene:' + name;
   if (o.approach === 'coin') { const cost = o.cost || 40; if (S.coin < cost) { flash(`That needs ${cost} coin you do not have.`); return render(); } S.coin -= cost; sceneGain(c, name, gives, [`At ${name}: ${o.label.replace(/\s*\(.*\)$/, '')}, for ${cost} coin.`]); flash(o.done || `It is done.`); return render(); }
   if (o.approach === 'fight' || o.approach === 'hold') { q.sceneFight = { name, gives, rounds: o.approach === 'hold' ? (o.rounds || 3) : 1, fail: o.failGives }; const foe = x && hostile(x) ? enemyOf(x) : { name: o.foe || (x && x.occupant && (x.occupant.whoA || x.occupant.who)) || 'what waits there', hp: 10 + (o.fightSize || 0) * 4, max: 10 + (o.fightSize || 0) * 4, atk: 2, def: 2, dmg: 5, site: name, sprite: 'bandit' }; startFight(foe, cid); return render(); }
-  const [st, dc] = o.check || ['wits', 13], [ok, txt] = check(st, dc, (o.approach === 'rite' && S.pack.some(p => /candle|incense|salt|offering/i.test(p.item))) ? 2 : 0);
+  q.tries = q.tries || {}; const tries = q.tries[name] = (q.tries[name] || 0) + 1; // each failed try teaches you something: +1 per earlier attempt, up to +4
+  const [st, dc] = o.check || ['wits', 13], [ok, txt] = check(st, dc, ((o.approach === 'rite' && S.pack.some(p => /candle|incense|salt|offering/i.test(p.item))) ? 2 : 0) + Math.min(4, tries - 1));
   if (ok) { sceneGain(c, name, gives, [`At ${name}: ${o.label.replace(/\s*\(.*\)$/, '')} (${txt}). It works.`]); flash(o.done || `It works. (${txt})`); }
   else { q.sceneTries = (q.sceneTries || 0) + 1; log(`At ${name}: ${o.label.replace(/\s*\(.*\)$/, '')} (${txt}). It goes wrong.`); if (o.failGives) sceneGain(c, name, o.failGives, []); else flash((o.fail || 'It goes wrong.') + ' You can try again, another way or the same.'); if (o.approach === 'rite' || o.approach === 'force') S.hp = Math.max(1, S.hp - 2); }
   save(); render(); }
