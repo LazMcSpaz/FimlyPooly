@@ -28,7 +28,7 @@ for (const e of L) if (LEFT.test(e.verb)) { const later = L.find(x => x.actor ==
 // an affair 'both married' when a spouse is already dead
 for (const e of L) if (e.verb === 'secretAffairBegan') for (const id of [e.actor, e.target]) { const p = P[id]; const sp = p && p.spouse && P[p.spouse]; if (sp && sp.died != null && sp.died < e.y) hit('widow in affair', `${e.y} ${p.full}`); }
 // found alive, then found dead in the same disappearance; marriages between kin
-for (const e of L) if (/^(findKinFound|foundAlive)$/.test(e.verb)) { const id = e.verb === 'foundAlive' ? e.target : e.target; const later = L.find(x => x.y > e.y && x.verb === 'foundDead' && x.target === id); if (later) hit('found alive then dead', `${e.y} ${e.verb} -> ${later.y} foundDead ${id}`); }
+for (const e of L) if (/^(findKinFound|foundAlive)$/.test(e.verb)) { const id = e.verb === 'foundAlive' ? e.target : e.target; const later = L.find(x => x.y > e.y && x.verb === 'foundDead' && x.target === id && !L.some(v => v.verb === 'vanished' && v.actor === id && v.y > e.y && v.y <= x.y)); if (later) hit('found alive then dead', `${e.y} ${e.verb} -> ${later.y} foundDead ${id}`); }
 for (const e of L) if ((e.verb === 'marry' || e.verb === 'elope') && P[e.actor] && P[e.target] && P[e.actor].parents && P[e.target].parents && P[e.actor].parents.some(q => P[e.target].parents.includes(q))) hit('kin married', `${e.y} ${P[e.actor].full} & ${P[e.target].full}`);
 // text problems
 for (const [i, t] of T.entries()) { if (/undefined|\bnull\b|\bNaN\b|\{[atopwA]\}|'s an? |\bThe an? |\)'s|\bthe the\b|\ba an\b|\ba [aeiou]/.test(t)) hit('broken text', `line ${i + 1}: ${t.slice(0, 140)}`); if (/^- (spring|summer|autumn|winter): [a-z]/.test(t)) hit('lowercase start', `line ${i + 1}: ${t.slice(0, 100)}`); }

@@ -139,7 +139,12 @@
       const g = (W.granaries || []).find(g => fl.places.includes(g.place)); if (g && !g.used) { g.used = true; fact({ verb: 'granaryOpened', actor: g.builder, place: g.place, size: 3, cause: g.cause, fac: fl.name }); fl.grain += fl.size * 2; return; }
       const r = rnd(); const ms = members(fl).filter(grown); if (!ms.length) return;
       if (r < .3) { const p = pick(ms); fact({ verb: 'newCropTried', actor: p.id, place: p.place, size: 2, cause: f.id, crop: pick(CROP) }); RIPPLES.newWay(p, W.facts.length - 1, W.facts[W.facts.length - 1].crop); }
-      else if (r < .55) { const p = pick(ms.filter(o => o.place)); if (!p) return; fact({ verb: 'familyLeft', actor: p.id, place: p.place, size: 2, cause: f.id, to: pick(['the coast', 'the far towns', 'over the mountains']) }); }
+      else if (r < .55) { // a household really moves: to another town of their own people if there is one, else any town that will have them
+        const p = pick(ms.filter(o => o.place && !o.captive && !o.away && !Object.values(W.factions).some(fx => fx.leader === o.id || fx.heir === o.id))); if (!p) return;
+        const open = Object.values(W.places).filter(pl => pl.holder && !pl.swallowed && pl.name !== p.place), own = open.filter(pl => pl.holder === p.faction), to = pick(own.length ? own : open); if (!to) return;
+        const from = p.place, house = [p, P(p.spouse), ...p.children.map(P)].filter(q => q && !q.died && !q.captive && !q.away && q.place === from && (q === p || q.id === p.spouse || age(q) < 16));
+        fact({ verb: 'familyLeft', actor: p.id, place: from, size: 2, cause: f.id, to: to.name });
+        for (const q of house) { endOffices(q); q.place = to.name; if (to.holder !== q.faction) q.faction = to.holder; q.movedY = W.year; } }
       else if (r < .7) { const p = pick(ms.filter(o => o.vals.piety > 1)) || pick(ms); fact({ verb: 'harvestRite', actor: p.id, place: p.place, size: 2, cause: f.id }); (W.changes = W.changes || []).push({ y: W.year, fac: fl.name, what: 'a new harvest rite', cause: W.facts.length - 1 }); }
     },
     // a famous kill: a song, and the young who want the same fame

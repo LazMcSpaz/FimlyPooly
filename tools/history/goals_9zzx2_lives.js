@@ -19,6 +19,7 @@
   function begin(d, p, o = {}, cause) {
     if (!able(p) || !d.who(p, helpers)) return null;
     if (o.target && (o.target === p.id || !P(o.target))) return null;
+    if (d.key === 'findKin') { const t = P(o.target); if (!t || t.died || !t.away) return null; } // nobody sets out to find someone already found
     const what = o.what || (d.what ? d.what(helpers) : null);
     const target = o.target || (d.target ? d.target(p, helpers) : null); if (d.target && !target) return null;
     const g = addGoal(p, 'life_' + d.key, target || null, [d.key], { what, other: o.other || null, causeId: cause, chain: true, life: d.key, where: home(p) });
@@ -26,15 +27,25 @@
   }
   // For the watchers (last five years): old events at a town that a person there could still take up now.
   // An event from the last eight years can move anyone the trigger picks; an older one only the people it happened to, or their kin.
-  EXT.lateLife = (place, since) => {
+  // How soon after the event a person still takes it up: the pull halves every `half` years and is gone after `max`.
+  // Searching for the missing is urgent (that year or the next); buying back the family land can wait a generation.
+  const TIMING = {
+    findKin: [1, 4], vigil: [1, 3], raiseOrphans: [1, 3], militia: [1, 3], rebuildHome: [1, 3], leaveMarriage: [1, 3],
+    fleet: [2, 6], champion: [2, 6], greatFeast: [2, 6], learnMagic: [2, 6], hospice: [2, 6], tameBeast: [2, 6], sponsor: [2, 6], newVillage: [2, 8], healerPath: [2, 8],
+    tradeRoute: [3, 10], payDebt: [3, 10], earnName: [3, 10], pilgrim: [3, 10], studyZone: [3, 10], poet: [3, 10], foreignWays: [3, 10], convert: [3, 12], winBack: [3, 12],
+    workshop: [5, 15], mapCoast: [4, 15], reconcile: [8, 30], clearName: [3, 10], recover: [8, 30], restoreHouse: [12, 40],
+  };
+  EXT.lifeTiming = key => TIMING[key] || [3, 10];
+  EXT.lateLife = (place, since, pk) => { const hx = pk ? { ...helpers, pick: pk } : helpers; // the watchers pass their own dice so looking never moves the sim's rolls
     const out = [], tied = (p, f) => { const ids = [f.actor, f.target, f.other].filter(Boolean); return ids.includes(p.id) || ids.some(id => { const q = P(id); return q && (q.parents.includes(p.id) || p.parents.includes(id) || q.spouse === p.id || p.parents.some(x => q.parents.includes(x))); }); };
-    for (const f of W.facts) { if (f.y < since || f.y > W.year - 1) continue;
+    for (const f of W.facts) { if (f.y < since || f.y > W.year || f.verb === 'craftPatron') continue; // craftPatron's trigger hands out a craft, so it is not looked at here
       for (const d of D) { const fn = d.from && d.from[f.verb]; if (!fn) continue;
-        let r; try { r = fn(f, helpers); } catch (e) { r = null; } if (!r || !r.p || r.p.place !== place || !able(r.p) || !grown(r.p)) continue;
+        let r; try { r = fn(f, hx); } catch (e) { r = null; } if (!r || !r.p || r.p.place !== place || !able(r.p) || !grown(r.p)) continue;
         if (r.p.goals.some(g => g.life === d.key) || (r.p.livedKeys || []).includes(d.key) || (W.year - f.y > 8 && !tied(r.p, f))) continue; // never twice for one person
         if (W.lifeCauses && W.lifeCauses.has(d.key + '|' + f.id)) continue; // one event, one taker
         const tg = r.target && P(r.target); if (r.target && (!tg || tg.died)) continue; if (d.key === 'findKin' && !tg.away) continue; // the lost must still be lost
-        out.push({ d, r, f }); } }
+        const [half, max] = EXT.lifeTiming(d.key), yrs = W.year - f.y; if (yrs > max) continue;
+        out.push({ d, r, f, pull: Math.pow(.5, yrs / half) }); } }
     return out; };
   EXT.beginLife = (d, p, r, cause) => { const g = begin(d, p, r, cause); if (g) g.watchHold = true; return g; };
   for (const d of D) {
@@ -45,6 +56,7 @@
     if (st.cool && g.readyFor !== i) { g.readyFor = i; g.readyAt = now() + st.cool; }
     if (st.cool && now() < g.readyAt) return 'wait';
     const t = P(g.target), o = P(g.other);
+    if (d.key === 'findKin' && i === 0 && (!t || t.died || !t.away)) { g.finished = 1; return 'done'; } // found before the search began: no search
     const c = { ...helpers, a, g, t, o, prev: g.prev,
       rep: (p, n) => { if (p && p.rep) p.rep[p.faction] = clamp((p.rep[p.faction] || 0) + n, -10, 10); },
       coin: (p, f) => { if (!p) return; const fp = fac(p); const n = f < 0 ? p.coin * Math.min(1, -f) : Math.min(f * 15 * DAY * 10, fp ? Math.max(0, fp.coin * .15) : 0); if (f < 0) { p.coin -= n; if (fp) fp.coin += n * .5; } else if (fp) moveCoin(fp, p, n); },

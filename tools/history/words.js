@@ -138,7 +138,10 @@ function render(W, h) {
   CUR = null; // the grudge list names people by id, not by the last fact's snapshot
   md.push('', '## Strongest grudges in ' + h.END, '');
   const gr = Object.entries(W.links).filter(([k, l]) => l.griev >= 3).map(([k, l]) => { const [x, y] = k.split('|'); const ok = s => (P(s) ? !P(s).died : !!W.factions[s]); return ok(x) && ok(y) ? { x, y, g: l.griev } : null; }).filter(Boolean).sort((a, b) => b.g - a.g).slice(0, 12);
-  for (const g of gr) md.push(`- ${P(g.x) ? nm(g.x) : g.x} against ${P(g.y) ? nm(g.y) : g.y}: ${g.g >= 9 ? 'blood-deep, past talking' : g.g >= 7 ? 'bitter' : g.g >= 5 ? 'hot' : 'a standing grudge'}`);
+  const PEACE = new Set(['peaceMade', 'alliance', 'feudEnded', 'peaceArbiter', 'tradePact', 'forgiven']);
+  const madePeace = (x, y) => { let yr = null; for (const f of W.facts) if (PEACE.has(f.verb) && ((f.fac === x && f.tfac === y) || (f.fac === y && f.tfac === x))) yr = f.y; return yr; };
+  for (const g of gr) { const py = !P(g.x) && !P(g.y) ? madePeace(g.x, g.y) : null;
+    md.push(`- ${P(g.x) ? nm(g.x) : g.x} against ${P(g.y) ? nm(g.y) : g.y}: ${py ? (g.g >= 7 ? 'still bitter underneath, though they made peace in ' + py : 'an old grudge, set aside by the peace of ' + py) : g.g >= 9 ? 'blood-deep, past talking' : g.g >= 7 ? 'bitter' : g.g >= 5 ? 'hot' : 'a standing grudge'}`); }
   const ZN = (W.zone && W.zone.zone) || 'the wild country';
   const tidy = t => t.replace(/\babout (\d{4,})\b/g, (m0, d) => 'about ' + (+d).toLocaleString('en-US')).replace(/\binside the zone\b/g, 'inside ' + ZN).replace(/\bout of the zone\b/g, 'out of ' + ZN).replace(/\bthe zone\b/g, ZN).replace(/\. the Overgrowth/g, '. The Overgrowth').replace(/ \(\d+ of 10\)/g, '').replace(/; influence [\d.]+/g, ', and the standing to try it').replace(/\binside the zone\b/g, 'inside the wild country').replace(/\bout of the zone\b/g, 'out of the wild country').replace(/\ba slow settling of ([A-Z][\w'-]+)/g, 'settlers moving into $1 a few families at a time');
   const esc = x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
