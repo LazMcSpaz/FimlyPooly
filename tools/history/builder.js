@@ -64,7 +64,9 @@ for (const f of LOG.filter(f => (f.verb === 'bondSworn' || f.verb === 'swore') &
 for (const f of LOG.filter(f => ['elope', 'matchRefused'].includes(f.verb) && live(f.actor) && live(f.target) && f.y >= NOW - 15)) add({ kind: 'forbidden match', seeker: f.actor, other: f.target, fact: f.id, y: f.y });
 for (const f of LOG.filter(f => f.verb === 'capture' && live(f.target) && P[f.target].captive)) add({ kind: 'captive', seeker: fam(f.target).find(id => live(id)), other: f.target, fact: f.id, y: f.y });
 
-for (const f of LOG.filter(f => ['beastCame', 'legendCame'].includes(f.verb) && f.y >= NOW - 8 && f.place && !LOG.some(x => x.y >= f.y && x.id !== f.id && /Slain|Hunted|Died|beastKill$|killed/i.test(x.verb + ' ' + (x.say || '')) && (JSON.stringify(x).includes(f.beast) || (x.place === f.place && /beastSlain|legendDied|beastKill$|greatHunt|beastHunted/.test(x.verb)))))) {
+const beastGone = f => { const names = [f.beast, ...LOG.filter(x => x.verb === 'beastNamed' && x.beast === f.beast && x.y >= f.y).map(x => (/"([^"]+)"/.exec(x.say || '') || [])[1]).filter(Boolean)];
+  return LOG.some(x => x.y >= f.y && x.id !== f.id && /beastChampion|beastSlain|legendDied|greatHunt$|beastHunted/.test(x.verb) && names.some(n => n && JSON.stringify(x).includes(n))); };
+for (const f of LOG.filter(f => ['beastCame', 'legendCame'].includes(f.verb) && f.y >= NOW - 8 && f.place && !beastGone(f))) {
   const pl = S.places.find(x => x.name === f.place), lord = pl && pl.lord && live(pl.lord.id);
   const folk = S.persons.filter(p => !p.died && p.place === f.place && p.age >= 18).sort((a, b) => weight(b) - weight(a));
   if (lord || folk[0]) add({ kind: 'beast', invented: true, seeker: (lord || folk[0]).id, beast: f.beast, fact: f.id, y: f.y, place: f.place }); }
