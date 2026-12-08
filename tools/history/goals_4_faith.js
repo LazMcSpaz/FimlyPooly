@@ -18,7 +18,7 @@
     const pl = f.places[0]; const shared = facs().filter(o => o.people === f.people).length > 1; const name = nm.endsWith(' of') || nm.endsWith(' to') ? nm + ' ' + pl : shared ? nm + ' of ' + pl : nm;
     W.objects.push({ id: W.objects.length, name, kind, people: f.people, origin: f.name, holder: f.leader, holderFac: f.name, place: pl, hidden: false, real: true, aboutPlace: kind === 'deed' ? pl : null });
   }
-  const objHolderFac = o => { const p = P(o.holder); if (p && !p.died && p.faction !== o.holderFac && !o.lastMove) { const f = W.factions[o.holderFac]; if (f && !f.gone && f.leader) { o.holder = f.leader; return o.holderFac; } } return p && !p.died ? p.faction : o.holderFac; }; // a relic stays with its people when its keeper marries or moves away
+  const objHolderFac = o => { const p = P(o.holder), f = W.factions[o.holderFac]; if (f && !f.gone) { if (!p || p.died || p.faction !== o.holderFac) { if (f.leader) o.holder = f.leader; } return o.holderFac; } if (p && !p.died) { o.holderFac = p.faction; return p.faction; } return o.holderFac; }; // a treasure stays with the house that holds it, whoever carries it
   const giveObj = (o, to, how) => { const was = objHolderFac(o); if (was) { o.gaveAway = o.gaveAway || {}; o.gaveAway[was] = W.year; } o.holder = to.id || to.leader; o.holderFac = to.id ? to.faction : to.name; o.hidden = false; o.hiddenBy = null; o.lastMove = { y: W.year, how }; const hp = P(o.holder); if (hp && hp.place) o.place = hp.place; if (how === 'stolen' || how === 'taken by force') o.guarded = true; };
   // a holder's death passes the object to kin or the faction; a place taken by force loses the objects kept there
   HOOKS.economy.push(() => {
