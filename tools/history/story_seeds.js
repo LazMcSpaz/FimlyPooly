@@ -36,6 +36,10 @@ for (const x of W.sites.filter(x => ['barrow', 'shrine', 'battlefield', 'ward', 
 for (const w of (S.wrongs || []).filter(w => NOW - w.y >= 20 && ['death', 'land', 'harm'].includes(w.kind) && FACS.includes(w.by) && FACS.includes(w.to) && w.size >= 2))
   add({ kind: 'old grudge', old: true, cast: [], facts: [], facs: [w.by, w.to], places: [w.place, facTown(w.by), facTown(w.to)], base: 2, note: w.text });
 
+// everything else still live at the end (open personal goals, outbreaks, beasts, captives, mysteries, new sects, laws...),
+// listed by the sim itself (goals_9zzzzy_hooks.js). A hook the watchers set up counts a little more.
+for (const h of S.hooks || []) add({ kind: h.kind, theme: h.theme, old: false, watcher: !!h.watcher, cast: h.cast || [], facts: h.facts || [], places: [h.place], base: 2 + (h.watcher ? 1 : 0), note: h.note });
+
 // tangle: same person, same family, same event, same faction pair
 const par = seeds.map((_, i) => i), find = i => par[i] === i ? i : (par[i] = find(par[i]));
 let links = 0;

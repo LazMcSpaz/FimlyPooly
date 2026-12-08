@@ -27,7 +27,7 @@
   { const prev = RT.fireHero; RT.fireHero = f => { if (prev) prev(f); const s = pick(alive().filter(p => p.place === f.place && p.id !== f.actor && !grown(p))); if (s) bond(f.actor, s.id, f.id); }; }
   // mysteries: an omen that comes true; lights where a working went wrong; the missing near the Overgrowth
   const OMEN = ['a white stag walked through the market', 'the sea went out further than anyone had seen', 'a well ran red for a day', 'every dog in the town howled at noon', 'a star with a tail hung over the hills for a month'];
-  const mysteries = [];
+  const mysteries = []; EXT.mysteries = mysteries; // read by the story hooks at the end
   EXT.solveMystery = id => { for (const m of mysteries) if (m.who === id) { m.looked = true; m.solved = true; } };
   HOOKS.economy.push(() => {
     if (W.season !== 1) return;
@@ -38,12 +38,12 @@
     if (zoneTowns.length && rnd() < .025 * K.mysteries) { const pl = pick(zoneTowns); const v = pick(alive().filter(p => p.place === pl.name && grown(p))); if (v) { v.away = true; fact({ verb: 'vanished', actor: v.id, place: pl.name, size: 3 }); mysteries.push({ kind: 'vanished', place: pl.name, y: W.year, cause: W.facts.length - 1, who: v.id }); } }
     // someone sets out to find out
     for (const m of mysteries.slice()) { if (m.looked || W.year - m.y < 1) continue; if (rnd() > .25) { if (W.year - m.y > 15) mysteries.splice(mysteries.indexOf(m), 1); continue; }
-      if (m.who && (!P(m.who) || !P(m.who).away)) { m.looked = true; continue; } const q = pick(alive().filter(p => p.id !== m.who && p.place === m.place && grown(p) && (p.defiance > 1.1 || p.vals.piety > 1.2 || p.guild))); if (!q) continue; m.looked = true;
+      if (m.who && (!P(m.who) || !P(m.who).away)) { m.looked = true; continue; } const q = pick(alive().filter(p => p.id !== m.who && !p.away && !p.captive && p.place === m.place && grown(p) && (p.defiance > 1.1 || p.vals.piety > 1.2 || p.guild))); if (!q) continue; m.looked = true;
       fact({ verb: 'mysteryLooked', actor: q.id, place: m.place, size: 2, cause: m.cause, kind: m.kind, what: (W.facts[m.cause] || {}).what, who: m.who }); const x = W.facts.length - 1; const r = rnd();
-      if (m.kind === 'vanished') { const v = P(m.who); if (r < .3 && v && !v.died) { v.away = false; fact({ verb: 'foundAlive', actor: q.id, target: v.id, place: m.place, size: 3, cause: x, how: pick(['living wild at the Overgrowth\'s edge, unable to say where they had been', 'held by road thieves', 'in a far town under another name']) }); }
-        else if (r < .55 && v) { kill(v, null); fact({ verb: 'foundDead', actor: q.id, target: v.id, place: m.place, size: 3, cause: x, how: pick(['in the Overgrowth, untouched by any beast', 'at the foot of the cliffs', 'in a cellar no one knew was there']) }); }
+      if (m.kind === 'vanished') { const v = P(m.who); if (r < .3 && v && !v.died) { v.away = false; m.solved = true; fact({ verb: 'foundAlive', actor: q.id, target: v.id, place: m.place, size: 3, cause: x, how: pick(['living wild at the Overgrowth\'s edge, unable to say where they had been', 'held by road thieves', 'in a far town under another name']) }); }
+        else if (r < .55 && v) { kill(v, null); m.solved = true; fact({ verb: 'foundDead', actor: q.id, target: v.id, place: m.place, size: 3, cause: x, how: pick(['in the Overgrowth, untouched by any beast', 'at the foot of the cliffs', 'in a cellar no one knew was there']) }); }
         else { if (v) kill(v, null); fact({ verb: 'mysteryUnsolved', actor: q.id, place: m.place, size: 2, cause: x, kind: m.kind }); } }
-      else if (r < .45) fact({ verb: 'mysteryExplained', actor: q.id, place: m.place, size: 2, cause: x, kind: m.kind, how: m.kind === 'lights' ? pick(['marsh gas', 'the residue of the old working, still burning', 'children with lanterns']) : pick(['a turn in the weather', 'a trick by a rival house', 'nothing at all, in the end']) });
+      else if (r < .45) fact({ verb: 'mysteryExplained', solvedBy: (m.solved = true), actor: q.id, place: m.place, size: 2, cause: x, kind: m.kind, how: m.kind === 'lights' ? pick(['marsh gas', 'the residue of the old working, still burning', 'children with lanterns']) : pick(['a turn in the weather', 'a trick by a rival house', 'nothing at all, in the end']) });
       else if (r < .6) fact({ verb: 'mysteryDeepened', actor: q.id, place: m.place, size: 2, cause: x, kind: m.kind, how: m.kind === 'lights' ? pick(['the lights went out as they came near, and came back when they left', 'their lantern burned blue there']) : pick(['the same sign was seen again, in another town', 'an old woman said it had happened once before, the year of the great fire'] ) });
       else fact({ verb: 'mysteryUnsolved', actor: q.id, place: m.place, size: 2, cause: x, kind: m.kind }); }
   });

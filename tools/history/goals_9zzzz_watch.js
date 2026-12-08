@@ -11,9 +11,12 @@
   W.watch = [];
   const OLD_WRONG = new Set(['killOpen', 'killHidden', 'theft', 'theftFail', 'blameSpread', 'exiled', 'capture', 'raid', 'burned', 'duelKill', 'attackFail']);
   const adultP = p => !p.died && age(p) >= 16 && age(p) < PEOPLES[p.people].life * .85;
+  // any open goal a quest can start from counts as a seed, not only grudges (see goals_9zzzzy_hooks.js)
+  const SEEDGOAL = new Set(['avenge', 'remove', 'truth', 'seat', 'hush', 'build', 'seek', 'explore', 'teach', 'prophesy', 'love', 'cure', 'slayBeast', 'freeCaptive', 'leverage', 'expose', 'honour', 'returnHome', 'overthrow', 'escapeDebt', 'getObject', 'huntBandit', 'affair']);
+  const THEME = { revenge: 'feud & violence', truth: 'crime & secrets', secret: 'crime & secrets', return: 'power & office', seat: 'power & office' };
   const seedsAt = place => { let n = 0;
-    for (const p of W.persons.values()) if (!p.died && p.place === place) n += p.goals.filter(g => ['avenge', 'remove', 'truth', 'seat', 'hush'].includes(g.type)).length;
-    n += (W.captives || []).filter(c => c.place === place || (P(c.id) && P(c.id).place === place)).length * .5;
+    for (const p of W.persons.values()) if (!p.died && p.place === place) n += p.goals.filter(g => SEEDGOAL.has(g.type) || g.type.startsWith('life_')).length;
+    n += (W.captives || []).map(P).filter(c => c && !c.died && c.captive && kin(c).some(k => !k.died && k.place === place)).length * .5; // a captive whose kin live here
     return n; };
   const want = pl => 1 + Math.min(3, Math.floor((pl.size || 0) / 900));
   // the raw stuff complications are made of: ties across the lines, kindnesses owed, secret orders with a foot in more than one camp.
@@ -51,7 +54,7 @@
     for (const [name, pl] of Object.entries(W.places)) {
       if (!pl.holder || pl.swallowed) continue;
       const have = seedsAt(name), need = want(pl); if (have >= need) continue;
-      const folk = [...W.persons.values()].filter(p => p.place === name && adultP(p) && p.goals.length < 3 && !W.watch.some(x => x.who === p.id));
+      const folk = [...W.persons.values()].filter(p => p.place === name && adultP(p) && !p.captive && !p.away && p.goals.length < 3 && !W.watch.some(x => x.who === p.id));
       const cands = [];
       for (const p of folk) for (const k of [p.id, ...p.parents, ...((P(p.parents[0]) || { parents: [] }).parents)].filter(Boolean)) {
         // wrongs done to this person, a parent, or a grandparent
@@ -68,19 +71,32 @@
         if (f && L0 && L0.id !== p.id && !L0.died && age(L0) > PEOPLES[L0.people].life * .6 && (!f.heir || !P(f.heir) || P(f.heir).died) && p.role === 'head' && !p.goals.some(g => g.type === 'seat')) cands.push({ p, kind: 'seat', w: 1.3 });
         const hidden = W.facts.find(f2 => ['blackmail', 'hushPaid', 'buriedEvidence', 'forgery'].includes(f2.verb) && (f2.target === p.id || f2.actor === p.id) && f2.y >= W.year - 40 && !W.watch.some(x => x.fact === f2.id));
         if (hidden && hidden.target === p.id) cands.push({ p, kind: 'truth2', f: hidden, w: 1.4 }); }
+      // live dangers someone here could stand up to: kin held captive, a beast hunting the town, a sickness with no healer
+      for (const p of folk) { if (p.goals.some(g => ['freeCaptive', 'slayBeast', 'cure'].includes(g.type))) continue;
+        const k = kin(p).find(q => !q.died && q.captive); if (k) cands.push({ p, kind: 'captive', theme: 'feud & violence', target: k, w: 2 }); }
+      const bst = (W.beasts || []).find(b => !b.dead && !b.asleep && b.tier !== 'lesser' && (b.ground === name || b.lair === name)), bold = bst && folk.filter(p => !p.goals.some(g => g.type === 'slayBeast') && (p.vals.honour > 1.15 || p.guild) && age(p) < PEOPLES[p.people].life * .5);
+      if (bold && bold.length) cands.push({ p: bold[0], kind: 'beast', theme: 'beasts & the wild', beast: bst, w: 2.2 });
+      const sk = (EXT.sickness || []).find(x => x.place === name && !x.healer), heal = sk && folk.find(p => p.vals.mercy > 1.1 || p.craft === 'healing');
+      if (heal) cands.push({ p: heal, kind: 'cure', theme: 'plague & disaster', sick: sk, w: 2.2 });
+      // old events someone here could still take up as a goal of their own (a kinsman who vanished, a fire they were blamed for)
+      if (EXT.lateLife) for (const x of EXT.lateLife(name, W.year - 40)) if (!W.watch.some(y => y.who === x.r.p.id)) cands.push({ p: x.r.p, kind: 'life', life: x, theme: x.d.theme, w: 2 });
       if (!cands.length) continue;
-      // prefer a kind this town hasn't had yet
-      const done = new Set(W.watch.filter(x => x.place === name).map(x => x.kind));
-      for (const c0 of cands) { c0.kind = c0.kind || (c0.knows ? 'revenge' : 'truth'); if (done.has(c0.kind)) c0.w *= .4; }
+      // prefer a theme this town hasn't had yet, and one the island has had least of
+      const done = new Set(W.watch.filter(x => x.place === name).map(x => x.theme)), world = {}; for (const x of W.watch) world[x.theme] = (world[x.theme] || 0) + 1;
+      for (const c0 of cands) { c0.kind = c0.kind || (c0.knows ? 'revenge' : 'truth'); c0.theme = c0.theme || THEME[c0.kind]; if (done.has(c0.theme)) c0.w *= .4; c0.w /= 1 + (world[c0.theme] || 0) * .5; }
       cands.sort((a, b) => b.w - a.w); const c = cands[Math.floor(wr() * Math.min(3, cands.length))];
-      if (c.kind === 'return') { addGoal(c.p, 'returnHome', c.p.exiledFrom, [`exiled from ${c.p.exiledFrom} in ${c.p.exiledY}; wants to go home`], { urg: 1, hold: true }); W.watch.push({ y: W.year, place: name, who: c.p.id, kind: 'return', had: have, need }); continue; }
-      if (c.kind === 'seat') { addGoal(c.p, 'seat', null, [`${W.factions[c.p.faction].name}'s leader is old and has named no heir`], { urg: 1, hold: true }); W.watch.push({ y: W.year, place: name, who: c.p.id, kind: 'seat', had: have, need }); continue; }
-      if (c.kind === 'truth2') { addGoal(c.p, 'truth', c.f.id, [`${c.f.y}: wants to know who holds the secret over them`], { urg: 1, hold: true }); W.watch.push({ y: W.year, place: name, who: c.p.id, kind: 'secret', fact: c.f.id, had: have, need }); continue; }
+      if (c.kind === 'captive') { if (addGoal(c.p, 'freeCaptive', c.target.id, [`${full(c.target)} held by ${c.target.captive.by}`], { urg: 1, hold: true })) W.watch.push({ y: W.year, place: name, who: c.p.id, kind: 'captive', theme: c.theme, target: c.target.id, had: have, need }); continue; }
+      if (c.kind === 'beast') { if (addGoal(c.p, 'slayBeast', null, [`${c.beast.name || 'a ' + c.beast.kind} hunts around ${name}`], { beast: c.beast.id, urg: 1, hold: true })) W.watch.push({ y: W.year, place: name, who: c.p.id, kind: 'beast', theme: c.theme, beast: c.beast.id, had: have, need }); continue; }
+      if (c.kind === 'cure') { if (addGoal(c.p, 'cure', null, [`${c.sick.what} at ${name}`], { causeId: c.sick.cause, sick: c.sick, urg: 1, hold: true })) { c.sick.healer = c.p.id; W.watch.push({ y: W.year, place: name, who: c.p.id, kind: 'cure', theme: c.theme, fact: c.sick.cause, had: have, need }); } continue; }
+      if (c.kind === 'life') { const x = c.life; if (EXT.beginLife(x.d, c.p, x.r, x.f.id)) W.watch.push({ y: W.year, place: name, who: c.p.id, kind: 'life', life: x.d.key, theme: x.d.theme, fact: x.f.id, age: W.year - x.f.y, had: have, need }); continue; }
+      if (c.kind === 'return') { addGoal(c.p, 'returnHome', c.p.exiledFrom, [`exiled from ${c.p.exiledFrom} in ${c.p.exiledY}; wants to go home`], { urg: 1, hold: true }); W.watch.push({ y: W.year, place: name, who: c.p.id, kind: 'return', theme: 'power & office', had: have, need }); continue; }
+      if (c.kind === 'seat') { addGoal(c.p, 'seat', null, [`${W.factions[c.p.faction].name}'s leader is old and has named no heir`], { urg: 1, hold: true }); W.watch.push({ y: W.year, place: name, who: c.p.id, kind: 'seat', theme: 'power & office', had: have, need }); continue; }
+      if (c.kind === 'truth2') { addGoal(c.p, 'truth', c.f.id, [`${c.f.y}: wants to know who holds the secret over them`], { urg: 1, hold: true }); W.watch.push({ y: W.year, place: name, who: c.p.id, kind: 'secret', theme: 'crime & secrets', fact: c.f.id, had: have, need }); continue; }
       if (W.watch.some(x => x.fact === c.f.id)) continue;
       const whose = c.f.target === c.p.id ? 'what was done to them' : `what was done to ${nameOf(c.f.target)}`;
       if (c.knows) { L(c.p.id, c.tgt.id).griev = Math.max(peek(c.p.id, c.tgt.id).griev, 6.5); addGoal(c.p, 'avenge', c.tgt.id, [`${c.f.y}: ${whose}${c.heir ? `, done by ${full(c.tgt)}'s parent ${nameOf(c.f.actor)}` : ''}; taken up again in ${W.year}`], { causeId: c.f.id, urg: 1, hold: true }); }
       else addGoal(c.p, 'truth', c.f.id, [`${c.f.y}: never learned who was behind ${whose}`], { urg: 1, hold: true });
-      W.watch.push({ y: W.year, place: name, who: c.p.id, kind: c.knows ? 'revenge' : 'truth', fact: c.f.id, target: c.tgt.id, age: c.age, had: have, need });
+      W.watch.push({ y: W.year, place: name, who: c.p.id, kind: c.knows ? 'revenge' : 'truth', theme: c.knows ? 'feud & violence' : 'crime & secrets', fact: c.f.id, target: c.tgt.id, age: c.age, had: have, need });
     }
   });
 })();

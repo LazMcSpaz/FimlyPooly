@@ -14,6 +14,7 @@
   const NEWWORK = ['a way to keep fish fresh with a cold-mark', 'a working that makes stone grow faster', 'a mark that warns of fire', 'a way to speak across a valley', 'a working that eases birth'];
   const mages = () => alive().filter(p => p.guild && (W.guilds || []).some(g => g.name === p.guild && g.kind === 'magic'));
   const sickness = [];  // { place, what, start, cause, toll, hops }
+  EXT.sickness = sickness; // read by the story hooks at the end
   GOALS.cure = { who: 'p', maxAge: 20, done: (a, g) => !!g.finished };
 
   HOOKS.economy.push(() => {

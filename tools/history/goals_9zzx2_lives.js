@@ -22,8 +22,21 @@
     const what = o.what || (d.what ? d.what(helpers) : null);
     const target = o.target || (d.target ? d.target(p, helpers) : null); if (d.target && !target) return null;
     const g = addGoal(p, 'life_' + d.key, target || null, [d.key], { what, other: o.other || null, causeId: cause, chain: true, life: d.key, where: home(p) });
-    if (g) p.lives = (p.lives || 0) + 1; return g;
+    if (g) { p.lives = (p.lives || 0) + 1; (p.livedKeys = p.livedKeys || []).push(d.key); if (cause != null) (W.lifeCauses = W.lifeCauses || new Set()).add(d.key + '|' + cause); } return g;
   }
+  // For the watchers (last five years): old events at a town that a person there could still take up now.
+  // An event from the last eight years can move anyone the trigger picks; an older one only the people it happened to, or their kin.
+  EXT.lateLife = (place, since) => {
+    const out = [], tied = (p, f) => { const ids = [f.actor, f.target, f.other].filter(Boolean); return ids.includes(p.id) || ids.some(id => { const q = P(id); return q && (q.parents.includes(p.id) || p.parents.includes(id) || q.spouse === p.id || p.parents.some(x => q.parents.includes(x))); }); };
+    for (const f of W.facts) { if (f.y < since || f.y > W.year - 1) continue;
+      for (const d of D) { const fn = d.from && d.from[f.verb]; if (!fn) continue;
+        let r; try { r = fn(f, helpers); } catch (e) { r = null; } if (!r || !r.p || r.p.place !== place || !able(r.p) || !grown(r.p)) continue;
+        if (r.p.goals.some(g => g.life === d.key) || (r.p.livedKeys || []).includes(d.key) || (W.year - f.y > 8 && !tied(r.p, f))) continue; // never twice for one person
+        if (W.lifeCauses && W.lifeCauses.has(d.key + '|' + f.id)) continue; // one event, one taker
+        const tg = r.target && P(r.target); if (r.target && (!tg || tg.died)) continue; if (d.key === 'findKin' && !tg.away) continue; // the lost must still be lost
+        out.push({ d, r, f }); } }
+    return out; };
+  EXT.beginLife = (d, p, r, cause) => { const g = begin(d, p, r, cause); if (g) g.watchHold = true; return g; };
   for (const d of D) {
     GOALS['life_' + d.key] = { who: 'p', maxAge: 240, done: (a, g) => !!g.finished };
     recipe({ goal: 'life_' + d.key, key: 'life.' + d.key, who: 'p', time: 2, cost: 0, w: () => 1, steps: d.stages.map((st, i) => (a, g) => stage(d, st, i, a, g)) });
@@ -61,6 +74,7 @@
     if (pickd.marries || pickd.leaves) { const ok = pickd.fx(c); if (!ok) { if (pickd.alt) write(pickd.id + 'Not'); g.prev = pickd.id + 'Not'; g.finished = 1; return 'done'; } if (pickd.leaves && pickd.text) write(pickd.id); }
     else { if (pickd.text) write(pickd.id); if (pickd.fx) { const r = pickd.fx(c); if (r === false && pickd.altFx) write(pickd.id + 'Not'); } }
     g.prev = pickd.id;
+    if (g.watchHold) { g.hold = true; g.watchHold = false; } // the watchers started this late: one step, then it waits for the player
     if (pickd.then === 'done') { g.finished = 1; return 'done'; }
     if (typeof pickd.then === 'number') { g.step = pickd.then - 1; g.readyFor = null; return 'next'; }
     g.readyFor = null; return 'next';

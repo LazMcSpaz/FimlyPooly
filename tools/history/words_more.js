@@ -331,7 +331,7 @@ module.exports = {
   sentAway: (f, x) => `${x.a} sent ${x.t} away to safety among ${f.tfac}.`,
   sheltered: () => null,
   patronage: (f, x) => `${x.a} became a client of ${x.t}${f.how === 'marriage' ? ' through a marriage' : f.how === 'gifts' ? ' through gifts' : f.how === 'service' ? ' by lending men' : ', joined by ' + f.how}.`,
-  defected: (f, x) => `${x.a.replace(/ \([^)]*\)$/, '')} left ${f.fac} for ${f.tfac}${f.how === 'openly' ? ', openly' : f.how === 'with something' ? `, taking ${n(f.amount)} coin from the treasury` : ''}.`,
+  defected: (f, x) => `${x.a.replace(/ \([^)]*\)$/, '')} left ${f.fac} for ${f.tfac}${f.how === 'openly' ? ', openly' : f.how === 'with something' && f.amount ? `, taking ${n(f.amount)} coin from the treasury` : ''}.`,
   travel: f => `${C(f.fac)} set out ${f.what}.`,
   foundedSettlement: f => `${C(f.fac)} founded ${f.place} in the hard country${f.near ? ' near ' + f.near : ''}.`,
   // justice and secrets
