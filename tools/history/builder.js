@@ -29,12 +29,13 @@ const factsAbout = ids => LOG.filter(f => ids.includes(f.actor) || ids.includes(
 
 // a plain sentence for an event: the timeline's own sentence when there is one, else a short one built here
 const rootOf = f => { let r = f, n = 0; while (r && r.verb === 'blameSpread' && r.about != null && F(r.about) && n++ < 20) r = F(r.about); return r; };
-const DESC0 = { hushThreat: f => `${nmF(f, 'actor')} threatened ${nmF(f, 'target')} into keeping quiet`, withhold: f => `${f.fac} held back ${f.what || 'what they owed'} from ${f.tfac}`, debtCalled: f => `${f.fac || nmF(f, 'actor')} called in a debt from ${f.tfac || nmF(f, 'target')}`, objectNotSold: f => `${f.what || 'a treasure'} was offered for sale and not sold`, claimRefused: f => `${f.tfac || nmF(f, 'target')} refused a claim from ${f.fac || nmF(f, 'actor')}`, helpRefused: f => `${f.tfac || 'a neighbour'} refused help to ${f.fac || 'them'}`, siegeFailed: f => `${f.fac} besieged ${f.place} and failed`, famine: f => `famine struck ${f.fac}`, badHarvest: f => `the harvest failed for ${f.fac}`, raid: f => `${f.fac} raided ${f.tfac}` };
+const DESC0 = { hushThreat: f => `${nmF(f, 'actor')} threatened ${nmF(f, 'target')} into keeping quiet`, debtCalled: f => `${f.fac || nmF(f, 'actor')} called in a debt from ${f.tfac || nmF(f, 'target')}`, objectNotSold: f => `${f.what || 'a treasure'} was offered for sale and not sold`, claimRefused: f => `${f.tfac || nmF(f, 'target')} refused a claim from ${f.fac || nmF(f, 'actor')}`, helpRefused: f => `${f.tfac || 'a neighbour'} refused help to ${f.fac || 'them'}`, siegeFailed: f => `${f.fac} besieged ${f.place} and failed`, famine: f => `famine struck ${f.fac}`, badHarvest: f => `the harvest failed for ${f.fac}`, raid: f => `${f.fac} raided ${f.tfac}` };
 const DESC = { ...DESC0, blameSpread: f => { const r = rootOf(f); return `${nmF(f, 'actor')} quietly spread word that ${nmF(f, 'target')} was to blame${r && r !== f ? ` for this: ${(r.say || r.verb).replace(/\.$/, '')}` : ''}`; },
   orderHides: f => `${f.order || 'a secret order'} hid ${f.what} away${f.fromFac ? ` from ${f.fromFac}` : ''}`, joinedOrder: f => `${nm(f.actor)} secretly joined ${f.order || 'a secret order'}`,
   objectStolen: f => `${nm(f.actor)} secretly stole ${f.what}${f.tfac ? ` from ${f.tfac}` : ''}`, killHidden: f => `${nm(f.target)} was killed in secret by ${nm(f.actor)}${f.shown && f.shown !== f.actor ? `, and ${nm(f.shown)} was blamed` : ''}`,
   blackmail: f => `${nm(f.actor)} blackmailed ${nm(f.target)}`, forgery: f => `${nm(f.actor)} forged ${f.what || 'a document'}`, hushPaid: f => `${nm(f.actor)} paid to keep something quiet`, buriedEvidence: f => `${nm(f.actor)} buried the evidence` };
-const nmF = (f, role) => (f.snap && f.snap[role] && f.snap[role].name) || nm(f[role === 'actor' ? 'actor' : role === 'target' ? 'target' : 'shown']);
+const nmF = (f, role) => { const id = f[role === 'actor' ? 'actor' : role === 'target' ? 'target' : 'shown']; return (id && P[id] && P[id].full) || (f.snap && f.snap[role] && f.snap[role].name) || nm(id); };
+const readable = f => f && (f.say || DESC[f.verb]);
 const say = f => f.say || (DESC[f.verb] ? DESC[f.verb](f) + '.' : `${nmF(f, 'actor')} and ${nmF(f, 'target')}: an event of ${f.y}.`);
 
 // ---------- 1. WATCH: loose ends ----------
@@ -62,6 +63,13 @@ for (const f of LOG.filter(f => (f.verb === 'sentAway' || f.verb === 'sheltered'
 for (const f of LOG.filter(f => (f.verb === 'bondSworn' || f.verb === 'swore') && f.fac && f.tfac && hostility(f.fac, f.tfac) >= 6)) add({ kind: 'broken oath', fact: f.id, y: f.y, fac: f.fac, holderFac: f.tfac });
 for (const f of LOG.filter(f => ['elope', 'matchRefused'].includes(f.verb) && live(f.actor) && live(f.target) && f.y >= NOW - 15)) add({ kind: 'forbidden match', seeker: f.actor, other: f.target, fact: f.id, y: f.y });
 for (const f of LOG.filter(f => f.verb === 'capture' && live(f.target) && P[f.target].captive)) add({ kind: 'captive', seeker: fam(f.target).find(id => live(id)), other: f.target, fact: f.id, y: f.y });
+
+for (const f of LOG.filter(f => ['beastCame', 'legendCame'].includes(f.verb) && f.y >= NOW - 8 && f.place && !LOG.some(x => x.y >= f.y && x.id !== f.id && /Slain|Hunted|Died|beastKill$|killed/i.test(x.verb + ' ' + (x.say || '')) && (JSON.stringify(x).includes(f.beast) || (x.place === f.place && /beastSlain|legendDied|beastKill$|greatHunt|beastHunted/.test(x.verb)))))) {
+  const pl = S.places.find(x => x.name === f.place), lord = pl && pl.lord && live(pl.lord.id);
+  const folk = S.persons.filter(p => !p.died && p.place === f.place && p.age >= 18).sort((a, b) => weight(b) - weight(a));
+  if (lord || folk[0]) add({ kind: 'beast', invented: true, seeker: (lord || folk[0]).id, beast: f.beast, fact: f.id, y: f.y, place: f.place }); }
+for (const f of LOG.filter(f => ['famine', 'grainDear'].includes(f.verb) && f.y >= NOW - 2 && f.fac && readable(f))) {
+  const l = leaderOf(f.fac); if (l && !ends.some(e => e.kind === 'hunger' && e.fac === f.fac)) add({ kind: 'hunger', invented: true, seeker: l.id, fac: f.fac, fact: f.id, y: f.y }); }
 
 // ---------- 2. RANK ----------
 function chain(e) { // how much history stands behind it: the cause links, plus earlier dealings between the same people or houses
@@ -92,12 +100,12 @@ const recentHard = fac => LOG.filter(f => f.y >= NOW - 3 && (f.fac === fac || f.
 const secretsNear = ids => LOG.filter(f => f.vis !== 'public' && f.y >= NOW - 60 && (ids.includes(f.actor) || ids.includes(f.target) || ids.some(id => fam(id).includes(f.target))) && ['killHidden', 'blackmail', 'forgery', 'hushPaid', 'buriedEvidence', 'theft', 'orderHides', 'joinedOrder', 'blameSpread'].includes(f.verb));
 function build(e) {
   const seeker = live(e.seeker), other = live(e.other);
-  const st = { kind: e.kind, theme: e.theme, score: e.score, history: e.chain.map(f => `${f.y}: ${say(f)}`).slice(-14), layers: [], endings: [] };
+  const st = { kind: e.kind, theme: e.theme, score: e.score, history: [...new Set(e.chain.filter(f => f.say || DESC[f.verb]).map(f => `${f.y}: ${say(f)}`))].slice(-14), layers: [], endings: [] };
   // giver: someone who wants something they can't get alone
-  const G = { grudge: other, 'unsolved killing': seeker, secret: seeker, exile: seeker, ambition: seeker, 'no heir': seeker, disgrace: seeker, 'guest of an enemy': seeker, 'forbidden match': seeker, captive: seeker && live(seeker), relic: leaderOf(e.fac) || null, 'relic claim': leaderOf(e.fac) || null, 'broken oath': leaderOf(e.fac) }[e.kind];
+  const G = { grudge: other, 'unsolved killing': seeker, secret: seeker, exile: seeker, ambition: seeker, 'no heir': seeker, disgrace: seeker, 'guest of an enemy': seeker, 'forbidden match': seeker, beast: seeker, hunger: seeker, captive: seeker && live(seeker), relic: leaderOf(e.fac) || null, 'relic claim': leaderOf(e.fac) || null, 'broken oath': leaderOf(e.fac) }[e.kind];
   st.giver = G ? { id: G.id, name: G.full, faction: G.faction, place: G.place, temper: G.temper, rank: isLeader(G) ? 'leader' : lordOf(G) ? 'holds ' + lordOf(G).name : G.role || 'commoner' } : { name: '(invented) someone of ' + e.fac, invented: true };
   const FX = (e.fact != null && F(e.fact)) || {};
-  st.wants = { grudge: `to stop ${seeker && seeker.full} before the old grudge is paid in blood (${e.why})`, 'unsolved killing': `to learn who killed ${nm(FX.target)} in ${FX.y}`, secret: FX.verb === 'blameSpread' ? `to learn who has been spreading lies about ${nm(FX.target)}, and why` : `to learn who is behind it: ${say(FX)}`, exile: `to come home to ${e.fac}`, ambition: `the seat of ${seeker && seeker.faction}`, 'no heir': `an heir for ${seeker && seeker.faction}`, disgrace: `to win back their name`, 'guest of an enemy': `to get out of ${other && other.place} alive`, 'forbidden match': `to be with ${other && other.full}`, captive: `to get ${other && other.full} back`, relic: `${e.object && e.object.name} back from ${e.holderFac}, who took it`, 'relic claim': `${e.object && e.object.name}, which ${e.fac} held once and lost; ${e.object && e.object.hidden ? 'it is hidden now, and its keepers would rather nobody knew where' : `it is with ${e.holderFac} now`}`, 'broken oath': `to hold ${e.holderFac} to the oath of ${FX.y}` }[e.kind];
+  st.wants = { grudge: `to stop ${seeker && seeker.full} before the old grudge is paid in blood (${e.why})`, 'unsolved killing': `to learn who killed ${nm(FX.target)} in ${FX.y}`, secret: FX.verb === 'blameSpread' ? `to learn who has been spreading lies about ${nm(FX.target)}, and why` : `to learn who is behind it: ${say(FX)}`, exile: `to come home to ${e.fac}`, ambition: `the seat of ${seeker && seeker.faction}`, 'no heir': `an heir for ${seeker && seeker.faction}`, disgrace: `to win back their name`, 'guest of an enemy': `to get out of ${other && other.place} alive`, 'forbidden match': `to be with ${other && other.full}`, captive: `to get ${other && other.full} back`, relic: `${e.object && e.object.name} back from ${e.holderFac}, who took it`, 'relic claim': `${e.object && e.object.name}. ${e.fac} took it once and lost it again; it was never theirs, and ${e.holderFac} made it. ${e.object && e.object.hidden ? 'it is hidden now, and its keepers would rather nobody knew where' : `it is with ${e.holderFac} now`}`, 'broken oath': `to hold ${e.holderFac} to the oath of ${FX.y}`, beast: `${e.beast} gone from ${e.place}; it has been there since ${e.y}`, hunger: `food for ${e.fac} before the next season: ${say(FX)}` }[e.kind];
   // obstacle
   const keeperAt = o => { const pl = S.places.find(x => x.name === o.place); const l = pl && pl.lord && live(pl.lord.id); return l && l.faction === o.holderFac ? l : S.persons.filter(p => !p.died && p.place === o.place && p.faction === o.holderFac).sort((a, b) => weight(b) - weight(a))[0] || leaderOf(o.holderFac); };
   let O = e.kind === 'grudge' ? seeker : (e.kind === 'relic' || e.kind === 'relic claim') ? keeperAt(e.object) : e.kind === 'broken oath' ? leaderOf(e.holderFac) : e.kind === 'exile' ? leaderOf(e.fac) : other;
@@ -112,7 +120,8 @@ function build(e) {
   // secret near the cast
   const learned = new Set(e.chain.map(f => f.verb + '|' + f.actor + '|' + f.target)); const castIds = [e.seeker, e.other, G && G.id, O && O.id, FX.actor, FX.target].filter(Boolean);
   const sec = LOG.filter(f => f.vis !== 'public' && f.y >= NOW - 60 && (castIds.includes(f.actor) || castIds.includes(f.target)) && !learned.has(f.verb + '|' + f.actor + '|' + f.target) && f.id !== e.fact && ['killHidden', 'blackmail', 'forgery', 'hushPaid', 'buriedEvidence', 'objectStolen', 'orderHides', 'joinedOrder', 'blameSpread'].includes(f.verb)).pop();
-  if (sec) { const t1 = G && sec.target && tie(G.id, sec.target), t2 = G && sec.actor && tie(G.id, sec.actor); st.hidden = `${sec.y}: ${say(sec)}${t1 ? ` (that was the giver's ${t1})` : ''}${t2 ? ` (done by the giver's ${t2})` : ''} — known to ${sec.truthKnowers || sec.knowers || '?'}`; }
+  if (sec) { const t1 = G && sec.target && (sec.target === G.id ? 'self' : tie(G.id, sec.target)), t2 = G && sec.actor && (sec.actor === G.id ? 'self' : tie(G.id, sec.actor));
+    const t3 = FX.shown && FX.shown !== FX.actor && sec.target && tie(sec.target, FX.shown); st.hidden = `${sec.y}: ${say(sec)}${t1 ? (t1 === 'self' ? ' (it was done to the giver)' : ` (that was the giver's ${t1})`) : ''}${t2 ? (t2 === 'self' ? ' (the giver did it)' : ` (done by the giver's ${t2})`) : ''}${t3 ? ` (the victim was the ${t3} of ${nm(FX.shown)}, who was wrongly blamed for ${FX.y})` : sec.target && sec.target === FX.shown ? ` (the victim was ${nm(FX.shown)}, who was wrongly blamed for ${FX.y})` : ''} — known to ${sec.truthKnowers || sec.knowers || '?'}`; }
   // endings (each costs someone)
   const E = {
     grudge: [['talk the avenger down', `${seeker && seeker.full} lets the old wrong go, and is shamed for it at home`], ['make amends for the old wrong', `${other && other.full} pays, in coin or in pride`], ['strike first', `${seeker && seeker.full} is hurt or killed, and their kin take up the grudge`]],
@@ -127,6 +136,8 @@ function build(e) {
     captive: [['ransom', 'coin to an enemy'], ['rescue', 'blood'], ['trade', 'someone else is handed over']],
     'relic claim': [['find where it is kept, and claim it openly', `${e.holderFac} lose face, and won't forget it`], ['take it quietly', 'a new wrong between peoples'], ['leave it hidden', 'the claim dies with the giver']],
     relic: [['buy it back', 'coin to the holders'], ['steal it', 'a new wrong between peoples'], ['argue it home', 'the holders lose face']],
+    beast: [['hunt it', 'blood, and maybe a hero'], ['drive it off', 'it goes to someone else\'s fields'], ['learn why it came', 'someone nearby may have woken or fed it']],
+    hunger: [['buy grain from a rival', 'a debt to them'], ['shame a neighbour into giving', 'goodwill spent'], ['open a hoard someone is hiding', 'a powerful enemy']],
     'broken oath': [['remind them with proof', 'they honour it grudgingly'], ['let it lie', 'the oath is dead']] }[e.kind] || [];
   st.endings = E.map(([how, cost]) => ({ how, cost }));
   return { st, e, O: O || O2, G }; }
@@ -146,7 +157,7 @@ function route(b) { const { st, e, O, G } = b; const r = [];
     r.push({ beat: 'learn', tie: tg ? `the giver's ${tg}` : undefined, who: knower ? knower.full : local ? local.full : '(invented) a record or an old servant', where: knower ? knower.place : local ? local.place : f.place, what: `${f.y}: ${say(f)}`, source: knower ? ((f.knowers || 0) <= 6 ? 'one of few who know it' : 'heard it') : local ? 'remembers it (public)' : 'invented source' });
     if (!knower && !local && f.vis !== 'public') { const sus = [f.shown !== f.actor && f.shown, f.target, ...fam(f.target)].map(live).find(p => p && oldEnough(p) && ![G && G.id, O && O.id].includes(p.id)); if (sus) Object.assign(r[r.length - 1], { who: sus.full, where: sus.place, source: 'suspected it, never proved it (invented)' }); } }
   const inv = r.filter(x => x.source === 'invented source'); if (inv.length > 1) { for (const x of inv.slice(1)) r.splice(r.indexOf(x), 1); inv[0].what = inv.map(x => x.what).join(' / '); inv[0].who = '(invented) a record kept in ' + inv[0].where; }
-  for (const l of st.layers) { const p = l.id && P[l.id]; r.push({ beat: 'turn: ' + l.type, who: l.who, where: p ? p.place : '', what: l.text }); }
+  for (const l of st.layers) { const p = l.id && live(l.id); r.push({ beat: 'turn: ' + l.type, who: p ? p.full : l.who, where: p ? p.place : '', what: l.text }); }
   if (st.hidden) r.push({ beat: 'reveal', what: st.hidden });
   if (st.obstacle && O && G && tie(G.id, O.id)) st.obstacle.tie = `the giver's ${tie(G.id, O.id)}`;
   if (st.obstacle) r.push({ beat: 'face', tie: st.obstacle.tie, who: st.obstacle.name, where: st.obstacle.place, what: st.obstacle.why });
@@ -169,16 +180,40 @@ function review(b) { const { st, e, O, G } = b;
   if (knower) pool.push({ type: 'a witness', id: knower.id, who: knower.full, text: `${knower.full} knows what really happened and has kept quiet`, reveal: true });
   // a debt that binds one side to another
   const debt = (S.loans || []).find(l => facs.includes(l.to) && facs.includes(l.from));
+  const castP = [G, O].filter(Boolean), FX = (e.fact != null && F(e.fact)) || {};
+  // an old kindness between the two sides: someone owes someone, which pulls against the quarrel
+  const kind = G && O && LOG.filter(f => ['helpGiven', 'sheltered', 'forgiven', 'healed', 'tradeGrain'].includes(f.verb) && !(f.verb === 'tradeGrain' && !/sent|gave|free/i.test(f.say || '')) && f.y >= NOW - 40 && readable(f) && ((f.fac === G.faction && f.tfac === O.faction) || (f.fac === O.faction && f.tfac === G.faction) || ([f.actor, f.target].includes(G.id) && [f.actor, f.target].includes(O.id)))).pop();
+  if (kind) pool.push({ type: 'an old kindness', id: live(kind.actor) ? kind.actor : null, who: nmF(kind, 'actor'), text: `${kind.y}: ${say(kind)} ${kind.tfac && kind.fac && kind.tfac !== kind.fac ? `${kind.tfac.replace(/^the /, 'The ')} still owe ${kind.fac} for it` : 'That debt was never repaid'}` });
+  // a marriage across the line: family on both sides
+  const wed = G && O && S.persons.find(p => !p.died && p.spouse && live(p.spouse) && ((p.faction === G.faction && live(p.spouse).faction === O.faction) || (tie(G.id, p.id) && live(p.spouse).faction === O.faction)));
+  if (wed) pool.push({ type: 'family on both sides', id: wed.id, who: wed.full, text: `${wed.full} (${wed.faction}) is married to ${live(wed.spouse).full} (${live(wed.spouse).faction}): whatever happens lands on their house too` });
+  // the one who was blamed instead, still alive and still carrying it
+  const blamed = FX.shown && FX.shown !== FX.actor && live(FX.shown);
+  if (blamed) pool.push({ type: 'the one blamed', id: blamed.id, who: blamed.full, text: `${blamed.full} was blamed for it in ${FX.y} and has carried it since; the truth would clear them and they would want it told`, reveal: true });
+  // a secret order touching the cast
+  const members = new Map(LOG.filter(f => f.verb === 'joinedOrder').map(f => [f.actor, f.order]));
+  const sideIn = p => p && [p.id, ...fam(p.id)].find(id => members.has(id));
+  const gm = sideIn(G), om = sideIn(O) || (FX.actor && members.has(FX.actor) ? FX.actor : null);
+  const ord = gm && om && members.get(gm) === members.get(om) ? { actor: gm, other: om, order: members.get(gm), y: (LOG.find(f => f.verb === 'joinedOrder' && f.actor === gm) || {}).y } : null;
+  if (ord) pool.push({ type: 'a secret order', id: live(ord.actor) ? ord.actor : null, who: ord.order, text: `${nm(ord.actor)}${ord.actor === (G || {}).id ? ' (the giver)' : ''} and ${nm(ord.other)}${ord.other === FX.actor ? ' (who did it)' : ord.other === (O || {}).id ? ' (who stands in the way)' : ''} both secretly belong to ${ord.order}; the order has a stake on both sides`, reveal: true });
+  // a hard season pressing on one side right now
+  const hunger = castP.map(p => LOG.filter(f => ['famine', 'grainDear', 'rationing'].includes(f.verb) && readable(f) && f.fac === p.faction && f.y >= NOW - 3).pop()).find(Boolean);
+  if (hunger && e.kind !== 'hunger') pool.push({ type: 'a hungry season', who: hunger.fac, text: `${hunger.y}: ${say(hunger)} Whoever can feed them has a say in how this ends` });
+  // a refused match between the two sides, with both still alive
+  const match = G && O && LOG.filter(f => f.verb === 'matchRefused' && live(f.actor) && live(f.target) && [G.faction, O.faction].includes(f.fac) && [G.faction, O.faction].includes(f.tfac)).pop();
+  if (match) pool.push({ type: 'a refused match', id: match.target, who: nmF(match, 'target'), text: `${match.y}: ${nmF(match, 'actor')} refused a match with ${nmF(match, 'target')}; both are still alive and remember it` });
   if (debt) pool.push({ type: 'a debt', who: debt.from, text: `${debt.to} owe ${debt.from} ${debt.amount.toLocaleString()} coin for ${debt.what}, due ${debt.due}` });
   // the place itself: an old site near the giver's town with something in it now
+  pool.sort((a, b) => (layerUsed.has(a.type) ? 1 : 0) - (layerUsed.has(b.type) ? 1 : 0) || (b.reveal ? 1 : 0) - (a.reveal ? 1 : 0));
   st.layers = []; let s = score(); const target = e.score > 50 ? 3 : e.score > 30 ? 2 : 1;
   for (const l of pool) { if (s.turns >= target && s.reveal && s.stakes >= 3) break; if (layerUsed.has(l.type) && pool.some(x => !layerUsed.has(x.type) && !st.layers.includes(x))) continue; st.layers.push(l); layerUsed.add(l.type); s = score(); }
   st.route = route(b); st.size = st.route.length <= 4 ? 'small' : st.route.length <= 7 ? 'medium' : 'large';
   st.review = s; shapesUsed.add(st.kind + '|' + st.layers.map(l => l.type).join(','));
   return st; }
 
-const out = [], castUsed = new Set();
-for (const e of ends) { if (out.length >= N) break; if (out.some(x => x.kind === e.kind || x.theme === e.theme)) continue;
-  const b = build(e); const cast = [b.st.giver.name, b.st.obstacle && b.st.obstacle.name].filter(Boolean);
+const out = [], castUsed = new Set(); const pickFrom = process.argv.includes('--invented') ? ends.filter(e => e.invented) : ends.filter(e => !e.invented);
+for (const e of pickFrom) { if (out.length >= N) break; if (out.some(x => x.kind === e.kind || x.theme === e.theme)) continue;
+  const b = build(e); if (!b.st.obstacle && !e.invented) continue; if (!b.st.history.length && !e.invented && e.kind !== 'grudge') continue;
+  const cast = [b.st.giver.name, b.st.obstacle && b.st.obstacle.name].filter(Boolean);
   if (cast.some(c => castUsed.has(c))) continue; cast.forEach(c => castUsed.add(c)); out.push(review(b)); }
 console.log(JSON.stringify({ seed: S.seed, year: NOW, looseEnds: ends.length, kinds: ends.reduce((m, e) => (m[e.kind] = (m[e.kind] || 0) + 1, m), {}), top: ends.slice(0, 10).map(e => `${e.score} ${e.kind}: ${nm(e.seeker || '')} ${e.other ? '/ ' + nm(e.other) : ''}${e.object ? e.object.name : ''}`), stories: out }, null, 1));
