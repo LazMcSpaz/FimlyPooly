@@ -121,7 +121,7 @@ function addFaction(def, year) {
 function seatLeader(f, quiet) {
   const heads = adults(f).filter(p => (p.role === 'head' || p.offices.includes('council')) && !p.outlaw && !p.captive);
   const pp = PEOPLES[f.people];
-  let cand = adults(f).filter(p => (!pp.leaderSex || p.sex === pp.leaderSex) && !p.captive && !p.outlaw && !(EXT.unfit && EXT.unfit(p)));
+  let cand = adults(f).filter(p => (!pp.leaderSex || p.sex === pp.leaderSex) && !p.captive && !p.outlaw && !p.away && !(EXT.unfit && EXT.unfit(p)));
   const own = cand.filter(p => p.people === f.people); if (own.length) cand = own; else if (f.size > 500 || f.places.length) cand = [];
   if (!cand.length && !(f.size > 500 || f.places.length)) cand = adults(f);
   if (!cand.length) cand = members(f).sort((a, b) => a.born - b.born).slice(0, 1);
@@ -497,7 +497,7 @@ function clearAvenge(xs, ys) { const yset = new Set(ys); for (const x of xs) x.g
 function makePeace(a, b) { for (const w of W.wrongs) if (w.open && ((w.to === a.name && w.by === b.name) || (w.to === b.name && w.by === a.name))) closeWrong(w, 'peace'); for (const t of W.ties) if (!t.active && t.cutY && ((t.from === a.name && t.to === b.name) || (t.from === b.name && t.to === a.name))) { t.active = true; t.cutY = null; } SETTLED[a.name + '|' + b.name] = SETTLED[b.name + '|' + a.name] = W.year; L(a.name, b.name).griev = Math.min(1.5, L(a.name, b.name).griev); L(b.name, a.name).griev = Math.min(1.5, L(b.name, a.name).griev); clearAvenge([a, ...members(a)], [b.name, ...members(b).map(p => p.id)]); clearAvenge([b, ...members(b)], [a.name, ...members(a).map(p => p.id)]); for (const x of members(a)) for (const y of members(b)) { if (peek(x.id, y.id).griev > 1) L(x.id, y.id).griev = 1; if (peek(y.id, x.id).griev > 1) L(y.id, x.id).griev = 1; }  a.wars.delete(b.name); b.wars.delete(a.name); L(a.name, b.name).griev *= .3; L(b.name, a.name).griev *= .3; L(a.name, b.name).trust += 1; L(b.name, a.name).trust += 1; delete a.withheld[b.name]; delete b.withheld[a.name]; for (const p of [...members(a), ...members(b)]) { const other = p.faction === a.name ? b.name : a.name; L(p.id, other).griev *= .5; } }
 function single(f) { return adults(f).filter(p => !p.spouse && age(p) < PEOPLES[p.people].life * .5); }
 function marry(x, y, why, elope) {
-  if (x.captive || y.captive || x.spouse || y.spouse) return; // no courting from a cell
+  if (x.captive || y.captive || x.spouse || y.spouse || x.away || y.away) return; // no courting from a cell, or from over the sea
   x.spouse = y.id; y.spouse = x.id;
   const cust = PEOPLES[x.people].marriage; const [m, w] = x.sex === 'M' ? [x, y] : [y, x];
   fact({ verb: elope ? 'elope' : 'marry', actor: x.id, target: y.id, place: x.place, size: x.faction !== y.faction || elope ? 3 : 1, tags: elope ? 'elope' : null, why: why ? [why] : [] });
@@ -683,7 +683,7 @@ function memberScore(m, f, c) {
 }
 // choose a recipe and take one step on each goal
 function act() {
-  const actors = [...Object.values(W.factions).filter(f => !f.gone), ...alive().filter(p => !p.captive)];
+  const actors = [...Object.values(W.factions).filter(f => !f.gone), ...alive().filter(p => !p.captive && !p.away)];
   for (const a of actors) {
     for (const g of [...a.goals].sort((x, y) => (y.urg || 0) - (x.urg || 0))) {
       if (g.hold) continue; // a story the watchers have brought to its starting point: it waits for the player
