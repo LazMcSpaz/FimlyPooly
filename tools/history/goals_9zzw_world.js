@@ -21,11 +21,11 @@
     const now = W.year * 4 + W.season; const due = WQ.filter(d => d.t <= now); for (const d of due) { WQ.splice(WQ.indexOf(d), 1); d.fn(); }
     const ts = towns(); if (!ts.length) return;
     // --- sickness: starts rarely, hops to a near town or along a trade road, kills some, burns out
-    if (rnd() < .006 && !sickness.length) { const pl = pick(ts); const what = pick(SICK); const via = rnd() < .4 ? pick(['traders from the coast', 'a boat from over the sea', 'pilgrims', 'soldiers coming home']) : null;
+    if (rnd() < .006 * K.sickness && !sickness.length) { const pl = pick(ts); const what = pick(SICK); const via = rnd() < .4 ? pick(['traders from the coast', 'a boat from over the sea', 'pilgrims', 'soldiers coming home']) : null;
       const f = fact({ verb: 'sicknessCame', place: pl.name, what, via, size: 4, fac: pl.holder }); sickness.push({ place: pl.name, what, cause: f.id, start: W.year, toll: 0, hops: 0, done: new Set([pl.name]) }); }
     for (const s of sickness.slice()) {
       const pl = W.places[s.place]; if (!pl) { sickness.splice(sickness.indexOf(s), 1); continue; }
-      const dead = Math.round(pl.size * (.01 + rnd() * .04)); pl.size = Math.max(200, pl.size - dead); s.toll += dead; { const hf = W.factions[pl.holder]; if (hf) hf.size = Math.max(100, hf.size - dead); }
+      const dead = Math.round(pl.size * (.01 + rnd() * .04) * Math.min(2, K.sickness)); pl.size = Math.max(200, pl.size - dead); s.toll += dead; { const hf = W.factions[pl.holder]; if (hf) hf.size = Math.max(100, hf.size - dead); }
       const named = folk(pl).filter(p => rnd() < (age(p) > PEOPLES[p.people].life * .7 || age(p) < 8 ? .12 : .03)).slice(0, 2);
       for (const p of named) { p.diedOf = s.what; kill(p, null); fact({ verb: 'diedOfSickness', actor: p.id, place: pl.name, what: s.what, size: 2, cause: s.cause });
         const orphans = p.children.map(P).filter(c => c && !c.died && !grown(c)); const other = p.parents.length ? null : null;
@@ -42,16 +42,16 @@
       else if (W.year - s.start >= 2 || rnd() < .25) { fact({ verb: 'sicknessEnded', place: s.place, what: s.what, toll: s.toll, size: 3, cause: s.cause }); sickness.splice(sickness.indexOf(s), 1); }
     }
     // --- flood (coast storm or river), town fire, storm at sea
-    if (rnd() < .008) { const pl = pick(ts); const coastal = pl.coast; const lost = Math.round(pl.size * (.01 + rnd() * .03)); pl.size -= lost; { const hf = W.factions[pl.holder]; if (hf) hf.size = Math.max(100, hf.size - lost); } pl.food = Math.max(0, (pl.food || 3) - 1);
+    if (rnd() < .008 * K.disasters) { const pl = pick(ts); const coastal = pl.coast; const lost = Math.round(pl.size * (.01 + rnd() * .03)); pl.size -= lost; { const hf = W.factions[pl.holder]; if (hf) hf.size = Math.max(100, hf.size - lost); } pl.food = Math.max(0, (pl.food || 3) - 1);
       const f = fact({ verb: 'flood', place: pl.name, coastal, lost, size: 3, fac: pl.holder }); const vics = folk(pl).filter(() => rnd() < .04).slice(0, 1); for (const v of vics) { kill(v, null); fact({ verb: 'drowned', actor: v.id, place: pl.name, size: 2, cause: f.id }); }
       aftermath(pl, f, 'flood'); }
-    if (rnd() < .007) { const pl = pick(ts); const f = fact({ verb: 'townFire', place: pl.name, street: pick(['the tanners\' row', 'the market street', 'the old quarter', 'the boat-sheds', 'the granary lane']), size: 3, fac: pl.holder });
+    if (rnd() < .007 * K.disasters) { const pl = pick(ts); const f = fact({ verb: 'townFire', place: pl.name, street: pick(['the tanners\' row', 'the market street', 'the old quarter', 'the boat-sheds', 'the granary lane']), size: 3, fac: pl.holder });
       const hero = pick(folk(pl).filter(p => grown(p) && p.vals.honour > 1.1)); if (hero && rnd() < .5) { fact({ verb: 'fireHero', actor: hero.id, place: pl.name, size: 3, cause: f.id, saved: 2 + Math.floor(rnd() * 8) }); hero.rep[hero.faction] = clamp((hero.rep[hero.faction] || 0) + 2, -10, 10); }
       if (rnd() < .35) { const b = pick(folk(pl).filter(p => grown(p) && !(hero && p.id === hero.id))); if (b) fact({ verb: 'fireBlamed', target: b.id, place: pl.name, size: 3, harm: 1, cause: f.id, how: pick(['a lamp left burning', 'a grudge', 'a working gone wrong', 'nothing anyone could prove']) }); }
       aftermath(pl, f, 'fire'); }
-    if (rnd() < .006) { const pl = pick(ts.filter(t => t.coast)); if (pl) { const f = fact({ verb: 'seaStorm', place: pl.name, boats: 2 + Math.floor(rnd() * 9), size: 3, fac: pl.holder }); const v = pick(folk(pl).filter(p => grown(p) && p.people === 'Horaro')); if (v && rnd() < .4) { kill(v, null); fact({ verb: 'lostAtSea', actor: v.id, place: pl.name, size: 2, cause: f.id }); } } }
+    if (rnd() < .006 * K.disasters) { const pl = pick(ts.filter(t => t.coast)); if (pl) { const f = fact({ verb: 'seaStorm', place: pl.name, boats: 2 + Math.floor(rnd() * 9), size: 3, fac: pl.holder }); const v = pick(folk(pl).filter(p => grown(p) && p.people === 'Horaro')); if (v && rnd() < .4) { kill(v, null); fact({ verb: 'lostAtSea', actor: v.id, place: pl.name, size: 2, cause: f.id }); } } }
     // --- strangers arrive, and are welcomed, used, or driven off
-    if (rnd() < .005) { const pl = pick(ts); const [who, people] = pick(STRANGER); const f = fact({ verb: 'strangersArrived', place: pl.name, who, people, size: 3, fac: pl.holder });
+    if (rnd() < .005 * K.strangers) { const pl = pick(ts); const [who, people] = pick(STRANGER); const f = fact({ verb: 'strangersArrived', place: pl.name, who, people, size: 3, fac: pl.holder });
       const lead = W.factions[pl.holder] && P(W.factions[pl.holder].leader); const host = PEOPLES[(W.factions[pl.holder] || {}).people] || { values: { outsiders: 1 } };
       laterW(1 + Math.floor(rnd() * 3), () => { const r = rnd() * (host.values.outsiders || 1); const lead = W.factions[pl.holder] && P(W.factions[pl.holder].leader) && !P(W.factions[pl.holder].leader).died ? P(W.factions[pl.holder].leader) : null;
         if (r > .55) { fact({ verb: 'strangersStayed', actor: lead && lead.id, place: pl.name, who, size: 2, cause: f.id, gift: pick(['a new way of building', 'their own feast days', 'a market in foreign goods', 'a school', 'a new kind of boat']) }); (W.changes = W.changes || []).push({ y: W.year, fac: pl.holder, what: who + ' settled at ' + pl.name, cause: W.facts.length - 1 }); }
@@ -59,7 +59,7 @@
         else fact({ verb: 'strangersDriven', actor: lead && lead.id, place: pl.name, who, size: 3, harm: 1, cause: f.id }); }); }
     // --- magic for hire: a working succeeds, fails, or goes wrong; mages can be feared
     const ms = mages();
-    if (ms.length && rnd() < .02) { const m = pick(ms); const pl = W.places[m.place] || pick(ts); const lead = W.factions[pl.holder] && P(W.factions[pl.holder].leader); const [what, k] = pick(WORKING);
+    if (ms.length && rnd() < .02 * K.magic) { const m = pick(ms); const pl = W.places[m.place] || pick(ts); const lead = W.factions[pl.holder] && P(W.factions[pl.holder].leader); const [what, k] = pick(WORKING);
       const f = fact({ verb: 'workingHired', actor: lead && !lead.died ? lead.id : null, target: m.id, place: pl.name, what, k, size: 2, guild: m.guild });
       const r = rnd(); m.workings = (m.workings || 0) + 1;
       if (r < .6) { fact({ verb: 'workingWorked', actor: m.id, place: pl.name, what, size: 2, cause: f.id }); m.rep[m.faction] = clamp((m.rep[m.faction] || 0) + 1, -10, 10); if (m.workings >= 3 && !m.famed && rnd() < .5) { m.famed = true; fact({ verb: 'mageFamed', actor: m.id, place: pl.name, size: 3, cause: f.id }); } }
@@ -68,7 +68,7 @@
         (W.scars = W.scars || []).push({ place: pl.name, y: W.year, how: GONE_WRONG[k], cause: wr.id });
         if (rnd() < .5) laterW(1, () => { const acc = pick(alive().filter(p => p.place === pl.name && grown(p) && !p.guild && p.vals.piety > 1)); if (acc) fact({ verb: 'magesFeared', actor: acc.id, target: m.id, place: pl.name, size: 3, cause: wr.id, demand: pick(['that the mages leave the town', 'that no working be done inside the walls', 'that the mage be tried before the council']) }); }); } }
     // a mage finds a new working: it spreads, or the town forbids it
-    if (ms.length && rnd() < .006) { const m = pick(ms); W.workingsFound = W.workingsFound || []; const left = NEWWORK.filter(w => !W.workingsFound.includes(w)); if (!left.length) return; const what = pick(left); W.workingsFound.push(what); const f = fact({ verb: 'workingFound', actor: m.id, place: m.place, what, size: 3, guild: m.guild });
+    if (ms.length && rnd() < .006 * K.magic) { const m = pick(ms); W.workingsFound = W.workingsFound || []; const left = NEWWORK.filter(w => !W.workingsFound.includes(w)); if (!left.length) return; const what = pick(left); W.workingsFound.push(what); const f = fact({ verb: 'workingFound', actor: m.id, place: m.place, what, size: 3, guild: m.guild });
       laterW(2 + Math.floor(rnd() * 4), () => { const ok = rnd() < .55; fact({ verb: ok ? 'workingSpread' : 'workingForbidden', actor: m.id, place: m.place, what, size: 3, cause: f.id, fac: m.faction }); if (ok) (W.changes = W.changes || []).push({ y: W.year, fac: m.faction, what, cause: W.facts.length - 1 }); }); }
   });
   const WQ = []; const laterW = (y, fn) => WQ.push({ t: (W.year + y) * 4 + Math.floor(rnd() * 4), fn });

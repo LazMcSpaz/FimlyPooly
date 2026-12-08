@@ -296,7 +296,7 @@ module.exports = {
   // food
   rationing: f => `${C(f.fac)} rationed food and seized stores from their own people.`,
   migration: f => `About ${n(f.count)} of ${f.fac} left their hungry land to live among ${f.tfac}.`,
-  dispersed: f => `${C(f.fac)} were too few to hold together; the last of them scattered${f.tfac ? ' among ' + f.tfac : ''}.`,
+  dispersed: f => f.tfac ? `${C(f.fac)} were too few to hold together; the last of them scattered among ${f.tfac}.` : `${C(f.fac)} were too few to hold together as a people; those left lived on as scattered households with no one to lead them.`,
   // power and seats
   rewarded: (f, x) => `${x.a} rewarded the leading houses of ${f.fac} with ${n(f.amount)} coin to keep their loyalty.`,
   purgeFailed: (f, x) => `${x.a} tried to outlaw ${x.t} and could not make it stick.`,
@@ -333,7 +333,7 @@ module.exports = {
   patronage: (f, x) => `${x.a} became a client of ${x.t}${f.how === 'marriage' ? ' through a marriage' : f.how === 'gifts' ? ' through gifts' : f.how === 'service' ? ' by lending men' : ', joined by ' + f.how}.`,
   defected: (f, x) => `${x.a.replace(/ \([^)]*\)$/, '')} left ${f.fac} for ${f.tfac}${f.how === 'openly' ? ', openly' : f.how === 'with something' ? `, taking ${n(f.amount)} coin from the treasury` : ''}.`,
   travel: f => `${C(f.fac)} set out ${f.what}.`,
-  foundedSettlement: f => `${C(f.fac)} founded ${f.place} in the hard country near ${f.near}.`,
+  foundedSettlement: f => `${C(f.fac)} founded ${f.place} in the hard country${f.near ? ' near ' + f.near : ''}.`,
   // justice and secrets
   proxyDuel: (f, x) => `${x.a} hired the duelist ${x.short(f.other)} to fight ${x.t}; ${f.died ? `the champion ${f.won ? 'won' : 'lost'}, and ${f.won ? f.snap.target.name : f.snap.other.name} died` : f.won ? `${x.t.replace(/ \(.*$/, '')} was beaten in front of everyone and lived with the shame` : `the champion was beaten, and the hirer was laughed at`}.`,
   proxyRefused: (f, x) => `${x.a} refused to face ${x.short(f.other)}, a duelist hired by ${x.t}.`,

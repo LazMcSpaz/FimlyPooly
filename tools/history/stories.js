@@ -1,6 +1,8 @@
 // Story picking (epic tier, step 5): turns the log into a reader's front page before the year-by-year timeline.
 // The age in brief (named eras with their biggest events), the legends of the age, the great beasts, and a chronicle
 // of only the largest events. Everything here is picked from the log; nothing is invented.
+const ORDN = ['', '', 'Second', 'Third', 'Fourth', 'Fifth', 'Sixth', 'Seventh', 'Eighth', 'Ninth', 'Tenth'];
+const nthName = (base, k) => { const o = ORDN[k] || (k + 'th'); if (/^The Years .* Came$/.test(base)) return k === 2 ? base + ' Again' : base + ' a ' + o + ' Time'; if (/^The Quiet Years/.test(base)) return k === 2 ? 'The Long Quiet' : 'The ' + o + ' Quiet'; if (/^The Age of /.test(base) && k === 2) return base.replace(/^The Age of /, 'The Last Years of '); return base.replace(/^The /, 'The ' + o + ' '); };
 function summary(W, h, L) {
   const { P, full, START, END } = h;
   const md = [];
@@ -15,7 +17,10 @@ function summary(W, h, L) {
   const weight = f => (KEY[f.verb] || 0) + (f.size || 0) / 3 + (f.verb === 'legendHunt' && f.win ? 3 : 0);
   // ---- eras: theme each decade, merge runs with the same theme
   const decades = []; for (let y = START; y <= END; y += 10) decades.push(y);
+  // once every people has scattered or fallen, the island has no sides left: those decades are the Empty Years
+  const allGone = Object.values(W.factions).every(f => f.gone), goneY = allGone ? Math.max(...W.facts.filter(f => f.verb === 'dispersed' || f.verb === 'destroyed').map(f => f.y), -1) : Infinity;
   const theme = d => {
+    if (d >= goneY) return { k: 'empty', n: 'The Empty Years' };
     const inD = x => x.from < d + 10 && x.to >= d;
     const lb = bigBeasts.find(inD); if (lb) return { k: 'beast:' + lb.b.name, n: 'The Years of ' + lb.b.name.replace(/^the /, 'the ').replace(/^./, c => c.toUpperCase()) };
     const inDec0 = facts.filter(f => f.y >= d && f.y < d + 10);
@@ -31,7 +36,7 @@ function summary(W, h, L) {
     const sick = inDec.find(f => f.verb === 'sicknessCame'), sickN = cnt(['sicknessCame', 'sicknessSpread', 'diedOfSickness']) * .6, build = cnt(['greatWorkDone', 'workBegun', 'marketFounded', 'festivalFounded']) * .9, voyage = cnt(['newLandFound', 'expeditionLeft', 'expeditionWonder', 'foundLost', 'settlersLeft']) * .9,
       prophets = cnt(['visionSeen', 'sectFounded', 'heresyDenounced', 'sectSplit', 'sectSpread']) * .7, ruin = cnt(['flood', 'townFire', 'seaStorm', 'workCollapsed']) * .8, magic = cnt(['workingWentWrong', 'workingFound', 'mageFamed', 'magesFeared', 'workingForbidden']) * .8, strangers = cnt(['strangersArrived', 'strangersStayed']) * 1.2;
     const best = [['war', war * 1.5, 'The Years of War'], ['famine', fam, 'The Hungry Years'], ['strife', strife, 'The Years of Strife'], ['peace', peace * 1.2, 'The Years of Peace-Making'],
-      ['sick', sickN, sick ? 'The Years of the ' + sick.what.replace(/^an? /, '').replace(/\b[a-z]/g, c => c.toUpperCase()) : 'The Sick Years'], ['build', build, 'The Building Years'], ['voyage', voyage, 'The Years of Far Voyages'], ['prophets', prophets, 'The Years of Prophets'], ['ruin', ruin, 'The Years of Fire and Flood'], ['magic', magic, 'The Years of the Mages'], ['strangers', strangers, 'The Years of Strangers']].sort((a, b) => b[1] - a[1])[0];
+      ['sick', sickN, sick ? 'The Years of the ' + sick.what.replace(/^(an?|the) /i, '').replace(/\b[a-z]/g, c => c.toUpperCase()).replace(/ (From|The|Of|And|In|On|By|At|To|With)\b/g, w => w.toLowerCase()) : 'The Sick Years'], ['build', build, 'The Building Years'], ['voyage', voyage, 'The Years of Far Voyages'], ['prophets', prophets, 'The Years of Prophets'], ['ruin', ruin, 'The Years of Fire and Flood'], ['magic', magic, 'The Years of the Mages'], ['strangers', strangers, 'The Years of Strangers']].sort((a, b) => b[1] - a[1])[0];
     // a feud that dominates the decade names it
     const HOST = ['killHidden', 'killOpen', 'attackFail', 'raid', 'placeTaken', 'siegeFailed', 'capture', 'incident', 'cattleRaid', 'claimRefused', 'withdrew'];
     const pairs = {}; for (const f of inDec) if (HOST.includes(f.verb)) { const a = f.fac || (f.snap && f.snap.actor && f.snap.actor.faction), b = f.tfac || f.harmFaction || (f.snap && f.snap.target && f.snap.target.faction); if (a && b && a !== b) { const k = [a, b].sort().join('|'); pairs[k] = (pairs[k] || 0) + 1; } }
@@ -52,7 +57,7 @@ function summary(W, h, L) {
   // a hero's age ends when the hero dies; the same name twice becomes 'the later' one
   for (const e of eras) if (e.legend) { const l = legends.find(l => l.id === e.legend); const dy = l && l.p && typeof l.p.died === 'number' ? l.p.died : null; if (dy != null && dy < e.to) { e.to = Math.max(e.from, dy); } }
   for (let i = 1; i < eras.length; i++) if (eras[i].from <= eras[i - 1].to) eras[i].from = eras[i - 1].to + 1;
-  { const seen = {}; for (const e of eras) { if (seen[e.n]) e.n = /^The Quiet Years/.test(e.n) ? 'The Long Quiet' : /^The Age of /.test(e.n) ? e.n.replace(/^The Age of /, 'The Last Years of ') : e.n.replace(/^The /, 'The Later '); seen[e.n] = 1; } }
+  { const seen = {}; const ORD = ['', '', 'Second', 'Third', 'Fourth', 'Fifth', 'Sixth', 'Seventh', 'Eighth']; for (const e of eras) { const base = e.n; seen[base] = (seen[base] || 0) + 1; const k = seen[base]; if (k > 1) e.n = nthName(base, k); } }
   for (const e of eras) e.n = e.n.replace(/(The \w+ of )The /, '$1the ').replace(/^The (Years|Time|Age|League) (of|against) /, (m) => m);
   md.push('## The age in brief', '');
   md.push(`${W.zone.rate ? `Beyond the border lay ${W.zone.zone}.` : `${W.zone.zone.replace(/^./, c => c.toUpperCase())} was only old forest.`} ${legends.length ? (legends.length === 1 ? 'One person' : ['Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine'][legends.length - 2] ? ['Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine'][legends.length - 2] + ' people' : legends.length + ' people') + ' rose to legend in these years.' : 'No one rose to legend in these years.'}`, '');
@@ -60,7 +65,7 @@ function summary(W, h, L) {
   for (const e of eras) {
     const fits = f => e.legend ? (f.actor === e.legend || f.target === e.legend) : e.feud ? e.feud.every(x => [f.fac, f.tfac, f.harmFaction, f.snap && f.snap.actor && f.snap.actor.faction, f.snap && f.snap.target && f.snap.target.faction].includes(x)) && f.verb !== 'peaceMade' : e.kind === 'war' ? ['placeTaken', 'siegeFailed', 'hostBattle', 'coalitionFormed'].includes(f.verb) : e.kind === 'famine' ? f.verb === 'famine' || f.verb === 'migration' : e.kind === 'strife' ? ['usurp', 'rising', 'rebellionCrushed', 'killOpen', 'exiled', 'drivenOut'].includes(f.verb) : false;
     const evs = facts.filter(f => f.y >= e.from && f.y <= e.to && KEY[f.verb]).sort((a, b) => (fits(b) ? 4 : 0) + weight(b) - (fits(a) ? 4 : 0) - weight(a)).slice(0, 4).sort((a, b) => a.id - b.id).map(line).filter((s, i, arr) => s && arr.indexOf(s) === i);
-    let shown = evs.length ? e.n : 'The Quiet Years'; if (PRINTED.has(shown)) shown = shown === 'The Quiet Years' ? 'The Long Quiet' : shown.replace(/^The /, 'The Later '); PRINTED.add(shown); md.push(`**${shown} (${e.from}–${e.to})**`); for (const s of evs) md.push('- ' + s); if (!evs.length) md.push('- Nothing the songs remember.'); md.push('');
+    let shown = evs.length || e.k === 'empty' ? e.n : 'The Quiet Years'; if (PRINTED.has(shown)) { let k = 2; const base = shown; while (PRINTED.has(shown)) { shown = nthName(base, k); k++; } } PRINTED.add(shown); md.push(`**${shown} (${e.from}–${e.to})**`); for (const s of evs) md.push('- ' + s); if (!evs.length) md.push(e.k === 'empty' ? '- No people held the island any more; only scattered households lived on.' : '- Nothing the songs remember.'); md.push('');
   }
   // ---- the legends
   if (legends.length) {

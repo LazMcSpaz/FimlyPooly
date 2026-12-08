@@ -44,7 +44,7 @@
     }
     // scan what happened since last season
     const fresh = W.facts.slice(RIP.last); RIP.last = W.facts.length;
-    for (const f of fresh) { const r = RIPPLES[f.verb]; if (r && (f.place || !P(f.actor) || P(f.actor).place)) r(f);
+    for (const f of fresh) { const r = RIPPLES[f.verb]; if (r && (f.place || !P(f.actor) || P(f.actor).place) && (K.ripples >= 1 || rnd() < K.ripples)) r(f);
       if (f.target && P(f.target) && (f.harm || ['capture', 'raid', 'attackFail', 'killOpen', 'killHidden', 'insult', 'placeTaken', 'heresyDenounced', 'fireBlamed', 'sicknessBlamed'].includes(f.verb)))
         for (const fr of RIP.friends) { const other = fr.a === f.target ? fr.b : fr.b === f.target ? fr.a : null; if (!other || !live(other) || (fr.stoodY && W.year - fr.stoodY < 5) || rnd() > .5) continue; fr.stoodY = W.year;
           fact({ verb: 'stoodBy', actor: other, target: f.target, place: P(f.target).place, size: 3, cause: fr.cause, after: f.verb }); const x = P(f.target); x.guarded = Math.max(x.guarded || 0, W.year + 2); if (f.actor && P(f.actor)) L(other, f.actor).griev = clamp(peek(other, f.actor).griev + 2, 0, 10); } }
@@ -115,10 +115,10 @@
       fact({ verb: took ? 'newWaySpread' : 'newWayRefused', actor: p.id, place: p.place, size: took ? 3 : 2, cause, what, fac: f.name });
       if (took) (W.changes = W.changes || []).push({ y: W.year, fac: f.name, what, cause: W.facts.length - 1 }); }),
     // a kindness is remembered, and repaid when it is needed
-    healed: f => { const t = P(f.target) || pick(near(P(f.actor) || { place: f.place, id: null }).filter(o => !o.died)); if (t && live(f.actor) && rnd() < .5) owe(t.id, f.actor, f.id); },
-    helpGiven: f => { const t = P(f.target); if (t && !t.died && live(f.actor) && rnd() < .5) owe(t.id, f.actor, f.id); },
+    healed: f => { const t = P(f.target) || pick(near(P(f.actor) || { place: f.place, id: null }).filter(o => !o.died)); if (t && live(f.actor) && rnd() < .5 * K.kindness) owe(t.id, f.actor, f.id); },
+    helpGiven: f => { const t = P(f.target); if (t && !t.died && live(f.actor) && rnd() < .5 * K.kindness) owe(t.id, f.actor, f.id); },
     // forgiving makes friends, sometimes
-    forgiven: f => { const fa = W.factions[f.fac], tf = W.factions[f.tfac]; if (!fa || !tf || !fa.leader || !tf.leader || rnd() > .35) return;
+    forgiven: f => { const fa = W.factions[f.fac], tf = W.factions[f.tfac]; if (!fa || !tf || !fa.leader || !tf.leader || rnd() > .35 * K.kindness) return;
       fact({ verb: 'friendshipSworn', actor: fa.leader, target: tf.leader, place: (P(fa.leader) || {}).place, size: 2, cause: f.id }); RIP.friends.push({ a: fa.leader, b: tf.leader, cause: W.facts.length - 1 });
       for (const [x, y] of [[fa.name, tf.name], [tf.name, fa.name], [fa.leader, tf.leader], [tf.leader, fa.leader]]) L(x, y).griev = Math.min(peek(x, y).griev, .5); },
     // a marriage across peoples brings a trade bargain, or a quarrel over the children's custom
@@ -139,7 +139,7 @@
       const g = (W.granaries || []).find(g => fl.places.includes(g.place)); if (g && !g.used) { g.used = true; fact({ verb: 'granaryOpened', actor: g.builder, place: g.place, size: 3, cause: g.cause, fac: fl.name }); fl.grain += fl.size * 2; return; }
       const r = rnd(); const ms = members(fl).filter(grown); if (!ms.length) return;
       if (r < .3) { const p = pick(ms); fact({ verb: 'newCropTried', actor: p.id, place: p.place, size: 2, cause: f.id, crop: pick(CROP) }); RIPPLES.newWay(p, W.facts.length - 1, W.facts[W.facts.length - 1].crop); }
-      else if (r < .55) { const p = pick(ms); fact({ verb: 'familyLeft', actor: p.id, place: p.place, size: 2, cause: f.id, to: pick(['the coast', 'the far towns', 'over the mountains']) }); }
+      else if (r < .55) { const p = pick(ms.filter(o => o.place)); if (!p) return; fact({ verb: 'familyLeft', actor: p.id, place: p.place, size: 2, cause: f.id, to: pick(['the coast', 'the far towns', 'over the mountains']) }); }
       else if (r < .7) { const p = pick(ms.filter(o => o.vals.piety > 1)) || pick(ms); fact({ verb: 'harvestRite', actor: p.id, place: p.place, size: 2, cause: f.id }); (W.changes = W.changes || []).push({ y: W.year, fac: fl.name, what: 'a new harvest rite', cause: W.facts.length - 1 }); }
     },
     // a famous kill: a song, and the young who want the same fame

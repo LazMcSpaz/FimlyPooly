@@ -4,6 +4,7 @@
 // node sim.js [seed] [endYear]  -> out/timeline_<seed>.md, out/log_<seed>.json
 const fs = require('fs');
 const { MONEY, PEOPLES, TAGS, LEAN, PLACES, FACTIONS, ARRIVALS, NEIGHBOURS, INCIDENTS, BROAD } = require('./data');
+const KN = require('./knobs'), K = KN.K; // sliders (knobs.js): PRESET=... or KNOBS='{...}'
 
 const SEED = +(process.argv[2] || 1), END = +(process.argv[3] || 450), START = 300;
 let s0 = SEED >>> 0;
@@ -85,9 +86,9 @@ function landEffects(f, place) {
   if (f.harmFaction) addWrong(f, f.harmFaction, null);
   if (f.harm && f.target) {
     const v = P(f.target);
-    if (v) { for (const k of kin(v).filter(k => k.id !== doer.id && peek(k.id, v.id).griev < 4 && peek(v.id, k.id).griev < 4)) L(k.id, doer.id).griev = clamp(L(k.id, doer.id).griev + f.harm * .7, 0, 10); const vl = W.factions[v.faction] && P(W.factions[v.faction].leader); if (v.faction !== doer.faction && !(vl && peek(vl.id, v.id).griev > 5) && !v.exiledFrom) L(v.faction, doer.faction).griev = clamp(L(v.faction, doer.faction).griev + f.harm * .4, 0, 10); }
+    if (v) { for (const k of kin(v).filter(k => k.id !== doer.id && peek(k.id, v.id).griev < 4 && peek(v.id, k.id).griev < 4)) L(k.id, doer.id).griev = clamp(L(k.id, doer.id).griev + f.harm * .7 * K.infighting, 0, 10); const vl = W.factions[v.faction] && P(W.factions[v.faction].leader); if (v.faction !== doer.faction && !(vl && peek(vl.id, v.id).griev > 5) && !v.exiledFrom) L(v.faction, doer.faction).griev = clamp(L(v.faction, doer.faction).griev + f.harm * .4, 0, 10); }
   }
-  if (f.harmFaction) L(f.harmFaction, doer.faction).griev = clamp(L(f.harmFaction, doer.faction).griev + f.size * .6, 0, 10);
+  if (f.harmFaction) L(f.harmFaction, doer.faction).griev = clamp(L(f.harmFaction, doer.faction).griev + f.size * .6 * K.infighting, 0, 10);
 }
 function kin(p) { const ids = new Set([...p.parents, ...p.children, p.spouse].filter(Boolean)); for (const par of p.parents) for (const c of (P(par) || { children: [] }).children) ids.add(c); ids.delete(p.id); return [...ids].map(P).filter(k => k && !k.died); }
 
@@ -190,6 +191,7 @@ const spreadOf = f => [...f.knowers].filter(id => id !== f.actor && !(f.helpers 
 function addGoal(a, type, target, why, extra) {
   if (target != null && (target === a.id || (a.name && !a.id && target === a.name))) return null; // nobody targets themselves
   if (a.goals.length >= 3 || a.goals.some(g => g.type === type && g.target === target)) return null;
+  { const k = KN.forGoal(type); if (k < 1 && rnd() >= k) return null; } // a slider below 1 makes this kind of goal rarer; 0 = never
   const g = { type, target, since: W.year * 4 + W.season, why, plan: null, step: 0, fac: a.id ? a.faction : undefined, ...extra };
   a.goals.push(g); return g;
 }
@@ -200,7 +202,7 @@ function addGoal(a, type, target, why, extra) {
 const R = [];
 const recipe = r => R.push(r);
 const peopleOf = a => a.people;
-const lean = (key, a) => (LEAN[key] || {})[peopleOf(a)] || 1;
+const lean = (key, a) => ((LEAN[key] || {})[peopleOf(a)] || 1);
 const coinOf = a => a.coin;
 const leaderOf = a => { if (a.id) return a; const l = a.leader && P(a.leader); if (l && !l.died) return l; return { id: null, vals: PEOPLES[a.people].values, temper: 'wary', retainers: 0, faction: a.name, place: a.places[0] || null, coin: a.coin, rep: {} }; };
 const fname = t => (W.factions[t] ? t : P(t) ? full(P(t)) : t);
@@ -327,7 +329,7 @@ recipe({ goal: 'peace', key: 'feud.arbiter', who: 'f', time: 2, cost: 15, ok: ()
   steps: [(a, g) => { const tf = W.factions[g.target]; const arb = tf && alive().find(p => p.people === 'Tadoro' && age(p) > 30 && p.faction !== tf.name && p.faction !== a.name); if (!tf || !arb) return 'fail'; const yes = rnd() < clamp(leaderOf(tf).vals.order * .55, .1, .9); fact({ verb: yes ? 'peaceArbiter' : 'arbiterSpurned', tfac: a.name, ofac: tf.name, actor: arb.id, target: a.leader, other: tf.leader, place: arb.place, size: yes ? 6 : 3, tags: yes ? 'arbiter' : null }); if (yes) makePeace(a, tf); return yes ? 'done' : 'fail'; }] });
 recipe({ goal: 'peace', key: 'feud.marriage', who: 'f', time: 2, cost: 0,
   ok: (a, g) => W.factions[g.target] && single(a).length && single(W.factions[g.target]).length,
-  steps: [(a, g) => { const tf = W.factions[g.target]; const x = single(a)[0]; if (!x) return 'fail'; const y = single(tf).find(p => p.sex !== x.sex); if (!y) return 'fail'; const yes = rnd() < .55; if (yes) { marry(x, y, 'to end the feud between ' + a.name + ' and ' + tf.name); makePeace(a, tf); return 'done'; } fact({ verb: 'matchRefused', actor: tf.leader, target: a.leader, place: P(tf.leader).place, size: 1 }); return 'fail'; }] });
+  steps: [(a, g) => { const tf = W.factions[g.target]; const x = single(a)[0]; if (!x) return 'fail'; const y = single(tf).find(p => p.sex !== x.sex); if (!y) return 'fail'; const yes = rnd() < .55; if (yes) { marry(x, y, 'to end the feud between ' + a.name + ' and ' + tf.name); if (x.spouse !== y.id) return 'fail'; makePeace(a, tf); return 'done'; } fact({ verb: 'matchRefused', actor: tf.leader, target: a.leader, place: (P(tf.leader) || {}).place, size: 1 }); return 'fail'; }] });
 
 // --- personal goals
 recipe({ goal: 'marry', key: 'marry.court', who: 'p', time: 2, cost: 0,
@@ -544,7 +546,7 @@ const toHarvest = () => [0, 3, 0, 9, 6][W.season] || 0;
 const spare = f => months(f) - toHarvest();
 function hungerOf(f) { const sp = spare(f); f.food = sp < 0 ? clamp(6 - sp * 1.5, 6, 10) : clamp((1 - sp) * 3, 0, 10); return f.food; } // short of food before harvest = 6 or more
 function economy() {
-  if (W.season === 3) { const r = rnd(); W.weather = W.forceWeather && W.forceWeather.y === W.year ? W.forceWeather.v : r < .1 ? .6 + rnd() * .15 : r < .15 ? 1.15 + rnd() * .1 : .85 + rnd() * .3; if (W.weather < .8) fact({ verb: 'badHarvest', size: 3, place: null }); } // one harvest weather for the island
+  if (W.season === 3) { const r = rnd(); W.weather = W.forceWeather && W.forceWeather.y === W.year ? W.forceWeather.v : r < .1 * K.harvests ? .6 + rnd() * .15 : r < .1 * K.harvests + .05 ? 1.15 + rnd() * .1 : .85 + rnd() * .3; if (W.weather < .8) fact({ verb: 'badHarvest', size: 3, place: null }); } // one harvest weather for the island
   for (const f of Object.values(W.factions)) {
     if (f.gone || !f.size) continue;
     const pls = f.places.map(n => W.places[n]);
@@ -603,7 +605,7 @@ function pressures() {
     const f = fac(p); if (!f) continue;
     for (const hk of HOOKS.person) hk(p, f);
     const eligible = !PEOPLES[p.people].leaderSex || p.sex === PEOPLES[p.people].leaderSex;
-    if (eligible && W.year - Math.max(p.exiledY || -99, p.defectedY || -99) >= 10 && f.gov !== 'rotating' && p.id !== f.leader && p.role === 'head' && p.defiance > 1.1 && infl(p) > infl(P(f.leader) || p) * .8 && rnd() < .05) addGoal(p, 'seat', null, ['ambition; influence ' + infl(p).toFixed(1)]);
+    if (eligible && W.year - Math.max(p.exiledY || -99, p.defectedY || -99) >= 10 && f.gov !== 'rotating' && p.id !== f.leader && p.role === 'head' && p.defiance > 1.1 && infl(p) > infl(P(f.leader) || p) * .8 && rnd() < .05 * K.ambition) addGoal(p, 'seat', null, ['ambition; influence ' + infl(p).toFixed(1)]);
     if ((p.rep[p.faction] || 0) < -2 && rnd() < .3) addGoal(p, 'standing', null, ['reputation ' + (p.rep[p.faction] || 0).toFixed(0)]);
     if (PEOPLES[p.people].duels && p.vals.honour > 1.3 && age(p) < 40 && rnd() < .02) addGoal(p, 'standing', null, ['to win a name']);
     // my own hidden act is leaking
@@ -638,7 +640,7 @@ function pressures() {
     const voters = adults(f);
     for (const m of voters) vote(m.id, infl(m), cands.map(c => ({ c, w: memberScore(m, f, c) })).sort((a, b) => b.w - a.w)[0].c);
     // the commons: one voice sized by headcount; they want food, an end to long feuds, and answers for deaths
-    if (f.size > 0) { const cw = clamp(f.size / 3000, .3, 3); const cb = cands.map(c => ({ c, w: c.type === 'food' ? f.food / 3 : c.type === 'peace' ? (c.feud || 1) * .6 + (f.wars.has(c.target) ? 1.5 : 0) : c.type === 'answer' ? (W.wrongs[c.wrong].kind === 'death' || W.wrongs[c.wrong].kind === 'land' ? c.urg / 3 : c.urg / 6) : c.type === 'home' ? 3 : HOOKS.commons[c.type] ? HOOKS.commons[c.type](f, c) : c.type === 'wait' ? .8 : .3 })).sort((a, b) => b.w - a.w)[0].c; vote(null, cw, cb); }
+    if (f.size > 0) { const cw = clamp(f.size / 3000, .3, 3); const cb = cands.map(c => ({ c, w: c.type === 'food' ? f.food / 3 : c.type === 'peace' ? (c.feud || 1) * .6 + (f.wars.has(c.target) ? 1.5 : 0) : c.type === 'answer' ? (W.wrongs[c.wrong].kind === 'death' || W.wrongs[c.wrong].kind === 'land' ? c.urg / 3 : c.urg / 6) : c.type === 'home' ? 3 : HOOKS.commons[c.type] ? HOOKS.commons[c.type](f, c) : c.type === 'wait' ? .8 : .3 })).map(x => ({ c: x.c, w: x.w * KN.forGoal(x.c.type) })).sort((a, b) => b.w - a.w)[0].c; vote(null, cw, cb); }
     const ranked = Object.values(backing).sort((a, b) => b.w - a.w);
     let choice = null, how = '';
     const lead = P(f.leader);
@@ -670,7 +672,8 @@ function pressures() {
     }
   }
 }
-function memberScore(m, f, c) {
+function memberScore(m, f, c) { const s = memberScore0(m, f, c), k = KN.forGoal(c.type); return k === 1 ? s : s > 0 ? s * k : k > 0 ? s / k : -1e9; }
+function memberScore0(m, f, c) {
   const v = m.vals;
   if (HOOKS.score[c.type]) return HOOKS.score[c.type](m, f, c);
   switch (c.type) {
@@ -693,7 +696,7 @@ function act() {
       if ((g.type === 'seat' && a.id && g.fac && a.faction !== g.fac) || def.done(a, g) || (def.gone && def.gone(g)) || (W.year * 4 + W.season - g.since) > def.maxAge || (isF ? !a.leader : a.died)) { a.goals = a.goals.filter(x => x !== g); continue; }
       if (!g.plan) {
         const opts = R.filter(r => r.goal === g.type && r.key !== g.forbid && (r.who === 'both' || r.who === (isF ? 'f' : 'p')) && (!r.ok || r.ok(a, g)));
-        const scored = opts.map(r => { const rc = typeof r.cost === 'function' ? r.cost(a, g) : r.cost; const cost = rc > coinOf(a) ? .3 : 1 - .5 * rc / (coinOf(a) + 1); return { r, w: mult(lean(r.key, a), r.w ? r.w(a, g) : 1) * cost / (1 + r.time / 8) }; });
+        const scored = opts.map(r => { const rc = typeof r.cost === 'function' ? r.cost(a, g) : r.cost; const cost = rc > coinOf(a) ? .3 : 1 - .5 * rc / (coinOf(a) + 1); return { r, w: mult(lean(r.key, a), r.w ? r.w(a, g) : 1) * KN.forRecipe(r.key) * cost / (1 + r.time / 8) }; });
         const ch = wpick(scored); if (!ch) continue;
         g.plan = ch.r; g.step = 0; DBG.recipes = DBG.recipes || {}; DBG.recipes[ch.r.key] = (DBG.recipes[ch.r.key] || 0) + 1; g.score = scored.map(s => s.r.key.split('.')[1] + ' ' + s.w.toFixed(2)).join(', ');
       }
@@ -744,7 +747,7 @@ function incidents() {
     const border = NEIGHBOURS.find(([x, y]) => (a.places.includes(x) && b.places.includes(y)) || (a.places.includes(y) && b.places.includes(x)));
     if (!border) continue;
     const tol = (PEOPLES[a.people].values.outsiders + PEOPLES[b.people].values.outsiders) / 2;
-    const ch = .012 * mult(2 - tol, a.people !== b.people ? 1.5 : 1, 1 + feudLevel(a.name, b.name) * .3, W.year - (SETTLED[a.name + '|' + b.name] || -99) < 5 ? .5 : 1);
+    const ch = .012 * K.infighting * mult(2 - tol, a.people !== b.people ? 1.5 : 1, 1 + feudLevel(a.name, b.name) * .3, W.year - (SETTLED[a.name + '|' + b.name] || -99) < 5 ? .5 : 1);
     if (rnd() > ch) continue;
     const [doer, victim] = rnd() < .5 ? [a, b] : [b, a];
     const pool = [...INCIDENTS.any, ...(INCIDENTS[doer.people + '>' + victim.people] || []), ...(INCIDENTS[doer.people + '>' + victim.people] || [])];

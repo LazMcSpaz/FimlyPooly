@@ -69,10 +69,10 @@
   let last = 0;
   HOOKS.economy.push(() => {
     const fresh = W.facts.slice(last); last = W.facts.length;
-    for (const f of fresh) for (const d of D) { const fn = d.from && d.from[f.verb]; if (!fn || rnd() > (d.trigP || .4)) continue;
+    for (const f of fresh) for (const d of D) { const fn = d.from && d.from[f.verb]; if (!fn || rnd() > Math.min(1, (d.trigP || .4) * K.lives * (d.theme === 'faith & prophecy' ? K.faith : d.theme === 'magic' ? K.magic : d.theme === 'craft & great works' ? K.craft : d.theme === 'trade & wealth' ? K.trade : d.theme === 'kindness' ? K.kindness : 1))) continue;
       const r = fn(f, helpers); if (!r || !r.p) continue; begin(d, r.p, r, f.id); }
   });
   // taken up by character alone (rare)
-  HOOKS.person.push((p, f) => { for (const d of D) if (d.rate && rnd() < d.rate / 3) { begin(d, p, {}, undefined); break; } });
+  HOOKS.person.push((p, f) => { for (const d of D) if (d.rate && rnd() < d.rate / 3 * K.lives) { begin(d, p, {}, undefined); break; } });
   EXT.lives = { begin, defs: D };
 })();

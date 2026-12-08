@@ -37,7 +37,7 @@
           rep(g, a.name, 1); rep(g, b.name, -1); L(b.name, a.name).griev += .5;
           if (g.kind === 'swords' && rnd() < .15 && m !== h) { kill(m, null); fact({ verb: 'guildFell', target: m.id, actor: h.id, fac: a.name, tfac: b.name, place: hallIn(g, a), size: 2, guild: g.name, cause: f.id }); } } }
       // crime: a syndicate robs, cheats or forges against a house, and the house rarely learns who
-      if (g.kind === 'crime' && rnd() < .2) { const v = facs()[Math.floor(rnd() * facs().length)]; const m = live(g).sort(() => rnd() - .5)[0] || h;
+      if (g.kind === 'crime' && rnd() < .2 * K.crime) { const v = facs()[Math.floor(rnd() * facs().length)]; if (!v) continue; const m = live(g).sort(() => rnd() - .5)[0] || h;
         const what = { smugglers: 'ran goods past their tolls', ledger: 'bought up their debts and called them in', pens: 'forged their seal on a bill of sale', road: 'robbed their carts on the road', fences: 'sold their stolen goods back to them', split: 'robbed their stores' }[g.origin] || 'robbed their stores';
         const seen = rnd() < .3; fact({ verb: 'guildCrime', actor: m.id, tfac: v.name, harmFaction: v.name, place: v.places && v.places[0] || m.place, size: 2, vis: seen ? 'public' : 'hidden', guild: g.name, what }); rep(g, v.name, seen ? -1 : 0);
         if (seen) for (const o of W.guilds.filter(o => o.kind === 'swords' && !o.gone)) if (rnd() < .3) { fact({ verb: 'guildHunt', actor: (headOf(o) || {}).id, fac: v.name, place: v.places && v.places[0], size: 2, guild: o.name, quarry: g.name }); rep(o, v.name, 1); } }

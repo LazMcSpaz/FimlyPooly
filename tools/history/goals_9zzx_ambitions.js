@@ -28,12 +28,12 @@
   HOOKS.person.push((p, f) => {
     if (!home(p) || !grown(p) || p.captive || p.away || p.goals.length >= 2 || (p.ambitions || 0) >= 2 || p.goals.some(g => ['build', 'seek', 'explore', 'teach', 'prophesy', 'love'].includes(g.type))) return;
     const roll = () => rnd();
-    if (p.coin > 60 * DAY * 10 && p.vals.order > 1 && roll() < .0009) { const ws = (WORK[p.people] || WORK.Roduro).filter(w => !(p.built || []).includes(w)); if (ws.length) { const w = pick(ws); (p.built = p.built || []).push(w); origAdd(p, 'build', null, ['to leave something that lasts'], { what: w }); } }
-    else if (p.defiance > 1.1 && youngish(p) && roll() < .0009) origAdd(p, 'explore', null, ['restless'], { where: pick(BEYOND) });
-    else if ((p.vals.piety > 1.1 || p.vals.kin > 1.3) && roll() < .00022) { const left = LOST.filter(w => !(W.foundThings || []).includes(w) && !alive().some(o => o.goals.some(g => g.type === 'seek' && g.what === w))); if (left.length) origAdd(p, 'seek', null, ['to find what was lost'], { what: pick(left) }); }
-    else if (old(p) && roll() < .0005) origAdd(p, 'teach', null, ['to pass on what they know'], { art: p.craft || TEACH[p.people] || 'the old ways' });
-    else if (p.vals.piety > 1.25 && !p.prophet && roll() < .0018 && (p.prophet = true)) origAdd(p, 'prophesy', null, ['a vision'], { vision: pick(VISION) });
-    else if (!p.spouse && youngish(p) && roll() < .006) { const o = pick(alive().filter(o => !o.spouse && !o.away && youngish(o) && o.sex !== p.sex && o.faction !== p.faction && o.house !== p.house && peek(p.faction, o.faction).griev + peek(o.faction, p.faction).griev > 1.5)); if (o) origAdd(p, 'love', o.id, ['love across a quarrel']); }
+    if (p.coin > 60 * DAY * 10 && p.vals.order > 1 && roll() < .0009 * K.lives * K.craft) { const ws = (WORK[p.people] || WORK.Roduro).filter(w => !(p.built || []).includes(w)); if (ws.length) { const w = pick(ws); (p.built = p.built || []).push(w); origAdd(p, 'build', null, ['to leave something that lasts'], { what: w }); } }
+    else if (p.defiance > 1.1 && youngish(p) && roll() < .0009 * K.lives) origAdd(p, 'explore', null, ['restless'], { where: pick(BEYOND) });
+    else if ((p.vals.piety > 1.1 || p.vals.kin > 1.3) && roll() < .00022 * K.lives) { const left = LOST.filter(w => !(W.foundThings || []).includes(w) && !alive().some(o => o.goals.some(g => g.type === 'seek' && g.what === w))); if (left.length) origAdd(p, 'seek', null, ['to find what was lost'], { what: pick(left) }); }
+    else if (old(p) && roll() < .0005 * K.lives) origAdd(p, 'teach', null, ['to pass on what they know'], { art: p.craft || TEACH[p.people] || 'the old ways' });
+    else if (p.vals.piety > 1.25 && !p.prophet && roll() < .0018 * K.faith && (p.prophet = true)) origAdd(p, 'prophesy', null, ['a vision'], { vision: pick(VISION) });
+    else if (!p.spouse && youngish(p) && roll() < .006 * K.lives) { const o = pick(alive().filter(o => !o.spouse && !o.away && youngish(o) && o.sex !== p.sex && o.faction !== p.faction && o.house !== p.house && peek(p.faction, o.faction).griev + peek(o.faction, p.faction).griev > 1.5)); if (o) origAdd(p, 'love', o.id, ['love across a quarrel']); }
   });
 
   // build: vow, labour (may stall or need a patron), finish or collapse

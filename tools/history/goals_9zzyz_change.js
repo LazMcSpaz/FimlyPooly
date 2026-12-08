@@ -31,11 +31,11 @@
   EXT.solveMystery = id => { for (const m of mysteries) if (m.who === id) { m.looked = true; m.solved = true; } };
   HOOKS.economy.push(() => {
     if (W.season !== 1) return;
-    const ts = Object.values(W.places).filter(pl => pl.holder && !pl.swallowed);
-    if (rnd() < .03) { const pl = pick(ts); fact({ verb: 'omenSeen', place: pl.name, what: pick(OMEN), size: 2, fac: pl.holder }); mysteries.push({ kind: 'omen', place: pl.name, y: W.year, cause: W.facts.length - 1 }); }
-    for (const sc of (W.scars || [])) if (!sc.lights && W.year - sc.y >= 3 && rnd() < .15) { sc.lights = true; fact({ verb: 'strangeLights', place: sc.place, size: 2, cause: sc.cause, where: pick(['over the stores', 'in the old well', 'along the wall', 'in the burned street']) }); mysteries.push({ kind: 'lights', place: sc.place, y: W.year, cause: W.facts.length - 1 }); }
+    const ts = Object.values(W.places).filter(pl => pl.holder && !pl.swallowed); if (!ts.length) return;
+    if (rnd() < .03 * K.mysteries) { const pl = pick(ts); fact({ verb: 'omenSeen', place: pl.name, what: pick(OMEN), size: 2, fac: pl.holder }); mysteries.push({ kind: 'omen', place: pl.name, y: W.year, cause: W.facts.length - 1 }); }
+    for (const sc of (W.scars || [])) if (!sc.lights && W.year - sc.y >= 3 && rnd() < .15 * K.mysteries) { sc.lights = true; fact({ verb: 'strangeLights', place: sc.place, size: 2, cause: sc.cause, where: pick(['over the stores', 'in the old well', 'along the wall', 'in the burned street']) }); mysteries.push({ kind: 'lights', place: sc.place, y: W.year, cause: W.facts.length - 1 }); }
     const zoneTowns = ts.filter(pl => W.zone && W.zone.border && (W.zone.border.has ? W.zone.border.has(pl.name) : (W.zone.border || []).includes(pl.name)));
-    if (zoneTowns.length && rnd() < .025) { const pl = pick(zoneTowns); const v = pick(alive().filter(p => p.place === pl.name && grown(p))); if (v) { v.away = true; fact({ verb: 'vanished', actor: v.id, place: pl.name, size: 3 }); mysteries.push({ kind: 'vanished', place: pl.name, y: W.year, cause: W.facts.length - 1, who: v.id }); } }
+    if (zoneTowns.length && rnd() < .025 * K.mysteries) { const pl = pick(zoneTowns); const v = pick(alive().filter(p => p.place === pl.name && grown(p))); if (v) { v.away = true; fact({ verb: 'vanished', actor: v.id, place: pl.name, size: 3 }); mysteries.push({ kind: 'vanished', place: pl.name, y: W.year, cause: W.facts.length - 1, who: v.id }); } }
     // someone sets out to find out
     for (const m of mysteries.slice()) { if (m.looked || W.year - m.y < 1) continue; if (rnd() > .25) { if (W.year - m.y > 15) mysteries.splice(mysteries.indexOf(m), 1); continue; }
       if (m.who && (!P(m.who) || !P(m.who).away)) { m.looked = true; continue; } const q = pick(alive().filter(p => p.id !== m.who && p.place === m.place && grown(p) && (p.defiance > 1.1 || p.vals.piety > 1.2 || p.guild))); if (!q) continue; m.looked = true;

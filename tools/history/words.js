@@ -13,9 +13,13 @@ function render(W, h) {
   const FN = id => (CUR && id === CUR.target && CUR.tfac) || (CUR && id === CUR.other && CUR.ofac) || (CUR && id === CUR.actor && CUR.fac) || (P(id) ? P(id).faction : 'another party');
   const short = id => { const p = P(id); return p ? full(p) : '?'; };
   const FA = f => (f.fac || FN(f.actor)).replace(/^t/, 'T');
-  const L = f => {
+  // every sentence starts with a capital, even when it opens with 'someone'
+  const L = f => { const s = L0(f); return typeof s === 'string' && s ? s[0].toUpperCase() + s.slice(1) : s; };
+  const L0 = f => {
     CUR = f; const a = nm(f.actor, 'actor'), t = nm(f.target, 'target'), at = f.place ? ` at ${f.place}` : '';
-    if (h.EXTRA && h.EXTRA[f.verb]) return h.EXTRA[f.verb](f, { a, t, at, FN, short, nm, FA, rel, P, facts: W.facts });
+    // a person with no town yet (a newly landed people): drop the missing place rather than print 'null'
+    const noPlace = s => typeof s === 'string' ? s.replace(/ (at|in|of|from|to|near) (null|undefined)\b/g, '') : s;
+    if (h.EXTRA && h.EXTRA[f.verb]) return noPlace(h.EXTRA[f.verb](f, { a, t, at, FN, short, nm, FA, rel, P, facts: W.facts }));
     switch (f.verb) {
       case 'seat': if (f.how === 'rotating') return null; return `${a} took the leading seat of ${f.faction} (${f.how === 'council' ? 'eldest house head' : f.how === 'rotating' ? 'speaker for the year' : f.how === 'sole' ? 'chosen by custom' : f.how}).`;
       case 'arrive': return `${f.faction.replace(/^t/, 'T')} landed${at}: about ${f.count} Qotiro with no land of their own, led by ${a}.`;
