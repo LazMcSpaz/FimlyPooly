@@ -17,7 +17,14 @@ module.exports = function storyQuests(C, worldPath, seed) {
     if (out.length >= 9) break;
     const G = st.giver && st.giver.id && live(st.giver.id); if (!G || !TOWNS.has(G.place) || used.has(G.id)) continue;
     // people the player will actually be able to find in the game
-    const steps = st.route.filter(b => b.id && b.id !== G.id && live(b.id) && TOWNS.has(live(b.id).place) && !used.has(b.id) && b.beat !== 'asked' && b.beat !== 'choose');
+    const standIn = b => { const p = live(b.id); if (!p || TOWNS.has(p.place)) return b;
+      const kin = C.persons.filter(q => !q.died && TOWNS.has(q.place) && !used.has(q.id) && [q.spouse, ...(q.parents || []), ...(q.children || [])].includes(p.id))[0];
+      if (kin) return { ...b, id: kin.id, who: kin.full, what: b.what, via: `${kin.full} speaks for ${p.full}, who lives at ${p.place} (stand-in)` };
+      const same = C.persons.filter(q => !q.died && TOWNS.has(q.place) && !used.has(q.id) && q.faction === p.faction && q.house === p.house)[0];
+      if (same) return { ...b, id: same.id, who: same.full, via: `${same.full}, of ${p.full}'s own house, knows what ${p.full} knows (stand-in)` };
+      if (b.beat === 'face' && st.size !== 'small') return { ...b, visiting: true };
+      return null; };
+    const steps = st.route.map(b => b.id && b.beat !== 'asked' && b.beat !== 'choose' ? standIn(b) : b).filter(b => b && b.id && b.id !== G.id && live(b.id) && (TOWNS.has(live(b.id).place) || b.visiting) && !used.has(b.id) && b.beat !== 'asked' && b.beat !== 'choose');
     const face = steps.find(b => b.beat === 'face'), leadsIn = steps.filter(b => b.beat !== 'face' && (!face || b.id !== face.id)).filter((b, i, a) => a.findIndex(x => x.id === b.id) === i).slice(0, 3);
     if (leadsIn.length + (face ? 1 : 0) < 1 || st.endings.length < 2) continue;
     const gid = npc(G.id, rank(G).label, isLeader(G) ? 'hall' : 'a home'); if (!gid) continue; used.add(G.id);
@@ -42,19 +49,20 @@ module.exports = function storyQuests(C, worldPath, seed) {
       order.push(id); });
     order.forEach((id, i) => { if (order[i + 1]) leads[id].points = [order[i + 1]]; });
     const lastClue = order.length ? 'c' + (order.length - 1) : null;
+    if (face && face.visiting) { const vp = live(face.id); face.from = vp.place; vp.place = G.place; }
     if (face) { const p = live(face.id), id = npc(p.id, rank(p).label, isLeader(p) ? 'hall' : 'a home');
       if (id) { used.add(p.id); if (order.length) leads[order[order.length - 1]].points = [id];
-        leads[id] = { town: p.place, needs: lastClue ? [lastClue] : undefined, ask: `I know what this is about. ${cap(lower(plain(st.wants)).replace(/\.$/, ''))}.`, open: [by(p, { blunt: `So you've come to me. Say what you came to say.`, guarded: `(${p.name} doesn't ask you to sit.) I wondered when someone would come.`, warm: `I think I know why you're here. Come in.` })],
+        leads[id] = { town: p.place, needs: lastClue ? [lastClue] : undefined, ask: `${face.from ? `(${p.name} has come down from ${face.from} for a few days.) ` : ''}I know what this is about. ${cap(lower(plain(st.wants)).replace(/\.$/, ''))}.`, open: [by(p, { blunt: `So you've come to me. Say what you came to say.`, guarded: `(${p.name} doesn't ask you to sit.) I wondered when someone would come.`, warm: `I think I know why you're here. Come in.` })],
           gate: { stat: 'grace', dc: 14, promise: `"Nobody needs to be shamed by this, if we settle it here."`, fail: [`No. Go back and tell them that.`] },
-          tell: [facedSays(p)], clue: 'truth', culprit: true }; } }
+          tell: [facedSays(p)], heart: st.obstacle.heart || [], clue: 'truth', culprit: true }; } }
     if (!Object.values(leads).some(l => l.clue === 'truth') && order.length) leads[order[order.length - 1]].clue = 'truth';
     const rep = st.endings.slice(0, 3).map((x, i) => ({ ending: slug(x.how), label: `"${cap(x.how)}."`, needs: i < st.endings.length - 1 ? ['truth'] : [] }));
     const beats = {
       open: `${G.full}. ${fresh('so' + G.id, [`Come in.`, `Sit down, if you've time to listen.`, `Close the door behind you.`])}`,
       trouble: `I need ${lower(plain(st.wants)).replace(/^to /, 'someone to help me ').replace(/\.$/, '')}.`,
       aside: [plain((st.history || []).slice(-2).join(' ')) || plain((st.pressures || [])[0] || ''), ...(st.ties || []).filter(t => / the giver/.test(t)).map(t => { const m = /^(the one (?:who did it|it was done to|in the way)) \(([^)]+)\) is the giver's (.+)$/.exec(t); if (m) return `${m[2]} is my ${m[3]}; ${({ 'the one who did it': 'it was them who did it', 'the one it was done to': 'it was done to them', 'the one in the way': 'and they stand in my way' })[m[1]]}.`; const m2 = /^(the one who did it|the one it was done to) is the giver/.exec(t); return m2 ? (m2[1] === 'the one who did it' ? `I won't pretend I had no part in it.` : `It was done to me.`) : ''; })].filter(Boolean).join(' '),
-      ask: `Will you look into it for me? I'll pay {pay}.`,
-      why: fresh('sw' + G.id, [`Because a stranger can ask questions that I can't.`, `Because the people who should do this won't.`, `Because nobody here owes you anything, and that helps.`]),
+      ask: `${(st.giverSays || {}).torn ? (st.giverSays || {}).torn + ' ' : ''}Will you look into it for me? I'll pay {pay}.`,
+      why: (st.giverSays || {}).outsider ? `Because ${lower((st.giverSays || {}).outsider).replace(/^i'm/, "I'm")}` : fresh('sw' + G.id, [`Because a stranger can ask questions that I can't.`, `Because the people who should do this won't.`, `Because nobody here owes you anything, and that helps.`]),
       where: order[0] ? `Start with ${leadsIn[0].who} in ${leads[order[0]].town}.` : `Go to ${face.who} in ${face.where}.`,
       accept: `Thank you. Come back when you know.`, refuse: `Then I'll find someone else.`, wait: `Well? What have you found?`, more_yes: `All right.`, more_no: `That's what it's worth to me.` };
     for (const [i, x] of st.endings.slice(0, 3).entries()) beats['done.' + slug(x.how)] = `${i === st.endings.length - 1 ? 'So that is how it ends.' : 'So it is done.'} ${cap(x.cost)}. ${fresh('dn' + G.id + i, [`I won't forget it.`, `Here is what I promised.`, `I'll have to live with that.`])}`;
