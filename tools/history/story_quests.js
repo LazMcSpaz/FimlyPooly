@@ -3,26 +3,26 @@
 // Set pieces that need a site (break-in, rescue...) are named in the giver's words and the climax line; the game
 // can't stage them yet, so the climax is played as the confrontation with whoever stands in the way.
 module.exports = function storyQuests(C, worldPath, seed) {
-  const { live, npc, rank, isLeader, cap, by, used, TOWNS, fresh } = C;
+  const { live, npc, rank, isLeader, cap, by, used, TOWNS, fresh, watcher } = C;
   const out = [];
   let B = [];
   for (const mode of ['', '--invented', '--places']) {
-    try { const r = JSON.parse(require('child_process').execSync(`node ${__dirname}/builder.js ${seed} 4 --world ${worldPath} ${mode}`, { maxBuffer: 1e8 }).toString()); B.push(...r.stories.map(s => ({ ...s, mode: mode || 'history' }))); } catch (e) { }
+    try { const r = JSON.parse(require('child_process').execSync(`node ${__dirname}/builder.js ${seed} 6 --world ${worldPath} ${mode} --ingame`, { maxBuffer: 1e8 }).toString()); B.push(...r.stories.map(s => ({ ...s, mode: mode || 'history' }))); } catch (e) { }
   }
   const slug = t => t.toLowerCase().replace(/[^a-z ]/g, '').trim().replace(/ +/g, '_').slice(0, 40);
   const plain = t => String(t || '').replace(/\s*\(invented\)\s*/g, ' ').replace(/\s+/g, ' ').trim();
   const lower = t => t ? t[0].toLowerCase() + t.slice(1) : t;
   let n = 0;
   for (const st of B) {
-    if (out.length >= 6) break;
+    if (out.length >= 9) break;
     const G = st.giver && st.giver.id && live(st.giver.id); if (!G || !TOWNS.has(G.place) || used.has(G.id)) continue;
     // people the player will actually be able to find in the game
     const steps = st.route.filter(b => b.id && b.id !== G.id && live(b.id) && TOWNS.has(live(b.id).place) && !used.has(b.id) && b.beat !== 'asked' && b.beat !== 'choose');
-    const face = steps.find(b => b.beat === 'face'), leadsIn = steps.filter(b => b.beat !== 'face').slice(0, 3);
-    if (leadsIn.length + (face ? 1 : 0) < 2 || st.endings.length < 2) continue;
+    const face = steps.find(b => b.beat === 'face'), leadsIn = steps.filter(b => b.beat !== 'face' && (!face || b.id !== face.id)).filter((b, i, a) => a.findIndex(x => x.id === b.id) === i).slice(0, 3);
+    if (leadsIn.length + (face ? 1 : 0) < 1 || st.endings.length < 2) continue;
     const gid = npc(G.id, rank(G).label, isLeader(G) ? 'hall' : 'a home'); if (!gid) continue; used.add(G.id);
     // what each person actually says, in their own voice
-    const said = (b, p) => { const t = plain(b.what).replace(/^(\d{3}): /, 'In $1, ');
+    const said = (b, p) => { const t = plain(b.what).replace(/^(\d{3}): (\w)/, (m, y, c) => `In ${y}, ${/^The [A-Z]/.test(plain(b.what).slice(5)) ? c.toLowerCase() : c}`);
       if (b.beat === 'learn') return (/few who know/.test(b.source || '') ? `(${p.name} lowers ${p.sex === 'F' ? 'her' : 'his'} voice.) Not many people know this. ` : /suspect/.test(b.source || '') ? `I could never prove it, but I've always believed it. ` : /heard/.test(b.source || '') ? `It's what people said at the time. ` : `I remember it. `) + t;
       if (b.beat === 'the truth') return `(${p.name} is quiet for a long time.) ${t}`;
       const ty = b.beat.replace('turn: ', '');
@@ -33,6 +33,10 @@ module.exports = function storyQuests(C, worldPath, seed) {
         'someone else wants it': `That place is as much our business as theirs. Whatever you do there, do it knowing we're watching.` })[ty] || t; };
     const facedSays = (p) => ({ 'unsolved killing': `What was done, was done long ago. I won't have my family's name dragged through the market for it.`, secret: `You think you know something. Be careful what you repeat, and to whom.`, grudge: `They know why. Ask them what they did first.` })[st.kind] || `This is my business, and my people's. Say what you want from me.`;
     const leads = {}, order = []; let ci = 0;
+    // someone in town who knows the local story starts the trail: the past of the place, or the oldest event behind this
+    const w = watcher(G.place) || (face && watcher(live(face.id).place));
+    const lore = st.kind === 'place' && st.setpiece && st.setpiece.site ? plain(st.setpiece.site).replace(/^[^:]+: /, '') : (st.history || [])[0];
+    if (w && lore && !used.has(w.id)) { used.add(w.id); const i = ci++; leads[w.id] = { town: w.place || G.place, ask: `What do people say about this?`, tell: [`${fresh('lw' + w.id, ['Everyone here knows the story.', 'You hear it told in here often enough.', 'Ask anyone over forty.'])} ${plain(lore).replace(/^(\d{3}): /, 'In $1, ')}`], clue: 'c' + i }; order.push(w.id); }
     leadsIn.forEach(b => { const p = live(b.id), id = npc(p.id, rank(p).label, 'a home'); if (!id) return; used.add(p.id); const i = ci++;
       leads[id] = { town: p.place, ask: i === 0 ? `${st.giver.name} sent me. I'm trying to understand what happened.` : `I was told you could tell me more.`, tell: [said(b, p)], clue: 'c' + i, needs: i > 0 ? ['c' + (i - 1)] : undefined };
       order.push(id); });
@@ -42,7 +46,7 @@ module.exports = function storyQuests(C, worldPath, seed) {
       if (id) { used.add(p.id); if (order.length) leads[order[order.length - 1]].points = [id];
         leads[id] = { town: p.place, needs: lastClue ? [lastClue] : undefined, ask: `I know what this is about. ${cap(lower(plain(st.wants)).replace(/\.$/, ''))}.`, open: [by(p, { blunt: `So you've come to me. Say what you came to say.`, guarded: `(${p.name} doesn't ask you to sit.) I wondered when someone would come.`, warm: `I think I know why you're here. Come in.` })],
           gate: { stat: 'grace', dc: 14, promise: `"Nobody needs to be shamed by this, if we settle it here."`, fail: [`No. Go back and tell them that.`] },
-          tell: [facedSays(p), st.setpiece ? `(${st.setpiece.name}${st.setpiece.site ? ': ' + plain(st.setpiece.site).split(':')[0] : ''}) ${cap(plain(st.setpiece.does))}.` : ''].filter(Boolean), clue: 'truth', culprit: true }; } }
+          tell: [facedSays(p)], clue: 'truth', culprit: true }; } }
     if (!Object.values(leads).some(l => l.clue === 'truth') && order.length) leads[order[order.length - 1]].clue = 'truth';
     const rep = st.endings.slice(0, 3).map((x, i) => ({ ending: slug(x.how), label: `"${cap(x.how)}."`, needs: i < st.endings.length - 1 ? ['truth'] : [] }));
     const beats = {
