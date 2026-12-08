@@ -26,7 +26,8 @@ const THEMES = [
   ['kindness', /help|forgiv|heal|shelter|apolog|rewarded|released|rescue/],
   ['places & settling', /strangers|place|settl|migration|founded|abandon|arrive|dispersed|absorbed|travel/],
 ];
-const themeOf = e => { if (e.verb === 'incident') return e.wrongKind ? 'feud & violence' : 'other'; for (const [n, re] of THEMES) if (re.test(e.verb)) return n; return 'other'; };
+const LIFE = {}; for (const d of require('./lives_data.js').list) LIFE[d.key] = d.theme;
+const themeOf = e => { if (e.life && LIFE[e.life]) return LIFE[e.life]; if (e.verb === 'incident') return e.wrongKind ? 'feud & violence' : 'other'; for (const [n, re] of THEMES) if (re.test(e.verb)) return n; return 'other'; };
 const byId = new Map(L.map(e => [e.id, e]));
 // union-find over cause/answers
 const par = new Map(); const find = x => { while (par.get(x) !== x) { par.set(x, par.get(par.get(x))); x = par.get(x); } return x; };
@@ -48,6 +49,18 @@ const report = {
 const links = L.filter(e => e.cause != null && byId.has(e.cause)).map(e => byId.get(e.cause));
 const wrong = c => !!(c.harm || c.harmFaction || c.wrongKind || /kill|attack|raid|theft|stolen|placeTaken|insult|withhold|capture|plunder|usurp|forg|blame|blackmail|claimRefused/.test(c.verb));
 report.linkCauses = count(links, themeOf); report.grievanceShare = links.length ? links.filter(wrong).length / links.length : 0;
+// depth: the longest run of cause -> consequence -> consequence in each tree of linked events
+const kids = new Map(); for (const e of L) if (e.cause != null && byId.has(e.cause)) { if (!kids.has(e.cause)) kids.set(e.cause, []); kids.get(e.cause).push(e.id); }
+const memo = new Map(); const depth = id => { if (memo.has(id)) return memo.get(id); memo.set(id, 1); let d = 1; for (const k of kids.get(id) || []) d = Math.max(d, 1 + depth(k)); memo.set(id, d); return d; };
+const roots = L.filter(e => (e.cause == null || !byId.has(e.cause)) && kids.has(e.id));
+const depths = roots.map(r => depth(r.id));
+// a story where more than one person acts along its deepest path
+const actorsOn = id => { let best = [id]; for (const k of kids.get(id) || []) { const p = [id, ...actorsOnPath(k)]; if (p.length > best.length) best = p; } return best; };
+const pathMemo = new Map(); const actorsOnPath = id => { if (pathMemo.has(id)) return pathMemo.get(id); pathMemo.set(id, [id]); let best = [id]; for (const k of kids.get(id) || []) { const p = [id, ...actorsOnPath(k)]; if (p.length > best.length) best = p; } pathMemo.set(id, best); return best; };
+const multi = roots.filter(r => { const path = actorsOnPath(r.id); if (path.length < 3) return false; const ppl = new Set(path.map(i => byId.get(i).actor).filter(Boolean)); return ppl.size >= 2; });
+report.multi3 = multi.length; report.multi4 = roots.filter(r => { const path = actorsOnPath(r.id); return path.length >= 4 && new Set(path.map(i => byId.get(i).actor).filter(Boolean)).size >= 2; }).length;
+report.deep3 = depths.filter(d => d >= 3).length; report.deep4 = depths.filter(d => d >= 4).length; report.deep5 = depths.filter(d => d >= 5).length;
+report.goalKinds = new Set(L.filter(e => e.life).map(e => e.life)).size;
 const top = o => { const t = Object.values(o).reduce((a, b) => a + b, 0) || 1; return Object.entries(o).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${Math.round(100 * v / t)}%`).join(', '); };
 if (process.argv.includes('--other')) console.log('OTHER verbs:', JSON.stringify(count(L.filter(e => themeOf(e) === 'other'), e => e.verb)));
 if (process.argv.includes('--json')) console.log(JSON.stringify(report));
@@ -57,6 +70,7 @@ else {
   console.log(`chains of 3+ (${report.chains}), by what started them: ${top(report.chainThemes)}`);
   console.log(`chains crossing themes: ${top(report.chainMix)}`);
   console.log(`what causes things (${links.length} links): ${top(report.linkCauses)}`);
+  console.log(`stories by depth: ${report.deep3} of 3+ steps, ${report.deep4} of 4+, ${report.deep5} of 5+; with 2+ people acting: ${report.multi3} of 3+, ${report.multi4} of 4+; personal goal kinds started: ${report.goalKinds}`);
   console.log(`links caused by a wrong done to someone: ${Math.round(report.grievanceShare * 100)}%`);
   const share = Math.max(...Object.values(report.chainThemes)) / (report.chains || 1);
   const nCause = Object.keys(report.linkCauses).filter(k => k !== 'other').length;

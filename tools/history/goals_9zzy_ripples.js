@@ -30,6 +30,7 @@
       const debtor = P(h.debtor), cred = P(h.cred);
       if (!debtor || debtor.died || !cred || cred.died || W.year - h.y > 40) { RIP.honour.splice(RIP.honour.indexOf(h), 1); continue; }
       const cf = fac(cred); if (!cf || cf.gone) continue;
+      if (!grown(debtor)) continue;
       const need = months(cf) < 2 || (cred.lastAttackedT && now - cred.lastAttackedT < 4);
       if (need && rnd() < .5) { RIP.honour.splice(RIP.honour.indexOf(h), 1); (RIP.paid = RIP.paid || {})[[h.debtor, h.cred].sort().join('|')] = W.year;
         fact({ verb: 'favourRepaid', actor: debtor.id, target: cred.id, place: cred.place, size: 3, cause: h.cause, how: months(cf) < 2 ? 'grain' : 'shelter' });
@@ -83,7 +84,7 @@
       const a = P(f.actor); if (!a) return; const what = f.what || '';
       if (/bridge|road shrine/.test(what) && rnd() < .6) later(1 + Math.floor(rnd() * 3), () => { fact({ verb: 'marketFounded', actor: f.actor, place: f.place, size: 2, cause: f.id, what });
         const fl = W.factions[(W.places[f.place] || {}).holder]; if (fl) fl.coin += taxYear(fl) * .1; });
-      else if (/hall/.test(what) && rnd() < .6) { const fest = pick(FEST); later(1, () => { fact({ verb: 'festivalFounded', actor: f.actor, place: f.place, size: 2, cause: f.id, fest }); const x = W.facts.length - 1; (W.festivals = W.festivals || []).push({ place: f.place, fest, cause: x, y: W.year }); }); }
+      else if (/hall/.test(what) && rnd() < .6) { const fest = pick(FEST); later(1, () => { if (!live(f.actor)) return; fact({ verb: 'festivalFounded', actor: f.actor, place: f.place, size: 2, cause: f.id, fest }); const x = W.facts.length - 1; (W.festivals = W.festivals || []).push({ place: f.place, fest, cause: x, y: W.year }); }); }
       else if (/granary/.test(what)) (W.granaries = W.granaries || []).push({ place: f.place, builder: f.actor, cause: f.id });
       else if (/well-house/.test(what) && rnd() < .6) later(1 + Math.floor(rnd() * 4), () => fact({ verb: 'settlersCame', actor: f.actor, place: f.place, size: 2, cause: f.id, count: 20 + Math.floor(rnd() * 60) }));
     },
@@ -122,7 +123,7 @@
       for (const [x, y] of [[fa.name, tf.name], [tf.name, fa.name], [fa.leader, tf.leader], [tf.leader, fa.leader]]) L(x, y).griev = Math.min(peek(x, y).griev, .5); },
     // a marriage across peoples brings a trade bargain, or a quarrel over the children's custom
     marry: f => { const a = P(f.actor), b = P(f.target); if (!a || !b || !f.fac || !f.tfac || f.fac === f.tfac || rnd() > .4) return;
-      later(1 + Math.floor(rnd() * 4), () => { const fa = W.factions[f.fac], fb = W.factions[f.tfac]; if (!fa || !fb || fa.gone || fb.gone) return;
+      later(1 + Math.floor(rnd() * 4), () => { const fa = W.factions[f.fac], fb = W.factions[f.tfac]; if (!fa || !fb || fa.gone || fb.gone || !live(f.actor) || !live(f.target)) return;
         if (a.people !== b.people && rnd() < .35) fact({ verb: 'customsQuarrel', actor: a.id, target: b.id, place: a.place, size: 2, cause: f.id, ofPeople: b.people });
         else if (peek(fa.name, fb.name).griev + peek(fb.name, fa.name).griev < 3 && !fa.wars.has(fb.name)) { for (const [x, y] of [[fa.name, fb.name], [fb.name, fa.name]]) L(x, y).griev = Math.max(0, peek(x, y).griev - 1); fact({ verb: 'tradePact', actor: a.id, target: b.id, place: a.place, size: 2, cause: f.id, fac: fa.name, tfac: fb.name }); fa.coin += taxYear(fa) * .05; fb.coin += taxYear(fb) * .05; } }); },
     // the death of a head of house in old age: a memorial, and the estate divided

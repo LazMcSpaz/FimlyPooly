@@ -65,7 +65,8 @@ function fact(o) {
   else if (f.vis === 'private') (f.witnesses || []).forEach(add);
   if (f.verb === 'killOpen' && P(f.actor) && P(f.target) && P(f.actor).faction === (f.snap.target || {}).faction) { const fl = W.factions[P(f.actor).faction]; const ruler = fl && P(fl.leader); if (ruler && ruler.id !== f.actor && !ruler.died) setTimeout0.push(() => addGoal(ruler, 'remove', f.actor, ['the killing of ' + nameOf(f.target) + ' among their own people'], { urg: 2 })); }
   if (['attackFail', 'killHidden', 'killOpen'].includes(f.verb) && P(f.actor)) { P(f.actor).lastStrikeY = W.year; if (P(f.target)) P(f.target).lastAttackedT = W.year * 4 + W.season; if (f.verb === 'attackFail' && P(f.target)) P(f.target).guarded = Math.max(P(f.target).guarded || 0, W.year + 4); } // a failed attempt puts the target on guard
-  W.facts.push(f); while (setTimeout0.length) setTimeout0.shift()(); return f;
+  W.facts.push(f); if (CURGOAL && CURGOAL.chain && !o.cause) CURGOAL.causeId = f.id; // a goal that tells a story: each step is caused by the one before
+  while (setTimeout0.length) setTimeout0.shift()(); return f;
 }
 // when-known effects: reputation of the believed doer among each faction present in that place, read through their values
 function landEffects(f, place) {
@@ -330,7 +331,7 @@ recipe({ goal: 'peace', key: 'feud.marriage', who: 'f', time: 2, cost: 0,
 
 // --- personal goals
 recipe({ goal: 'marry', key: 'marry.court', who: 'p', time: 2, cost: 0,
-  steps: [a => { const pool = alive().filter(p => p.sex !== a.sex && !p.spouse && age(p) >= PEOPLES[p.people].adult && age(p) < PEOPLES[p.people].life * .55 && (p.faction === a.faction || (rnd() < .25 && EXT.placeDist(a.place, p.place) <= 1))); if (!pool.length) return 'fail'; const y = pool.sort((p, q) => (q.estate - p.estate) * .02 + (rnd() - .5) * 3)[0]; const fam = y.parents.map(P).find(q => q && !q.died); const famOK = !fam || rnd() < clamp(.6 + (a.estate - y.estate) / 200 - peek(fam.id, a.id).griev / 10 - (fam.faction !== a.faction ? .2 : 0), .1, .95); if (famOK) { marry(a, y); return 'done'; } if (a.defiance > 1.25 && rnd() < .5) { marry(a, y, null, true); return 'done'; } return 'fail'; }] });
+  steps: [a => { const pool = alive().filter(p => p.sex !== a.sex && !p.spouse && !p.away && p.house !== a.house && !p.parents.some(x => a.parents.includes(x)) && age(p) >= PEOPLES[p.people].adult && age(p) < PEOPLES[p.people].life * .55 && (p.faction === a.faction || (rnd() < .25 && EXT.placeDist(a.place, p.place) <= 1))); if (!pool.length) return 'fail'; const y = pool.sort((p, q) => (q.estate - p.estate) * .02 + (rnd() - .5) * 3)[0]; const fam = y.parents.map(P).find(q => q && !q.died); const famOK = !fam || rnd() < clamp(.6 + (a.estate - y.estate) / 200 - peek(fam.id, a.id).griev / 10 - (fam.faction !== a.faction ? .2 : 0), .1, .95); if (famOK) { marry(a, y); return 'done'; } if (a.defiance > 1.25 && rnd() < .5) { marry(a, y, null, true); return 'done'; } return 'fail'; }] });
 recipe({ goal: 'standing', key: 'standing.feast', who: 'p', time: 1, cost: 1400, ok: a => a.coin >= 1400,
   steps: [a => { a.coin -= 1400; fact({ verb: 'feast', actor: a.id, place: a.place, size: 1, tags: 'feast' }); a.rep[a.faction] = clamp((a.rep[a.faction] || 0) + 1.5, -10, 10); return 'done'; }] });
 recipe({ goal: 'standing', key: 'standing.shrine', who: 'p', time: 4, cost: 2800, ok: a => a.coin >= 2800 && !!(EXT.homePlace && EXT.homePlace(a)),
@@ -498,6 +499,7 @@ function makePeace(a, b) { for (const w of W.wrongs) if (w.open && ((w.to === a.
 function single(f) { return adults(f).filter(p => !p.spouse && age(p) < PEOPLES[p.people].life * .5); }
 function marry(x, y, why, elope) {
   if (x.captive || y.captive || x.spouse || y.spouse || x.away || y.away) return; // no courting from a cell, or from over the sea
+  if (x.parents.some(q => y.parents.includes(q)) || x.parents.includes(y.id) || y.parents.includes(x.id)) return; // never kin
   x.spouse = y.id; y.spouse = x.id;
   const cust = PEOPLES[x.people].marriage; const [m, w] = x.sex === 'M' ? [x, y] : [y, x];
   fact({ verb: elope ? 'elope' : 'marry', actor: x.id, target: y.id, place: x.place, size: x.faction !== y.faction || elope ? 3 : 1, tags: elope ? 'elope' : null, why: why ? [why] : [] });
@@ -595,7 +597,7 @@ function pressures() {
     // grievance toward a person or a faction
     for (const [y, l] of EXT.grudgesOf(p.id)) {
       if (l.griev < 5.5) continue;
-      if (P(y) && !P(y).died) { const c = causeP(p.id, y); addGoal(p, l.griev > 8 && p.vals.mercy < 1 ? 'remove' : 'avenge', y, [(c || 'a personal grudge') + ' (' + l.griev.toFixed(0) + ' of 10)'], { causeId: LASTCAUSE }); }
+      if (P(y) && !P(y).died) { const c = causeP(p.id, y); const gc = (p.grudgeFact || {})[y]; addGoal(p, l.griev > 8 && p.vals.mercy < 1 ? 'remove' : 'avenge', y, [(c || (gc != null && W.facts[gc] ? 'what happened in ' + W.facts[gc].y : 'a personal grudge')) + ' (' + l.griev.toFixed(0) + ' of 10)'], { causeId: LASTCAUSE != null ? LASTCAUSE : gc }); }
     }
     if (!p.spouse && age(p) < PEOPLES[p.people].life * .45 && rnd() < .15) addGoal(p, 'marry', null, ['unmarried']);
     const f = fac(p); if (!f) continue;

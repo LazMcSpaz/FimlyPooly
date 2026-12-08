@@ -6,6 +6,7 @@ const TOLL = f => f.toll >= 20 && !f.quietToll ? ` In ${f.years > 1 ? f.years + 
 const J = a => !a || !a.length ? '' : a.length > 1 ? a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1] : a[0];
 const n2 = x => (+x || 0).toLocaleString('en-US');
 const U = s => (s || '').charAt(0).toUpperCase() + (s || '').slice(1);
+const LIVES = require('./lives_data.js').list;
 module.exports = {
   // change, ties, mysteries
   lawMade: (f, x) => `${x.a} made it law that ${f.law}.`,
@@ -164,7 +165,7 @@ module.exports = {
   // great workings
   workingBegun: (f, x) => f.side === 'hero' ? `${x.a} set out to work ${f.name}, to ${f.what}.` : `In secret, ${x.a} began gathering what ${f.name} needs, to ${f.what}.`,
   componentGot: (f, x) => ({ relic: `${x.a} took ${f.relic || 'an old relic'}${f.target ? ' from ' + x.t : ''}.`, beastHeart: f.heart ? `${x.a} and their company killed ${f.heart} at ${f.place} and cut out its heart.` : `${x.a} dug up the heart they had kept, salted, from an old kill.`, barrow: `${x.a} went into ${f.place ? 'the edge of the zone past ' + f.place : 'the zone'} and came back carrying its earth.`, blood: `${x.a} got close enough to ${x.t} to draw blood, and was gone before the guards came.`, life: `${x.a} killed ${x.t}: a life given up for a working.`, field: `${x.a} walked the battlefield at ${f.place} by night.`, blessing: `${x.a} knelt at the grave of a hero at ${f.place}.` })[f.comp],
-  componentMissed: (f, x) => f.selfCost ? `${f.snap.actor.name} died seeking ${f.compName}.` : f.costName ? `${x.a}'s search for ${f.compName} cost the life of ${f.costName}.` : null,
+  componentMissed: (f, x) => f.selfCost ? `${f.snap.actor.name} died seeking ${f.compName}.` : f.costName ? `${x.short(f.actor)}'s search for ${f.compName} cost the life of ${f.costName}.` : null,
   workingKnown: (f, x) => f.side === 'hero' ? null : `Word spread that ${x.a} was gathering what ${f.name} needs (${f.have.join(', ')}), to ${f.what}.`,
   workingPerform: (f, x) => `${x.a} began ${f.name} at ${f.place}; it would take ${f.seasons} seasons inside the circle.`,
   workingAbandoned: (f, x) => `${x.a} gave up on ${f.name}.`,
@@ -409,3 +410,7 @@ module.exports = {
   boundsWalk: f => f.moved ? [`When ${f.fac} walked their bounds in the spring, they found a boundary stone moved toward ${f.tfac}'s land, and said so loudly.`, `${C(f.fac)}'s spring walk of the bounds turned up a stone shifted a field's width onto their side of the line; they blamed ${f.tfac}.`, `At the walking of the bounds, the elders of ${f.fac} counted one stone short on the side facing ${f.tfac}.`][f.id % 3] : `${C(f.fac)} walked their bounds in the spring, as their custom is; every stone was where it should be.`,
   omen: (f, x) => `The priestesses read the hunger among ${f.fac} as an omen against ${x.a}.`,
 };
+// life goals: one sentence per outcome, filled from the fact
+const LIFEFILL = (txt, f, x) => { const t = txt.replace(/\{a\}/g, x.a).replace(/\{A\}/g, x.short(f.actor)).replace(/\{t\}/g, f.target ? x.short(f.target) : 'them').replace(/\{o\}/g, f.other ? x.short(f.other) : 'them').replace(/\{p\}/g, f.place || 'home').replace(/\{w\}/g, f.what || 'it');
+  return t.charAt(0).toUpperCase() + t.slice(1); };
+for (const d of LIVES) for (const st of d.stages) for (const o of st.out) { if (o.text) module.exports[d.key + o.id] = (f, x) => LIFEFILL(o.text, f, x); if (o.alt) module.exports[d.key + o.id + 'Not'] = (f, x) => LIFEFILL(o.alt, f, x); }

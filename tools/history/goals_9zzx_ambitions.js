@@ -19,20 +19,20 @@
   const VISION = ['that the dead of the island are restless', 'that the Overgrowth is a punishment', 'that the old gods sleep under the mountain', 'that every house must free its debtors', 'that a great flood is coming', 'that the peoples of the island were once one people'];
   GOALS.build = { who: 'p', maxAge: 80, done: (a, g) => !!g.finished };
   GOALS.seek = { who: 'p', maxAge: 60, done: (a, g) => !!g.finished };
-  GOALS.explore = { who: 'p', maxAge: 40, done: (a, g) => !!g.finished };
+  GOALS.explore = { who: 'p', maxAge: 60, done: (a, g) => !!g.finished };
   GOALS.teach = { who: 'p', maxAge: 80, done: (a, g) => !!g.finished };
   GOALS.prophesy = { who: 'p', maxAge: 80, done: (a, g) => !!g.finished };
   GOALS.love = { who: 'p', maxAge: 24, done: (a, g) => !!g.finished || !!a.spouse, gone: g => isGone(g.target) };
 
-  const origAdd = (p, ...args) => { const g = addGoal(p, ...args); if (g) p.ambitions = (p.ambitions || 0) + 1; return g; };
+  const origAdd = (p, ...args) => { const g = addGoal(p, ...args); if (g) { g.chain = true; p.ambitions = (p.ambitions || 0) + 1; } return g; };
   HOOKS.person.push((p, f) => {
     if (!home(p) || !grown(p) || p.captive || p.away || p.goals.length >= 2 || (p.ambitions || 0) >= 2 || p.goals.some(g => ['build', 'seek', 'explore', 'teach', 'prophesy', 'love'].includes(g.type))) return;
     const roll = () => rnd();
-    if (p.coin > 60 * DAY * 10 && p.vals.order > 1 && roll() < .0009) origAdd(p, 'build', null, ['to leave something that lasts'], { what: pick(WORK[p.people] || WORK.Roduro) });
+    if (p.coin > 60 * DAY * 10 && p.vals.order > 1 && roll() < .0009) { const ws = (WORK[p.people] || WORK.Roduro).filter(w => !(p.built || []).includes(w)); if (ws.length) { const w = pick(ws); (p.built = p.built || []).push(w); origAdd(p, 'build', null, ['to leave something that lasts'], { what: w }); } }
     else if (p.defiance > 1.1 && youngish(p) && roll() < .0009) origAdd(p, 'explore', null, ['restless'], { where: pick(BEYOND) });
     else if ((p.vals.piety > 1.1 || p.vals.kin > 1.3) && roll() < .00022) { const left = LOST.filter(w => !(W.foundThings || []).includes(w) && !alive().some(o => o.goals.some(g => g.type === 'seek' && g.what === w))); if (left.length) origAdd(p, 'seek', null, ['to find what was lost'], { what: pick(left) }); }
     else if (old(p) && roll() < .0005) origAdd(p, 'teach', null, ['to pass on what they know'], { art: p.craft || TEACH[p.people] || 'the old ways' });
-    else if (p.vals.piety > 1.25 && roll() < .0018) origAdd(p, 'prophesy', null, ['a vision'], { vision: pick(VISION) });
+    else if (p.vals.piety > 1.25 && !p.prophet && roll() < .0018 && (p.prophet = true)) origAdd(p, 'prophesy', null, ['a vision'], { vision: pick(VISION) });
     else if (!p.spouse && youngish(p) && roll() < .006) { const o = pick(alive().filter(o => !o.spouse && !o.away && youngish(o) && o.sex !== p.sex && o.faction !== p.faction && o.house !== p.house && peek(p.faction, o.faction).griev + peek(o.faction, p.faction).griev > 1.5)); if (o) origAdd(p, 'love', o.id, ['love across a quarrel']); }
   });
 
@@ -53,12 +53,16 @@
   // explore: set out, and come back with something, or not at all
   recipe({ goal: 'explore', key: 'explore.go', who: 'p', time: 4, cost: 0, w: () => 1, steps: [
     (a, g) => { if (g.started) return 'next'; g.started = 1; const mates = alive().filter(o => o.id !== a.id && youngish(o) && o.place === a.place && !o.spouse && !o.away && !o.captive && !o.offices.length && !(fac(o) && (fac(o).heir === o.id || fac(o).leader === o.id))).sort(() => rnd() - .5).slice(0, rnd() < .5 ? 1 : 2); g.mates = mates.map(m => m.id);
-      start(a, g, { verb: 'expeditionLeft', where: g.where, helpers: g.mates }); a.away = true; mates.forEach(m => m.away = true); g.cool = 6 + Math.floor(rnd() * 8); return 'next'; },
-    (a, g) => { a.away = false; const mates = g.mates.map(P).filter(Boolean); mates.forEach(m => m.away = false); const r = rnd(); g.finished = 1;
-      if (r < .12) { kill(a, null); mates.forEach(m => kill(m, null)); fact({ verb: 'expeditionLost', actor: a.id, helpers: g.mates, place: home(a), where: g.where, size: 4 }); return 'done'; }
-      if (r < .5) { const lost = mates.filter(() => rnd() < .2); lost.forEach(m => kill(m, null)); fact({ verb: 'expeditionWonder', actor: a.id, place: home(a), where: g.where, wonder: pick(WONDER), lost: lost.map(m => m.id), size: 3 }); rep(a, 2); return 'done'; }
-      if (r < .72) { fact({ verb: 'newLandFound', actor: a.id, place: home(a), where: g.where, size: 4 }); rep(a, 3); (W.discoveries = W.discoveries || []).push({ y: W.year, by: a.id, what: g.where, land: true, cause: W.facts.length - 1 }); return 'done'; }
-      fact({ verb: 'expeditionBack', actor: a.id, place: home(a), where: g.where, size: 2 }); return 'done'; }] });
+      start(a, g, { verb: 'expeditionLeft', where: g.where, helpers: g.mates }); a.away = true; mates.forEach(m => m.away = true);
+      // they are gone a few years; the return is scheduled, because people who are away do not act
+      const back = () => { const cg = CURGOAL; CURGOAL = g; comeBack(a, g); CURGOAL = cg; };
+      if (EXT.later) EXT.later(2 + Math.floor(rnd() * 3), back); else g.backAt = W.year + 3; return 'next'; },
+    (a, g) => { if (g.backAt && W.year >= g.backAt && !g.finished) comeBack(a, g); return g.finished ? 'done' : 'wait'; }] });
+  function comeBack(a, g) { if (g.finished) return; g.finished = 1; a.away = false; const mates = (g.mates || []).map(P).filter(Boolean); mates.forEach(m => m.away = false); if (a.died) return; const r = rnd();
+      if (r < .12) { kill(a, null); mates.forEach(m => kill(m, null)); fact({ verb: 'expeditionLost', actor: a.id, helpers: g.mates, place: home(a), where: g.where, size: 4 }); return; }
+      if (r < .5) { const lost = mates.filter(() => rnd() < .2); lost.forEach(m => kill(m, null)); fact({ verb: 'expeditionWonder', actor: a.id, place: home(a), where: g.where, wonder: pick(WONDER), lost: lost.map(m => m.id), size: 3 }); rep(a, 2); return; }
+      if (r < .72) { fact({ verb: 'newLandFound', actor: a.id, place: home(a), where: g.where, size: 4 }); rep(a, 3); (W.discoveries = W.discoveries || []).push({ y: W.year, by: a.id, what: g.where, land: true, cause: W.facts.length - 1 }); return; }
+      fact({ verb: 'expeditionBack', actor: a.id, place: home(a), where: g.where, size: 2 }); }
   // teach: open a school; a student may surpass the teacher, or turn the teaching to new ends
   recipe({ goal: 'teach', key: 'teach.school', who: 'p', time: 4, cost: 0, w: () => 1, steps: [
     (a, g) => { if (g.started) return 'next'; g.started = 1; start(a, g, { verb: 'schoolFounded', art: g.art }); return 'next'; },
@@ -74,7 +78,7 @@
     (a, g) => { const n = 5 + Math.floor(rnd() * 60 * a.charisma); g.followers = n; fact({ verb: 'visionPreached', actor: a.id, place: home(a), vision: g.vision, followers: n, size: 2 }); g.cool = 4; return 'next'; },
     (a, g) => { g.finished = 1; const r = rnd();
       if (r < .35 && g.followers > 25) { fact({ verb: 'sectFounded', actor: a.id, place: home(a), vision: g.vision, followers: g.followers * 2, size: 4 }); rep(a, 1); (W.changes = W.changes || []).push({ y: W.year, fac: a.faction, what: 'a sect: ' + g.vision, cause: g.causeId }); return 'done'; }
-      if (r < .65) { const pr = pick(alive().filter(o => o.id !== a.id && o.faction === a.faction && o.vals.piety > 1 && o.vals.order > 1.1)); if (pr) { fact({ verb: 'heresyDenounced', actor: pr.id, target: a.id, place: home(a), vision: g.vision, size: 3, harm: 1 }); if (rnd() < .4) { a.exiledY = W.year; fact({ verb: 'prophetDriven', actor: pr.id, target: a.id, place: home(a), size: 3 }); } return 'done'; } }
+      if (r < .65) { const pr = pick(alive().filter(o => o.id !== a.id && grown(o) && o.faction === a.faction && o.vals.piety > 1 && o.vals.order > 1.1)); if (pr) { fact({ verb: 'heresyDenounced', actor: pr.id, target: a.id, place: home(a), vision: g.vision, size: 3, harm: 1 }); if (rnd() < .4) { a.exiledY = W.year; fact({ verb: 'prophetDriven', actor: pr.id, target: a.id, place: home(a), size: 3 }); } return 'done'; } }
       fact({ verb: 'prophetMocked', actor: a.id, place: home(a), vision: g.vision, size: 2 }); return 'done'; }] });
   // love across a quarrel: secret meetings, found out, then a wedding that mends things, an elopement, or a broken heart
   recipe({ goal: 'love', key: 'love.across', who: 'p', time: 3, cost: 0, w: () => 1, steps: [

@@ -38,7 +38,7 @@ function render(W, h) {
       case 'guardsHired': return `${f.tfac.replace(/^t/, 'T')} hired warriors of ${f.fac} to guard their fields.`;
       case 'tradeGrain': return `${FA(f)} bought grain from ${f.tfac || FN(f.target)} for ${(+f.amount || 0).toLocaleString('en-US')} coin.`;
       case 'helpGiven': return `${a} sent grain to ${FN(f.target)} in a hungry season.`;
-      case 'helpRefused': return `${a} refused grain to ${FN(f.target)}.`;
+      case 'helpRefused': return `${a.charAt(0).toUpperCase() + a.slice(1)} refused grain to ${FN(f.target)}.`;
       case 'raid': return `${FA(f)} raided the stores${at} (held by ${f.tfac}).`;
       case 'raidFail': return `${FA(f)} raided${at} (held by ${f.tfac}) and was driven off.`;
       case 'landGranted': return `${a} gave the town of ${f.place} to ${FN(f.target)}; the folk who had lived there moved in with their kin in the other towns.`;

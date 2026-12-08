@@ -1,0 +1,78 @@
+// Life goals engine: runs the goals defined in lives_data.js.
+// A goal is taken up because of something that happened to the person (most of them), or now and then by character alone.
+// Each stage writes one fact; each fact is caused by the one before it, so a life goal is a chain of its own,
+// and its outcomes can start goals in other people (a quarrel to mend, a name to clear, a trade to try).
+(function () {
+  const D = require('./lives_data.js').list;
+  const grown = p => age(p) >= PEOPLES[p.people].adult;
+  const home = p => (EXT.homePlace ? EXT.homePlace(p) : p.place);
+  const now = () => W.year * 4 + W.season;
+  const PEOPLE_NAMES = ['Roduro', 'Horaro', 'Qotiro', 'Tadoro'];
+  const married = p => !!(p && p.spouse && P(p.spouse) && !P(p.spouse).died);
+  const near = (p, place) => p.place === place || ((fac(p) || {}).places || []).includes(place);
+  const helpers = {
+    P, pick, alive, age, grown, fac, home, DAY, married, near, W,
+    otherPeoples: p => PEOPLE_NAMES.filter(n => n !== p.people && alive().some(o => o.people === n)),
+  };
+  const busy = p => p.goals.some(g => g.type.startsWith('life_') || ['build', 'seek', 'explore', 'teach', 'prophesy', 'love'].includes(g.type));
+  const able = p => p && !p.died && !p.captive && !p.away && home(p) && p.goals.length < 3 && !busy(p) && (p.lives || 0) < 3 && !p.goals.some(g => (g.urg || 0) >= 2);
+  function begin(d, p, o = {}, cause) {
+    if (!able(p) || !d.who(p, helpers)) return null;
+    if (o.target && (o.target === p.id || !P(o.target))) return null;
+    const what = o.what || (d.what ? d.what(helpers) : null);
+    const target = o.target || (d.target ? d.target(p, helpers) : null); if (d.target && !target) return null;
+    const g = addGoal(p, 'life_' + d.key, target || null, [d.key], { what, other: o.other || null, causeId: cause, chain: true, life: d.key, where: home(p) });
+    if (g) p.lives = (p.lives || 0) + 1; return g;
+  }
+  for (const d of D) {
+    GOALS['life_' + d.key] = { who: 'p', maxAge: 240, done: (a, g) => !!g.finished };
+    recipe({ goal: 'life_' + d.key, key: 'life.' + d.key, who: 'p', time: 2, cost: 0, w: () => 1, steps: d.stages.map((st, i) => (a, g) => stage(d, st, i, a, g)) });
+  }
+  function stage(d, st, i, a, g) {
+    if (st.cool && g.readyFor !== i) { g.readyFor = i; g.readyAt = now() + st.cool; }
+    if (st.cool && now() < g.readyAt) return 'wait';
+    const t = P(g.target), o = P(g.other);
+    const c = { ...helpers, a, g, t, o, prev: g.prev,
+      rep: (p, n) => { if (p && p.rep) p.rep[p.faction] = clamp((p.rep[p.faction] || 0) + n, -10, 10); },
+      coin: (p, f) => { if (!p) return; const fp = fac(p); const n = f < 0 ? p.coin * Math.min(1, -f) : Math.min(f * 15 * DAY * 10, fp ? Math.max(0, fp.coin * .15) : 0); if (f < 0) { p.coin -= n; if (fp) fp.coin += n * .5; } else if (fp) moveCoin(fp, p, n); },
+      debt: p => { const lender = pick(alive().filter(o => o.id !== p.id && o.coin > 40 * DAY * 10 && o.place === p.place)); if (lender) { moveCoin(lender, p, 15 * DAY * 10); p.debt = W.year; p.lender = lender.id; } },
+      grudge: (x, y, n = 3) => { if (x && y && x.id && y.id && x !== y) { L(x.id, y.id).griev = clamp(peek(x.id, y.id).griev + n, 0, 10); (x.grudgeFact = x.grudgeFact || {})[y.id] = W.facts.length - 1; } },
+      calm: (x, y) => { if (x && y) { L(x.id, y.id).griev = 0; L(y.id, x.id).griev = 0; } },
+      holder: () => pick(alive().filter(p => p.place === home(a) && p.id !== a.id && grown(p) && p.coin > a.coin)),
+      rival: () => pick(alive().filter(p => p.place === home(a) && p.id !== a.id && grown(p) && !a.parents.includes(p.id) && !a.children.includes(p.id) && p.id !== a.spouse && (!a.craft || p.craft === a.craft || rnd() < .4))),
+      leave: (p, household) => { const f = fac(p); if (f && (f.leader === p.id || f.heir === p.id)) return false; const ts = Object.values(W.places).filter(pl => pl.holder && !pl.swallowed && pl.name !== p.place && pl.holder !== p.faction); const to = pick(ts); if (!to) return false; const go = [p]; if (household) { const sp = married(p) && P(p.spouse); if (sp && !(fac(sp) && (fac(sp).leader === sp.id || fac(sp).heir === sp.id))) go.push(sp); for (const k of p.children.map(P)) if (k && !k.died && !grown(k)) go.push(k); }
+        for (const q of go) { endOffices(q); q.place = to.name; q.faction = to.holder; q.movedY = W.year; } return true; },
+      unwed: (x) => { if (!x) return; const sp = P(x.spouse); if (sp && sp.spouse === x.id) sp.spouse = null; x.spouse = null; },
+      solve: id => { if (EXT.solveMystery) EXT.solveMystery(id); },
+      leaderish: p => !!(p && fac(p) && (fac(p).leader === p.id || fac(p).heir === p.id)),
+      change: (f, what) => (W.changes = W.changes || []).push({ y: W.year, fac: f, what, cause: W.facts.length - 1 }),
+      kill: p => { if (p && !p.died) kill(p, null); },
+      office: p => { if (!p.offices.includes('council')) p.offices.push('council'); },
+      friend: p => { const f = pick(alive().filter(x => x.id !== p.id && grown(x) && x.place !== p.place)); if (f && EXT.ripples) EXT.ripples.friends.push({ a: p.id, b: f.id, cause: W.facts.length - 1 }); },
+      joinMages: p => { const gd = (W.guilds || []).find(x => x.kind === 'magic' && !x.gone); if (gd) p.guild = gd.name; },
+      wed: (x, y, why) => { if (!x || !y || married(x) || married(y) || x.died || y.died || x.away || y.away) return false; x.spouse = null; y.spouse = null; marry(x, y, why || 'after long years apart'); return x.spouse === y.id; },
+      wedAny: (k, why, filt) => { if (!k || married(k) || k.away) return false; const m = pick(alive().filter(o => !married(o) && !o.away && grown(o) && o.sex !== k.sex && o.house !== k.house && age(o) < PEOPLES[o.people].life * .45 && (!filt || filt(o)))); if (!m) return false; k.spouse = null; m.spouse = null; marry(k, m, why || 'a match made by the family'); return k.spouse === m.id; },
+    };
+    const opts = st.out.map(x => ({ x, w: Math.max(0, x.w ? x.w(c) : (x.p || 0)) })).filter(z => z.w > 0);
+    const tot = opts.reduce((s, z) => s + z.w, 0); if (!tot) { g.finished = 1; return 'done'; }
+    let r = rnd() * tot, pickd = opts[0].x; for (const z of opts) { r -= z.w; if (r <= 0) { pickd = z.x; break; } }
+    if (pickd.who) { const w = pickd.who(c); if (w && w.id !== a.id) { g.other = w.id; c.o = w; } }
+    const write = (id, text) => { const f = fact({ verb: d.key + id, actor: a.id, target: g.target || undefined, other: g.other || undefined, place: g.where || home(a), what: g.what || undefined, size: pickd.size || 2, vis: pickd.vis || 'public', witnesses: pickd.vis === 'private' ? [g.target].filter(Boolean) : undefined, life: d.key }); g.causeId = f.id; return f; };
+    if (pickd.marries || pickd.leaves) { const ok = pickd.fx(c); if (!ok) { if (pickd.alt) write(pickd.id + 'Not'); g.prev = pickd.id + 'Not'; g.finished = 1; return 'done'; } if (pickd.leaves && pickd.text) write(pickd.id); }
+    else { if (pickd.text) write(pickd.id); if (pickd.fx) { const r = pickd.fx(c); if (r === false && pickd.altFx) write(pickd.id + 'Not'); } }
+    g.prev = pickd.id;
+    if (pickd.then === 'done') { g.finished = 1; return 'done'; }
+    if (typeof pickd.then === 'number') { g.step = pickd.then - 1; g.readyFor = null; return 'next'; }
+    g.readyFor = null; return 'next';
+  }
+  // taken up because of what happened: scan the season's facts
+  let last = 0;
+  HOOKS.economy.push(() => {
+    const fresh = W.facts.slice(last); last = W.facts.length;
+    for (const f of fresh) for (const d of D) { const fn = d.from && d.from[f.verb]; if (!fn || rnd() > (d.trigP || .4)) continue;
+      const r = fn(f, helpers); if (!r || !r.p) continue; begin(d, r.p, r, f.id); }
+  });
+  // taken up by character alone (rare)
+  HOOKS.person.push((p, f) => { for (const d of D) if (d.rate && rnd() < d.rate / 3) { begin(d, p, {}, undefined); break; } });
+  EXT.lives = { begin, defs: D };
+})();

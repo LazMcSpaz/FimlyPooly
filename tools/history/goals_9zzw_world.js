@@ -53,7 +53,7 @@
     // --- strangers arrive, and are welcomed, used, or driven off
     if (rnd() < .005) { const pl = pick(ts); const [who, people] = pick(STRANGER); const f = fact({ verb: 'strangersArrived', place: pl.name, who, people, size: 3, fac: pl.holder });
       const lead = W.factions[pl.holder] && P(W.factions[pl.holder].leader); const host = PEOPLES[(W.factions[pl.holder] || {}).people] || { values: { outsiders: 1 } };
-      laterW(1 + Math.floor(rnd() * 3), () => { const r = rnd() * (host.values.outsiders || 1);
+      laterW(1 + Math.floor(rnd() * 3), () => { const r = rnd() * (host.values.outsiders || 1); const lead = W.factions[pl.holder] && P(W.factions[pl.holder].leader) && !P(W.factions[pl.holder].leader).died ? P(W.factions[pl.holder].leader) : null;
         if (r > .55) { fact({ verb: 'strangersStayed', actor: lead && lead.id, place: pl.name, who, size: 2, cause: f.id, gift: pick(['a new way of building', 'their own feast days', 'a market in foreign goods', 'a school', 'a new kind of boat']) }); (W.changes = W.changes || []).push({ y: W.year, fac: pl.holder, what: who + ' settled at ' + pl.name, cause: W.facts.length - 1 }); }
         else if (r > .3) fact({ verb: 'strangersHired', actor: lead && lead.id, place: pl.name, who, size: 2, cause: f.id });
         else fact({ verb: 'strangersDriven', actor: lead && lead.id, place: pl.name, who, size: 3, harm: 1, cause: f.id }); }); }
