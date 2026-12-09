@@ -336,9 +336,12 @@
     for (const f of Object.values(W.factions)) if (!f.gone && f.size < 150 && W.year > (f.since || 0) + 2) {
       const to = facs().filter(x => x !== f && x.size > 500).sort((x, y) => ((y.incomers || {})[f.people] || 0) - ((x.incomers || {})[f.people] || 0))[0];
       fact({ verb: 'dispersed', fac: f.name, tfac: to ? to.name : null, actor: f.leader, place: f.places[0] || null, size: 6 });
-      for (const pn of f.places) { W.places[pn].holder = null; W.places[pn].size = 0; }
+      for (const pn of f.places) { W.places[pn].lastHolder = f.name; W.places[pn].emptiedY = W.year; W.places[pn].holder = null; W.places[pn].size = 0; }
       f.places = []; f.gone = true; f.goals = [];
-      for (const p of members(f)) { p.faction = to ? to.name : p.faction; p.offices = []; } ALIVE = null;
+      for (const p of members(f)) { p.offices = []; if (f.host && p.id === f.leader) { const back = W.factions[p.prevFaction]; p.faction = back && !back.gone ? back.name : (to ? to.name : p.faction); p.outlaw = true; p.hostScatteredY = W.year; continue; } p.faction = to ? to.name : p.faction; } ALIVE = null;
+      for (const x of Object.values(W.factions)) if (x !== f) { if (x.wars) x.wars.delete(f.name); x.goals = (x.goals || []).filter(g => g.target !== f.name); }
+      for (const c of (W.coalitions || []).filter(c => c.active && c.against === f.name)) { c.active = false; c.endY = W.year; }
+      for (const a2 of (W.allies || []).filter(a2 => a2.active && (a2.a === f.name || a2.b === f.name))) a2.active = false;
     }
   });
   // people leave a starving land for the neighbour with the most to spare

@@ -8,7 +8,7 @@
   const GEN = 45; // a generation, in years
   const add = (p, kind, n, why) => { if (!p || p.died) return; const k = kind === 'r' ? 'renown' : 'dread'; p[k] = (p[k] || 0) + n; const by = kind === 'r' ? 'renownBy' : 'dreadBy'; p[by] = p[by] || {}; p[by][why] = (p[by][why] || 0) + n; };
   // a feared villain, or a pardoned outlaw for 15 years, is not named heir or chosen to lead (they can still take a seat by force)
-  EXT.unfit = p => p.outlaw || p.captive || (p.menace && !p.offices.includes('leader')) || (p.legend === 'villain' && !p.offices.includes('leader') && !p.hostY) || W.year - (p.pardonedY ?? -99) < 15;
+  EXT.unfit = p => p.outlaw || p.captive || W.year - Math.max(p.exiledY ?? -99, p.defectedY ?? -99) < 8 || (p.menace && !p.offices.includes('leader')) || (p.legend === 'villain' && !p.offices.includes('leader') && !p.hostY) || W.year - (p.pardonedY ?? -99) < 15;
   EXT.addRenown = (p, n, why) => add(p, 'r', n, why); EXT.addDread = (p, n, why) => add(p, 'd', n, why);
   // ---- deeds into renown and dread (beast kills and rites already add renown where they happen)
   let idx = 0;

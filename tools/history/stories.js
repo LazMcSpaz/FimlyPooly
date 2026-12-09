@@ -118,11 +118,11 @@ function summary(W, h, L) {
     const rows = [];
     for (const pl of Object.values(W.places)) {
       const held = pl.held || []; const steps = [];
-      if (!held.length && !pl.swallowed && !pl.foundedY) continue;
-      const first = held.length ? held[0].fac : pl.holder; if (first) steps.push(first.replace(/^the /, '') + (pl.foundedY ? ` (founded ${pl.foundedY})` : ''));
-      held.forEach((hh, i) => { const nx = i + 1 < held.length ? held[i + 1].fac : pl.holder; if (nx) steps.push(`${nx.replace(/^the /, '')} ${hh.until}${HOW[hh.how] ? ' (' + HOW[hh.how] + ')' : ''}`); });
-      if (pl.swallowed) steps.push('swallowed by ' + W.zone.zone);
-      else if (!pl.holder && held.length) steps.push('left empty');
+      const fy = pl.foundedY || pl.founded; if (!held.length && !pl.swallowed && !fy) continue;
+      const first = held.length ? held[0].fac : (pl.holder || pl.lastHolder); if (first) steps.push(first.replace(/^the /, '') + (fy ? ` (founded ${fy})` : ''));
+      held.forEach((hh, i) => { const nx = i + 1 < held.length ? held[i + 1].fac : (pl.holder || pl.lastHolder); if (nx) steps.push(`${nx.replace(/^the /, '')} ${hh.until}${HOW[hh.how] ? ' (' + HOW[hh.how] + ')' : ''}`); });
+      if (pl.swallowed) steps.push('swallowed by ' + (pl.swallowedBy || W.zone.zone) + (pl.swallowedY ? ' ' + pl.swallowedY : ''));
+      else if (!pl.holder && (held.length || pl.lastHolder)) steps.push('left empty' + (pl.emptiedY ? ' ' + pl.emptiedY : ''));
       if (steps.length > 1) rows.push(`- **${pl.name}:** ${steps.join(' → ')}.`);
     }
     if (rows.length) md.push('## Who held the towns', '', ...rows, ''); }

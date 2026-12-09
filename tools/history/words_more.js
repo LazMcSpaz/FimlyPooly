@@ -4,6 +4,7 @@ const pos = s => s + (/s$/.test(s) ? "'" : "'s");
 const n = x => (+x || 0).toLocaleString('en-US');
 const TOLL = f => f.toll >= 20 && !f.quietToll ? ` In ${f.years > 1 ? f.years + ' years' : 'its time'} it had killed about ${n(Math.round(f.toll / 10) * 10)} people${f.namedToll ? `, ${f.namedToll} of them known by name` : ''}.` : '';
 const J = a => !a || !a.length ? '' : a.length > 1 ? a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1] : a[0];
+const PLW = w => /^(the |a |an )?([\w-]+ )?(cisterns|pens|catacombs|tunnels|warrens|halls|vaults|stores|works|stairs)\b/i.test(w || '') ? 'were' : 'was';
 const n2 = x => (+x || 0).toLocaleString('en-US');
 const U = s => (s || '').charAt(0).toUpperCase() + (s || '').slice(1);
 const LIVES = require('./lives_data.js').list;
@@ -85,6 +86,8 @@ module.exports = {
   cataTheocracy: (f, x) => `${x.a} ruled ${f.place} in the god's name, as ${f.fac}.`,
   cataHeresy: (f, x) => `${C(f.fac)} refused the rites of ${f.tfac}, and were called heretics for it.`,
   cataSurfaced: (f, x) => [`On a storm tide ${f.beast} rose out of the deep into the shallows off ${f.place}; for a few days it could be reached, and anyone brave enough could fight it.`, `${U(f.beast)} came up into the shallows off ${f.place} in a gale, close enough to be fought, and went back down when the sea calmed.`, `Fishers off ${f.place} saw ${f.beast} in the shallows after a great storm, the first time in years it could be reached.`][((f.y || 0) + (f.place || '').length) % 3],
+  cataBaited: (f, x) => f.won ? `${C(f.fac)} dragged ${f.bait} into the shallows off ${f.place} to bait ${f.beast} up out of the deep; it rose to feed, and their boats and spears killed it there.` : [`${C(f.fac)} dragged ${f.bait} into the shallows off ${f.place} to bait ${f.beast} up; it rose, took the bait and about ${n2(f.dead)} of the hunters with it, and went back down.`, `Off ${f.place}, ${f.fac} baited ${f.beast} up with ${f.bait} and went at it with every boat they had. It broke the boats, killed about ${n2(f.dead)}, and sank away again.`, `${C(f.fac)} lured ${f.beast} into the shallows off ${f.place} with ${f.bait}, but it was too much for them: about ${n2(f.dead)} drowned, and it went back into the deep.`][(f.id || 0) % 3],
+  cataBaitedOn: (f, x) => `${x.a} threw ${f.target ? x.t + ', a captive,' : f.what} into the water off ${f.place}, a town of ${f.tfac}; ${f.beast} rose there and tore the harbour apart.`,
   cataHillAte: (f, x) => [`${U(f.what)}: it came to ${f.place} and ate the walls down to the footings, stone by stone.`, `It stood at ${f.place} for days, eating the walls; when it moved on, ${f.place} had none.`, `The walls of ${f.place} drew it in. It ate them and moved on.`][((f.y || 0) + (f.place || "").length) % 3],
   cataEnded: (f, x) => `${U(f.what)} was over: ${f.how}.`,
   cataBeastsGone: (f, x) => ({ rift: `When ${f.what} closed, the things that had come through it went with it, or fell still and rotted.`, risen: `When ${f.what} ended, the dead lay down where they stood.`, engines: `When ${f.what} ended, the engines stopped where they stood, and rusted.`, waking: `The Hill That Walks lay down and slept, and the land grew over it.` }[f.kind] || `The creatures of ${f.what} were seen no more.`),
@@ -108,14 +111,14 @@ module.exports = {
   // great works under the ground (goals_9zzv_works.js)
   delveBegun: (f, x) => `${x.a} began ${f.what}, ${f.why}.`,
   delveDone: (f, x) => `${x.a} finished ${f.what}.`,
-  delveUnfinished: (f, x) => `${U(f.what)} was left half-dug.`,
+  delveUnfinished: (f, x) => `${U(f.what)} ${PLW(f.what)} left half-dug.`,
   delveCollapsed: (f, x) => `The diggings of ${f.what} fell in, and ${f.dead} workers died.`,
   guardiansMade: (f, x) => `${f.guild ? C(f.guild) + ', paid by ' + x.short(f.actor) + ',' : f.maker ? x.short(f.maker) + ', paid by ' + x.short(f.actor) + ',' : x.a} ${f.how === 'bound' ? 'bound guardians of stone' : 'built guardian engines of bronze'} to keep ${f.what}.`,
   delveWrong: (f, x) => `A working went wrong inside ${f.what}, and its doors were sealed.`,
   delveSealedDead: (f, x) => `The sick of ${f.place} were carried down into ${f.what}, and the way was walled up behind them.`,
   delveFlooded: (f, x) => `The flood filled the lower halls of ${f.what}.`,
   delveTaken: (f, x) => `${C(f.fac)} took over ${f.what} when it took ${f.place}.`,
-  delveLeft: (f, x) => `${U(f.what)} was left empty.`,
+  delveLeft: (f, x) => `${U(f.what)} ${PLW(f.what)} left empty.`,
   delveKept: (f, x) => `${U(f.what)} passed to the builder's heir.`,
   delveSealed: (f, x) => `${U(f.what)} was sealed.`,
   delveSwallowed: (f, x) => `The wild took ${f.what} along with ${f.place}.`,

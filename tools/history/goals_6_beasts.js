@@ -17,7 +17,7 @@
   const zoneDist = pn => Math.min(9, ...EXT.zoneEdge().map(b => EXT.placeDist(pn, b) + 1));
   EXT.zoneDist = zoneDist;
   function swallow(pn) {
-    const pl = W.places[pn]; const f = W.factions[pl.holder]; pl.swallowed = true; pl.changedY = W.year; Z.border.delete(pn);
+    const pl = W.places[pn]; const f = W.factions[pl.holder]; pl.lastHolder = pl.holder || pl.lastHolder; pl.swallowedY = W.year; pl.swallowed = true; pl.changedY = W.year; Z.border.delete(pn);
     let fled = null;
     if (f) { f.places = f.places.filter(x => x !== pn); const lost = Math.round(pl.size * .3); f.size = Math.max(0, f.size - lost); fled = f.places[0] || null; for (const p of members(f).filter(p => p.place === pn)) p.place = fled; if (!f.places.length) f.homeless = true; }
     for (const o of (W.objects || []).filter(o => o.place === pn && !P(o.holder))) o.lostIn = Z.zone;
@@ -160,6 +160,7 @@
   const gone = b => !b || b.dead || b.asleep;
   const odds = (base, b, mods) => ((b.def.unkillable && EXT.cata && EXT.cata() && EXT.cata().active) || (b.def.deep && b.surfacedY !== W.year)) ? 0 : clamp(base * (b.def.str / b.str) + mods, .01, .9); // the Rift's things cannot be killed while it is open
   const sacred = (b, people) => b.def.sacred && b.def.sacred === people;
+  EXT.slainBeast = (b, by) => slain(b, by);
   function slain(b, by, fac2, paid) {
     const last = W.facts[W.facts.length - 1]; if (last && last.beastId === b.id) { last.toll = b.toll; last.namedToll = b.named; last.years = W.year - b.born; }
     b.dead = W.year; b.slainBy = by && by.id; if (b.tier === 'great') W.greatEndY = W.year;
