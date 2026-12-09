@@ -101,6 +101,8 @@ function build(seed) {
   for (const l of (B.legacy || []).filter(l => l.kind === 'debt' && l.who.length === 2)) { const [d, len] = l.who; if (!FACS.some(f => f.name === d) || !FACS.some(f => f.name === len) || OPEN.some(o => o.by === d && o.to === len)) continue; const y = (l.text.match(/(\d+)$/) || [])[1]; OPEN.push({ by: d, to: len, kind: 'theft', size: 2, text: `${cap(d)} had still not repaid ${len} for the grain of ${y || 'the old days'}.`, wtext: `the unpaid grain of ${y ? 'the year ' + y : 'the old days'}` }); }
   const STORIES = (B.stories || []).map(x => ({ ...x, groups: x.groups.filter(n => FACS.some(f => f.name === n)) }));
   const CUSTOMS = Object.fromEntries(live.map(g => [g.name, g.customs || []]));
-  return { GUILDS: B.guilds || [], WORKS: B.works || [], OPEN, STORIES, CUSTOMS, PLACES, FACTIONS: FACS, NEIGHBOURS, ZONE_BORDER, ARRIVALS, REL, PREHISTORY, landing, college: college && college.name };
+  const REALMS = (B.realms || []).filter(r => !r.ended && G(r.group) && !G(r.group).gone).map(r => ({ name: r.name, form: r.form, title: r.title, how: r.how, overlord: G(r.group).name, capital: r.capital, y: r.y, founder: r.founder, rival: r.rival || null }));
+  const FEALTY = live.filter(g => g.lord != null && G(g.lord) && !G(g.lord).gone).map(g => ({ from: g.name, to: G(g.lord).name }));
+  return { GUILDS: B.guilds || [], WORKS: B.works || [], REALMS, FEALTY, OPEN, STORIES, CUSTOMS, PLACES, FACTIONS: FACS, NEIGHBOURS, ZONE_BORDER, ARRIVALS, REL, PREHISTORY, landing, college: college && college.name };
 }
 module.exports = { build };

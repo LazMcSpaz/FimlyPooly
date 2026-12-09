@@ -20,7 +20,7 @@
   const members = g => g.members.map(P).filter(q => live(q) && grownUp(q));
   const has = (kind, place) => W.works.some(w => w.kind === kind && w.town === place && ['building', 'inUse'].includes(w.state));
   // carry on the crude works of the first centuries
-  if (typeof BROAD !== 'undefined' && BROAD && BROAD.WORKS) for (const b of BROAD.WORKS) W.works.push({ ...b, layers: b.layers.slice(), holder: b.state === 'inUse' && W.factions[b.group] ? b.group : null, by: null });
+  if (typeof BROAD !== 'undefined' && BROAD && BROAD.WORKS) for (const b of BROAD.WORKS) W.works.push({ ...b, layers: b.layers.slice(), holder: b.state === 'inUse' && W.factions[b.group] ? b.group : null, by: null, builder: b.realm || b.group });
 
   // ---- the kinds, each with who builds it and why (all reasons are real facts or the builder's own situation now)
   const T = {
@@ -49,10 +49,11 @@
     temple: { k: () => K.faith, find: () => { const e = dp(recent(['sectFounded'], 20).filter(f => live(P(f.actor)))); if (!e) return null; const q = P(e.actor);
       return { p: q, place: q.place, what: `a sunken temple cut into the rock near ${q.place}, a stair down to a hall of carved pillars`, why: 'for the new teaching, away from those who mocked it', cause: e.id }; } },
   };
-  const BASE = .0105, RARE = { archive: 2.5, foundry: 2.5, pens: 2.5, temple: 2 }; // chance a year per kind that can be built; about 8-12 works in 150 years on a normal island
+  const BASE = .0085, RARE = { archive: 2.5, foundry: 2.5, pens: 2.5, temple: 2 }; // chance a year per kind that can be built; about 8-12 works in 150 years on a normal island
 
   const say = (w, f, t) => { w.layers.push({ y: W.year, t, fact: f.id }); return f; };
-  const wfact = (w, verb, o = {}) => fact({ verb, actor: w.by || undefined, place: w.town, what: w.what, why: w.why, work: w.id, fac: w.holder || undefined, size: 2, ...o });
+  const shortOf = w => { const n = w.what.split(/,| with | cut | where | ringed | behind | from the /)[0].trim(); return n.includes(w.town) ? n : `${n} at ${w.town}`; };
+  const wfact = (w, verb, o = {}) => fact({ verb, actor: w.by || undefined, place: w.town, what: verb === 'delveBegun' ? w.what : shortOf(w), why: verb === 'delveBegun' ? w.why : undefined, work: w.id, fac: w.holder || undefined, size: 2, ...o });
 
   HOOKS.economy.push(() => {
     if (W.season !== 2) return;
@@ -87,7 +88,7 @@
       if (w.by && (!q || q.died)) { const kid = q && q.children.map(P).find(k => live(k) && grownUp(k) && k.place === q.place);
         if (kid && dr() < .4) { w.by = kid.id; say(w, wfact(w, 'delveKept'), `kept by ${full(kid)} after ${w.builder2 || w.builder} died`); w.builder2 = full(kid); }
         else if (!w.holder || ['sanctum', 'vault', 'archive', 'foundry', 'pens', 'temple', 'pit'].includes(w.kind)) { end(w.guardians ? 'sealed' : 'left', 'delveLeft', `after ${w.builder2 || w.builder} died no one kept it up${w.guardians ? ', and the guardians were left to keep the door' : ''}`); } continue; }
-      if (!(q && !q.died) && hf && !hf.gone && W.year - w.y > 30 && dr() < .004) end('sealed', 'delveSealed', `sealed by ${w.holder}, and no one went down again`); }
+      if (!(q && !q.died) && hf && !hf.gone && !(w.realm && (W.realms || []).some(r => r.name === w.realm && !r.ended)) && W.year - w.y > 30 && dr() < .004) end('sealed', 'delveSealed', `sealed by ${w.holder}, and no one went down again`); }
     // ---- empty works: a syndicate may move in (more in lawless worlds)
     for (const w of W.works.filter(w => w.syndicate && w.state === 'inUse' && !crime().some(g => g.name === w.syndicate))) { w.state = 'left'; say(w, wfact(w, 'delveLeft'), `left when ${w.syndicate} broke up`); }
     for (const w of W.works.filter(w => w.state === 'left' && !w.syndicate)) { const g = crime().find(g => g.halls.includes(w.town) || g.hq === w.town); if (g && dr() < .03 * K.crime) { w.syndicate = g.name; w.state = 'inUse'; w.holder = null; w.by = null; say(w, wfact(w, 'delveSyndicate', { guild: g.name, vis: 'hidden' }), `${g.name} quietly moved in`); } }

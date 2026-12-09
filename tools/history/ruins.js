@@ -18,8 +18,8 @@ function ruins(o, M, ST) {
   const taken = () => [...(o.sites || []), ...(o.steads || [])].map(s => s.cell);
   const town = n => o.places.find(p => p.name === n);
   const problems = [], made = [];
-  const UNDER = ['undercroft', 'warren', 'cistern', 'catacomb', 'pit', 'refuge'];
-  const HIGH = ['fortress', 'earthfort'];
+  const UNDER = ['undercroft', 'warren', 'cistern', 'catacomb', 'pit', 'refuge', 'records'];
+  const HIGH = ['fortress', 'earthfort', 'realmfort', 'royaltomb'];
   function where(w, t) {
     const near = UNDER.includes(w.kind) ? [0.3, 1.8] : HIGH.includes(w.kind) ? [1, 5] : w.kind === 'tidevault' ? [0.5, 5] : [1.5, 6];
     const used = taken(); const cands = [];
@@ -36,7 +36,7 @@ function ruins(o, M, ST) {
       else if (!UNDER.includes(w.kind)) s = (['hills', 'rocky', 'mountain'].includes(b2) ? 3 : b2 === 'forest' ? 1.5 : 0) + (onRoad.has(c) ? -3 : 0) + (w.kind === 'foundry' && M.river[c] ? 4 : 0);
       else s = -d; // close under the town
       cands.push([c, s + R() * (HIGH.includes(w.kind) ? .3 : 1.5)]); }
-    cands.sort((a, b) => b[1] - a[1]); return cands.length ? cands[0][0] : null;
+    cands.sort((a, b) => b[1] - a[1]); if (!cands.length && !w.retry && UNDER.includes(w.kind)) { const w2 = { ...w, retry: true, kind: 'vault' }; return where(w2, t); } return cands.length ? cands[0][0] : null;
   }
   // how it was made: crude works of the first centuries are low, rough and small; later works are finer, deeper, often trapped
   const FINE = {
@@ -52,11 +52,13 @@ function ruins(o, M, ST) {
     pens: ['a barred gate', 'cages cut into the rock', 'a deep pit', 'a keepers\' room'],
     undercroft: ['doors in cellars', 'long tunnels', 'store-rooms', 'a way out past the walls'],
     temple: ['a stair down', 'a hall of carved pillars', 'an inner shrine', 'cells for the faithful'],
+    realmfort: ['a squared keep', 'cellars and cisterns below', 'a gate passage with murder-holes'], waystation: ['stables and a yard', 'a strongroom', 'cellars cut beneath'], records: ['a stair down from the old seat', 'long rooms of shelves and chests', 'a sealed strongroom of oaths'], royaltomb: ['a processional stair', 'a hall of the realm\'s banners', 'the founder\'s chamber', 'side tombs of the line'],
   };
   const CRUDE = { earthfort: ['a ditch and turf wall', 'low rooms under the wall', 'a single well'], offering: ['a narrow way down', 'an inner chamber of offerings'], refuge: ['low tunnels', 'a cistern', 'grain-holes'], gravehall: ['a low passage', 'rough niches close together', 'a sealed back chamber'], tidevault: ['a tide-cut entrance', 'rooms above the waterline'] };
-  const TRAPS = ['vault', 'pit', 'archive', 'sanctum', 'temple', 'catacomb'];
+  const TRAPS = ['vault', 'pit', 'archive', 'sanctum', 'temple', 'catacomb', 'royaltomb', 'records'];
   function design(w) {
     const CT = { earthfort: 'heaped turf and grown stone gone lumpen with age; low rooms you crawl between', offering: 'a crack in the rock widened by hand, worn smooth where people squeezed through', refuge: 'tunnels scraped out with picks of horn, shored with timber gone black', gravehall: 'niches hacked out close together, the roof held up by rough pillars left in the rock', tidevault: 'chambers chopped into the cliff by the sea, slick with weed, the steps worn to ramps' };
+    if (w.style === 'realm') return { style: 'realm', text: `built by ${w.realm}: squared, dressed stone, the realm's mark cut over every door`, parts: FINE[w.kind] || ['halls'], levels: w.kind === 'royaltomb' || w.kind === 'records' ? 3 : 2, traps: TRAPS.includes(w.kind) };
     if (w.crude) return { style: 'crude', text: `rough work of the first settlers: ${CT[w.kind] || 'low tunnels and few rooms'}`, parts: CRUDE[w.kind] || ['low tunnels'], levels: 1, traps: false };
     const parts = (FINE[w.kind] || ['halls']).slice(); if (w.flooded) parts.push('lower halls under water'); if (w.unfinished) parts.push('half-dug galleries that end in raw rock'); if (w.collapsed) parts.push('a fallen gallery');
     const levels = (['fortress', 'archive', 'catacomb', 'vault', 'sanctum'].includes(w.kind) ? 3 : 2) - (w.unfinished ? 1 : 0) + ((w.layers || []).some(l => /taken over/.test(l.t)) ? 1 : 0);
@@ -68,7 +70,7 @@ function ruins(o, M, ST) {
     const lastY = (w.layers || []).length ? w.layers[w.layers.length - 1].y : w.y;
     const bid = w.builderId || w.by; const dead = bid && P[bid] && P[bid].died;
     if (w.syndicate && w.state === 'inUse') return { kind: 'syndicate', hostile: true, why: 'its own', text: pk([`${w.syndicate} uses it to hide goods and people, and kills to keep it secret`, `${w.syndicate} keeps its stolen goods here, behind a guarded door`, `${w.syndicate} holds people here for ransom, and watches the way in`, `${w.syndicate} meets here, and anyone who stumbles in does not come out`]), fromHistory: true };
-    if (w.state === 'inUse' && w.holder) { const H = { fortress: 'a garrison of', pit: 'gaolers of', vault: 'guards of', archive: 'keepers of', cistern: 'water-wardens of', catacomb: 'keepers of the dead for', warren: 'wardens of', temple: 'priests of', foundry: 'workers of', sanctum: 'mages working for', pens: 'beast-keepers of', undercroft: 'smugglers working for', gravehall: 'keepers of the dead for', tidevault: 'boat-folk of', earthfort: 'a watch of', offering: 'keepers of', refuge: 'wardens of' };
+    if (w.state === 'inUse' && w.holder) { const H = { fortress: 'a garrison of', pit: 'gaolers of', vault: 'guards of', archive: 'keepers of', cistern: 'water-wardens of', catacomb: 'keepers of the dead for', warren: 'wardens of', temple: 'priests of', foundry: 'workers of', sanctum: 'mages working for', pens: 'beast-keepers of', undercroft: 'smugglers working for', gravehall: 'keepers of the dead for', royaltomb: 'tomb-wardens of', realmfort: 'a garrison of', waystation: 'keepers of', records: 'clerks of', tidevault: 'boat-folk of', earthfort: 'a watch of', offering: 'keepers of', refuge: 'wardens of' };
       return { kind: 'held', hostile: false, guarded: true, text: `in use: ${H[w.kind] || 'people of'} ${w.holder} keep it, and do not welcome strangers`, fromHistory: true }; }
     if (w.state === 'inUse' && w.by && !dead) return { kind: 'held', hostile: false, guarded: true, text: `in use: ${P[w.by] ? P[w.by].full || P[w.by].name : w.builder} still works here`, fromHistory: true };
     if (w.residue) return { kind: 'working', hostile: true, why: 'what a working left', text: pk(['behind the sealed doors, what the failed working left still moves', 'the air hums in the deep chamber, and things made of shadow walk the halls', 'the working never stopped; the halls bend wrong, and something lives in it']), fromHistory: true };
@@ -76,7 +78,7 @@ function ruins(o, M, ST) {
     if (w.guardians) return { kind: 'automata', hostile: true, why: 'orders of the dead', text: `${w.guardians === 'bound' ? 'stone guardians bound' : 'guardian engines built'} for ${w.builder} still keep the halls${dead ? `, though ${w.builder} has been dead since ${P[bid].died}` : ''}, and attack anyone who enters`, fromHistory: true };
     if (w.state === 'swallowed') return { kind: 'overgrowth', hostile: true, why: 'the Overgrowth', text: `${typeof o.zone === 'string' ? o.zone : 'the Overgrowth'} has grown into the halls, and its creatures nest in them`, fromHistory: true };
     // present-day, invented: weighted by the world's sliders and by what the place is
-    const grave = ['gravehall', 'catacomb'].includes(w.kind);
+    const grave = ['gravehall', 'catacomb', 'royaltomb'].includes(w.kind);
     const opts = [
       ['outlaws', 1.2 * K.crime], ['cult', (w.kind === 'temple' || w.kind === 'offering' ? 2 : .5) * K.faith], ['beasts', (w.kind === 'pens' ? 3 : .9) * K.beasts * (w.crude ? 1.5 : 1)],
       ['traps', design(w).traps ? 1.4 : .3], ['empty', .8], ['risen', grave ? 1.6 * Math.sqrt(K.sickness * K.faith) : .15], ['scavengers', .5],
@@ -96,11 +98,11 @@ function ruins(o, M, ST) {
     }[k];
     return { kind: k, ...T, invented: true };
   }
-  const NOUN = { fortress: 'Hold', sanctum: 'Sanctum', vault: 'Vault', pit: 'Pit', cistern: 'Cisterns', archive: 'Archive', foundry: 'Deep Forge', catacomb: 'Catacombs', warren: 'Warren', pens: 'Pens', undercroft: 'Tunnels', temple: 'Sunken Temple', earthfort: 'Earth-Fort', offering: 'Offering Hollow', refuge: 'Burrow', gravehall: 'Grave-Hall', tidevault: 'Tide Cellar' };
+  const NOUN = { fortress: 'Hold', sanctum: 'Sanctum', vault: 'Vault', pit: 'Pit', cistern: 'Cisterns', archive: 'Archive', foundry: 'Deep Forge', catacomb: 'Catacombs', warren: 'Warren', pens: 'Pens', undercroft: 'Tunnels', temple: 'Sunken Temple', earthfort: 'Earth-Fort', offering: 'Offering Hollow', refuge: 'Burrow', gravehall: 'Grave-Hall', tidevault: 'Tide Cellar', realmfort: 'Border Fort', waystation: 'Road Station', records: 'Hall of Records', royaltomb: 'Royal Tomb' };
   const usedNames = new Set([...o.places.map(p => p.name), ...(o.sites || []).map(s => s.name), ...(o.steads || []).map(s => s.name)]);
   const poss = n => /s$/.test(n) ? n + "'" : n + "'s";
   const nameOf = w => { const bid = w.builderId || w.by; const who = w.builder && P[bid] ? (P[bid].name || w.builder.split(' ')[0]) : null; const pre = ['Lower', 'Upper', 'Far', 'Hidden', 'Deep'];
-    const mk = q => w.crude ? `the ${q ? q + ' ' : ''}${NOUN[w.kind]} of Old ${w.town}` : who && !['cistern', 'catacomb', 'warren', 'undercroft'].includes(w.kind) ? `${poss(who)} ${q ? q + ' ' : ''}${NOUN[w.kind]}` : `the ${q ? q + ' ' : ''}${NOUN[w.kind]} of ${w.town}`;
+    const mk = q => w.style === 'realm' ? (w.kind === 'royaltomb' ? `the ${q ? q + ' ' : ''}Royal Tomb of ${w.town}` : `the ${q ? q + ' ' : ''}${NOUN[w.kind]} of ${w.town}`) : w.crude ? `the ${q ? q + ' ' : ''}${NOUN[w.kind]} of Old ${w.town}` : who && !['cistern', 'catacomb', 'warren', 'undercroft'].includes(w.kind) ? `${poss(who)} ${q ? q + ' ' : ''}${NOUN[w.kind]}` : `the ${q ? q + ' ' : ''}${NOUN[w.kind]} of ${w.town}`;
     let n = mk(''), i = 0; while (usedNames.has(n) && i < pre.length) n = mk(pre[i++]); usedNames.add(n); return n; };
   for (const w of ST.works || []) {
     if (w.state === 'building') continue; // not finished yet: a building site, not a ruin
@@ -115,7 +117,7 @@ function ruins(o, M, ST) {
     const broke = (w.state === 'sealed' && occ.invented && !['empty', 'traps'].includes(occ.kind)) ? 'the old seal is broken; ' : '';
     layers.push({ year: Math.min(NOW, 450), text: 'now: ' + broke + occ.text });
     const s = { id: 'r' + (made.length + 1), type: 'ruin', kind: w.kind, cell: c, x: +(X(c) * MI).toFixed(1), y: +(Y(c) * MI).toFixed(1), tier: 'site', site: true, name: nameOf(w), nearTown: t.gone ? t.near : w.town, oldTown: t.gone ? w.town : undefined,
-      underTown: UNDER.includes(w.kind), work: w.id, era: w.crude ? 'before the record' : 'recorded', builder: w.builder || w.group || null, builtBy: w.builderId || null, keptBy: w.by || null, built: w.y, why: w.why, state: w.state,
+      underTown: UNDER.includes(w.kind), work: w.id, era: w.crude ? 'before the record' : w.style === 'realm' ? 'the realm' : 'recorded', builder: w.builder || w.group || null, builtBy: w.builderId || null, keptBy: w.by || null, built: w.y, why: w.why, state: w.state,
       design: design(w), layers, occupant: { kind: occ.kind, who: occ.kind, text: occ.text, peaceful: !occ.hostile && !occ.dangerous, hostile: !!occ.hostile, why: occ.why || null, guarded: !!occ.guarded },
       fromHistory: !occ.invented, invented: !!occ.invented };
     if (broke) s.occupant.text = broke + s.occupant.text; (o.sites = o.sites || []).push(s); made.push(s); }

@@ -932,16 +932,124 @@ function crudeWorks() {
   for (const w of W.works.filter(w => w.state === 'inUse')) { const t = W.towns.find(t => t.name === w.town), g = W.groups.find(g => g.name === w.group);
     const end = (state, text) => { w.state = state; w.layers.push({ y: W.y, t: text }); };
     if (t && t.ruin) end('left', `left when ${t.name} was ${(t.notes.slice(-1)[0] || 'abandoned').replace(/ in \d+.*$/, '')}`);
-    else if (!g || g.gone) end('left', `left empty when ${w.group} was no more`);
+    else if ((!g || g.gone) && t && W.groups.find(x => x.id === t.holder && !x.gone)) { const h = W.groups.find(x => x.id === t.holder); w.layers.push({ y: W.y, t: `passed to ${h.name} when ${w.group} came to an end` }); w.group = h.name; w.holder = h.name; }
+    else if (!g || g.gone) end('left', `left empty when ${w.group} came to an end`);
     else if (t && t.holder !== g.id && W.groups.find(x => x.id === t.holder)) { const h = W.groups.find(x => x.id === t.holder); if (drnd() < .5) { w.holder = h.name; w.layers.push({ y: W.y, t: `taken over by ${h.name} along with ${t.name}` }); w.group = h.name; } else end('left', `left when ${t.name} passed to ${h.name}`); }
     else if (w.kind === 'earthfort' && w.against && !live().some(o => o.name === w.against && griev(g, o) >= 1.5) && drnd() < .3) end('left', `left to the grass once the quarrel with ${w.against} cooled`);
-    else if (drnd() < .02) end('sealed', `sealed by ${w.group}, and no one went down again`);
+    else if (!w.realm && drnd() < .02) end('sealed', `sealed by ${w.group}, and no one went down again`);
     if (w.state !== 'inUse') say(`${cap(w.what.replace(/,.*$/, ''))} near ${w.town} was ${w.layers[w.layers.length - 1].t.replace(/^sealed by .*?,/, 'sealed,').replace(/^taken over by/, 'taken over by')}.`, 'place'); }
   const opts = Object.keys(CRUDE).map(k => [k, CRUDE[k]()]).filter(([k, r]) => r && r.t && !W.works.some(w => w.kind === k && w.town === r.t.name) && W.works.filter(w => w.kind === k).length < Math.max(1, Math.round(2 * KWT[k]())));
   if (!opts.length) return; const wsum = opts.reduce((a, [k]) => a + KWT[k](), 0); if (drnd() >= .14 * wsum / Math.max(1, opts.length)) return;
   let rr = drnd() * wsum, ch = opts[0]; for (const o of opts) { if ((rr -= KWT[o[0]]()) < 0) { ch = o; break; } } const [k, r] = ch;
   say(`${r.g.name} made ${r.what.replace(/,.*$/, '')} near ${r.t.name}, ${r.why}.`, 'place');
   W.works.push({ id: 'b' + W.works.length, y: W.y, kind: k, crude: true, group: r.g.name, people: r.g.people, town: r.t.name, x: r.t.x, ty: r.t.y, what: r.what, why: r.why, against: r.against || null, state: 'inUse', layers: [{ y: W.y, t: `${r.g.name} made ${r.what}, ${r.why}` }] });
+}
+
+// ---------- the fates of the age: realms rise (Laz, 2026-12-09) ----------
+// From about year 80 the fates nudge the island toward one great power, faintly at first and harder over time, so that by 200
+// there is a realm (an empire, a crown, a league or a high seat) or two balanced realms facing each other. Each nudge is a move
+// that fits the moment: a stronger group takes a town from a neighbour it has a grudge with, a group hurt by a hard year swears
+// fealty, two groups already tied by marriage join under one house, groups threatened by one enemy swear to one war-leader, a
+// broken remnant is taken in. The realm's name, form and the ruler's title come from how it was made and who made it, and its
+// seat becomes the capital. From 200 to 300 a realm lives: it builds, and a rival realm may be brought down or may hold.
+let FS = SEED * 31337 + 3; const frnd = () => ((FS = (FS * 16807) % 2147483647) / 2147483647); const fpick = a => a.length ? a[Math.floor(frnd() * a.length)] : null;
+W.realms = []; const lastMoves = [];
+const lordOf = g => g.lord != null ? G(g.lord) : null;
+const vassalsOf = g => live().filter(v => v.lord === g.id);
+const topOf = g => { let x = g, i = 0; while (x.lord != null && G(x.lord) && !G(x.lord).gone && i++ < 5) x = G(x.lord); return x; };
+const power = g => g.pop + 1.5 * townsOf(g).length + (g.wealth || 0) * .5;
+const bloc = g => power(g) + vassalsOf(g).reduce((s, v) => s + power(v) * .7, 0);
+const blocTowns = g => townsOf(g).length + vassalsOf(g).reduce((s, v) => s + townsOf(v).length, 0);
+const allTowns = () => W.towns.filter(t => !t.ruin).length;
+const realmOf = g => W.realms.find(r => !r.ended && r.group === topOf(g).id);
+const freeOf = g => g.lord == null || !G(g.lord) || G(g.lord).gone;
+const near = (a, b, mi = 60) => gdist(a, b) < mi || live().filter(x => x !== a).sort((x, y) => gdist(a, x) - gdist(a, y)).slice(0, 3).includes(b);
+const recentHurt = g => W.log.some(l => W.y - l.y <= 10 && (l.kind === 'loss' || l.kind === 'fight') && (l.text.includes(g.name) || townsOf(g).some(t => l.text.includes(t.name))));
+const pressure = () => W.y < 80 ? 0 : W.y <= 200 ? Math.pow((W.y - 80) / 120, 1.4) * (W.y >= 185 && !W.realms.length ? 2 : 1) : .25;
+const PEOPLE_FORM = { // name templates, form and title, by people and by how the realm was made
+  Roduro: { conquest: [['the Stone Crown of {s}', 'the Iron Seat of {s}', 'the Empire of {s}'], 'empire', ['Crowned Elder', 'Stone-King', 'High Elder']], union: [['the Wedded Houses of {s}', 'the Joined Hearths of {s}', 'the Kingdom of {s}'], 'kingdom', ['First Elder', 'Hearth-King']], league: [['the High Seat of {s}', 'the Sworn League of {s}', 'the Shield of {s}'], 'high seat', ['High Elder', 'War-Elder']], fealty: [['the Realm of {s}', 'the Oath-Lands of {s}', 'the Elderdom of {s}'], 'kingdom', ['Lord Elder', 'Oath-Lord']] },
+  Horaro: { conquest: [['the Sea-Throne of {s}', 'the Reef Empire of {s}'], 'empire', ['Sea-Lord', 'Reef-King']], union: [['the Joined Lines of {s}', 'the Kingdom of the Lines'], 'kingdom', ['First of the Lines']], league: [['the Tide League of {s}', 'the League of the Waters'], 'league', ['Tide-Speaker', 'Fleet-Lord']], fealty: [['the Compact of {s}', 'the Harbour-Realm of {s}'], 'compact', ['Harbour-Lord', 'Sea-Lord']] },
+};
+function proclaim(g, how, twin) {
+  let F = (PEOPLE_FORM[g.people] || PEOPLE_FORM.Roduro)[how] || PEOPLE_FORM.Roduro.fealty; const s = seat(g).name;
+  const name = named(fpick(F[0].filter(n => !W.realms.some(r => r.name === n.replace('{s}', s)))).replace('{s}', s)); const ruler = person(g.people, houseOf(g)); F = [name, F[1], fpick(F[2])];
+  const tr = twin && realmOf(twin); const r = { id: 'r' + W.realms.length, name, form: F[1], title: F[2], how, group: g.id, groupName: g.name, people: g.people, capital: s, y: W.y, founder: ruler, vassals: vassalsOf(g).map(v => v.name), rival: tr ? tr.name : null };
+  if (tr) tr.rival = name;
+  W.realms.push(r);
+  const vs = vassalsOf(g).map(v => v.name);
+  const J = a => a.length > 1 ? a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1] : a[0] || '';
+  const HOW = { conquest: `after years of war had brought ${vs.length ? J(vs) + ' to heel' : 'its neighbours\' towns under its rule'}`, union: 'when the houses joined by marriage swore to one hearth', league: vs.length ? `when ${J(vs)} swore to follow it against a common enemy` : 'when its neighbours looked to it against a common enemy', fealty: vs.length > 1 ? `when ${J(vs)} had sworn fealty one by one` : vs.length ? `when ${vs[0]} swore fealty` : 'when its neighbours came to depend on it' };
+  say(`${ruler} of ${g.name} was hailed ${F[2]} at ${s}, ${HOW[how]}; from then on it was ${name}${twin ? `, and it faced ${realmOf(twin) ? realmOf(twin).name : twin.name} as an equal` : ''}.`, 'place', { short: 'the founding of ' + name });
+  leave('realm', `${name}, proclaimed at ${s} in ${W.y}`, [g, ...vassalsOf(g)]);
+  return r;
+}
+// the moves; each returns a candidate {w, run} or null
+const MOVES = {
+  conquest: a => { const bs = live().filter(b => b !== a && freeOf(b) && topOf(b) !== a && near(a, b) && power(b) < power(a) * 1.05 && townsOf(b).length >= 1 && (griev(a, b) >= 1.5 || griev(b, a) >= 2.5)); const b = fpick(bs); if (!b) return null;
+    return { w: (1 + griev(a, b)) * kk('war'), run: () => { const t = townsOf(b).filter(t => t.id !== b.seat).sort((x, y) => dist(x, seat(a)) - dist(y, seat(a)))[0];
+      if (!t) { if (frnd() < .5) { b.lord = a.id; R(a, b).ties.add('fealty'); say(`${cap(b.name)}, beaten back to the walls of ${seat(b).name}, knelt to ${a.name} rather than be destroyed.`, 'fight', { short: 'the submission of ' + W.y }); addGriev(b, a, 3); leave('grudge', `${b.name} knelt to ${a.name} at sword-point in ${W.y}`, [a, b]); } else { for (const t2 of townsOf(b)) t2.holder = a.id; b.gone = true; say(`${cap(a.name)} took ${seat(b).name}, the last town of ${b.name}, and ${b.name} was no more.`, 'fight', { short: 'the fall of ' + seat(b).name }); leave('grudge', `the families of ${b.name} remember that ${a.name} ended them in ${W.y}`, [a]); } return; }
+      t.holder = a.id; t.notes.push(`taken by ${a.name} from ${b.name} in ${W.y}`); say(`${cap(a.name)} ${fpick(['marched on', 'besieged and took', 'stormed', 'starved out and took'])} ${t.name}, and ${b.name} could not take it back.`, 'fight', { place: t.name, short: 'the fighting of ' + W.y }); addGriev(b, a, 3); leave('grudge', `${b.name} want ${t.name} back; ${a.name} took it in ${W.y}`, [a, b]); } }; },
+  fealty: a => { const bs = live().filter(b => b !== a && freeOf(b) && !vassalsOf(b).length && near(a, b) && power(b) < power(a) * .9 && (recentHurt(b) || (R(a, b).ties.has('marriage') || R(a, b).trust >= 2) || live().some(c => c !== a && c !== b && griev(b, c) >= 3))); const b = fpick(bs); if (!b) return null;
+    const fear = live().filter(c => c !== a && c !== b && griev(b, c) >= 3)[0];
+    return { w: 1.5 * Math.sqrt(kk('ambition')), run: () => { b.lord = a.id; R(a, b).ties.add('fealty'); R(a, b).trust += 1;
+      say(fear ? `Fearing ${fear.name}, ${b.name} swore fealty to ${a.name}, who promised to stand with them.` : `After the hard years, ${b.name} swore fealty to ${a.name} for grain and protection, and sent spears when called.`, 'bond', { short: 'the oath of ' + W.y });
+      leave('tie', `${b.name} swore fealty to ${a.name} in ${W.y}`, [a, b]); } }; },
+  union: a => { const bs = live().filter(b => b !== a && freeOf(b) && b.people === a.people && R(a, b).ties.has('marriage') && griev(a, b) < 2 && griev(b, a) < 2 && power(b) <= power(a)); const b = fpick(bs); if (!b) return null;
+    return { w: 2 * kk('peace'), run: () => { const heir = person(a.people, houseOf(a)); for (const t of townsOf(b)) t.holder = a.id; for (const v of vassalsOf(b)) v.lord = a.id; a.pop = Math.min(9, a.pop + Math.ceil(b.pop / 2)); a.houses = [...new Set([...(a.houses || []), ...(b.houses || [])])]; b.gone = true;
+      say(`${heir}, child of the marriage between ${a.name} and ${b.name}, inherited both; the two became one under ${a.name}.`, 'bond', { short: 'the joining of ' + W.y }); leave('tie', `${a.name} and ${b.name} were joined by marriage and inheritance in ${W.y}`, [a]); } }; },
+  league: a => { const foe = live().filter(c => c !== a && topOf(c) !== a && live().filter(b => b !== a && b !== c && freeOf(b) && near(a, b) && griev(b, c) >= 2.5).length >= 1).sort((x, y) => bloc(y) - bloc(x))[0];
+    const threat = foe ? null : W.log.filter(l => W.y - l.y <= 15 && ['loss', 'fight'].includes(l.kind) && /raid|killed|attack|burn|fled|plague|failed|flood|drown|starv|took|marched/i.test(l.text)).pop();
+    const bs = live().filter(b => b !== a && freeOf(b) && !vassalsOf(b).length && near(a, b) && power(b) < power(a) && (foe ? griev(b, foe) >= 2.5 : !!threat)).slice(0, 2); if (!bs.length || (!foe && !threat)) return null;
+    return { w: 1.2 * (foe ? 1.5 : 1), run: () => { for (const b of bs) { b.lord = a.id; R(a, b).ties.add('fealty'); R(a, b).trust += 2; }
+      say(`${cap(bs.map(b => b.name).join(' and '))} swore to follow ${a.name} as war-leader against ${foe ? foe.name : 'whoever might bring ' + (threat.short || (threat.kind === 'loss' ? 'the hard years of ' + threat.y : 'the fighting of ' + threat.y)) + ' again'}, and did not take the oath back when it was over.`, 'bond', { short: 'the league of ' + W.y });
+      for (const b of bs) leave('tie', `${b.name} swore to follow ${a.name} in ${W.y}`, [a, b]); if (foe) for (const b of [a, ...bs]) addGriev(foe, b, 1); } }; },
+  // first steps that later moves can build on: a border quarrel, a marriage between leading houses, good years for the strong
+  quarrel: a => { const b = fpick(live().filter(b => b !== a && topOf(b) !== a && near(a, b) && griev(a, b) < 1.5 && !R(a, b).ties.has('marriage'))); if (!b) return null;
+    return { w: .8 * kk('infighting'), pre: true, run: () => { const t = fpick(townsOf(b)) || seat(b); const what = fpick([`herders of ${a.name} and ${b.name} fought over the high pastures between ${seat(a).name} and ${t.name}`, `${b.name} turned back ${a.name}'s carts at ${t.name} and kept the goods`, `a son of ${a.name} was killed in a brawl at ${t.name}, and ${b.name} would not give up the one who did it`, `${a.name} and ${b.name} both claimed the woods between their towns, and moved the boundary stones by night`]);
+      say(cap(what) + '.', 'fight', { short: 'the quarrel of ' + W.y }); addGriev(a, b, 2); addGriev(b, a, 1); } }; },
+  match: a => { const b = fpick(live().filter(b => b !== a && b.people === a.people && freeOf(b) && near(a, b) && !R(a, b).ties.has('marriage') && griev(a, b) < 1 && griev(b, a) < 1)); if (!b) return null;
+    return { w: .8 * kk('peace'), pre: true, run: () => { R(a, b).ties.add('marriage'); R(a, b).trust += 1; say(`The heir of ${a.name} married a daughter of ${b.name}${fpick([', and the feast went on for nine days', '; the bride brought a dowry of land', ', sealing an old friendship', ', though some in both houses grumbled'])}.`, 'bond', { short: 'the marriage of ' + W.y }); } }; },
+  prosper: a => (frnd() < .6 ? { w: .6, pre: true, run: () => { a.wealth = (a.wealth || 0) + 1; a.pop = Math.min(9, a.pop + 1); say(cap(fpick([`${a.name} had a run of good harvests, and families from elsewhere came to settle in ${seat(a).name}`, `a rich seam was found in ${a.name}'s hills, and ${seat(a).name} grew`, `trade made ${a.name} rich, and its halls filled`])) + '.', 'place'); } } : null),
+  absorb: a => { const bs = live().filter(b => b !== a && near(a, b, 40) && (townsOf(b).length <= 1 && b.pop <= 2) && (freeOf(b) || b.lord === a.id)); const b = fpick(bs); if (!b) return null;
+    return { w: 1.5, run: () => { for (const t of townsOf(b)) t.holder = a.id; b.gone = true; a.pop = Math.min(9, a.pop + 1);
+      say(`What was left of ${b.name} came under ${a.name}${b.lord === a.id ? ', ending their sworn line' : ''}; their families took ${a.name}'s name within a generation.`, 'bond', { short: 'the taking-in of ' + W.y }); } }; },
+};
+function realmFates() {
+  if (W.y < 80) return;
+  for (const r of W.realms.filter(r => !r.ended)) { const g = G(r.group); if (!g || g.gone) { r.ended = W.y; say(`${cap(r.name)} came apart when ${r.groupName} came to an end.`, 'fight'); } }
+  // the leading powers: free groups by bloc
+  const tops = live().filter(freeOf).sort((x, y) => bloc(y) - bloc(x)); const tot = live().filter(freeOf).reduce((s, g) => s + bloc(g), 0) || 1;
+  const a0 = tops[0], b0 = tops[1]; if (!a0) return;
+  const twin = b0 && bloc(b0) / tot >= .28 && bloc(a0) / bloc(b0) < 1.5 && (griev(a0, b0) + griev(b0, a0) >= 1 || gdist(a0, b0) > 60);
+  // proclaim when a power holds the island's weight (or both twins hold their halves)
+  for (const g of twin ? [a0, b0] : [a0]) if (!realmOf(g) && W.y >= 110) { const share = blocTowns(g) / allTowns(), need = twin ? .26 : (W.y >= 185 ? .4 : .5);
+    if (share >= need && (vassalsOf(g).length >= 1 || share >= .6) || (W.y >= 200 && !W.realms.length && g === a0)) { const counts = {}; for (const m of lastMoves.filter(m => m.g === g.id && !['quarrel', 'match', 'prosper'].includes(m.k))) counts[m.k] = (counts[m.k] || 0) + 1; const how = Object.entries(counts).sort((x, y) => y[1] - x[1])[0]; proclaim(g, how ? (how[0] === 'absorb' ? 'union' : how[0]) : 'fealty', twin ? (g === a0 ? b0 : a0) : null); } }
+  // a rival realm may rise in answer to the first, if a second power has gathered its own sworn neighbours
+  if (W.realms.some(r => !r.ended) && W.y <= 260 && W.realms.filter(r => !r.ended).length < 2) { const c = tops.find(x => !realmOf(x) && vassalsOf(x).length >= 1 && blocTowns(x) / allTowns() >= .22 && W.realms.every(r => r.ended || gdist(x, G(r.group)) > 40)); if (c && frnd() < .35) { const first = W.realms.find(r => !r.ended); const counts = {}; for (const m of lastMoves.filter(m => m.g === c.id && !['quarrel', 'match', 'prosper'].includes(m.k))) counts[m.k] = (counts[m.k] || 0) + 1; const how = Object.entries(counts).sort((x, y) => y[1] - x[1])[0]; const r2 = proclaim(c, how ? (how[0] === 'absorb' ? 'union' : how[0]) : 'league', G(first.group)); first.rival = r2.name; r2.rival = first.name; addGriev(c, G(first.group), 1.5); addGriev(G(first.group), c, 1.5); } }
+  // a nudge, more likely as the age goes on
+  const p = pressure(); if (frnd() >= Math.min(.75, .12 + .55 * p)) return;
+  // who is nudged: the leader, or in a twin age either power in its own half
+  const g = twin ? (frnd() < .5 ? a0 : b0) : (frnd() < (W.realms.length ? .65 : .8) ? a0 : (b0 || a0));
+  const opts = Object.entries(MOVES).map(([k, f]) => { if (lastMoves.length && lastMoves[lastMoves.length - 1].k === k && lastMoves[lastMoves.length - 1].g === g.id) return null; const c = f(g); return c ? [k, c] : null; }).filter(Boolean)
+
+  const real = opts.filter(([, c]) => !c.pre), use = real.length && frnd() < .75 ? real : opts;
+  if (!use.length) return; const tw = use.reduce((s, [, c]) => s + c.w, 0); let rr = frnd() * tw, ch = use[0];
+  for (const o of use) { if ((rr -= o[1].w) < 0) { ch = o; break; } }
+  ch[1].run(); lastMoves.push({ k: ch[0], g: g.id, y: W.y }); W.fateMoves = lastMoves;
+  // 200-300: rival realms may settle it in a great war, or may not
+  if (W.y > 200) { const rs = W.realms.filter(r => !r.ended); if (rs.length >= 2 && frnd() < .05 * kk('war')) { const [x, y] = rs.map(r => G(r.group)); const win = bloc(x) * (.7 + frnd() * .6) >= bloc(y) * (.7 + frnd() * .6) ? x : y, lose = win === x ? y : x; const rl = realmOf(lose), rw = realmOf(win);
+    rl.ended = W.y; lose.lord = win.id; for (const v of vassalsOf(lose)) v.lord = win.id; say(`The long rivalry between ${rw.name} and ${rl.name} ended in war; ${lose.name} knelt at ${rw.capital}, and ${rl.name} was folded into ${rw.name}.`, 'fight', { short: 'the great war of ' + W.y }); addGriev(lose, win, 4); leave('grudge', `${lose.name} remember that ${rl.name} was ended by ${win.name} in ${W.y}`, [win, lose]); } }
+}
+// a realm builds: border forts, road stations, a hall of records, its founder's tomb (they become ruins later)
+function realmWorks() {
+  for (const r of W.realms.filter(r => !r.ended && W.y - r.y >= 10)) { if (frnd() >= .08 * Math.sqrt(kk('craft')) || W.works.filter(w => w.realm === r.name).length >= Math.round(3 * Math.sqrt(kk('craft')))) continue; const g = G(r.group); if (!g || g.gone) continue;
+    const K4 = [['realmfort', () => { const v = fpick(live().filter(o => topOf(o) !== g && near(g, o, 70))); const t = v && fpick(townsOf(g).filter(t => t.id !== g.seat).sort((x, y) => dist(x, seat(v)) - dist(y, seat(v))).slice(0, 2)); return t && { t, what: `a border fort, a squared keep over cellars and cisterns`, why: `to watch ${v.name}` }; }],
+      ['waystation', () => { const t = fpick(townsOf(g).filter(t => t.id !== g.seat)); return t && { t, what: `a road station with stables, a strongroom and cellars cut beneath`, why: `on the road from ${r.capital}` }; }],
+      ['records', () => (!W.works.some(w => w.kind === 'records' && w.realm === r.name) ? { t: seat(g), what: `a hall of records cut under ${r.capital}, where the realm kept its oaths, grants and tallies`, why: `so that every oath sworn to the ${r.title} was kept` } : null)],
+      ['royaltomb', () => (!W.works.some(w => w.kind === 'royaltomb' && w.realm === r.name) && W.y - r.y >= 25 ? { t: seat(g), what: `the tomb of ${/^First/.test(r.title) ? 'the founding ' + r.title : 'the first ' + r.title}, ${r.founder}, cut into the hill above ${r.capital}`, why: `to honour the founder of ${r.name}` } : null)]];
+    const opts = K4.map(([k, f]) => [k, f()]).filter(x => x[1] && !W.works.some(w => w.kind === x[0] && w.town === x[1].t.name)); const ch = fpick(opts); if (!ch) continue; const [k, x] = ch;
+    W.works.push({ id: 'b' + W.works.length, y: W.y, kind: k, crude: false, realm: r.name, style: 'realm', group: g.name, people: g.people, town: x.t.name, x: x.t.x, ty: x.t.y, what: x.what, why: x.why, state: 'inUse', layers: [{ y: W.y, t: `${r.name} built ${x.what}, ${x.why}` }] });
+    say(`${cap(r.name)} built ${x.what.replace(/,.*$/, '').replace(/ with .*$/, '')}${['records', 'royaltomb'].includes(k) ? '' : ' at ' + x.t.name}.`, 'place'); }
 }
 
 // ---------- run ----------
@@ -954,6 +1062,8 @@ for (W.y = 5; W.y <= 300; W.y += 5) {
   runArcs();
   guildGuarantee();
   crudeWorks();
+  realmFates();
+  realmWorks();
   for (const k in W.rel) for (const id in W.rel[k].griev) W.rel[k].griev[id] *= .985; // old grudges fade slowly unless fed
 }
 
@@ -992,6 +1102,6 @@ fs.writeFileSync(`${__dirname}/out/broad_${SEED}.md`, md.join('\n'));
 const GKEYS = ['a', 'b', 'host', 'guest', 'hoard', 'share', 'h', 'r', 'g', 'n'];
 const storyOut = W.stories.map(x => ({ id: x.id, y: x.y, title: x.def.title(x.st), lesson: typeof x.def.lesson === 'function' ? x.def.lesson(x.st) : x.def.lesson, groups: [...new Set(GKEYS.map(k => x.st[k]).filter(v => typeof v === 'string' && G(v)).map(v => G(v).name))] }));
 const GOPEN = W.arcs.filter(a => a.active && a.step > 0).map(a => a.id);
-fs.writeFileSync(`${__dirname}/out/world300_${SEED}.json`, JSON.stringify({ seed: SEED, guilds: W.guilds.map(g => ({ ...g, hq: T(g.hq).name, halls: g.halls.map(h => T(h).name), rep: Object.fromEntries(Object.entries(g.rep).filter(([k]) => G(k)).map(([k, v]) => [G(k).name, v])) })), stories: storyOut, openArcs: GOPEN, threads: W.threads, groups: W.groups, towns: W.towns, rel: Object.fromEntries(Object.entries(W.rel).map(([k, v]) => [k, { ...v, ties: [...v.ties] }])), legacy: W.legacy, qotiro: W.qotiro, tadoro: W.tadoro, island: W.island, figures: W.figures, works: W.works }, null, 1));
+fs.writeFileSync(`${__dirname}/out/world300_${SEED}.json`, JSON.stringify({ seed: SEED, guilds: W.guilds.map(g => ({ ...g, hq: T(g.hq).name, halls: g.halls.map(h => T(h).name), rep: Object.fromEntries(Object.entries(g.rep).filter(([k]) => G(k)).map(([k, v]) => [G(k).name, v])) })), stories: storyOut, openArcs: GOPEN, threads: W.threads, groups: W.groups, towns: W.towns, rel: Object.fromEntries(Object.entries(W.rel).map(([k, v]) => [k, { ...v, ties: [...v.ties] }])), legacy: W.legacy, qotiro: W.qotiro, tadoro: W.tadoro, island: W.island, figures: W.figures, works: W.works, realms: W.realms.map(r => ({ ...r, vassals: r.ended ? r.vassals : live().filter(v => v.lord === r.group).map(v => v.name) })), fateMoves: W.fateMoves || [] }, null, 1));
 const kinds = {}; for (const l of W.log) kinds[l.kind] = (kinds[l.kind] || 0) + 1;
 console.log(`seed ${SEED}: ${W.log.length} events`, JSON.stringify(kinds), `groups ${live().length}, towns ${W.towns.filter(t => !t.ruin).length}, ruins ${W.towns.filter(t => t.ruin).length}`);

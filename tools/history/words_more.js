@@ -62,6 +62,12 @@ module.exports = {
   workingSpread: (f, x) => `${U(f.what)}, found by ${x.short(f.actor)}, came into use.`,
   workingForbidden: (f, x) => `${C(f.fac)} forbade ${f.what}, found by ${x.short(f.actor)}.`,
 
+  // realms (goals_9zzu_realms.js)
+  realmVassalBroke: (f, x) => `${C(f.fac)} ${f.reason}, and no longer counted themselves part of ${f.what}.`,
+  realmProvinceRose: (f, x) => `${x.a} led ${f.place} out of ${f.what}, and it became ${f.fac}: ${f.reason}.`,
+  realmSeatMoved: (f, x) => `${U(f.what)} moved its seat from ${f.from} to ${f.place}.`,
+  realmClaimantSplit: (f, x) => `${x.a} ${f.reason}, and took part of ${f.what} as ${f.fac}.`,
+  realmEnded: (f, x) => `${U(f.what)} was no more: ${f.reason || 'it had come apart'}.`,
   // great works under the ground (goals_9zzv_works.js)
   delveBegun: (f, x) => `${x.a} began ${f.what}, ${f.why}.`,
   delveDone: (f, x) => `${x.a} finished ${f.what}.`,
@@ -71,7 +77,7 @@ module.exports = {
   delveWrong: (f, x) => `A working went wrong inside ${f.what}, and its doors were sealed.`,
   delveSealedDead: (f, x) => `The sick of ${f.place} were carried down into ${f.what}, and the way was walled up behind them.`,
   delveFlooded: (f, x) => `The flood filled the lower halls of ${f.what}.`,
-  delveTaken: (f, x) => `${C(f.fac)} took over ${f.what} with ${f.place}.`,
+  delveTaken: (f, x) => `${C(f.fac)} took over ${f.what} when it took ${f.place}.`,
   delveLeft: (f, x) => `${U(f.what)} was left empty.`,
   delveKept: (f, x) => `${U(f.what)} passed to the builder's heir.`,
   delveSealed: (f, x) => `${U(f.what)} was sealed.`,

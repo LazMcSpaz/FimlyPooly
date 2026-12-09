@@ -305,8 +305,10 @@
       const from = W.factions[t.from], to = W.factions[t.to]; if (!from || !to || from.gone || to.gone) { t.active = false; continue; }
       const due = Math.min(from.coin, Math.round(taxYear(from) / 4 * t.share)); moveCoin(from, to, due);
       const fl = leaderOf(from);
+      if (W.season === 1 && t.kind === 'fealty' && (W.year < 350 ? strength(from) < baseStrength(to) * 1.8 : rnd() > Math.min(1, (W.year - 350) / 80) * .5)) continue; // a sworn house keeps its oath while the realm is strong; after 350 the oath frays
       if (W.season === 1 && (strength(from) > baseStrength(to) * 1.2 || (fl.vals.honour > 1.3 && fl.temper === 'hard' && rnd() < .05) || (from.coin < taxYear(from) * .05 && rnd() < .3))) {
         t.active = false; for (const x of W.allies) if (x.active && x.kind === 'protector' && x.a === to.name && x.b === from.name) x.active = false;
+        const realm = t.kind === 'fealty' && (W.realms || []).find(r => !r.ended && r.overlord === to.name); if (realm) { fact({ verb: 'realmVassalBroke', fac: from.name, tfac: to.name, actor: from.leader, target: to.leader, place: (P(from.leader) || {}).place, size: 4, what: realm.name, reason: strength(from) > baseStrength(to) * 1.2 ? `had grown stronger than ${to.name}` : `could no longer pay what was owed to ${realm.capital}`, byFac: from.name, harmFaction: to.name }); if (W.year >= 350) realm.blows.push('vassalBreaks'); continue; }
         fact({ verb: 'tributeStopped', fac: from.name, tfac: to.name, actor: from.leader, target: to.leader, place: (P(from.leader) || {}).place, size: 3, byFac: from.name, harmFaction: to.name, kind: t.kind });
       }
     }
