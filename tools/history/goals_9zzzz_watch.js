@@ -1,3 +1,7 @@
+// The fates (also called the watchers). Their job: keep the world interesting and full of rich stories with real stakes,
+// payoffs and consequences, so the player arrives into a world already in motion. They watch AND nudge, but only through
+// what the sim already does, and only in ways that fit the people involved: an urgent response soon after its cause,
+// a slow one later, and now and then an old matter revived by someone new with a reason of their own.
 // Story watchers (WATCH=1). Active only in the last five years of the history, so everything before stays identical.
 // Each season they look at every town for story seeds already forming (someone set on revenge, someone seeking a
 // hidden truth, an exile, a captive, a rival for a seat). A town with fewer seeds than its size calls for gets a nudge:
@@ -53,6 +57,42 @@
     for (const o of W.orders || []) { const ms = [...W.persons.values()].filter(p => !p.died && (p.orders || []).includes(o.name)); const sides = new Set(ms.map(p => p.faction));
       const head = P(o.head); if (sides.size < 2 && head && !head.died && !head.goals.some(g => g.type === 'orderRecruit')) { addGoal(head, 'orderRecruit', null, [`${o.name} needs a foot in another camp`], { urg: 1 }); W.watchC.push({ y: W.year, kind: 'order', order: o.name }); } }
   });
+  // The fates. Time weakens a person's own pull toward an old matter, but someone new can still take it up for a reason of
+  // their own: a young upstart reclaiming the family's lost land or heirloom, landless families resettling a town left empty,
+  // a mage studying a working that failed long ago, a learned elder chasing an old mystery, a hunter seeking a sleeping legend.
+  // Only matters at least ten years old (younger ones belong to the people they happened to).
+  const young = p => age(p) < PEOPLES[p.people].life * .4, bold = p => p.vals.honour > 1.1 || p.defiance > 1.05, isMage = p => p.guild && (W.guilds || []).some(g => g.name === p.guild && g.kind === 'magic');
+  const pick2 = a => a.length ? a[Math.floor(wr() * a.length)] : null;
+  const lived = (p, k) => (p.livedKeys || []).includes(k) || p.goals.some(g => g.life === k);
+  const rv = (p, key, what, f, target, theme) => { const d = EXT.lifeDef(key); return d && !lived(p, key) ? { p, kind: 'life', revival: true, life: { d, r: { p, what, target }, f }, theme: d.theme, pull: key === 'reattempt' ? .15 : .35, w: key === 'reattempt' ? .6 : 1.2 } : null; }; // old failed workings are many; keep them from crowding out the rest
+  const emptySince = n => { let y = null; for (const f of W.facts) if (f.place === n && ['placeAbandoned', 'placeLost'].includes(f.verb)) y = f; return y; };
+  W.fatesRevive = wr() < .6; // some islands get no revival at all
+  const settledLand = s => W.facts.some(x => /^(restoreHouse(Saved|Restored)|reclaim(Bought|Claimed))$/.test(x.verb) && (x.target === s.id || (x.what || '').includes(s.name)));
+  const backHome = (what, fac, y) => W.facts.some(x => x.y >= y && /^(recover(Bought|Took)|reclaim(Bought|Claimed)|objectReturned)$/.test(x.verb) && x.what === what);
+  const explained = f => W.facts.some(x => ['mysteryExplained', 'foundAlive', 'foundDead'].includes(x.verb) && x.cause != null && W.facts[x.cause] && W.facts[x.cause].cause === f.id);
+  const quietSince = (n, y) => !W.facts.some(x => x.place === n && x.y > y && !/^(zone|swallow|legend|beast|lesser)/.test(x.verb)); // nobody has done anything there since
+  const dist = (a, b) => { const A = W.places[a], B = W.places[b]; return A && B && A.x != null ? Math.hypot(A.x - B.x, A.y - B.y) : 999; };
+  const fit = p => age(p) < PEOPLES[p.people].life * .75; // not on their last legs
+  function revivals(name, folk) { const out = [], old = f => f && W.year - f.y >= 10; folk = folk.filter(fit);
+    for (const p of folk) {
+      // the family's land, sold by a parent or grandparent and never bought back
+      if (young(p) && bold(p)) for (const f of W.facts) if (f.verb === 'estateSold' && old(f)) { const s = P(f.actor); if (s && !settledLand(s) && (p.parents.includes(s.id) || p.parents.some(x => (P(x) || { parents: [] }).parents.includes(s.id)))) { const c = rv(p, 'reclaim', `the land ${s.name} sold in ${f.y}`, f); if (c) out.push(c); } }
+      // an heirloom made by their own people, taken long ago, known of, and not yet back home
+      if (young(p) && bold(p)) for (const f of W.facts) if ((f.verb === 'objectTaken' || f.verb === 'objectStolen') && old(f) && f.what && (f.vis === 'public' || p.knows.has(f.id))) { const o = (W.objects || []).find(o => o.name === f.what);
+        if (o && o.origin === p.faction && o.holderFac !== p.faction && !o.forged && !W.facts.some(x => x.verb === 'deedRuling' && x.what === o.name && x.forged) && !backHome(o.name, p.faction, f.y)) { const c = rv(p, 'reclaim', `${o.name}, taken from ${p.faction} in ${f.y}`, f); if (c) out.push(c); } }
+      // a working that failed long ago
+      if (isMage(p)) for (const f of W.facts) if ((f.verb === 'workingWentWrong' || f.verb === 'workingFailed') && old(f) && f.what && f.actor !== p.id) { const c = rv(p, 'reattempt', `the working ${f.what}, which ${f.verb === 'workingWentWrong' ? 'went wrong' : 'failed'} at ${f.place} in ${f.y}`, f); if (c) out.push(c); }
+      // a strangeness here that no one ever explained (the event itself, not the day someone gave up on it)
+      if (!young(p) && (p.vals.order > 1.15 || p.people === 'Tadoro' || isMage(p))) for (const f of W.facts) if ((f.verb === 'strangeLights' || f.verb === 'omenSeen') && f.place === name && old(f) && !explained(f)) {
+        const what = f.verb === 'strangeLights' ? `the lights ${f.where || ''} first seen in ${f.y}`.replace('  ', ' ') : `the omen of ${f.y}, the year ${f.what}`; const c = rv(p, 'oldMystery', what, f); if (c) out.push(c); }
+      // a legend asleep near here for a generation
+      if (young(p) && p.vals.honour > 1.15) for (const b of W.beasts || []) if (b.tier === 'legend' && b.asleep && W.year - b.asleep >= 15 && (b.lair === name || b.ground === name)) { const f = W.facts.filter(x => x.verb === 'legendSlept' && x.beastId === b.id).pop(); if (f) { const c = rv(p, 'wakeHunt', `${b.name}, asleep since ${b.asleep}`, f); if (c) out.push(c); } }
+    }
+    // the nearest town left empty (abandoned, not swallowed) for fifteen years or more, and families here with no land of their own
+    const empty = Object.values(W.places).filter(pl => !pl.holder && !pl.swallowed).map(pl => ({ pl, e: emptySince(pl.name) })).filter(x => x.e && W.year - x.e.y >= 15 && quietSince(x.pl.name, x.e.y)).sort((a, b) => dist(name, a.pl.name) - dist(name, b.pl.name))[0];
+    if (empty) { const lead = pick2(folk.filter(p => !young(p) && p.defiance > 1.05 && (p.movedY || (W.factions[p.faction] || { places: [1, 1] }).places.length <= 1)));
+      if (lead) { const c = rv(lead, 'resettle', `${empty.pl.name}, empty since ${empty.e.y}`, empty.e); if (c) out.push(c); } }
+    return out; }
   let last = -1;
   HOOKS.economy.push(() => {
     if (W.year < FROM || W.year === last) return; if (W.season !== 1) return; last = W.year;
@@ -85,6 +125,8 @@
       if (heal) cands.push({ p: heal, kind: 'cure', theme: 'plague & disaster', sick: sk, w: 2.2 });
       // old events someone here could still take up as a goal of their own (a kinsman who vanished, a fire they were blamed for)
       if (EXT.lateLife) for (const x of EXT.lateLife(name, W.year - 40, a => a.length ? a[Math.floor(wr() * a.length)] : undefined)) if (!W.watch.some(y => y.who === x.r.p.id)) cands.push({ p: x.r.p, kind: 'life', life: x, theme: x.d.theme, pull: x.pull, w: 2.4 * x.pull });
+      // revivals: now and then someone new takes up an old matter for reasons of their own (rare: at most one per island, and not on every island)
+      if (EXT.lifeDef && W.fatesRevive && !W.watch.some(x => x.revival)) for (const rv of revivals(name, folk)) cands.push(rv);
       if (!cands.length) continue;
       // prefer a theme this town hasn't had yet, and one the island has had least of
       const done = new Set(W.watch.filter(x => x.place === name).map(x => x.theme)), world = {}; for (const x of W.watch) world[x.theme] = (world[x.theme] || 0) + 1;
@@ -94,7 +136,7 @@
       if (c.kind === 'captive') { if (addGoal(c.p, 'freeCaptive', c.target.id, [`${full(c.target)} held by ${c.target.captive.by}`], { urg: 1, hold: true })) W.watch.push({ y: W.year, place: name, who: c.p.id, kind: 'captive', theme: c.theme, target: c.target.id, had: have, need }); continue; }
       if (c.kind === 'beast') { if (addGoal(c.p, 'slayBeast', null, [`${c.beast.name || 'a ' + c.beast.kind} hunts around ${name}`], { beast: c.beast.id, urg: 1, hold: true })) W.watch.push({ y: W.year, place: name, who: c.p.id, kind: 'beast', theme: c.theme, beast: c.beast.id, had: have, need }); continue; }
       if (c.kind === 'cure') { if (addGoal(c.p, 'cure', null, [`${c.sick.what} at ${name}`], { causeId: c.sick.cause, sick: c.sick, urg: 1, hold: true })) { c.sick.healer = c.p.id; W.watch.push({ y: W.year, place: name, who: c.p.id, kind: 'cure', theme: c.theme, fact: c.sick.cause, had: have, need }); } continue; }
-      if (c.kind === 'life') { const x = c.life; if (EXT.beginLife(x.d, c.p, x.r, x.f.id)) W.watch.push({ y: W.year, place: name, who: c.p.id, kind: 'life', life: x.d.key, theme: x.d.theme, fact: x.f.id, age: W.year - x.f.y, had: have, need }); continue; }
+      if (c.kind === 'life') { const x = c.life; if (EXT.beginLife(x.d, c.p, x.r, x.f.id)) W.watch.push({ y: W.year, place: name, who: c.p.id, kind: 'life', life: x.d.key, theme: x.d.theme, fact: x.f.id, age: W.year - x.f.y, revival: !!c.revival, had: have, need }); continue; }
       if (c.kind === 'return') { addGoal(c.p, 'returnHome', c.p.exiledFrom, [`exiled from ${c.p.exiledFrom} in ${c.p.exiledY}; wants to go home`], { urg: 1, hold: true }); W.watch.push({ y: W.year, place: name, who: c.p.id, kind: 'return', theme: 'power & office', had: have, need }); continue; }
       if (c.kind === 'seat') { addGoal(c.p, 'seat', null, [`${W.factions[c.p.faction].name}'s leader is old and has named no heir`], { urg: 1, hold: true }); W.watch.push({ y: W.year, place: name, who: c.p.id, kind: 'seat', theme: 'power & office', had: have, need }); continue; }
       if (c.kind === 'truth2') { addGoal(c.p, 'truth', c.f.id, [`${c.f.y}: wants to know who holds the secret over them`], { urg: 1, hold: true }); W.watch.push({ y: W.year, place: name, who: c.p.id, kind: 'secret', theme: 'crime & secrets', fact: c.f.id, had: have, need }); continue; }

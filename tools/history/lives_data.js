@@ -439,4 +439,45 @@ goal({ key: 'foreignWays', theme: 'places & settling', who: (p, c) => c.grown(p)
       { id: 'Cast', p: .5, text: '{A}\'s family cast them out for living like {w}.', size: 2, then: 'done' },
       { id: 'Wed', w: c => c.married(c.a) ? 0 : .6, marries: true, alt: '{A} hoped to marry among {w}, and was refused.', size: 2, then: 'done', fx: c => c.wedAny(c.a, 'against the wishes of the family', o => o.people !== c.a.people) }] }] });
 
+
+// ---- revivals: old matters taken up again by someone new, for reasons of their own (started only by the fates, rarely).
+// {w} always names the old matter with its year, so the reader knows how long it lay.
+goal({ key: 'reclaim', theme: 'family & home', revival: true, who: (p, c) => c.grown(p),
+  stages: [
+    { out: [{ id: 'Swore', p: 1, text: '{a}, young and out to make a name, swore to win back {w}.', size: 2, then: 'next' }] },
+    { cool: 4, out: [
+      { id: 'Bought', w: c => c.a.coin > 20 * c.DAY * 10 ? 1 : .2, text: '{A} paid what was asked and won back {w}; the old people of the family wept.', size: 3, then: 'done', fx: c => c.coin(c.a, -.5) },
+      { id: 'Claimed', w: c => V(c.a, 'fair'), text: '{A} laid the family\'s claim to {w} before the elders of {p}, and they heard it.', size: 2, then: 'done' },
+      { id: 'Refused', p: .8, text: 'Those who held {w} would not give it up, and {A} made enemies trying.', size: 2, then: 'done' }] }] });
+
+goal({ key: 'resettle', theme: 'places & settling', revival: true, who: (p, c) => c.grown(p),
+  stages: [
+    { out: [{ id: 'Led', p: 1, text: '{a} gathered families with no land of their own to settle {w}.', size: 3, then: 'next' }] },
+    { cool: 4, out: [
+      { id: 'Rooted', p: 1, text: 'The families {A} led cleared the empty houses of {w} and planted the old fields again.', size: 3, then: 'done' },
+      { id: 'Driven', p: .7, text: 'Whatever had emptied {w} was still there; the families {A} led came back within the year.', size: 2, then: 'done' },
+      { id: 'Claimed', p: .5, text: 'The heirs of those who once held {w} came to claim it from the families {A} had led there.', size: 3, then: 'done' }] }] });
+
+goal({ key: 'reattempt', theme: 'magic', revival: true, who: (p, c) => c.grown(p),
+  stages: [
+    { out: [{ id: 'Found', p: 1, text: '{a} found the old notes of {w}, and set out to learn why.', size: 2, then: 'next' }] },
+    { cool: 6, out: [
+      { id: 'Understood', p: 1, text: '{A} found the mistake in {w}, and wrote it down for the college.', size: 2, then: 'done' },
+      { id: 'Tried', p: .6, text: '{A} tried {w} again, and this time it held.', size: 4, then: 'done' },
+      { id: 'Again', p: .5, text: '{A} tried {w} again, and it went wrong the same way.', size: 4, then: 'done' }] }] });
+
+goal({ key: 'oldMystery', theme: 'mystery', revival: true, who: (p, c) => c.grown(p),
+  stages: [
+    { out: [{ id: 'Asked', p: 1, text: '{a} began asking the oldest people of {p} about {w}; no one had ever explained it.', size: 2, then: 'next' }] },
+    { cool: 6, out: [
+      { id: 'Answer', p: .6, text: '{A} found an answer to {w} in the memories of the old, and not the one anyone expected.', size: 3, then: 'done' },
+      { id: 'Nothing', p: 1, text: '{A} gave up on {w}; the old people had told it too many ways.', then: 'done' }] }] });
+
+goal({ key: 'wakeHunt', theme: 'beasts & the wild', revival: true, who: (p, c) => c.grown(p),
+  stages: [
+    { out: [{ id: 'Sought', p: 1, text: '{a}, eager for a name, set out to find the lair of {w}.', size: 3, then: 'next' }] },
+    { cool: 4, out: [
+      { id: 'Found', p: .8, text: '{A} found where {w} lies, and came home and told no one but the elders.', size: 3, then: 'done' },
+      { id: 'Lost', p: .6, text: '{A} searched the wild country for {w} for a season and came home with nothing but stories.', size: 2, then: 'done' }] }] });
+
 module.exports = { list: L };

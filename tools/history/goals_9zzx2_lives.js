@@ -47,6 +47,7 @@
         const [half, max] = EXT.lifeTiming(d.key), yrs = W.year - f.y; if (yrs > max) continue;
         out.push({ d, r, f, pull: Math.pow(.5, yrs / half) }); } }
     return out; };
+  EXT.lifeDef = key => D.find(d => d.key === key);
   EXT.beginLife = (d, p, r, cause) => { const g = begin(d, p, r, cause); if (g) g.watchHold = true; return g; };
   for (const d of D) {
     GOALS['life_' + d.key] = { who: 'p', maxAge: 240, done: (a, g) => !!g.finished };
