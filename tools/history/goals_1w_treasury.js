@@ -35,6 +35,7 @@
     EXT.newLoan(ln.id, f.name, need, ln.rate, 6 + Math.floor(DR() * 6), what);
     return { how: 'credit', from: ln.name, amount: Math.round(need) };
   }
+  EXT.spend = spend;
   const recent = (verbs, f, yrs) => W.facts.slice(-500).filter(x => verbs.includes(x.verb) && W.year - x.y <= (yrs || 0) && (/plunder|placeTaken/.test(x.verb) ? (x.tfac === f.name || x.harmFaction === f.name) : (x.fac === f.name || (x.place && f.places.includes(x.place)))));
   HOOKS.economy.push(() => {
     if (W.season !== 4) return;

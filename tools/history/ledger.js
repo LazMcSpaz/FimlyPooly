@@ -88,6 +88,9 @@ function build(W, { P, full, END }) {
   for (const w of W.works || []) { if (!at(w.town)) continue; const st = { inUse: 'in use', building: 'unfinished', left: 'abandoned', sealed: 'sealed', taken: 'taken', swallowed: 'ruined', flooded: 'flooded', collapsed: 'collapsed' }[w.state] || w.state || 'standing';
     const o = add(w.town, { kind: 'work', workKind: w.kind, name: String(w.what || w.kind).split(/:|,| cut | near | under /)[0].trim(), built: w.y, by: w.builder || w.group || null, where: WHERE.work, work: w.id, builtText: w.why ? 'built ' + w.why : 'built' });
     for (const l of w.layers || []) if (l.y !== w.y) change(o, l.y, null, l.t, l.fact); o.state = st; }
+  // landmarks: built, strange and natural, with the grand title where it lies
+  for (const lm of W.landmarks || []) { if (!at(lm.place)) continue; const o = add(lm.place, { kind: 'landmark', landmark: lm.kind, name: lm.name, grand: !!lm.grand, natural: !!lm.natural, strange: !!lm.strange, text: lm.text || null, built: lm.built, by: lm.by, invest: Math.round(lm.invest || 0), where: lm.natural ? 'the town grew up around it' : lm.kind === 'lighthouse' ? 'on the headland' : lm.kind === 'hole' ? 'in the middle of the town' : 'a landmark of the town', builtText: (lm.history[0] || {}).t || 'built' });
+    o.history = lm.history.map(h => ({ y: h.y, what: h.t, fact: h.fact })); o.state = lm.state; }
   // guild halls that stand today and weren't already recorded
   for (const g of W.guilds || []) { if (g.gone) continue; for (const pn of [...new Set([g.hq, ...(g.halls || [])].filter(Boolean))]) if (at(pn) && !find(pn, s => s.kind === 'guild hall' && s.guild === g.name)) add(pn, { kind: 'guild hall', name: `the hall of ${g.name}`, guild: g.name, built: pn === g.hq ? g.y : null, by: pn === g.hq ? g.founder || null : null, where: WHERE['guild hall'], builtText: pn === g.hq ? 'founded as its first hall' : 'opened' }); }
   // a town emptied in the history: what stands is abandoned

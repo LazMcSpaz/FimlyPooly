@@ -126,6 +126,10 @@ function summary(W, h, L) {
       if (steps.length > 1) rows.push(`- **${pl.name}:** ${steps.join(' → ')}.`);
     }
     if (rows.length) md.push('## Who held the towns', '', ...rows, ''); }
+  // landmarks: what each town is known for in the last year
+  { const ls = (W.landmarks || []); const by = {}; for (const l of ls) (by[l.place] = by[l.place] || []).push(l);
+    const rows = Object.entries(by).map(([pn, a]) => `- **${pn}:** ${a.map(l => `${l.grand ? '**' + l.name + '**' : l.name}${[l.natural ? 'natural' : '', l.state !== 'standing' ? l.state : ''].filter(Boolean).length ? ' (' + [l.natural ? 'natural' : '', l.state !== 'standing' ? l.state : ''].filter(Boolean).join(', ') + ')' : ''}${l.built ? ', ' + l.built : ''}`).join('; ')}.`);
+    if (rows.length) md.push('## Landmarks', '', ...rows, ''); }
   md.push('## Chronicle (the largest events)', '', ...big.map(s => '- ' + s), '', '---', '', '## Year by year', '');
   return md;
 }

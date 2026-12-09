@@ -99,6 +99,7 @@ const seatOf = f => f && places.find(p => p.seat && p.faction === f.name);
     if (marks.length) p.marks = marks; } }
 // the settlement ledger from the history: what was built, damaged, destroyed or changed in each place (for the map builder)
 for (const p of places) { const sp = ST.places.find(q => q.name === p.name); if (sp && sp.ledger) { p.built = sp.ledger.structures; p.changes = sp.ledger.events; } }
+for (const p of places) { const ls = (ST.landmarks || []).filter(l => l.place === p.name); if (ls.length) p.landmarks = ls; }
 // and what the early history (years 0-300) left standing or broke, read from each town's notes
 for (const p of places) { const t = H.towns.find(t => t.name === p.name); if (!t) continue; const early = [], ev = [];
   for (const nt of t.notes || []) { let m;
