@@ -86,6 +86,7 @@
   const bn = b => b.name || b.kind;
   const notice = b => { if (b.tier !== 'lesser' || b.noticed) return; b.noticed = true; fact({ verb: 'lesserNoticed', place: b.ground || b.lair, size: 1, beast: b.kind, beastId: b.id, fromZone: !!b.fromZone, zone: Z.zone }); };
   EXT.noticeBeast = notice;
+  EXT.spawnBeast = (tier, def, pn, fromZone) => spawn(tier, def, pn, fromZone);
   function spawn(tier, def, pn, fromZone) {
     const b = { id: B.length, tier, kind: def.kind || def.name, name: tier === 'legend' ? def.name : null, def, lair: pn, ground: pn, str: def.str * (.85 + rnd() * .3), born: W.year, until: W.year + (tier === 'lesser' ? 1 + Math.floor(rnd() * 3) : tier === 'great' ? 10 + Math.floor(rnd() * 15) : 6 + Math.floor(rnd() * 15)), toll: 0, named: 0, fed: {}, fromZone, knownY: W.year + (tier === 'legend' ? 2 : 1) + Math.floor(rnd() * 3) };
     B.push(b);
@@ -157,7 +158,7 @@
   // ---------------- answers to beasts ----------------
   const bOf = g => B[g.beast];
   const gone = b => !b || b.dead || b.asleep;
-  const odds = (base, b, mods) => clamp(base * (b.def.str / b.str) + mods, .01, .9);
+  const odds = (base, b, mods) => (b.def.unkillable && EXT.cata && EXT.cata() && EXT.cata().active) ? 0 : clamp(base * (b.def.str / b.str) + mods, .01, .9); // the Rift's things cannot be killed while it is open
   const sacred = (b, people) => b.def.sacred && b.def.sacred === people;
   function slain(b, by, fac2, paid) {
     const last = W.facts[W.facts.length - 1]; if (last && last.beastId === b.id) { last.toll = b.toll; last.namedToll = b.named; last.years = W.year - b.born; }

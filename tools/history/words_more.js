@@ -85,6 +85,8 @@ module.exports = {
   cataTheocracy: (f, x) => `${x.a} ruled ${f.place} in the god's name, as ${f.fac}.`,
   cataHeresy: (f, x) => `${C(f.fac)} refused the rites of ${f.tfac}, and were called heretics for it.`,
   cataEnded: (f, x) => `${U(f.what)} was over: ${f.how}.`,
+  cataBeastsGone: (f, x) => ({ rift: `When ${f.what} closed, the things that had come through it went with it, or fell still and rotted.`, risen: `When ${f.what} ended, the dead lay down where they stood.`, engines: `When ${f.what} ended, the engines stopped where they stood, and rusted.`, waking: `The Hill That Walks lay down and slept, and the land grew over it.` }[f.kind] || `The creatures of ${f.what} were seen no more.`),
+  cataMagicBeastsDied: (f, x) => `In ${f.what}, the beasts that lived by magic sickened and died: ${f.beasts.join(', ')}.`,
   cataHeld: (f, x) => `The edge of ${f.zone || f.what} stopped moving${f.places && f.places.length ? ' at ' + f.places.slice(0, 3).join(', ') : ''}${f.order ? `, where ${f.order} held the line` : ''}; it has not taken a town since.`,
   // great calamities (goals_9zzs_calamity.js)
   greatStorm: (f, x) => `${U(f.what)} came in off the sea and struck ${f.places.join(', ')}.`,
