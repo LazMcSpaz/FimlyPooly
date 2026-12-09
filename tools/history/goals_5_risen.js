@@ -48,12 +48,12 @@
   HOOKS.score.huntBandit = m => 1.5 * m.vals.order; HOOKS.commons.huntBandit = () => 1.2;
   recipe({ goal: 'huntBandit', key: 'hunt.force', who: 'f', time: 1, cost: 0,
     w: a => mult(leaderOf(a).vals.order, TEMPER_W(leaderOf(a), 'hard', 1.4)),
-    steps: [(a, g) => { const b = P(g.target); if (b.legend && W.year - (b.legendY || -99) < 1) return 'fail'; const s = baseStrength(a) * .2 * (EXT.toPlace(a, b.place) <= 1 ? 1 : .6), d = b.retainers * 3 + (b.legend ? 25 + (b.dread || 0) * 2 : 0); const ok = rnd() < s / (s + d); const dead = ok && rnd() < .6;
+    steps: [(a, g) => { const b = P(g.target); if (b.legend && W.year - (b.legendY || -99) < 1) return 'fail'; const s = baseStrength(a) * .2 * (EXT.toPlace(a, b.place) <= 1 ? 1 : .6), d = b.retainers * 3 + (b.legend ? 25 + (b.dread || 0) * 2 : 0); const ok = (!(b.legend || b.villainTier) || rnd() < (b.legend ? .35 : .22)) && rnd() < s / (s + d); const dead = ok && rnd() < .6; // villain tiers: a known chief or a legend has to be found first
       const quietEsc = !ok && W.year - (b.escapedY ?? -99) < 10; if (!ok) b.escapedY = W.year; fact({ verb: ok ? 'banditBroken' : 'banditEscaped', fac: a.name, actor: a.leader, target: b.id, place: b.place, quiet: quietEsc, size: 3, dead });
       if (ok) { b.outlaw = false; b.retainers = 0; if (dead) kill(b, a.leader); else { b.captive = { by: a.name, holder: null, since: W.year * 4 + W.season, ransom: DAY * 300 }; W.captives.push(b.id); } return 'done'; } return 'fail'; }] });
-  recipe({ goal: 'huntBandit', key: 'hunt.hire', who: 'f', time: 1, cost: 0, ok: (a, g) => { const b = P(g.target); return !!b && b.legend !== 'villain' && !(b.workedY && W.year - b.workedY < 20); },
+  recipe({ goal: 'huntBandit', key: 'hunt.hire', who: 'f', time: 1, cost: 0, ok: (a, g) => { const b = P(g.target); return !!b && b.legend !== 'villain' && !(b.workedY && W.year - b.workedY < 20) && W.year - (b.pardonRefusedY ?? -99) >= 6; }, // villain tiers: no fresh offer every season after a refusal
     w: a => mult(1 / leaderOf(a).vals.order, leaderOf(a).vals.mercy),
-    steps: [(a, g) => { const b = P(g.target); const yes = rnd() < clamp(.3 + (b.vals.honour - 1) * .5 + (1 - b.vals.order) * .2, .1, .7); fact({ verb: yes ? 'banditHired' : 'banditDefiant', fac: a.name, actor: a.leader, target: b.id, place: b.place, size: 3 }); if (!yes) return 'fail'; b.outlaw = false; b.pardonedY = W.year; b.faction = a.name; b.place = a.places[0] || b.place; b.exiledFrom = null; ALIVE = null; return 'done'; }] });
+    steps: [(a, g) => { const b = P(g.target); const yes = rnd() < clamp(.3 + (b.vals.honour - 1) * .5 + (1 - b.vals.order) * .2, .1, .7); fact({ verb: yes ? 'banditHired' : 'banditDefiant', fac: a.name, actor: a.leader, target: b.id, place: b.place, size: 3 }); if (!yes) { b.pardonRefusedY = W.year; return 'fail'; } b.outlaw = false; b.pardonedY = W.year; b.faction = a.name; b.place = a.places[0] || b.place; b.exiledFrom = null; ALIVE = null; return 'done'; }] });
 
   // ---- the risen get goals that fit them: heroes and captains want standing and a good match; rebels want the seat; prophets preach
   HOOKS.person.push(p => {

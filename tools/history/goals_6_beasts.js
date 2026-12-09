@@ -84,13 +84,13 @@
   const where = def => { const ps = Object.values(W.places).filter(pl => !pl.swallowed && fits(def, pl.name) && (!def.under || pl.size > 1000)); return ps.length ? pick(ps).name : null; };
   const LAIRWORD = { forest: 'in the woods near', hills: 'in the crags above', high: 'on the heights above', bog: 'in the fens of', coast: 'in the waters off', plains: 'in the country around' };
   const bn = b => b.name || b.kind;
-  const notice = b => { if (b.tier !== 'lesser' || b.noticed) return; b.noticed = true; fact({ verb: 'lesserNoticed', place: b.ground || b.lair, size: 1, beast: b.kind, beastId: b.id, fromZone: !!b.fromZone, zone: Z.zone }); };
+  const notice = b => { if (b.tier !== 'lesser' || b.noticed) return; b.noticed = true; fact({ verb: 'lesserNoticed', place: b.ground || b.lair, size: 1, beast: b.kind, beastId: b.id, fromZone: !!b.fromZone, zone: b.def.zoneName || Z.zone }); };
   EXT.noticeBeast = notice;
   EXT.spawnBeast = (tier, def, pn, fromZone) => spawn(tier, def, pn, fromZone);
   function spawn(tier, def, pn, fromZone) {
     const b = { id: B.length, tier, kind: def.kind || def.name, name: tier === 'legend' ? def.name : null, def, lair: pn, ground: pn, str: def.str * (.85 + rnd() * .3), born: W.year, until: W.year + (tier === 'lesser' ? 1 + Math.floor(rnd() * 3) : tier === 'great' ? 10 + Math.floor(rnd() * 15) : 6 + Math.floor(rnd() * 15)), toll: 0, named: 0, fed: {}, fromZone, knownY: W.year + (tier === 'legend' ? 2 : 1) + Math.floor(rnd() * 3) };
     B.push(b);
-    if (tier !== 'lesser') fact({ verb: tier === 'legend' ? 'legendCame' : 'beastCame', place: pn, size: tier === 'legend' ? 6 : 4, beast: bn(b), beastId: b.id, text: def.text, lairWord: fromZone ? 'came out of ' + Z.zone + ' and made its lair near' : 'made its lair ' + LAIRWORD[(def.hab || habOf(pn)).find(h => habOf(pn).includes(h)) || 'plains'], roams: !!def.roams, how: def.roams ? 'seen' : def.under ? 'under' : def.sea ? 'sea' : def.walls ? 'woke' : def.cal ? 'zone' : 'lair', zone: Z.zone, why: [] });
+    if (tier !== 'lesser') fact({ verb: tier === 'legend' ? 'legendCame' : 'beastCame', place: pn, size: tier === 'legend' ? 6 : 4, beast: bn(b), beastId: b.id, text: def.text, lairWord: fromZone ? 'came out of ' + (def.zoneName || Z.zone) + ' and made its lair near' : 'made its lair ' + LAIRWORD[(def.hab || habOf(pn)).find(h => habOf(pn).includes(h)) || 'plains'], roams: !!def.roams, how: def.roams ? 'seen' : def.under ? 'under' : def.sea ? 'sea' : def.walls ? 'woke' : def.cal ? 'zone' : 'lair', zone: Z.zone, why: [] });
     return b;
   }
   function spawnTick() {
@@ -158,7 +158,7 @@
   // ---------------- answers to beasts ----------------
   const bOf = g => B[g.beast];
   const gone = b => !b || b.dead || b.asleep;
-  const odds = (base, b, mods) => (b.def.unkillable && EXT.cata && EXT.cata() && EXT.cata().active) ? 0 : clamp(base * (b.def.str / b.str) + mods, .01, .9); // the Rift's things cannot be killed while it is open
+  const odds = (base, b, mods) => ((b.def.unkillable && EXT.cata && EXT.cata() && EXT.cata().active) || (b.def.deep && b.surfacedY !== W.year)) ? 0 : clamp(base * (b.def.str / b.str) + mods, .01, .9); // the Rift's things cannot be killed while it is open
   const sacred = (b, people) => b.def.sacred && b.def.sacred === people;
   function slain(b, by, fac2, paid) {
     const last = W.facts[W.facts.length - 1]; if (last && last.beastId === b.id) { last.toll = b.toll; last.namedToll = b.named; last.years = W.year - b.born; }
@@ -188,7 +188,7 @@
       if (win) { slain(b, c, a); if (b.tier === 'great' && rnd() < .25 && EXT.rise) EXT.rise(a, 'hero', 'struck the killing blow against ' + bn(b), { place: b.lair }); return 'done'; }
       a.size = Math.max(0, a.size - (b.tier === 'lesser' ? 5 : 40)); (a.beastTry = a.beastTry || {})[b.id] = W.year; c.huntedY = W.year; a.goals = a.goals.filter(x => x !== g); return 'done'; }] });
   // hire a champion: a known fighter from anywhere, an outlaw (who is pardoned if it works), or one of the risen
-  const champion = (a, b) => alive().filter(p => !p.captive && p.legend !== 'villain' && W.year - (p.hiredY ?? -99) >= 1 && p.faction !== a.name && age(p) >= PEOPLES[p.people].adult && age(p) < PEOPLES[p.people].life * .55 && !p.offices.length && (p.outlaw || p.risen || (p.renown || 0) >= 2 || (p.retainers >= 6 && p.vals.honour > 1.15)) && EXT.placeDist(p.place, b.ground || b.lair) <= 2).sort((x, y) => ((y.renown || 0) + y.retainers / 3) - ((x.renown || 0) + x.retainers / 3))[0];
+  const champion = (a, b) => alive().filter(p => p.id !== a.id && p.id !== a.leader && !p.captive && p.legend !== 'villain' && W.year - (p.hiredY ?? -99) >= 1 && p.faction !== a.name && age(p) >= PEOPLES[p.people].adult && age(p) < PEOPLES[p.people].life * .55 && !p.offices.length && (p.outlaw || p.risen || (p.renown || 0) >= 2 || (p.retainers >= 6 && p.vals.honour > 1.15)) && EXT.placeDist(p.place, b.ground || b.lair) <= 2).sort((x, y) => ((y.renown || 0) + y.retainers / 3) - ((x.renown || 0) + x.retainers / 3))[0];
   const fee = b => DAY * (b.tier === 'lesser' ? 80 : 600);
   recipe({ goal: 'beast', key: 'beast.hire', who: 'f', time: 1, cost: (a, g) => fee(bOf(g) || { tier: 'great' }), ok: (a, g) => huntOk(a, g) && a.coin >= fee(bOf(g)) && !!champion(a, bOf(g)),
     w: a => mult(1 / leaderOf(a).vals.honour, a.coin > taxYear(a) * .5 ? 1.3 : .8),
@@ -197,7 +197,7 @@
       c.place = b.ground || b.lair; notice(b); fact({ verb: 'beastChampion', fac: a.name, actor: c.id, target: a.leader, place: b.ground || b.lair, size: b.tier === 'lesser' ? 2 : 4, beast: bn(b), beastId: b.id, amount: amt, win, dead, pardon, sacredTo: b.def.sacred });
       if (dead) { kill(c, 'beast'); b.named++; } if (win) { if (pardon) { c.outlaw = false; c.pardonedY = W.year; c.exiledFrom = null; L(a.name, c.id).griev = 0; } slain(b, c, a, true); return 'done'; } (a.beastTry = a.beastTry || {})[b.id] = W.year; return 'done'; }] });
   // feed it: leave herds out so it hunts elsewhere (the neighbours pay for it)
-  recipe({ goal: 'beast', key: 'beast.feed', who: 'f', time: 1, cost: (a, g) => DAY * 200, ok: (a, g) => { const b = bOf(g); return b && b.tier !== 'lesser' && !b.def.under && !b.def.song && !b.def.roams && b.lair && W.places[b.lair] && W.places[b.lair].holder === a.name && a.coin >= DAY * 200; },
+  recipe({ goal: 'beast', key: 'beast.feed', who: 'f', time: 1, cost: (a, g) => DAY * 200, ok: (a, g) => { const b = bOf(g); return b && b.tier !== 'lesser' && !b.def.machine && !b.def.under && !b.def.song && !b.def.roams && b.lair && W.places[b.lair] && W.places[b.lair].holder === a.name && a.coin >= DAY * 200; },
     w: a => mult(leaderOf(a).vals.mercy, 1 / leaderOf(a).vals.honour, TEMPER_W(leaderOf(a), 'wary', 1.4)),
     steps: [(a, g) => { const b = bOf(g); a.coin -= DAY * 200; a.grain = Math.max(0, a.grain - a.size * .1); const first = !b.fed[a.name]; b.fed[a.name] = W.year + 3; fact({ verb: 'beastFed', fac: a.name, actor: a.leader, place: b.lair, size: 3, beast: bn(b), beastId: b.id, quiet: !first, sea: !!b.def.sea, fields: !!b.def.sacred, feed: b.def.feed || null }); return 'done'; }] });
   // give up the outlying land to it
@@ -212,7 +212,7 @@
         if ((b.fed[o.name] || 0) >= W.year) continue; if (sacred(b, o.people)) { refused.push(o.name); continue; }
         const yes = !a.wars.has(o.name) && feudLevel(a.name, o.name) < 2 && rnd() < clamp(.25 + hurt * .1 + peek(o.name, a.name).trust / 15 - peek(o.name, a.name).griev / 12 + (b.tier === 'legend' ? .2 : 0), .05, .9); (yes ? came : refused).push(o); }
       if (came.length < 2) { fact({ verb: 'greatHuntUnanswered', fac: a.name, actor: a.leader, place: b.ground || b.lair, size: 3, beast: bn(b), beastId: b.id, refused: refused.map(f => f.name || f), quiet: !!b.unanswered }); b.unanswered = true; for (const o of refused) if (o.name) L(a.name, o.name).griev = Math.min(10, peek(a.name, o.name).griev + 1); (a.beastTry = a.beastTry || {})[b.id] = W.year; return 'done'; }
-      const power = came.reduce((s, f) => s + Math.sqrt(baseStrength(f) / 250), 0); const base = b.tier === 'legend' ? .025 : .16; const win = rnd() < clamp(base * power * (b.def.str / b.str), .02, .85);
+      const power = came.reduce((s, f) => s + Math.sqrt(baseStrength(f) / 250), 0); const base = b.tier === 'legend' ? .025 : .16; const reach = !((b.def.unkillable && EXT.cata && EXT.cata() && EXT.cata().active) || (b.def.deep && b.surfacedY !== W.year)); const win = reach && rnd() < clamp(base * power * (b.def.str / b.str), .02, .85);
       const caps = came.map(captain).filter(Boolean); const fallen = caps.filter(() => rnd() < (win ? .15 : .3) * (b.tier === 'legend' ? 1.3 : 1)).slice(0, 3);
       fact({ verb: 'greatHunt', fac: a.name, actor: a.leader, place: b.ground || b.lair, size: b.tier === 'legend' ? 6 : 5, beast: bn(b), beastId: b.id, came: came.map(f => f.name), refused: refused.map(f => f.name || f), win, fallen: fallen.map(p => p.id), fallenNames: fallen.map(p => full(p)), leaders: caps.map(p => p.id) });
       for (const p of fallen) { kill(p, 'beast'); b.named++; }
@@ -230,9 +230,9 @@
       a.place = b.ground; a.huntedY = W.year; b.triedT = W.year * 4 + W.season; const forKin = (b.victims || []).find(v => kin(a).some(k => k.id === v) || a.spouse === v || (P(v) && (P(v).parents.includes(a.id) || P(v).children.includes(a.id) || P(v).spouse === a.id)));
       notice(b); fact({ verb: win ? 'beastSlain' : 'beastSlayFailed', actor: a.id, place: b.ground, size: b.tier === 'lesser' ? 2 : 4, beast: bn(b), beastId: b.id, dead, forKin: forKin || null, sacredTo: b.def.sacred });
       if (dead) { kill(a, 'beast'); b.named++; } if (win) { slain(b, a, null); return 'done'; } a.retainers = Math.max(0, a.retainers - 2); return 'fail'; }] });
-  recipe({ goal: 'slayBeast', key: 'slay.hire', who: 'p', time: 1, cost: (a, g) => fee(bOf(g) || { tier: 'great' }) / 2, ok: (a, g) => { const b = bOf(g); return b && !gone(b) && b.tier !== 'legend' && a.coin >= fee(b) / 2 && !!champion({ name: a.faction }, b); },
+  recipe({ goal: 'slayBeast', key: 'slay.hire', who: 'p', time: 1, cost: (a, g) => fee(bOf(g) || { tier: 'great' }) / 2, ok: (a, g) => { const b = bOf(g); return b && !gone(b) && b.tier !== 'legend' && a.coin >= fee(b) / 2 && !!champion({ name: a.faction, id: a.id }, b); },
     w: a => mult(1 / a.vals.honour, a.coin > DAY * 1000 ? 1.3 : .8),
-    steps: [(a, g) => { const b = bOf(g); const c = champion({ name: a.faction }, b); if (!c) return 'fail'; const amt = fee(b) / 2; moveCoin(a, c, amt); c.hiredY = W.year; const p = odds(b.tier === 'lesser' ? .7 : .18, b, (c.retainers / 40) + (c.renown || 0) * .02); const win = rnd() < p; const dead = !win && rnd() < .4;
+    steps: [(a, g) => { const b = bOf(g); const c = champion({ name: a.faction, id: a.id }, b); if (!c) return 'fail'; const amt = fee(b) / 2; moveCoin(a, c, amt); c.hiredY = W.year; const p = odds(b.tier === 'lesser' ? .7 : .18, b, (c.retainers / 40) + (c.renown || 0) * .02); const win = rnd() < p; const dead = !win && rnd() < .4;
       c.place = b.ground || b.lair; notice(b); fact({ verb: 'beastChampion', fac: a.faction, actor: c.id, target: a.id, place: b.ground || b.lair, size: b.tier === 'lesser' ? 2 : 4, beast: bn(b), beastId: b.id, amount: amt, win, dead, pardon: false, byPerson: true, sacredTo: b.def.sacred });
       if (dead) kill(c, 'beast'); if (win) { slain(b, c, fac(c)); return 'done'; } return 'fail'; }] });
 })();

@@ -4,8 +4,8 @@
 // usage: node history_quests.js <seed> <world.json>   (rewrites world.json in place)
 const fs = require('fs');
 const SEED = process.argv[2], WF = process.argv[3];
-const ST = JSON.parse(fs.readFileSync(`/home/claude/peoplesim/out/state_${SEED}.json`, 'utf8'));
-const LOG = JSON.parse(fs.readFileSync(`/home/claude/peoplesim/out/log_${SEED}.json`, 'utf8'));
+const ST = JSON.parse(fs.readFileSync(`${__dirname}/../peoplesim/out/state_${SEED}.json`, 'utf8'));
+const LOG = JSON.parse(fs.readFileSync(`${__dirname}/../peoplesim/out/log_${SEED}.json`, 'utf8'));
 const W = JSON.parse(fs.readFileSync(WF, 'utf8'));
 for (const t of W.places) t.detail.named = t.detail.named.filter(n => !/^sim-/.test(n.id)); W.rumours = W.rumours.filter(r => !/^h\d+$/.test(r.about || ''));
 const NOW = ST.year, P = Object.fromEntries(ST.persons.map(p => [p.id, p]));

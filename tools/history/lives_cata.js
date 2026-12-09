@@ -110,16 +110,16 @@ module.exports = (goal, V) => {
         { id: 'Mocked', p: .35, text: '{A} rode from town to town calling on the old houses of {w}, and was laughed at in most of them.', then: 'next' },
         { id: 'Killed', p: .2, text: '{A} was killed by those who wanted no return of {w}.', size: 3, then: 'done', fx: c => c.kill(c.a) }] },
       { cool: 8, out: [
-        { id: 'Passed', p: .45, text: '{A} died old, and passed the claim to {w} to a child who keeps it in a locked box.', then: 'done' },
+        { id: 'Passed', w: c => c.age(c.a) >= 60 ? .45 : 0, text: '{A} died old, and passed the claim to {w} to a child who keeps it in a locked box.', then: 'done', fx: c => c.kill(c.a) },
         { id: 'Field', p: .3, text: '{A} raised a banner of {w} and was beaten in the field; the banner was burned.', size: 4, then: 'done', fx: c => { if (c.pick([0, 1])) c.kill(c.a); } },
         { id: 'Settled', p: .3, text: '{A} gave up the claim to {w} for a seat on a town council.', then: 'done', fx: c => c.office(c.a) }] }] });
 
-  goal({ key: 'holdRealm', once: true, theme: 'power', trigP: .5, who: (p, c) => c.grown(p),
-    from: { realmVassalBroke: (f, c) => ({ p: c.pick(c.alive().filter(q => c.grown(q) && q.faction === f.tfac && !c.leaderish(q) && V(q, 'honour') > 1.1)), what: f.what }), realmProvinceRose: (f, c) => ({ p: c.pick(c.alive().filter(q => c.grown(q) && q.faction === f.tfac && !c.leaderish(q) && V(q, 'honour') > 1.1)), what: f.what }) },
+  goal({ key: 'holdRealm', once: true, theme: 'power', trigP: .25, who: (p, c) => c.grown(p),
+    from: { realmVassalBroke: (f, c) => !(c.W.realms || []).some(r => r.name === f.what && !r.ended) ? null : ({ p: c.pick(c.alive().filter(q => c.grown(q) && q.faction === f.tfac && !c.leaderish(q) && V(q, 'honour') > 1.1)), what: f.what }), realmProvinceRose: (f, c) => !(c.W.realms || []).some(r => r.name === f.what && !r.ended) ? null : ({ p: c.pick(c.alive().filter(q => c.grown(q) && q.faction === f.tfac && !c.leaderish(q) && V(q, 'honour') > 1.1)), what: f.what }) },
     stages: [
       { out: [{ id: 'Vow', p: 1, text: '{a} swore to hold what was left of {w} together.', then: 'next' }] },
       { cool: 3, out: [
-        { id: 'Held', p: .35, text: '{A} rode from house to house and kept the rest of {w} from breaking away for a few years.', size: 3, then: 'done', fx: c => { c.rep(c.a, 3); const r = (c.W.realms || []).find(r => r.name === c.g.what && !r.ended); if (r) r.shield = c.W.year + 5; } },
-        { id: 'Fell', p: .3, text: '{A} died holding a ford for {w}.', size: 3, then: 'done', fx: c => c.kill(c.a) },
-        { id: 'Turned', p: .35, text: '{A} saw how things were going, and made terms with the new masters.', then: 'done' }] }] });
+        { id: 'Held', w: c => (c.W.realms || []).some(r => r.name === c.g.what && !r.ended) ? .35 : 0, text: '{A} rode from house to house and kept the rest of {w} from breaking away for a few years.', size: 3, then: 'done', fx: c => { c.rep(c.a, 3); const r = (c.W.realms || []).find(r => r.name === c.g.what && !r.ended); if (r) r.shield = c.W.year + 5; } },
+        { id: 'Fell', w: c => (c.W.realms || []).some(r => r.name === c.g.what && !r.ended) ? .3 : 0, text: '{A} died holding a ford for {w}.', size: 3, then: 'done', fx: c => c.kill(c.a) },
+        { id: 'Turned', p: .35, text: '{A} saw how things were going, and made terms with the new masters.', then: 'done' }, { id: 'TooLate', w: c => (c.W.realms || []).some(r => r.name === c.g.what && !r.ended) ? 0 : 2, text: 'There was nothing left of {w} for {A} to hold; {a} went home.', then: 'done' }] }] });
 };

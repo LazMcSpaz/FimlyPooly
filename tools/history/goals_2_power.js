@@ -61,10 +61,10 @@
       f.heirSafe = false; return 'done'; }] });
   recipe({ goal: 'succession', key: 'heir.guard', who: 'p', time: 1, cost: 0, ok: a => { const h = P(fac(a).heir); return h && !h.died; },
     w: a => mult(a.vals.order),
-    steps: [a => { const f = fac(a); const h = P(f.heir); h.guarded = W.year + 6; f.heirSafe = true; if ((THREATS.get(h.id) || []).length) fact({ verb: 'heirGuarded', actor: a.id, target: h.id, fac: f.name, place: a.place, size: 1 }); return 'done'; }] });
+    steps: [a => { const f = fac(a); const h = P(f.heir); if (!h || h.died) return 'fail'; h.guarded = W.year + 6; f.heirSafe = true; if ((THREATS.get(h.id) || []).length) fact({ verb: 'heirGuarded', actor: a.id, target: h.id, fac: f.name, place: a.place, size: 1 }); return 'done'; }] });
   recipe({ goal: 'succession', key: 'heir.match', who: 'p', time: 2, cost: 0, ok: a => { const h = P(fac(a).heir); return h && !h.died && !h.spouse; },
     w: a => mult(a.vals.kin),
-    steps: [a => { const f = fac(a); const h = P(f.heir); const c = alive().filter(q => !q.spouse && !q.captive && q.sex !== h.sex && q.house !== h.house && age(q) >= PEOPLES[q.people].adult && age(q) < PEOPLES[q.people].life * .5).sort((x, y) => infl(y) - infl(x))[0]; if (!c) return 'fail'; marry(h, c, 'a strong match for the heir of ' + f.name); f.heirSafe = true; return 'done'; }] });
+    steps: [a => { const f = fac(a); const h = P(f.heir); if (!h || h.died) return 'fail'; const c = alive().filter(q => !q.spouse && !q.captive && q.sex !== h.sex && q.house !== h.house && age(q) >= PEOPLES[q.people].adult && age(q) < PEOPLES[q.people].life * .5).sort((x, y) => infl(y) - infl(x))[0]; if (!c) return 'fail'; marry(h, c, 'a strong match for the heir of ' + f.name); f.heirSafe = true; return 'done'; }] });
   recipe({ goal: 'succession', key: 'heir.clear', who: 'p', time: 1, cost: 0, ok: a => { const h = P(fac(a).heir); return h && !h.died; },
     w: a => mult(1 / a.vals.mercy, 1 / a.vals.honour),
     steps: [a => { const f = fac(a); const h = P(f.heir); const r = adults(f).filter(q => q !== a && q !== h && eligible(q, f) && infl(q) > infl(h) * .9).sort((x, y) => infl(y) - infl(x))[0]; if (!r) { f.heirSafe = true; return 'done'; } addGoal(a, 'remove', r.id, ['clearing the way for ' + full(h)]); f.heirSafe = true; return 'done'; }] });

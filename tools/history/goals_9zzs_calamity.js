@@ -11,7 +11,7 @@
   const live = () => Object.values(W.places).filter(pl => pl.holder && !pl.swallowed);
   const grownUp = q => q && !q.died && !q.captive && age(q) >= PEOPLES[q.people].adult;
   const hab = pl => pl.hab || ['plains'];
-  const NAMES = { storm: ['the Great Storm', 'the Drowning Gale', 'the Black Tide', 'the Long Storm'], quake: ['the Great Shaking', 'the Breaking of the Hills', 'the Shaking', 'the Day the Ground Split'] };
+  const NAMES = { storm: ['the Great Storm', 'the Drowning Gale', 'the Black Tide', 'the Long Storm', 'the Grey Gale', 'the Salt Winter', 'the Wind of Nine Days', 'the High Water', 'the Roof-Taker', 'the Storm of Wrecks'], quake: ['the Great Shaking', 'the Breaking of the Hills', 'the Shaking', 'the Day the Ground Split', 'the Groaning', 'the Fall of Stones', 'the Night the Hills Moved', 'the Long Tremor', 'the Cracking', 'the Day of Dust'] };
 
   function strike(kind, at, forced) {
     const name = cp(NAMES[kind].filter(n => !W.calamities.some(c => c.name.startsWith(n)))) + ' of ' + W.year;
@@ -43,7 +43,7 @@
     const prophet = alive().find(q => q.prophet && grownUp(q)) || alive().find(q => grownUp(q) && q.vals && q.vals.piety > 1.3 && near.some(pl => pl.name === q.place));
     if (prophet) fact({ verb: 'calamityBlamed', actor: prophet.id, place: prophet.place, size: 3, what: name, tfac: realm ? realm.overlord : at.holder, realm: realm ? realm.name : null, title: realm ? realm.title : null, cause: main.id });
     // the realm cannot meet it all at once: for some years its sworn houses cannot pay and its walls are down
-    for (const r of (W.realms || []).filter(r => !r.ended)) if (near.some(pl => pl.holder === r.overlord || W.tribute.some(t => t.active && t.to === r.overlord && t.from === pl.holder))) r.reeling = { until: W.year + 6 + Math.floor(cr() * 4), name, y: W.year };
+    for (const r of (W.realms || []).filter(r => !r.ended)) if (near.some(pl => pl.holder === r.overlord || W.tribute.some(t => t.active && t.to === r.overlord && t.from === pl.holder))) r.reeling = { until: W.year + 6 + Math.floor(cr() * 4), name, y: W.year, hit: near.map(pl => pl.name) };
     return c;
   }
   // a great calamity: rare by nature, and forced by the fates on a realm still hanging on near the end
@@ -54,8 +54,8 @@
     let kind = null, at = null, forced = false;
     if (hanging && cr() < .2 + Math.max(0, W.year - 388) * .03) { const o = W.factions[hanging.overlord]; const cap = W.places[hanging.capital] || (o && W.places[o.places[0]]); if (!cap) return;
       kind = cap.coast ? (cr() < .7 ? 'storm' : 'quake') : 'quake'; at = kind === 'storm' ? cap : (live().filter(pl => hab(pl).some(h => ['hills', 'high'].includes(h)) && EXT.placeDist(pl.name, cap.name) <= 1)[0] || cap); forced = true; hanging.struck = W.year; }
-    else if (!W.calamities.some(c => c.y >= 350) && (W.realms || []).some(r => !r.ended && W.year >= 360 && (r.blows || []).length >= 1) && cr() < .02 * Math.max(.5, K.disasters)) { const r = (W.realms || []).find(r => !r.ended); const o = W.factions[r.overlord]; const pls = live().filter(pl => pl.holder === r.overlord || W.tribute.some(t => t.active && t.to === r.overlord && t.from === pl.holder)); kind = cr() < .5 ? 'storm' : 'quake'; at = cp(kind === 'storm' ? pls.filter(pl => pl.coast) : pls.filter(pl => hab(pl).some(h => ['hills', 'high'].includes(h)))) || cp(pls); if (at) r.struck = W.year; } // nature joins in while a realm is already failing
-    else if (W.calamities.length < 2 && W.year - (W.calamities.length ? W.calamities[W.calamities.length - 1].y : 0) > 60 && cr() < .0025 * K.disasters) { kind = cr() < .5 ? 'storm' : 'quake'; at = cp(kind === 'storm' ? live().filter(pl => pl.coast) : live().filter(pl => hab(pl).some(h => ['hills', 'high'].includes(h)))) || cp(live()); }
+    else if (!W.calamities.some(c => c.y >= 350) && (W.realms || []).some(r => !r.ended && W.year >= 360 && (r.blows || []).length >= 1) && cr() < .008 * Math.max(.5, K.disasters)) { const r = (W.realms || []).find(r => !r.ended); const o = W.factions[r.overlord]; const pls = live().filter(pl => pl.holder === r.overlord || W.tribute.some(t => t.active && t.to === r.overlord && t.from === pl.holder)); kind = cr() < .5 ? 'storm' : 'quake'; at = cp(kind === 'storm' ? pls.filter(pl => pl.coast) : pls.filter(pl => hab(pl).some(h => ['hills', 'high'].includes(h)))) || cp(pls); if (at) r.struck = W.year; } // nature joins in while a realm is already failing
+    else if (W.calamities.length < 2 && W.year - (W.calamities.length ? W.calamities[W.calamities.length - 1].y : 0) > 60 && cr() < .001 * K.disasters) { kind = cr() < .5 ? 'storm' : 'quake'; at = cp(kind === 'storm' ? live().filter(pl => pl.coast) : live().filter(pl => hab(pl).some(h => ['hills', 'high'].includes(h)))) || cp(live()); }
     if (kind && at) strike(kind, at, forced);
   });
   EXT.reeling = r => r.reeling && W.year <= r.reeling.until ? r.reeling : null;

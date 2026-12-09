@@ -48,7 +48,7 @@ function render(W, h) {
       case 'landGranted': return `${a} gave the town of ${f.place} to ${FN(f.target)}; the folk who had lived there moved in with their kin in the other towns.`;
       case 'landRefused': return `${a} refused to grant land to ${FN(f.target)}.`;
       case 'settled': return `${FA(f)} claimed the empty land${at} as their own.`;
-      case 'placeTaken': return f.retakeY == null && f.fac && f.fac.endsWith(' of ' + f.place) ? `${FA(f)} won back ${f.place}, the town they were named for, from ${FN(f.target)} by force (about ${f.dead} dead).` : f.retakeY != null ? `${FA(f)} won back ${f.place}, theirs until ${f.retakeY}, from ${FN(f.target)} by force (about ${f.dead} dead).` : `${FA(f)} took ${f.place} from ${FN(f.target)} by force (about ${f.dead} dead).`;
+      case 'placeTaken': return f.retakeY == null && f.fac && f.fac.endsWith(' of ' + f.place) ? `${FA(f)} won back ${f.place}, the town they were named for, from ${FN(f.target)} by force (about ${f.dead} dead).` : f.retakeY != null ? `${FA(f)} won back ${f.place}, ${f.retakeY === f.y ? 'lost to them earlier that year' : 'theirs until ' + f.retakeY}, from ${FN(f.target)} by force (about ${f.dead} dead).` : `${FA(f)} took ${f.place} from ${FN(f.target)} by force (about ${f.dead} dead).`;
       case 'siegeFailed': return f.retakeY != null ? `${FA(f)} tried to win back ${f.place}, theirs until ${f.retakeY}, from ${FN(f.target)}, and failed (about ${f.dead} dead).` : f.fac && f.fac.endsWith(' of ' + f.place) ? `${FA(f)} tried to win back ${f.place}, the town they were named for, from ${FN(f.target)}, and failed (about ${f.dead} dead).` : `${FA(f)} attacked ${f.place} and failed (about ${f.dead} dead).`;
       case 'placeSold': return `${FN(f.actor).replace(/^t/, 'T')} sold ${f.place} to ${FN(f.target)} for ${(+f.amount).toLocaleString('en-US')} coin.`;
       case 'placeNotSold': return null;
@@ -102,12 +102,13 @@ function render(W, h) {
   const sing = { 'lend': 'lends', 'run': 'runs', 'keep': 'keeps', 'trade': 'trades', 'guard': 'guards' };
   for (const t of W.ties.filter(t => t.since === h.START)) { const v = TW[t.kind] || t.kind; md.push(`- ${t.from.replace(/^t/, 'T')} ${/^the [\w-]*(s|Folk|Kin)\b/.test(t.from) ? v : v.replace(/^\w+/, w => sing[w] || w)} ${t.to}.`); }
   md.push('');
-  const SEEN = new Set(); let SEENY = null;
+  const SEEN = new Set(); let SEENY = null; const LASTSAID = {};
   for (const f of W.facts) {
     if (f.quiet) continue; // routine repeats (the same grain deal within ten years) stay in the log, not the timeline
     let s = L(f); if (!s) continue;
     if (f.y !== year) { year = f.y; md.push(`\n**${year}**`); PREV = null; s = L(f); } // after a year heading, say it in full
     f.say = s; // the plain sentence, kept in the log for the story builder
+    { const k = s.replace(/^Again, /, ''); if ((f.size || 0) < 5 && LASTSAID[k] != null && f.y - LASTSAID[k] <= ((f.size || 0) <= 3 ? 30 : 10)) continue; if (LASTSAID[k] != null && /^The /.test(s)) s = `Once more, as in ${LASTSAID[k]}, t` + s.slice(1); LASTSAID[k] = f.y; } // the same everyday sentence within ten years says nothing new (the log keeps it)
     if (f.y !== SEENY) { SEENY = f.y; SEEN.clear(); } if (SEEN.has(s)) { s = 'Again, ' + s.replace(/^The /, 'the '); } else SEEN.add(s);
     let extra = '';
     if (f.verb === 'killHidden') { const blamed = f.snap.shown && f.snap.actor && f.snap.shown.name !== f.snap.actor.name; extra = blamed ? ` Blamed on ${nm(f.shown, 'shown')}.` : ' No one was blamed.'; extra += ` *[truth: ${nm(f.actor, 'actor')}${f.helpers && f.helpers.length && f.snap.helper ? ', through a hired hand, ' + f.snap.helper.name + ' (' + f.snap.helper.faction.replace(/^the /, '') + ')' : ''}${f.revealed ? '; later revealed' : '; who did it is known to ' + f.truthKnowers.size}]*`; }

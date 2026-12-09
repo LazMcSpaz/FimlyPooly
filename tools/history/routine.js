@@ -40,6 +40,8 @@ function thin(W) {
   RULES.tradeGrain = { key: f => f.fac, gap: 25 }; RULES.helpGiven = { key: f => f.fac, gap: 25 }; RULES.helpRefused = { key: f => f.fac, gap: 25 }; RULES.rationing.gap = 50; RULES.raidFail.gap = 15; RULES.debtCalled = { key: f => f.fac, gap: 25 }; RULES.tradeGrain.gap = 35; RULES.grainOnCredit = { key: f => f.fac, gap: 25 };
   RULES.beastChampion = { key: f => f.fac + ':' + f.actor, gap: 15, only: f => f.size <= 2 && !f.dead };
   RULES.plunder = { key: pair, gap: 5 };
+  RULES.guildCrime = { key: f => (f.guild || '') + '|' + (f.tfac || ''), gap: 15, only: f => (f.size || 0) <= 3 };
+  RULES.spreadWord = { key: f => (f.fac || '') + '|' + (f.place || ''), gap: 15 };
   // never thin an event that a later shown event answers or claims for (letting it go, or a paid claim, don't count):
   // otherwise the reader meets an answer to something they never saw
   const answered = new Set();

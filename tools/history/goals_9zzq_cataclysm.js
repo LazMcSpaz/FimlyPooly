@@ -23,7 +23,7 @@
 
   // ---------------- the kinds ----------------
   // cause(): who or what brings it about now (or null); fire(c): the event; then the lasting condition is run by the engine.
-  const grandWorking = what => { const ms = mages(); if (ms.length < 2 && !(W.workings || []).some(w => !w.end)) return null; const lead = ms.sort((a, b) => (b.renown || 0) - (a.renown || 0))[0] || P((W.workings || []).find(w => !w.end).by); if (!lead) return null;
+  const grandWorking = what => { const ms = mages().filter(q => !q.died); const liveW = (W.workings || []).find(w => !w.end && P(w.by) && !P(w.by).died); if (ms.length < 2 && !liveW) return null; const lead = ms.sort((a, b) => (b.renown || 0) - (a.renown || 0))[0] || (liveW && P(liveW.by)); if (!lead) return null;
     return { actor: lead, place: lead.place, helpers: ms.filter(m => m !== lead).slice(0, 3), why: what }; };
   const KINDS = {
     rift: { w: 1.3 * K.magic, name: 'the Rift', zone: 'the Riftlands', creature: 'riftspawn', rate: .9, order: 'the Wardens of the Rift', cult: 'the Open Door',
@@ -48,18 +48,20 @@
       name: 'the Silence', cause: () => grandWorking('to take magic away from their rivals'),
       text: c => `${full(c.actor)} attempted a grand working at ${c.place}, ${c.why}; it took magic from everyone. Wards failed, guardians stopped where they stood, and no spell has answered since.` },
     drowning: { w: .8, name: 'the Drowning', map: 'drown',
-      cause: () => { const foe = facs().find(f => f.wars && f.wars.size && f.places.some(pn => W.places[pn] && W.places[pn].coast)); const g = foe && kr() < .3 ? grandWorking(`to call the sea down on ${foe.name}, with whom they were at war`) : null; if (g) return g; const c = kp(held().filter(pl => pl.coast)); return c ? { actor: null, place: c.name, why: 'the sea rose and did not go back' } : null; },
+      cause: () => { const foe = facs().find(f => f.wars && f.wars.size && f.places.some(pn => W.places[pn] && W.places[pn].coast)); const g = foe && kr() < .3 ? grandWorking(`to call the sea down on ${foe.name}, with whom they were at war`) : null; if (g) return g; const c = kp(held().filter(pl => pl.coast)); if (!c) return null; const st = (W.calamities || []).filter(x => x.kind === 'storm' && W.year - x.y <= 30).pop(); return { actor: null, place: c.name, why: st ? `the sea-banks ${st.name} had cracked gave way in a spring tide` : kp(['a winter of great tides wore through the dunes', 'the land along the shore sank in a single night', 'three storms in one autumn broke the shingle banks']) }; },
       text: c => c.actor ? `${full(c.actor)} called the sea at ${c.place}, ${c.why}; it came, and did not go back. The low coast drowned.` : `At ${c.place} ${c.why}. The low coast drowned.` },
     waking: { w: .9 * K.beasts, name: 'the Waking', creature: 'the Hill That Walks', years: [15, 40],
       cause: () => { const w = (W.works || []).find(w => ['foundry', 'fortress', 'pit', 'vault'].includes(w.kind) && W.places[w.town] && !W.places[w.town].swallowed); const m = recent(['mineOpened', 'mineDeep', 'workBegun'], 30)[0];
-        if (w) return { actor: P(w.by) || null, place: w.town, why: `the diggers of ${w.what.split(/,| cut | near | under /)[0]} broke into the hollow where it slept` }; const hill = kp(held().filter(pl => hab(pl).some(h => ['hills', 'high'].includes(h)))); return hill ? { actor: null, place: hill.name, why: 'the hill itself stood up' } : (m ? { actor: P(m.actor), place: m.place, why: 'the digging woke it' } : null); },
+        if (w) return { actor: P(w.by) && !P(w.by).died ? P(w.by) : null, place: w.town, why: `the diggers of ${w.what.split(/,| cut | near | under /)[0]} broke into the hollow where it slept` }; const hill = kp(held().filter(pl => hab(pl).some(h => ['hills', 'high'].includes(h)))); return hill ? { actor: null, place: hill.name, why: 'the hill itself stood up' } : (m ? { actor: P(m.actor), place: m.place, why: 'the digging woke it' } : null); },
       text: c => `At ${c.place} ${c.why}. Something the size of a hill woke under the ground and began to walk, and nothing anyone threw at it left a mark.` },
     plague: { w: 1 * Math.sqrt(K.sickness), name: 'the Changing', creature: 'the Changed',
       cause: () => { const s = recent(['sicknessCame'], 15)[0]; const m = mages().find(m => (m.vals.mercy || 1) > 1.1); if (s && W.places[s.place]) return { actor: m || null, place: s.place, why: m ? `trying to cure the sickness of ${s.y} with a working` : `the sickness of ${s.y} came back changed` }; return null; },
       text: c => c.actor ? `${full(c.actor)} worked at ${c.place}, ${c.why}; the sick did not die. They changed, into something with claws and eyes that see in the dark, and the change spread.` : `At ${c.place} ${c.why}: the sick did not die but changed, and the change spread.` },
     engines: { w: 1 * K.craft, name: 'the Engines', zone: 'the Iron March', creature: 'the engines', rate: .7, order: 'the Breakers', cult: 'the Wheel',
-      cause: () => { const w = (W.works || []).find(w => w.guardians && W.places[w.town] && !W.places[w.town].swallowed) || (W.works || []).find(w => w.kind === 'foundry' && W.places[w.town]); return w ? { actor: P(w.by) || null, place: w.town, why: `the guardians of ${w.what.split(/,| cut | near | under /)[0]} began to build more of themselves`, work: w } : null; },
-      text: c => `Near ${c.place} ${c.why}. They marched out, and they did not stop.` },
+      cause: () => { const w = (W.works || []).find(w => w.guardians && W.places[w.town] && !W.places[w.town].swallowed) || (W.works || []).find(w => w.kind === 'foundry' && W.places[w.town]); if (!w) return null; const maker = w.builder || 'their maker';
+        const purpose = { foundry: `to finish the work ${maker} had begun, whatever it costs and whoever is in the way`, vault: `to keep ${maker}'s wealth from thieves, and to them every living thing is a thief`, archive: `to keep the archive's doors shut, and they have decided the whole country is a door`, sanctum: `to keep anyone from the chamber ${maker} sealed, and they keep pushing the edge of 'near'`, fortress: `to hold the hold for ${maker} against all comers, long after the war it was built for`, pit: `to keep the prisoners in, and they have begun taking new ones`, temple: `to guard the faithful, and to them no one is faithful enough`, records: `to keep the realm's records, and they gather people as if they were records` }[w.kind] || `to keep the orders ${maker} gave them, taken further than ${maker} ever meant`;
+        return { actor: P(w.by) && !P(w.by).died ? P(w.by) : null, place: w.town, why: `the guardians of ${w.what.split(/,| cut | near | under /)[0]} began to build more of themselves`, work: w, purpose }; },
+      text: c => `Near ${c.place} ${c.why}. They marched out, and they did not stop: they were made ${c.purpose}.` },
     god: { w: .9 * K.faith, name: 'the Answer',
       cause: () => { const e = recent(['sectFounded'], 40).find(f => P(f.actor) && !P(f.actor).died) || null; const pr = e ? P(e.actor) : alive().find(q => q.prophet && grownUp(q)); return pr ? { actor: pr, place: pr.place, why: 'when the faithful prayed for a sign' } : null; },
       text: c => `At ${c.place}, ${c.why}, a god answered ${full(c.actor)} in front of thousands. No one could deny it any more, and those who had mocked the faithful were afraid.` },
@@ -71,13 +73,13 @@
   // ---------------- the creatures of each cataclysm ----------------
   // lesser: everyday packs; great: named, rare; legend: one, unique. 'unkillable' ones cannot be slain while it lasts.
   const CB = {
-    rift: { lesser: { kind: 'a riftling pack', str: 5, unkillable: true }, great: { kind: 'a Hollow Strider', str: 15, unkillable: true, names: ['the Tall Absence', 'the Walker Between', 'Many-Knees'] },
+    rift: { lesser: { kind: 'a riftling pack', str: 5, banished: true }, great: { kind: 'a Hollow Strider', str: 15, unkillable: true, names: ['the Tall Absence', 'the Walker Between', 'Many-Knees'] },
       legend: { name: 'the Thing Behind the Door', str: 60, unkillable: true, roams: false, text: 'the vast thing that first came through the Rift; it cannot be hurt while the door stands open' } },
     risen: { lesser: { kind: 'a band of the risen dead', str: 4 }, great: 'graveLord', legend: { name: 'the First Dead', str: 45, raises: true, text: 'the first to rise, who calls the others; what it kills gets up again' } },
     wildmagic: { lesser: { kind: 'a warped Ridgehound pack', str: 5, magic: true }, great: { kind: 'a Glass Weaver', str: 14, magic: true, names: ['the Glass Weaver', 'the Mother Who Isn\'t There'] }, legend: 'the Shimmer' },
-    engines: { lesser: { kind: 'a crawling engine', str: 5 }, great: { kind: 'a walking siege engine', str: 16, names: ['the Ram That Walks', 'Old Iron', 'the Wall-Eater'] }, legend: { name: 'the Forge-Heart', str: 50, walls: true, text: 'the first guardian, grown huge on what it has built of itself; walls fall where it walks' } },
-    waking: { legend: { name: 'the Hill That Walks', str: 80, unkillable: true, walls: true, text: 'a beast the size of a hill; nothing can hurt it, and it can only be led or sung back to sleep' } },
-    sundering: { great: { kind: 'a Trench-Eel', str: 13, sea: true, hab: ['coast'], names: ['the Black Rope', 'Gulper'] }, legend: { name: 'the Thing in the Trench', str: 50, sea: true, hab: ['coast'], text: 'woken when the land tore away; it lives in the new deep and no boat crosses above it' } },
+    engines: { lesser: { kind: 'a crawling engine', str: 5, machine: true }, great: { kind: 'a walking siege engine', str: 16, machine: true, names: ['the Ram That Walks', 'Old Iron', 'the Wall-Eater'] }, legend: 'forgeHeart' },
+    waking: { legend: { name: 'the Hill That Walks', str: 80, unkillable: true, walls: true, machine: true, stone: true, text: 'a beast the size of a hill that eats stone; walls draw it, nothing can hurt it, and only great song can lead it away or sing it back to sleep' } },
+    sundering: { great: { kind: 'a Trench-Eel', str: 13, sea: true, hab: ['coast'], names: ['the Black Rope', 'Gulper'] }, legend: { name: 'the Thing in the Trench', str: 50, sea: true, deep: true, hab: ['coast'], text: 'woken when the land tore away; it lives in the new deep and no boat crosses above it; only on storm tides does it rise into the shallows, and only then can it be fought' } },
     longdark: { lesser: { kind: 'an ashwing flock', str: 4 }, legend: 'the Long Shadow' },
     drowning: { lesser: { kind: 'a Reefclaw swarm', str: 4, hab: ['coast'] }, legend: 'the Mother of Coils' },
   };
@@ -85,14 +87,17 @@
   const BEASTS_REF = () => require('./data').BEASTS;
   const cataBeasts = () => (EXT.beasts ? EXT.beasts() : []).filter(b => b.def && b.def.cata === (W.cata && W.cata.kind));
   function spawnCata(tier) { const X = W.cata, cb = CB[X.kind]; if (!cb || !cb[tier] || !EXT.spawnBeast) return null;
-    let def = tier === 'legend' ? legendDef(cb.legend) : cb[tier]; if (!def) return null;
+    let def = tier === 'legend' ? (cb.legend === 'forgeHeart' ? 'forgeHeart' : legendDef(cb.legend)) : cb[tier]; if (!def) return null;
+    if (def === 'forgeHeart') def = { name: 'the Forge-Heart', str: 50, walls: true, machine: true, text: `the first guardian, grown huge on what it has built of itself; it leads the others, made ${X.purpose || 'to keep its orders'}; walls fall where it walks` };
     if (def === 'graveLord') { X.risenUsed = X.risenUsed || []; const dead = [...W.facts.filter(f => f.verb === 'legendDied').map(f => P(f.target)), ...[...W.persons.values()].filter(q => q.died && ((q.renown || 0) >= 2 || q.epithet))].filter(q => q && !X.risenUsed.includes(q.id)); const hero = dead[0]; if (hero) X.risenUsed.push(hero.id);
-      def = { kind: 'a Grave-Lord', str: 14, names: hero ? [`${hero.name}, risen wrong`] : ['the Grave-Lord'], text: hero ? `${full(hero)}, dead since ${hero.died}, risen wrong at the head of the dead` : 'a dead lord at the head of the dead' }; }
-    def = { ...def, cata: X.kind };
+      def = { kind: 'a Grave-Lord', str: 14, names: hero ? [`${hero.name} the Unburied`] : ['the Grave-Lord'], text: hero ? `${full(hero)}, dead since ${hero.died}, risen wrong: a sorcerer of bone that floats above the dead it commands` : 'a sorcerer of bone that floats above the dead it commands' }; }
+    def = { ...def, cata: X.kind, zoneName: X.zone || ('the lands of ' + X.name) };
     const edge = Object.keys(X.edge || {}).filter(pn => W.places[pn] && !W.places[pn].swallowed);
     const pn = X.kind === 'waking' ? X.beastAt : (def.sea || (def.hab || []).includes('coast')) ? (kp(held().filter(pl => pl.coast).map(p => p.name)) || X.at) : (kp(edge) || (W.places[X.at] && !W.places[X.at].swallowed ? X.at : kp(held().map(p => p.name))));
     if (!pn) return null; const b = EXT.spawnBeast(tier, def, pn, true); if (tier === 'legend') b.until = W.year + 999; return b; }
-  function creatures() { const X = W.cata, cb = CB[X.kind]; if (!cb || !(X.active || (X.lingering && ['sundering', 'drowning'].includes(X.kind) && W.year - X.y <= 40))) return; const live = cataBeasts();
+  function creatures() { const X = W.cata, cb = CB[X.kind];
+    for (const b of cataBeasts().filter(b => b.def.deep && !b.dead)) if (kr() < .12) { b.surfacedY = W.year; const pl = kp(held().filter(pl => pl.coast)); if (pl) { b.ground = pl.name; fact({ verb: 'cataSurfaced', place: pl.name, size: 3, beast: b.name, what: X.name }); } }
+    if (X.kind === 'engines' && X.active) { const fh = (W.beasts || []).find(b => b.def && b.def.cata === 'engines' && b.tier === 'legend' && b.dead); if (fh) { X.active = false; X.ended = W.year; X.endHow = 'the Forge-Heart fell'; fact({ verb: 'cataEnded', actor: fh.slainBy || undefined, place: fh.ground || X.at, size: 6, what: X.name, how: `${fh.slainBy && P(fh.slainBy) ? full(P(fh.slainBy)) + ' brought down the Forge-Heart' : 'the Forge-Heart fell'}, and every engine on the island stopped where it stood` }); return; } } if (!cb || !(X.active || (X.lingering && ['sundering', 'drowning'].includes(X.kind) && W.year - X.y <= 40))) return; const live = cataBeasts();
     if (!X.legendY && W.year - X.y >= (X.kind === 'waking' ? 0 : 2 + Math.floor(kr() * 6)) && cb.legend) { X.legendY = W.year; spawnCata('legend'); }
     if (cb.lesser && live.filter(b => b.tier === 'lesser').length < 2 && kr() < .35) spawnCata('lesser');
     if (cb.great && !live.some(b => b.tier === 'great') && W.year - (X.greatY || X.y) >= 15 && kr() < .2) { X.greatY = W.year; spawnCata('great'); }
@@ -128,15 +133,15 @@
     const d = KINDS[kind]; const nm = d.name;
     W.cata = { kind, name: nm, zone: d.zone || null, creature: d.creature || null, y: W.year, at: c.place, by: c.actor ? c.actor.id : null, active: true, lost: [], edge: {}, order: null, cult: null, ended: null, endHow: null };
     const f = fact({ verb: 'cataclysm', kind, actor: c.actor ? c.actor.id : undefined, helpers: (c.helpers || []).map(h => h.id), place: c.place, size: 7, what: nm, text: d.text(c), why: c.why });
-    W.cata.cause = f.id;
-    if (c.actor && !['god', 'engines', 'waking', 'plague'].includes(kind) && !c.again && kr() < .6) { kill(c.actor, null); fact({ verb: 'cataMakerDied', actor: c.actor.id, place: c.place, size: 3, what: nm }); }
+    W.cata.cause = f.id; if (c.purpose) W.cata.purpose = c.purpose;
+    if (c.actor && !['god', 'engines', 'waking', 'plague'].includes(kind) && !c.again && kr() < (c.deliberate ? .1 : .6)) { kill(c.actor, null); fact({ verb: 'cataMakerDied', actor: c.actor.id, place: c.place, size: 3, what: nm }); }
     for (const h of c.helpers || []) if (kr() < .5) kill(h, null);
     // the first blow
     if (d.zone) { lose(c.place, 'first'); for (const n of nbrs(c.place)) W.cata.edge[n] = 4 + kr() * 3; }
     if (kind === 'sundering' || kind === 'drowning') { mapChange(kind, c); W.cata.active = false; W.cata.lingering = true; W.cata.endHow = 'the land never came back'; }
     if (kind === 'longdark') { W.cata.until = W.year + d.years[0] + Math.floor(kr() * (d.years[1] - d.years[0])); }
     if (kind === 'silence') { const mb = (EXT.beasts ? EXT.beasts() : []).filter(b => b.def && (b.def.magic || b.def.song || b.def.cal === 'wildmagic' || b.def.name === 'the Shimmer')); for (const b of mb) b.dead = W.year; if (mb.length) fact({ verb: 'cataMagicBeastsDied', place: null, size: 4, what: nm, beasts: mb.map(b => b.name || b.kind) }); K.magic = 0; for (const q of mages()) q.guild = null; for (const g of (W.guilds || []).filter(g => g.kind === 'magic' && !g.gone)) { g.members = []; g.gone = true; fact({ verb: 'cataGuildFell', place: g.hq, size: 4, what: nm, guild: g.name }); } if (W.zone && W.zone.rate) { W.zone.rate *= 1.8; } for (const pl of Object.values(W.places)) if (pl.warded) pl.warded = 0; for (const w of (W.works || []).filter(w => w.guardians)) { w.guardians = null; w.layers.push({ y: W.year, t: `its guardians stopped where they stood in ${nm}`, fact: f.id }); } }
-    if (kind === 'waking') { W.cata.beastAt = c.place; W.cata.until = W.year + d.years[0] + Math.floor(kr() * (d.years[1] - d.years[0])); wreck(c.place, 'it rose out of the ground under it'); }
+    if (kind === 'waking') { W.cata.beastAt = c.place; W.cata.until = W.year + d.years[0] + Math.floor(kr() * (d.years[1] - d.years[0])); wreck(c.place, 'the Hill That Walks rose out of the ground beneath the town'); }
     if (kind === 'plague') { W.cata.changed = [c.place]; const lead = alive().find(q => grownUp(q) && q.place === c.place && !isHead(q)); const fx = newFaction(`the Changed of ${c.place}`, lead, c.place, (W.places[c.place] || {}).people); fx.host = true; fx.outcast = true; W.cata.changedFac = fx.name; for (const o of facs()) if (o !== fx) { L(o.name, fx.name).griev = 4; L(o.name, fx.name).fear = 3; } }
     if (kind === 'god') { const pr = c.actor; const sect = (W.facts.find(x => x.verb === 'sectFounded' && x.actor === pr.id) || {}).what; const fx = newFaction(`the Chosen of ${c.place}`, pr, c.place); fx.size = Math.max(fx.size, 2500); fx.grain = 20000; fx.coin = DAY * 8000; W.cata.theocracy = fx.name; for (const q of alive().filter(q => grownUp(q) && q.place === c.place && !isHead(q) && (q.vals.piety || 1) > 1).slice(0, 12)) { q.prevFaction = q.faction; q.faction = fx.name; } for (const o of facs()) if (o !== fx) { L(o.name, fx.name).fear = 4; } fact({ verb: 'cataTheocracy', actor: pr.id, fac: fx.name, place: c.place, size: 5, what: nm }); }
     if (kind === 'fleet') { const nm2 = kp(['the Sea Host', 'the Iron Sails', 'the Host from Over the Sea']); const adm = makePerson({ people: 'Qotiro', born: W.year - 40, faction: nm2, place: c.place, coin: DAY * 800, retainers: 80, house: kp(PEOPLES.Qotiro.houses), role: 'admiral' }); const nf = newFaction(nm2, adm, null, 'Qotiro'); W.cata.admiral = adm.id; nf.host = true; nf.size = 6000; nf.coin = DAY * 20000; nf.grain = 30000; nf.host = true; W.cata.invader = nf.name; siege(nf, W.places[c.place], ['they had come to take land']); if (W.places[c.place].holder !== nf.name) take(nf, c.place); for (const o of facs()) if (o !== nf) { L(o.name, nf.name).griev = 5; L(o.name, nf.name).fear = 4; } }
@@ -144,6 +149,12 @@
     if (d.cult) W.cata.cultName = d.cult;
   }
   // a town broken by the walking beast
+  // the Hill That Walks eats stone: walls first, and the rock of the hills; walls draw it
+  function hillMove(pn, stay, quiet) { const X = W.cata; if (!X || X.kind !== 'waking' || !W.places[pn]) return; X.beastAt = pn; X.ledUntil = stay ? W.year + stay : 0; for (const b of cataBeasts().filter(b => b.tier === 'legend')) b.lair = b.ground = pn;
+    const pl = W.places[pn]; if (quiet) return; if (pl.walls > 0) { const n = pl.walls; pl.walls = 0; fact({ verb: 'cataHillAte', place: pn, size: 4, walls: n, what: X.name, fac: pl.holder || null }); } else if (pl.holder) wreck(pn, 'the Hill That Walks walked through the town'); }
+  EXT.hillMove = hillMove;
+  EXT.hillFarPlace = () => { const held = Object.values(W.places).filter(pl => !pl.swallowed && pl.holder).map(pl => pl.name); const far = n => held.reduce((m, h) => Math.min(m, EXT.placeDist(n, h)), 99);
+    const c = Object.values(W.places).filter(pl => !pl.swallowed && !pl.holder).map(pl => [pl.name, far(pl.name) + ((pl.hab || []).some(h => h === 'hills' || h === 'high') ? .5 : 0)]).sort((a, b) => b[1] - a[1]); return c.length ? c[0][0] : W.cata.beastAt; };
   function wreck(pn, how) { const pl = W.places[pn]; if (!pl || pl.swallowed) return; const lost = Math.round((pl.size || 0) * (.2 + kr() * .3)); pl.size = Math.max(100, (pl.size || 0) - lost); if (pl.walls) pl.walls = 0; const f = W.factions[pl.holder]; if (f) f.grain = Math.round((f.grain || 0) * .6);
     for (const q of alive().filter(q => q.place === pn && grownUp(q) && kr() < .02).slice(0, 2)) { kill(q, null); fact({ verb: 'cataDied', actor: q.id, place: pn, size: 2, what: W.cata.name }); }
     fact({ verb: 'cataWrecked', place: pn, size: 4, what: W.cata.name, how, lost, fac: pl.holder }); }
@@ -187,7 +198,8 @@
   }
   function kindYear() { const X = W.cata;
     if (X.kind === 'longdark') { for (const f of facs()) f.grain = Math.round((f.grain || 0) * .8); if (kr() < .25) fact({ verb: 'cataDarkYear', place: null, size: 3, what: X.name }); if (W.year >= X.until) { X.active = false; X.ended = W.year; X.endHow = 'cleared'; fact({ verb: 'cataEnded', place: null, size: 6, what: X.name, how: 'the sun came back' }); } }
-    if (X.kind === 'waking') { const next = kp(nbrs(X.beastAt).filter(n => W.places[n].holder)) || X.beastAt; if (kr() < .5) { X.beastAt = next; wreck(next, 'it walked through it'); }
+    if (X.kind === 'waking') { if (!(X.ledUntil > W.year) && kr() < .5) { const ns = nbrs(X.beastAt); const wt = n => { const pl = W.places[n]; return (pl.holder ? 1 : .3) + (pl.walls || 0) * 1.5 + ((pl.hab || []).some(h => h === 'hills' || h === 'high') ? .8 : 0); };
+        let r = kr() * ns.reduce((t, n) => t + wt(n), 0), next = null; for (const n of ns) { if ((r -= wt(n)) < 0) { next = n; break; } } if (next) hillMove(next, 0, false); }
       if (W.year >= X.until) { X.active = false; X.ended = W.year; X.endHow = 'slept'; fact({ verb: 'cataEnded', place: X.beastAt, size: 6, what: X.name, how: `it lay down near ${X.beastAt} and slept again; no one knows for how long` }); } }
     if (X.kind === 'plague' && (X.changed || []).length < Math.max(2, Math.round(Object.keys(W.places).length * Math.min(.8, .4 * Math.sqrt(KC)))) && kr() < .12) { const cand = kp(held().filter(pl => pl.holder !== X.changedFac && !(X.changed || []).includes(pl.name) && (X.changed || []).some(c => EXT.placeDist(pl.name, c) <= 1))); if (cand) { X.changed.push(cand.name); fact({ verb: 'cataChangedSpread', place: cand.name, size: 4, what: X.name, fac: cand.holder, v: Math.floor(kr() * 3) }); if (kr() < .35 && W.factions[X.changedFac] && !W.factions[X.changedFac].gone) take(W.factions[X.changedFac], cand.name); } }
     if (X.kind === 'god' && X.by && P(X.by) && P(X.by).died) { X.active = false; X.ended = W.year; X.endHow = 'the prophet died'; fact({ verb: 'cataEnded', place: X.at, size: 5, what: X.name, how: `after ${full(P(X.by))} died, the god was not heard from again, and ${X.theocracy} were only a sect among others` }); return; }
@@ -199,7 +211,10 @@
   }
   // ending it: someone tries (the life goal 'sealIt' asks EXT.cataSeal); a working at the site, or a great ward
   EXT.cataSeal = (p, success) => { const X = W.cata; if (!X || !X.active) return false; if (success) { X.active = false; X.ended = W.year; X.endHow = 'sealed'; X.sealedBy = p.id; fact({ verb: 'cataEnded', actor: p.id, place: X.at, size: 7, what: X.name, how: `${full(p)} sealed it` }); if (X.zone) X.lingering = true; return true; } X.weak = W.year + 5; return false; };
-  EXT.cataSealable = () => { const X = W.cata; return !!(X && X.active && ['rift', 'risen', 'wildmagic', 'engines'].includes(X.kind)); };
+  // a villain's great working can bring one about on purpose (one at a time: never while another is in the world)
+  EXT.cataPossible = kind => !W.cata && !!KINDS[kind];
+  EXT.cataTrigger = (kind, actor, place, why, text) => { if (W.cata || !KINDS[kind] || !W.places[place] || W.places[place].swallowed) return false; const d = KINDS[kind]; const keep = d.text; if (text) d.text = () => text; fire(kind, { actor, place, why, helpers: [], deliberate: true }); d.text = keep; W.cata.byVillain = actor ? actor.id : null; return true; };
+  EXT.cataSealable = () => { const X = W.cata; return !!(X && X.active && ['rift', 'risen', 'wildmagic'].includes(X.kind)); };
 
   HOOKS.economy.push(() => {
     if (W.season !== 2) return;

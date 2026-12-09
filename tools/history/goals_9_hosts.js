@@ -12,7 +12,7 @@
     W.factions[f.name] = f;
     for (const m of [leader, ...followers]) { m.prevFaction = m.faction; m.faction = f.name; m.exiledFrom = null; m.outlaw = false; }
     leader.offices.push('leader'); f.council = followers.slice(0, 3).map(m => m.id); ALIVE = null;
-    if (place) { const pl = W.places[place]; pl.holder = f.name; pl.people = f.people; pl.size = size; pl.lord = leader.id; pl.changedY = W.year; f.places.push(place); for (const m of [leader, ...followers]) m.place = place; }
+    if (place) { const pl = W.places[place]; if (pl.holder && pl.holder !== f.name) (pl.held = pl.held || []).push({ fac: pl.holder, until: W.year, how: 'taken' }); pl.holder = f.name; pl.people = f.people; pl.size = size; pl.lord = leader.id; pl.changedY = W.year; f.places.push(place); for (const m of [leader, ...followers]) m.place = place; }
     for (const o of EXT.facs()) if (o !== f) { L(o.name, f.name).trust = 1; L(f.name, o.name).trust = 1; }
     return f;
   }
@@ -79,7 +79,7 @@
     // each coalition marches once a year; it ends when the threat is cut back, gone, or after twelve years
     for (const c of W.coalitions.filter(c => c.active)) {
       const t = W.factions[c.against]; const mem = c.members.map(n => W.factions[n]).filter(f => f && !f.gone && t && f.wars.has(t.name));
-      const done = !t || t.gone || mem.length < 2 || W.year - c.y > 12 || (!threatOf(t, EXT.facs()) && t.places.length <= 2);
+      const done = !t || t.gone || mem.length < 2 || W.year - c.y > 12 || (!c.hv && !threatOf(t, EXT.facs()) && t.places.length <= 2); // a hero's league (c.hv) fights on until the foe is gone
       if (done) { c.active = false; c.endY = W.year; for (const x of W.allies) if (x.coalition === c.id) x.active = false; fact({ verb: 'coalitionEnded', tfac: c.against, place: null, size: 4, members: c.members, how: !t || t.gone ? 'gone' : W.year - c.y > 12 ? 'tired' : 'cut back' }); continue; }
       const lead = mem.sort((x, y) => strength(y) - strength(x))[0];
       if (t.places.length) {

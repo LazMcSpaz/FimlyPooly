@@ -127,7 +127,7 @@ function ruins(o, M, ST) {
     const s = { id: 'r' + (made.length + 1), type: 'wreck', kind: 'storm wreck', cell: c, x: +(X(c) * MI).toFixed(1), y: +(Y(c) * MI).toFixed(1), tier: 'site', site: true, name: nameOf({ kind: 'tidevault', crude: false, town: wk.place }).replace('Tide Cellar', 'Wrecks'), nearTown: wk.place, era: 'recorded', built: wk.y,
       layers: [{ year: wk.y, text: wk.what }, { year: Math.min(NOW, 450), text: 'now: ' + occ.text }], occupant: { kind: occ.kind, who: occ.kind, text: occ.text, peaceful: !occ.hostile, hostile: !!occ.hostile, why: occ.why || null }, fromHistory: false, invented: true };
     o.sites.push(s); made.push(s); }
-  o.ruinCount = made.length;
+  o.ruinCount = made.filter(s => s.type === 'ruin').length; o.wreckCount = made.length - o.ruinCount;
   return problems;
 }
 module.exports = { ruins };

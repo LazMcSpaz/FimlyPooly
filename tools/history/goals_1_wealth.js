@@ -242,7 +242,7 @@
     steps: [(a, g) => { const v = P(g.target); if (!v.captive || v.captive.appealed) return 'fail'; const cf = W.factions[v.captive.by]; if (!cf) { release(v, 'freed'); return 'done'; } const arb = alive().filter(p => p.id !== v.id && !p.captive && p.people === 'Tadoro' && age(p) > 30 && p.faction !== cf.name && p.faction !== (a.id ? a.faction : a.name)).sort((x, y) => y.vals.fair - x.vals.fair)[0]; if (!arb) return 'fail'; v.captive.appealed = true; const yes = rnd() < clamp(leaderOf(cf).vals.order * .5 + leaderOf(cf).vals.mercy * .2 - .3, .05, .8); fact({ verb: 'captiveRuling', actor: arb.id, fac: (a.id ? a.faction : a.name), tfac: cf.name, target: v.id, place: arb.place, size: 2, tags: 'arbiter', accepted: yes }); if (!yes) return 'fail'; release(v, 'released by ruling'); return 'done'; }] });
   // captors: Qotiro keep the unransomed as bondservants; others let them go in time
   HOOKS.economy.push(() => {
-    for (const id of [...W.captives]) { const v = P(id); if (!v || v.died) { W.captives = W.captives.filter(x => x !== id); continue; } const c = v.captive; const held = W.year * 4 + W.season - c.since;
+    for (const id of [...W.captives]) { const v = P(id); if (!v || v.died) { W.captives = W.captives.filter(x => x !== id); continue; } const c = v.captive; if (!c) { W.captives = W.captives.filter(x => x !== id); continue; } const held = W.year * 4 + W.season - c.since;
       if (held >= 12 && !c.bonded) { const cf = W.factions[c.by]; if (cf && cf.people === 'Qotiro') { c.bonded = true; fact({ verb: 'bonded', fac: c.by, tfac: v.faction, actor: cf.leader, target: v.id, place: (cf.places[0] || v.place), size: 3, tags: 'capture', harm: 1 }); } else release(v, 'let go'); } }
   });
 

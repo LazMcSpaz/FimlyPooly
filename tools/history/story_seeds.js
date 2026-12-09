@@ -9,7 +9,7 @@
 // places and sites have none (they mostly host parts of stories that start elsewhere), so they are reported by how many play a part.
 const fs = require('fs'), SUP = require('./support.js'), supUsed = new Map();
 const [seed, worldPath] = process.argv.slice(2);
-const S = require(`/home/claude/peoplesim/out/state_${seed}.json`), LOG = require(`/home/claude/peoplesim/out/log_${seed}.json`), W = require(worldPath);
+const S = require(`${__dirname}/../peoplesim/out/state_${seed}.json`), LOG = require(`${__dirname}/../peoplesim/out/log_${seed}.json`), W = require(worldPath);
 const NOW = S.year, P = Object.fromEntries(S.persons.map(p => [p.id, p])), live = id => P[id] && !P[id].died ? P[id] : null;
 const TOWN = new Map(W.places.filter(p => p.detail).map(p => [p.name, p]));
 const facTown = f => (S.places.find(p => p.holder === f && TOWN.has(p.name)) || {}).name;
@@ -41,8 +41,7 @@ for (const w of (S.wrongs || []).filter(w => NOW - w.y >= 20 && ['death', 'land'
 // everything else still live at the end (open personal goals, outbreaks, beasts, captives, mysteries, new sects, laws...),
 // listed by the sim itself (goals_9zzzzy_hooks.js). A hook the watchers set up counts a little more.
 // small places in trouble, or taken over (outlaws, a beast, a cult): small stories that start at the place itself
-for (const x of (W.sites || []).filter(x => x.type === 'ruin' && (x.occupant.hostile || x.occupant.guarded || x.occupant.kind === 'traps'))) add({ kind: `ruin: ${x.occupant.kind}`, cast: [], facts: (x.layers || []).map(l => l.fact).filter(v => v != null), site: x.name, places: [x.nearTown], base: x.occupant.hostile ? 2.5 : 1.5, note: `${x.name}: ${x.occupant.text}` });
-for (const x of W.steads || []) if (x.offers === 'problem' || x.hostile || x.lawless) add({ kind: x.hostile ? `${x.kind} taken over` : x.lawless ? `lawless ${x.kind}` : `trouble at a ${x.kind}`, cast: [], facts: x.fromEvent != null ? [x.fromEvent] : [], stead: x.name, places: [x.nearTown], base: x.hostile || x.lawless ? 2 : 1.5, note: `${x.name}: ${x.now}` });
+for (const x of W.steads || []) if (x.offers === 'problem' || x.hostile) add({ kind: x.hostile ? `${x.kind} taken over` : `trouble at a ${x.kind}`, cast: [], facts: x.fromEvent != null ? [x.fromEvent] : [], stead: x.name, places: [x.nearTown], base: x.hostile ? 2 : 1.5, note: `${x.name}: ${x.now}` });
 for (const h of S.hooks || []) add({ kind: h.kind, theme: h.theme, old: false, watcher: !!h.watcher, cast: h.cast || [], facts: h.facts || [], places: [h.place], base: 2 + (h.watcher ? 1 : 0), note: h.note });
 
 // tangle: same person, same family, same event, same faction pair

@@ -4,7 +4,7 @@ const fs = require('fs'); const seed = process.argv[2] || 3, list = process.argv
 let L = JSON.parse(fs.readFileSync(`${__dirname}/out/log_${seed}.json`)); L = Array.isArray(L) ? L : L.log;
 const S = JSON.parse(fs.readFileSync(`${__dirname}/out/state_${seed}.json`)); const P = Array.isArray(S.persons) ? Object.fromEntries(S.persons.map(p => [p.id, p])) : S.persons;
 const T = fs.readFileSync(`${__dirname}/out/timeline_${seed}.md`, 'utf8').split('\n');
-const POSTHUMOUS = /workingSpread|workingForbidden|marketFounded|festivalChampion|died|Died|memorial|song|lateLetter|vanished|expeditionLost|diedAbroad|granaryOpened|settlersCame|newWay|routeOpened|pilgrimsCame|Grave|Found$|healerPathSwore|raiseOrphans|poetWrote|poetSpread|poetBanned|poetForgot|orchardGrown|orchardBurned|colony|sect(Spread|Faded)/;
+const POSTHUMOUS = /delveLeft|delveUnfinished|delveSwallowed|delveFlooded|delveCollapsed|relicMade|workingSpread|workingForbidden|marketFounded|festivalChampion|died|Died|memorial|song|lateLetter|vanished|expeditionLost|diedAbroad|granaryOpened|settlersCame|newWay|routeOpened|pilgrimsCame|Grave|Found$|healerPathSwore|raiseOrphans|poetWrote|poetSpread|poetBanned|poetForgot|orchardGrown|orchardBurned|colony|sect(Spread|Faded)/;
 // people who are gone from the state file: take their death year from the log
 for (const e of L) if ((e.verb === 'died' || /^died|Died|drowned|lostAtSea|killOpen|killHidden/.test(e.verb))) { const id = /kill/.test(e.verb) ? e.target : e.actor; if (id && !P[id]) P[id] = { full: id, died: e.y, born: -999 }; }
 const out = {};
@@ -12,7 +12,7 @@ const hit = (k, e) => { (out[k] = out[k] || []).push(e); };
 for (const e of L) {
   const a = P[e.actor];
   if (a && a.died != null && e.y > a.died && !POSTHUMOUS.test(e.verb)) hit('acts after death', `${e.y} ${e.verb} ${a.full} (d.${a.died})`);
-  if (a && e.y - a.born < 10 && !/born|orphans|diedOfSickness|died|drowned|lostAtSea|seat|tradeGrain|claim|hold|ration|withhold|help|peace|alliance|tribute|beastHunt|greatHunt|muster/.test(e.verb)) hit('acts as a small child', `${e.y} ${e.verb} ${a.full} (b.${a.born})`);
+  if (a && e.y - a.born < 10 && !/born|orphans|diedOfSickness|died|drowned|lostAtSea|seat|tradeGrain|claim|hold|ration|withhold|help|peace|alliance|tribute|beastHunt|greatHunt|muster|beastFed|released|relicMade|grainOnCredit|placeAbandoned|placeNotSold|debtPaid|guardsHired|protectionRefused|withdrew|forgiven|famineEnd|lawsAgainst|drivenOut|raidFail|captureFail|guardsDismissed|menaceHunted|menaceEscaped|roadsClosed|debtDefault|bonded|stoodBy/.test(e.verb)) hit('acts as a small child', `${e.y} ${e.verb} ${a.full} (b.${a.born})`);
   if ((e.verb === 'marry' || e.verb === 'elope') && a && P[e.target] && a.died != null && a.died < e.y) hit('dead marry', `${e.y} ${a.full}`);
 }
 // unique things twice

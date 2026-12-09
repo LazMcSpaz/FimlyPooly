@@ -49,7 +49,7 @@
     temple: { k: () => K.faith, find: () => { const e = dp(recent(['sectFounded'], 20).filter(f => live(P(f.actor)))); if (!e) return null; const q = P(e.actor);
       return { p: q, place: q.place, what: `a sunken temple cut into the rock near ${q.place}, a stair down to a hall of carved pillars`, why: 'for the new teaching, away from those who mocked it', cause: e.id }; } },
   };
-  const BASE = .0085, RARE = { archive: 2.5, foundry: 2.5, pens: 2.5, temple: 2 }; // chance a year per kind that can be built; about 8-12 works in 150 years on a normal island
+  const BASE = .0068, RARE = { archive: 2.5, foundry: 2.5, pens: 2.5, temple: 2 }; // chance a year per kind that can be built; about 8-12 works in 150 years on a normal island
 
   const say = (w, f, t) => { w.layers.push({ y: W.year, t, fact: f.id }); return f; };
   const shortOf = w => { const n = w.what.split(/,| with | cut | where | ringed | behind | from the /)[0].trim(); return n.includes(w.town) ? n : `${n} at ${w.town}`; };

@@ -47,11 +47,12 @@ const named = n => { usedNames.add(n); return n; };
 const W = { extinct: new Set(), threads: [], arcs: [], stories: [], y: 0, groups: [], towns: [], rel: {}, log: [], legacy: [], qotiro: [], tadoro: [], island: { records: false, coin: false, arbiters: false, schools: 0 }, figures: [], done: {} };
 const R = (a, b) => { const k = [a.id, b.id].sort().join('|'); return W.rel[k] = W.rel[k] || { griev: {}, trust: 0, ties: new Set(), quarrels: [] }; };
 const griev = (by, at) => (R(by, at).griev[by.id] || 0);
-const addGriev = (by, at, n) => { const r = R(by, at); r.griev[by.id] = Math.max(0, (r.griev[by.id] || 0) + n); };
+const addGriev = (by, at, n) => { const r = R(by, at); r.griev[by.id] = Math.max(0, (r.griev[by.id] || 0) + n); if (n > 0 && LASTSAY && LASTSAY.y === W.y && LASTSAY.text.includes(at.name.replace(/^the /, ''))) { r.why = r.why || {}; const an = at.name.replace(/^the /, ''); const first = (LASTSAY.text.split(/(?<=[a-z])\. /).find(x => x.includes(an)) || '').replace(/\.$/, ''); if (!first) return; r.why[by.id] = LASTSAY.short && !/^the (fighting|quarrel|winter)/.test(LASTSAY.short) ? LASTSAY.short : (first.length <= 140 ? first.replace(/^(The|A|An|Herders|Raiders|Men|Some|Two|Three) /, w => w.toLowerCase()) + ` (${W.y})` : LASTSAY.short || 'the trouble of ' + W.y); } };
+let LASTSAY = null;
 let JIT = 0; var KIN = 0; const said = new Set();
 const settle = (a, b) => { for (const l of W.legacy) if ((l.kind === 'grudge' || l.kind === 'claim') && l.who.includes(a.name) && l.who.includes(b.name)) l.kind = 'settled'; };
 const openThread = (kind, data) => W.threads.push({ kind, y: W.y, open: true, ...data });
-const say = (text, kind, tags = {}) => { if (typeof PENDING !== 'undefined' && PENDING.length) { text = text + ' ' + PENDING.join(' '); PENDING = []; } if (said.has(text) && !/^Another/.test(text)) text = 'Once again, ' + text.replace(/^./, c => c.toLowerCase()).replace(/^once again, (a|the) /i, (m, w) => 'once again, ' + w.toLowerCase() + ' '); said.add(text); W.log.push({ y: W.y, text: text.replace(/^./, c => c.toUpperCase()), kind, ...tags }); };
+const say = (text, kind, tags = {}) => { LASTSAY = { y: W.y, text, short: tags.short || null }; if (typeof PENDING !== 'undefined' && PENDING.length) { text = text + ' ' + PENDING.join(' '); PENDING = []; } if (said.has(text) && !/^Another/.test(text)) text = 'Once again, ' + text.replace(/^./, c => c.toLowerCase()).replace(/^once again, (a|the) /i, (m, w) => 'once again, ' + w.toLowerCase() + ' '); said.add(text); W.log.push({ y: W.y, text: text.replace(/^./, c => c.toUpperCase()), kind, ...tags }); };
 const leave = (kind, text, who) => W.legacy.push({ y: W.y, kind, text, who: who ? [].concat(who).map(g => g.name) : [] });
 const live = () => W.groups.filter(g => !g.gone);
 const townsOf = g => W.towns.filter(t => t.holder === g.id && !t.ruin);
@@ -219,7 +220,7 @@ const BANK = [
     } },
   { id: 'qotiroChampion', kind: 'newcomers', chance: .05, gap: 40, find: () => { if (W.qotiro.filter(q => q.how === 'swords' || q.how === 'exiles').length < 1) return null; const p = pairsNear(80, (a, b) => griev(a, b) + griev(b, a) >= 1.5 && (a.people === 'Roduro' || b.people === 'Roduro'))[0]; return p ? { a: p[0], b: p[1] } : null; }, run: ({ a, b }) => {
       const hirer = griev(a, b) >= griev(b, a) ? a : b, other = hirer === a ? b : a; const champ = person('Qotiro'); const won = rnd() < .65;
-      say(`${cap(hirer.name)} hired a Qotiro champion, ${champ}, to settle their quarrel with ${other.name} in a duel. ${won ? `The champion won, and ${other.name} gave way` : `${champ} was killed, and ${hirer.name} were shamed`}.`, 'fight');
+      say(`${[`${cap(hirer.name)} hired a Qotiro champion, ${champ}, to settle their quarrel with ${other.name} in a duel.`, `Rather than go to war with ${other.name}, ${hirer.name} paid ${champ}, a Qotiro sword, to fight for them.`, `${cap(hirer.name)} put their quarrel with ${other.name} in the hands of a hired Qotiro blade, ${champ}.`][W.y % 3]} ${won ? `The champion won, and ${other.name} gave way` : `${champ} was killed, and ${hirer.name} were shamed`}.`, 'fight');
       if (won) { R(a, b).griev[hirer.id] = 0; addGriev(other, hirer, 1); leave('grudge', `${other.name} say the Qotiro fight for whoever pays, since the duel of ${W.y}`, other); W.qotiro.push({ house: champ.split(' ')[1], how: 'given land by ' + hirer.name, at: seat(hirer).name, y: W.y }); }
       else { addGriev(hirer, other, 1); leave('saying', `"a sword bought is a sword lost," said among ${hirer.name} since ${W.y}`, hirer); }
     } },
@@ -967,8 +968,8 @@ const near = (a, b, mi = 60) => gdist(a, b) < mi || live().filter(x => x !== a).
 const recentHurt = g => W.log.some(l => W.y - l.y <= 10 && (l.kind === 'loss' || l.kind === 'fight') && (l.text.includes(g.name) || townsOf(g).some(t => l.text.includes(t.name))));
 const pressure = () => W.y < 80 ? 0 : W.y <= 200 ? Math.pow((W.y - 80) / 120, 1.4) * (W.y >= 185 && !W.realms.length ? 2 : 1) : .25;
 const PEOPLE_FORM = { // name templates, form and title, by people and by how the realm was made
-  Roduro: { conquest: [['the Stone Crown of {s}', 'the Iron Seat of {s}', 'the Empire of {s}'], 'empire', ['Crowned Elder', 'Stone-King', 'High Elder']], union: [['the Wedded Houses of {s}', 'the Joined Hearths of {s}', 'the Kingdom of {s}'], 'kingdom', ['First Elder', 'Hearth-King']], league: [['the High Seat of {s}', 'the Sworn League of {s}', 'the Shield of {s}'], 'high seat', ['High Elder', 'War-Elder']], fealty: [['the Realm of {s}', 'the Oath-Lands of {s}', 'the Elderdom of {s}'], 'kingdom', ['Lord Elder', 'Oath-Lord']] },
-  Horaro: { conquest: [['the Sea-Throne of {s}', 'the Reef Empire of {s}'], 'empire', ['Sea-Lord', 'Reef-King']], union: [['the Joined Lines of {s}', 'the Kingdom of the Lines'], 'kingdom', ['First of the Lines']], league: [['the Tide League of {s}', 'the League of the Waters'], 'league', ['Tide-Speaker', 'Fleet-Lord']], fealty: [['the Compact of {s}', 'the Harbour-Realm of {s}'], 'compact', ['Harbour-Lord', 'Sea-Lord']] },
+  Roduro: { conquest: [['the Stone Crown of {s}', 'the Iron Seat of {s}', 'the Empire of {s}', 'the Hill-Throne of {s}'], 'empire', ['Crowned Elder', 'Stone-King', 'High Elder']], union: [['the Wedded Houses of {s}', 'the Joined Hearths of {s}', 'the Kingdom of {s}'], 'kingdom', ['First Elder', 'Hearth-King']], league: [['the High Seat of {s}', 'the Sworn League of {s}', 'the Shield of {s}'], 'high seat', ['High Elder', 'War-Elder']], fealty: [['the Realm of {s}', 'the Oath-Lands of {s}', 'the Elderdom of {s}', 'the Sworn Hearths of {s}'], 'kingdom', ['Lord Elder', 'Oath-Lord']] },
+  Horaro: { conquest: [['the Sea-Throne of {s}', 'the Reef Empire of {s}', 'the Wave-Crown of {s}', 'the Salt Empire of {s}'], 'empire', ['Sea-Lord', 'Reef-King']], union: [['the Joined Lines of {s}', 'the Kingdom of the Lines', 'the Netted Kingdom of {s}', 'the Kingdom of {s} and the Shore'], 'kingdom', ['First of the Lines']], league: [['the Tide League of {s}', 'the League of the Waters', 'the Harbour League of {s}', 'the Oar-League of {s}', 'the Fleet of {s}'], 'league', ['Tide-Speaker', 'Fleet-Lord']], fealty: [['the Compact of {s}', 'the Harbour-Realm of {s}', 'the Sworn Shore of {s}', 'the Anchor-Realm of {s}'], 'compact', ['Harbour-Lord', 'Sea-Lord']] },
 };
 function proclaim(g, how, twin) {
   let F = (PEOPLE_FORM[g.people] || PEOPLE_FORM.Roduro)[how] || PEOPLE_FORM.Roduro.fealty; const s = seat(g).name;
@@ -978,7 +979,7 @@ function proclaim(g, how, twin) {
   W.realms.push(r);
   const vs = vassalsOf(g).map(v => v.name);
   const J = a => a.length > 1 ? a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1] : a[0] || '';
-  const HOW = { conquest: `after years of war had brought ${vs.length ? J(vs) + ' to heel' : 'its neighbours\' towns under its rule'}`, union: 'when the houses joined by marriage swore to one hearth', league: vs.length ? `when ${J(vs)} swore to follow it against a common enemy` : 'when its neighbours looked to it against a common enemy', fealty: vs.length > 1 ? `when ${J(vs)} had sworn fealty one by one` : vs.length ? `when ${vs[0]} swore fealty` : 'when its neighbours came to depend on it' };
+  const HOW = { conquest: `after years of war had brought ${vs.length ? J(vs) + ' to heel' : 'its neighbours\' towns under its rule'}`, union: 'when the houses joined by marriage swore to one hearth', league: vs.length ? `when ${J(vs)} swore to follow it against a common enemy` : 'when its neighbours looked to it against a common enemy', fealty: new Set(vs).size > 1 ? `when ${J([...new Set(vs)])} had sworn fealty one by one` : vs.length ? `when ${vs[0]} swore fealty` : 'when its neighbours came to depend on it' };
   say(`${ruler} of ${g.name} was hailed ${F[2]} at ${s}, ${HOW[how]}; from then on it was ${name}${twin ? `, and it faced ${realmOf(twin) ? realmOf(twin).name : twin.name} as an equal` : ''}.`, 'place', { short: 'the founding of ' + name });
   leave('realm', `${name}, proclaimed at ${s} in ${W.y}`, [g, ...vassalsOf(g)]);
   return r;
@@ -1084,7 +1085,7 @@ for (const g of live()) {
   md.push(`**${cap(g.name)}** (${g.people}). Towns: ${townsOf(g).map(t => t.name + (t.id === g.seat ? ' (seat)' : '')).join(', ')}.`);
   if (g.customs.length) md.push(`- Customs: ${g.customs.join('; ')}.`);
   if (g.ties.length) md.push(`- Ties: ${g.ties.join('; ')}.`);
-  const gr = live().filter(o => o !== g && griev(g, o) >= .8).map(o => { const why = W.legacy.filter(l => l.kind === 'grudge' && l.who.includes(g.name) && l.who.includes(o.name) && (l.text.startsWith(g.name) || /^a |^the .* and .*, sprung|between/i.test(l.text))).pop(); return `${o.name} (${griev(g, o) >= 3 ? 'bitter' : 'wary'}${why ? ': ' + why.text : ': old quarrels over grazing and slights'})`; }); if (gr.length) md.push(`- Grudges against: ${gr.join(', ')}.`);
+  const gr = live().filter(o => o !== g && griev(g, o) >= .8).map(o => { const why = W.legacy.filter(l => l.kind === 'grudge' && l.who.includes(g.name) && l.who.includes(o.name) && (l.text.startsWith(g.name) || /^a |^the .* and .*, sprung|between/i.test(l.text))).pop(); const rw = (R(g, o).why || {})[g.id]; return `${o.name} (${griev(g, o) >= 3 ? 'bitter' : 'wary'}${why ? ': ' + why.text : rw ? ': ' + (/\(\d+\)$/.test(rw) ? rw : 'since ' + rw) : ': old quarrels over grazing and slights'})`; }); if (gr.length) md.push(`- Grudges against: ${gr.join(', ')}.`);
   md.push('');
 }
 for (let i = W.legacy.length - 1; i >= 0; i--) if (W.legacy.findIndex(l => l.text === W.legacy[i].text) !== i) W.legacy.splice(i, 1);

@@ -3,7 +3,7 @@
 // usage: node storyteller.js <seed> [outDir]
 const fs = require('fs');
 const SEED = +process.argv[2] || 3, OUT = process.argv[3] || `/tmp/st`;
-const L = require(`/home/claude/peoplesim/out/log_${SEED}.json`), S = require(`/home/claude/peoplesim/out/state_${SEED}.json`);
+const L = require(`${__dirname}/../peoplesim/out/log_${SEED}.json`), S = require(`${__dirname}/../peoplesim/out/state_${SEED}.json`);
 fs.mkdirSync(OUT, { recursive: true });
 const NOW = S.year, P = Object.fromEntries(S.persons.map(p => [p.id, p])), F = L;
 const strip = t => String(t || '').replace(/\s\((?:the |[A-Z])[^)]*\)/g, '').replace(/\s+/g, ' ').trim();

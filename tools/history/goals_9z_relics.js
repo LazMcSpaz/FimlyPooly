@@ -39,7 +39,7 @@
           if ((f.verb === 'legendHunt' || f.verb === 'greatHunt' || f.verb === 'beastChampion') && !f.win) break;
           const b = W.beasts && W.beasts[f.beastId]; if (!b || b.tier === 'lesser') break;
           const slayer = P(f.actor); const chance = b.tier === 'legend' ? .5 : .02;
-          if (rnd() < chance) make('beast' + b.id, (b.tier === 'legend' ? pick(PART) : 'the Teeth of') + ' ' + (b.name || b.kind).replace(/^an? /, 'the '), 'beastbane', slayer && !slayer.died ? slayer : null, slayer ? slayer.faction : f.fac, f.place, 'cut from ' + (b.name || b.kind) + ' when it was killed');
+          if (rnd() < chance) make('beast' + b.id, (b.def && b.def.machine ? (b.tier === 'legend' ? pick(['the Heart-Gear of', 'the Iron Eye of', 'the Mainspring of']) : 'the Gears of') : b.tier === 'legend' ? pick(PART) : 'the Teeth of') + ' ' + (b.name || b.kind).replace(/^an? /, 'the '), b.def && b.def.machine ? 'working' : 'beastbane', slayer && !slayer.died ? slayer : null, slayer ? slayer.faction : f.fac, f.place, (b.def && b.def.machine ? 'pried out of ' : 'cut from ') + (b.name || b.kind) + ' when it was killed');
           break; }
         case 'workingDone': { const p = P(f.actor); if (rnd() > .4) break;
           const M = { crownBinding: ['the Binding-Stone of ' + (p ? p.name : 'the binder'), 'claim'], longNight: ['the Grave-Bell of ' + f.place, 'fear'], greatWard: ['the Ward-Stone of ' + f.place, 'ward'], turning: ['the Turning-Stone of ' + f.place, 'ward'], tremor: ['the Tremor-Drum', 'fear'], callWinter: ['the Frost-Crown', 'fear'], bindLegend: ['the Beast-Chain', 'beastbane'], unbinding: ['the Broken Chain', 'working'] }[f.kind];

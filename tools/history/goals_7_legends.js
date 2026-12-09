@@ -8,7 +8,7 @@
   const GEN = 45; // a generation, in years
   const add = (p, kind, n, why) => { if (!p || p.died) return; const k = kind === 'r' ? 'renown' : 'dread'; p[k] = (p[k] || 0) + n; const by = kind === 'r' ? 'renownBy' : 'dreadBy'; p[by] = p[by] || {}; p[by][why] = (p[by][why] || 0) + n; };
   // a feared villain, or a pardoned outlaw for 15 years, is not named heir or chosen to lead (they can still take a seat by force)
-  EXT.unfit = p => p.outlaw || p.captive || (p.legend === 'villain' && !p.offices.includes('leader') && !p.hostY) || W.year - (p.pardonedY ?? -99) < 15;
+  EXT.unfit = p => p.outlaw || p.captive || (p.menace && !p.offices.includes('leader')) || (p.legend === 'villain' && !p.offices.includes('leader') && !p.hostY) || W.year - (p.pardonedY ?? -99) < 15;
   EXT.addRenown = (p, n, why) => add(p, 'r', n, why); EXT.addDread = (p, n, why) => add(p, 'd', n, why);
   // ---- deeds into renown and dread (beast kills and rites already add renown where they happen)
   let idx = 0;
@@ -48,7 +48,7 @@
   const EPI = {
     beast: ['Beastbane', 'the Hunter', 'the Bane of Beasts'], relic: ['the Keeper', 'Relic-Bearer'], war: ['the Unbroken', 'Wallholder', 'the Shield'], duel: ['the Undefeated', 'Bright-Blade'], rescue: ['the Faithful', 'the Deliverer'], faith: ['the Lamp in the Dark', 'the Mender'],
     rite: { overgrowth: ['the Thorn-Warden', 'Greenbreaker'], blight: ['the Ash-Keeper', 'Saltbearer'], wildmagic: ['the Quiet', 'the Stillmaker'], deepwood: ['the Warden'] },
-    kill: ['the Red Hand', 'the Knife'], kinslaying: ['the Kinslayer'], usurp: ['the Usurper', 'the Crowntaker'], bandit: ['the Road-Taker', 'the Wolf of the Roads', 'the Hill King', 'the Grey Wolf', 'Black-Cloak'], burn: ['the Burner', 'Ash-Hand'], conquest: ['the Iron', 'the Taker of Towns'], feed: ['the Beast-Feeder'], zeal: ['the Zealot', 'the Hammer of the Faithless'], cruelty: ['the Cruel', 'the Hard'],
+    kill: ['the Red Hand', 'the Knife'], kinslaying: ['the Kinslayer'], usurp: ['the Usurper', 'the Crowntaker'], bandit: ['the Road-Taker', 'the Wolf of the Roads', 'the Hill King', 'the Grey Wolf', 'Black-Cloak'], burn: ['the Burner', 'Ash-Hand'], conquest: ['the Iron', 'the Taker of Towns'], feed: ['the Beast-Feeder', 'the Beast-Lord'], graves: ['the Corpse-Lord', 'the Grave-King', 'the Pale'], dark: ['the Dark', 'the Unclean'], // villain tiers: grave-robbers and dark workers zeal: ['the Zealot', 'the Hammer of the Faithless'], cruelty: ['the Cruel', 'the Hard'],
   };
   const usedEpi = new Set();
   function epithet(p, kind) {
@@ -61,9 +61,15 @@
 
   // ---- rising to legend: one or two a generation; legends draw each other
   W.legends = [];
+  // heroes and villains v2: the fates match them. Those a cataclysm (or a villain's working toward one) harmed are marked for a
+  // hero's rising, against the one who brought it if there was one; those a hero harmed are marked for a villain's.
+  W.fated = {};
+  EXT.fate = (people, kind, against) => { for (const q of people) if (q && !q.died && !q.legend && (!against || q.id !== against.id)) { const o = W.fated[q.id]; if (!o || !o.against || against) W.fated[q.id] = { kind, against: against ? against.id : null, y: W.year }; } };
+  const fatedOf = (p, kind) => { const x = W.fated[p.id]; return x && x.kind === kind && W.year - x.y <= 30 ? x : null; };
   const recent = () => W.legends.filter(l => W.year - l.y < GEN);
   const livingLegends = () => W.legends.map(l => P(l.id)).filter(p => p && !p.died);
-  const eligible = p => !p.captive && !p.legend && age(p) >= PEOPLES[p.people].adult && age(p) < PEOPLES[p.people].life * .5;
+  // villain tiers (goals_7v_villains.js): a local menace has to become notorious before they can become a legend
+  const eligible = p => !p.captive && !p.legend && p.villainTier !== 1 && age(p) >= PEOPLES[p.people].adult && age(p) < PEOPLES[p.people].life * .5;
   function harmedBy(v) { // people whose kin or selves the villain struck
     const ids = new Set(); for (const f of W.facts) if (f.actor === v.id && f.target && P(f.target)) { ids.add(f.target); for (const k of kin(P(f.target))) ids.add(k.id); } ids.delete(v.id); return [...ids].map(P).filter(p => p && !p.died);
   }
@@ -78,14 +84,16 @@
     const foes = new Set(heroes.flatMap(h => alive().filter(p => peek(p.id, h.id).griev >= 4)).map(p => p.id)); // those who hate a hero
     const cands = [];
     for (const p of alive().filter(eligible)) {
-      const r = (p.renown || 0) * (answerers.has(p.id) ? 1.6 : 1), d = (p.dread || 0) * (foes.has(p.id) ? 1.6 : 1);
-      if (r >= 5 && r >= d) cands.push({ p, kind: 'hero', s: r }); else if (d >= 5) cands.push({ p, kind: 'villain', s: d });
+      const fh = fatedOf(p, 'hero'), fv = fatedOf(p, 'villain');
+      const r = (p.renown || 0) * (answerers.has(p.id) ? 1.6 : 1) * (fh ? 1.5 : 1), d = (p.dread || 0) * (foes.has(p.id) ? 1.6 : 1) * (fv ? 1.5 : 1);
+      if (r >= (fh ? 3.5 : 5) && r >= d) cands.push({ p, kind: 'hero', s: r, fated: fh }); else if (d >= (fv ? 3.5 : 5)) cands.push({ p, kind: 'villain', s: d, fated: fv });
     }
     if (!cands.length) return;
     const c = cands.sort((x, y) => y.s - x.s)[0];
-    const chance = (rec.length ? .12 : .3) * (others.some(o => o.legend !== c.kind) ? 2 : 1);
+    const chance = (rec.length ? .12 : .3) * (others.some(o => o.legend !== c.kind) ? 2 : 1) * (c.fated ? 1.5 : 1);
     if (rnd() > chance) return;
-    ascend(c.p, c.kind, villains.length && c.kind === 'hero' && answerers.has(c.p.id) ? villains[0] : heroes.length && c.kind === 'villain' && foes.has(c.p.id) ? heroes[0] : null);
+    const fa = c.fated && P(c.fated.against) && !P(c.fated.against).died && !P(c.fated.against).captive ? P(c.fated.against) : null;
+    ascend(c.p, c.kind, fa || (villains.length && c.kind === 'hero' && answerers.has(c.p.id) ? villains[0] : heroes.length && c.kind === 'villain' && foes.has(c.p.id) ? heroes[0] : null));
   });
 
   function ascend(p, kind, against) {
@@ -181,7 +189,7 @@
   recipe({ goal: 'slayBeast', key: 'slay.legendHunt', who: 'p', time: 1, cost: 0, ok: (a, g) => { const b = W.beasts[g.beast]; return a.legend === 'hero' && b && !b.dead && !b.asleep && b.ground && EXT.placeDist(a.place, b.ground) <= 2 && W.year - (a.huntedY ?? -99) >= 1; },
     w: () => 4,
     steps: [(a, g) => { const b = W.beasts[g.beast]; const party = [a, ...bondOf(a, 'companion').filter(c => !c.captive && EXT.placeDist(c.place, a.place) <= 1)]; for (const m of party) m.place = b.ground; a.huntedY = W.year;
-      const p = (b.def.unkillable && EXT.cata && EXT.cata() && EXT.cata().active) ? 0 : b.tier === 'legend' ? clamp(.05 + (party.length - 1) * .03 + (a.renown || 0) * .002, .03, .2) : clamp(.4 * (b.def.str / b.str) + (party.length - 1) * .06 + (a.renown || 0) * .004 + a.retainers * .004, .05, .8); const win = rnd() < p;
+      const p = ((b.def.unkillable && EXT.cata && EXT.cata() && EXT.cata().active) || (b.def.deep && b.surfacedY !== W.year)) ? 0 : b.tier === 'legend' ? clamp(.05 + (party.length - 1) * .03 + (a.renown || 0) * .002, .03, .2) : clamp(.4 * (b.def.str / b.str) + (party.length - 1) * .06 + (a.renown || 0) * .004 + a.retainers * .004, .05, .8); const win = rnd() < p;
       const fallen = win ? party.filter(m => m !== a && rnd() < .15) : party.filter(() => rnd() < .35).slice(0, 2);
       if (EXT.noticeBeast) EXT.noticeBeast(b);
       fact({ verb: 'legendHunt', actor: a.id, place: b.ground, size: b.tier === 'legend' ? 6 : 5, beast: b.name || b.kind, beastId: b.id, win, party: party.slice(1).map(m => full(m)), fallen: fallen.map(m => full(m)), fallenIds: fallen.map(m => m.id), toll: b.toll, namedToll: b.named, years: W.year - b.born });

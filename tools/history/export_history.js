@@ -2,7 +2,7 @@
 // node export_history.js <seed> <out.json>
 const fs = require('fs'), Deep = require('./deephistory.js');
 const SEED = +process.argv[2];
-const ST = require(`/home/claude/peoplesim/out/state_${SEED}.json`), H = require(`/home/claude/worldmap/out/world300_${SEED}.json`), LOG = require(`/home/claude/peoplesim/out/log_${SEED}.json`);
+const ST = require(`${__dirname}/../peoplesim/out/state_${SEED}.json`), H = require(`${__dirname}/../worldmap/out/world300_${SEED}.json`), LOG = require(`${__dirname}/../peoplesim/out/log_${SEED}.json`);
 const M = JSON.parse(fs.readFileSync(__dirname + '/canon/island.json', 'utf8'));
 const CATAMAP = require('./cataexport.js').applyMap(M, ST); // a sundered or drowned coast, for this world only
 const N = M.N, MI = M.cell, idx = (x, y) => y * N + x, X = c => c % N, Y = c => (c / N) | 0;
