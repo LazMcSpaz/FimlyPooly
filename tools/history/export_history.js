@@ -303,6 +303,7 @@ const out = { guilds: (ST.guilds || []).filter(g => !g.gone).map(g => ({ name: g
 { const tp = require('./towns.js').detail(out, M); out.checks['towns hang together'] = tp.join('; ') || 'yes'; }
 { const pp = require('./people.js').people(out); out.checks['people hang together'] = pp.join('; ') || 'yes'; }
 { const sp = require('./steadings.js').steadings(out, M, ST, LOG); out.checks['small places hang together'] = sp.join('; ') || 'yes'; }
+{ const rp = require('./ruins.js').ruins(out, M, ST); out.checks['ruins placed'] = rp.join('; ') || 'yes'; }
 { const ep = require('./economy.js').economy(out, M); out.checks['economy hangs together'] = ep.join('; ') || 'yes'; }
 { const qp = require('./quests.js').quests(out); out.checks['quests hang together'] = qp.join('; ') || 'yes'; }
 fs.writeFileSync(process.argv[3] || '/tmp/hist.json', JSON.stringify(out));

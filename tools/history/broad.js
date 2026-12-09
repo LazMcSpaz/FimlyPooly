@@ -905,6 +905,45 @@ BANK.push(
 // the watcher's guarantee: by 200 every island has one company, one mages' guild and one syndicate
 function guildGuarantee() { if (W.y !== 200) return; for (const k of ['swords', 'magic', 'crime']) if (!gOf(k).length) foundGuild(k, true); }
 
+
+// ---------- crude works of the first centuries (Laz, 2026-12-09) ----------
+// The first groups dug and built things for reasons the history gives them: an earth-fort against a group they feared, a hollow
+// for offerings after a hard year, a burrow to hide from raiders, a grave-hall for their houses. They are crude: turf, timber and
+// rough-cut rock, low tunnels, few rooms. Later events leave them, give them to another group, or seal them. Own dice, so the
+// rest of the history comes out the same as before.
+let DS = SEED * 7919 + 11; const drnd = () => ((DS = (DS * 16807) % 2147483647) / 2147483647); const dpick = a => a[Math.floor(drnd() * a.length)];
+let KW = {}; try { KW = require('../peoplesim/knobs.js').K; } catch (e) { KW = {}; } const kk = k => KW[k] == null ? 1 : KW[k]; // the same sliders as the detailed history
+W.works = [];
+const KWT = { earthfort: () => kk('war'), offering: () => kk('faith'), refuge: () => Math.max(kk('war'), kk('crime')), gravehall: () => kk('faith'), tidevault: () => kk('trade') };
+const recentLog = (kind, yrs, who) => W.log.filter(l => l.kind === kind && W.y - l.y <= yrs && (!who || who.some(n => l.text.includes(n)))).pop();
+const CRUDE = {
+  earthfort: () => { const ps = []; for (const a of live()) for (const b of live()) if (a !== b && griev(a, b) >= 3 && gdist(a, b) < 45) ps.push([a, b]); const pr = ps.length && dpick(ps); if (!pr) return null; const [g, o] = pr;
+    return { g, t: seat(g), what: g.people === 'Roduro' ? 'an earth-fort of turf and grown stone dug into the hill, with low rooms under the wall' : 'an earth-fort, a ditch and a turf wall over a warren of low rooms', why: `against ${o.name}`, against: o.name }; },
+  offering: () => { const l = recentLog('loss', 10); if (!l) return null; const g = live().find(g => l.text.includes(g.name) || townsOf(g).some(t => l.text.includes(t.name))); if (!g) return null; const t = townsOf(g).find(t => l.text.includes(t.name)) || seat(g);
+    return { g, t, what: 'a hollow cut into the rock where offerings were left, with a narrow way down to an inner chamber', why: `after the bad years of ${l.y}`, cause: l.text }; },
+  refuge: () => { const l = recentLog('fight', 10); if (!l) return null; const g = live().filter(g => l.text.includes(g.name)).pop(); if (!g) return null; const t = townsOf(g).find(t => l.text.includes(t.name)) || seat(g);
+    return { g, t, what: 'a refuge burrow under the town, tunnels and a cistern where the children and the grain could be hidden', why: `after the fighting of ${l.y}`, cause: l.text }; },
+  gravehall: () => { const g = dpick(live().filter(g => g.pop >= 5 && g.houses && g.houses.length)); if (!g) return null;
+    return { g, t: seat(g), what: `a grave-hall cut into the hillside for the dead of the ${(h => /Line$/.test(h) ? h : h + ' house')(dpick(g.houses))}, its niches rough and close together`, why: 'to keep the founding houses together in death' }; },
+  tidevault: () => { const g = dpick(live().filter(g => g.people === 'Horaro')); if (!g) return null; const t = townsOf(g).find(t => ['harbour', 'fishing'].includes(t.kind)) || seat(g);
+    return { g, t, what: 'a store cut into the sea cliff, reached at low tide, with rooms above the waterline', why: 'to keep the catch and the boat-gear from the storms' }; },
+};
+function crudeWorks() {
+  for (const w of W.works.filter(w => w.state === 'inUse')) { const t = W.towns.find(t => t.name === w.town), g = W.groups.find(g => g.name === w.group);
+    const end = (state, text) => { w.state = state; w.layers.push({ y: W.y, t: text }); };
+    if (t && t.ruin) end('left', `left when ${t.name} was ${(t.notes.slice(-1)[0] || 'abandoned').replace(/ in \d+.*$/, '')}`);
+    else if (!g || g.gone) end('left', `left empty when ${w.group} was no more`);
+    else if (t && t.holder !== g.id && W.groups.find(x => x.id === t.holder)) { const h = W.groups.find(x => x.id === t.holder); if (drnd() < .5) { w.holder = h.name; w.layers.push({ y: W.y, t: `taken over by ${h.name} along with ${t.name}` }); w.group = h.name; } else end('left', `left when ${t.name} passed to ${h.name}`); }
+    else if (w.kind === 'earthfort' && w.against && !live().some(o => o.name === w.against && griev(g, o) >= 1.5) && drnd() < .3) end('left', `left to the grass once the quarrel with ${w.against} cooled`);
+    else if (drnd() < .02) end('sealed', `sealed by ${w.group}, and no one went down again`);
+    if (w.state !== 'inUse') say(`${cap(w.what.replace(/,.*$/, ''))} near ${w.town} was ${w.layers[w.layers.length - 1].t.replace(/^sealed by .*?,/, 'sealed,').replace(/^taken over by/, 'taken over by')}.`, 'place'); }
+  const opts = Object.keys(CRUDE).map(k => [k, CRUDE[k]()]).filter(([k, r]) => r && r.t && !W.works.some(w => w.kind === k && w.town === r.t.name) && W.works.filter(w => w.kind === k).length < Math.max(1, Math.round(2 * KWT[k]())));
+  if (!opts.length) return; const wsum = opts.reduce((a, [k]) => a + KWT[k](), 0); if (drnd() >= .14 * wsum / Math.max(1, opts.length)) return;
+  let rr = drnd() * wsum, ch = opts[0]; for (const o of opts) { if ((rr -= KWT[o[0]]()) < 0) { ch = o; break; } } const [k, r] = ch;
+  say(`${r.g.name} made ${r.what.replace(/,.*$/, '')} near ${r.t.name}, ${r.why}.`, 'place');
+  W.works.push({ id: 'b' + W.works.length, y: W.y, kind: k, crude: true, group: r.g.name, people: r.g.people, town: r.t.name, x: r.t.x, ty: r.t.y, what: r.what, why: r.why, against: r.against || null, state: 'inUse', layers: [{ y: W.y, t: `${r.g.name} made ${r.what}, ${r.why}` }] });
+}
+
 // ---------- run ----------
 setup();
 const start = { groups: W.groups.map(g => ({ name: g.name, people: g.people, towns: townsOf(g).map(t => t.name) })), quarrels: W.legacy.filter(l => l.kind === 'grudge').map(l => l.text) };
@@ -914,6 +953,7 @@ for (W.y = 5; W.y <= 300; W.y += 5) {
   for (const ev of shuffle(BANK)) { if (n >= 2) break; if (ev.once === 'world' && W.done['once:' + ev.id]) continue; if (W.y - (W.done['last:' + ev.id] ?? -99) < (ev.gap ?? 15)) continue; if (rnd() >= ev.chance) continue; JIT = n === 0 ? 2 + Math.floor(rnd() * 3) : Math.floor(rnd() * 2); const base = W.y; W.y = base - JIT; const b = ev.find(); if (!b) { W.y = base; continue; } const before = W.log.length; ev.run(b); W.y = base; if (W.log.length > before) { n++; W.done['last:' + ev.id] = W.y; W.done['once:' + ev.id] = 1; } }
   runArcs();
   guildGuarantee();
+  crudeWorks();
   for (const k in W.rel) for (const id in W.rel[k].griev) W.rel[k].griev[id] *= .985; // old grudges fade slowly unless fed
 }
 
@@ -952,6 +992,6 @@ fs.writeFileSync(`${__dirname}/out/broad_${SEED}.md`, md.join('\n'));
 const GKEYS = ['a', 'b', 'host', 'guest', 'hoard', 'share', 'h', 'r', 'g', 'n'];
 const storyOut = W.stories.map(x => ({ id: x.id, y: x.y, title: x.def.title(x.st), lesson: typeof x.def.lesson === 'function' ? x.def.lesson(x.st) : x.def.lesson, groups: [...new Set(GKEYS.map(k => x.st[k]).filter(v => typeof v === 'string' && G(v)).map(v => G(v).name))] }));
 const GOPEN = W.arcs.filter(a => a.active && a.step > 0).map(a => a.id);
-fs.writeFileSync(`${__dirname}/out/world300_${SEED}.json`, JSON.stringify({ seed: SEED, guilds: W.guilds.map(g => ({ ...g, hq: T(g.hq).name, halls: g.halls.map(h => T(h).name), rep: Object.fromEntries(Object.entries(g.rep).filter(([k]) => G(k)).map(([k, v]) => [G(k).name, v])) })), stories: storyOut, openArcs: GOPEN, threads: W.threads, groups: W.groups, towns: W.towns, rel: Object.fromEntries(Object.entries(W.rel).map(([k, v]) => [k, { ...v, ties: [...v.ties] }])), legacy: W.legacy, qotiro: W.qotiro, tadoro: W.tadoro, island: W.island, figures: W.figures }, null, 1));
+fs.writeFileSync(`${__dirname}/out/world300_${SEED}.json`, JSON.stringify({ seed: SEED, guilds: W.guilds.map(g => ({ ...g, hq: T(g.hq).name, halls: g.halls.map(h => T(h).name), rep: Object.fromEntries(Object.entries(g.rep).filter(([k]) => G(k)).map(([k, v]) => [G(k).name, v])) })), stories: storyOut, openArcs: GOPEN, threads: W.threads, groups: W.groups, towns: W.towns, rel: Object.fromEntries(Object.entries(W.rel).map(([k, v]) => [k, { ...v, ties: [...v.ties] }])), legacy: W.legacy, qotiro: W.qotiro, tadoro: W.tadoro, island: W.island, figures: W.figures, works: W.works }, null, 1));
 const kinds = {}; for (const l of W.log) kinds[l.kind] = (kinds[l.kind] || 0) + 1;
 console.log(`seed ${SEED}: ${W.log.length} events`, JSON.stringify(kinds), `groups ${live().length}, towns ${W.towns.filter(t => !t.ruin).length}, ruins ${W.towns.filter(t => t.ruin).length}`);

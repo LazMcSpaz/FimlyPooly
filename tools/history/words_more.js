@@ -62,6 +62,21 @@ module.exports = {
   workingSpread: (f, x) => `${U(f.what)}, found by ${x.short(f.actor)}, came into use.`,
   workingForbidden: (f, x) => `${C(f.fac)} forbade ${f.what}, found by ${x.short(f.actor)}.`,
 
+  // great works under the ground (goals_9zzv_works.js)
+  delveBegun: (f, x) => `${x.a} began ${f.what}, ${f.why}.`,
+  delveDone: (f, x) => `${x.a} finished ${f.what}.`,
+  delveUnfinished: (f, x) => `${U(f.what)} was left half-dug.`,
+  delveCollapsed: (f, x) => `The diggings of ${f.what} fell in, and ${f.dead} workers died.`,
+  guardiansMade: (f, x) => `${f.guild ? C(f.guild) + ', paid by ' + x.short(f.actor) + ',' : f.maker ? x.short(f.maker) + ', paid by ' + x.short(f.actor) + ',' : x.a} ${f.how === 'bound' ? 'bound guardians of stone' : 'built guardian engines of bronze'} to keep ${f.what}.`,
+  delveWrong: (f, x) => `A working went wrong inside ${f.what}, and its doors were sealed.`,
+  delveSealedDead: (f, x) => `The sick of ${f.place} were carried down into ${f.what}, and the way was walled up behind them.`,
+  delveFlooded: (f, x) => `The flood filled the lower halls of ${f.what}.`,
+  delveTaken: (f, x) => `${C(f.fac)} took over ${f.what} with ${f.place}.`,
+  delveLeft: (f, x) => `${U(f.what)} was left empty.`,
+  delveKept: (f, x) => `${U(f.what)} passed to the builder's heir.`,
+  delveSealed: (f, x) => `${U(f.what)} was sealed.`,
+  delveSwallowed: (f, x) => `The wild took ${f.what} along with ${f.place}.`,
+  delveSyndicate: (f, x) => `${C(f.guild)} quietly moved into ${f.what}.`,
   // ambitions
   workBegun: (f, x) => `${x.a} set out to build ${f.what} at ${f.place}.`,
   workPatron: (f, x) => `${x.a} put money into ${x.short(f.target)}'s ${f.what.replace(/^an? /, '')} when it ran short.`,
