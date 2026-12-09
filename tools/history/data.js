@@ -107,7 +107,7 @@ const FACTIONS = [
   // the Last Wave arrive by sea in year 312 with no land (see sim.js arrivals)
 ];
 // Money scale (matches the game): a labourer earns DAY coin a day. Grain is priced per person-month of food.
-const MONEY = { DAY: 7, GRAIN: 12, ADULTS: .55, UPKEEP: .6, CAP_MONTHS: 12, BASE_YIELD: 16, COAST_FISH: .75 };
+const MONEY = { DAY: 7, GRAIN: 12, ADULTS: .55, UPKEEP: .82, CAP_MONTHS: 12, BASE_YIELD: 16, COAST_FISH: .75 };
 const ARRIVALS = [{ year: 312, faction: { name: 'the Last Wave', people: 'Qotiro', gov: 'sole', places: [], tax: 15, refugees: true, size: 3000 }, at: 'Greenshaw' }];
 
 // The world's calamity: one per world (picked by the seed, or CALAMITY=overgrowth|blight|wildmagic|deepwood).

@@ -76,6 +76,7 @@
     beastChampion(f) { if (f.win || f.dead) return; return beastLike(f); },
     claimRefused(f) {
       if (f.answered) return; // the line already gives their answer
+      if (f.choice) return { real: true, text: f.choice }; // the weighing already said why
       const r = F(f.fac), c = F(f.tfac); if (!r || !c) return;
       if (f.amount && (r.coin || 0) < f.amount) return { real: true, text: 'they could not pay' };
       const w = openWrong(c.name, r.name); const wt = w && wtext(w); if (wt && W.facts[w.factId].id !== f.cause) return { real: true, text: `they said ${c.name} still owed them for ${wt}` };
@@ -87,7 +88,7 @@
     peaceRefused(f) {
       const r = F(f.tfac), o = F(f.fac); if (!r || !o) return;
       const w = openWrong(o.name, r.name); const wt = w && wtext(w); if (wt) return { real: true, text: `${wt} was still unanswered` };
-      const lost = W.facts.slice(-400).find(x => x.verb === 'placeTaken' && x.fac === o.name && x.harmFaction === r.name && W.year - x.y <= 20);
+      const lost = W.facts.slice(-400).find(x => x.verb === 'placeTaken' && x.fac === o.name && x.harmFaction === r.name && W.year - x.y <= 20 && W.places[x.place] && W.places[x.place].holder === o.name);
       if (lost) return { real: true, text: `they wanted ${lost.place} back` };
       if (strength(r) > strength(o) * 1.3) return { real: true, text: 'they thought they were winning' };
       const l = P(r.leader); if (l && l.vals.mercy < .9) return { real: true, text: `${full(l)} was in no mood to forgive` };

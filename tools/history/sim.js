@@ -256,8 +256,8 @@ recipe({ goal: 'avenge', key: 'avenge.arbiter', who: 'f', time: 3, cost: 10,
     // the arbiter rules on the truth only if the truth is known to them; otherwise on the public version
     const wrong = W.facts.filter(f => f.harm && f.shown && (P(f.shown) || {}).faction === tf.name && P(f.target) && P(f.target).faction === (a.faction || a.name)).pop();
     const guilty = wrong && (wrong.shown === wrong.actor || arb.knows.has(wrong.id) && arb.learned && arb.learned.has(wrong.id));
-    const accepted = rnd() < clamp(leaderOf(tf).vals.order * .6, .1, .9);
-    fact({ verb: 'arbiter', tfac: a.name || a.faction, ofac: tf.name, actor: arb.id, target: leaderOf(a).id, other: leaderOf(tf).id, place: arb.place, size: 3, tags: 'arbiter', ruling: guilty ? 'guilty' : 'notGuilty', accepted, why: g.why });
+    const cv0 = guilty ? comply(tf, a.name ? a : fac(a), { stakes: 'token', arbiter: true }) : { yes: true }; const accepted = cv0.yes; if (guilty && !accepted) defied(tf, a.name ? a : fac(a), cv0);
+    fact({ verb: 'arbiter', choice: guilty ? cv0.why : null, tfac: a.name || a.faction, ofac: tf.name, actor: arb.id, target: leaderOf(a).id, other: leaderOf(tf).id, place: arb.place, size: 3, tags: 'arbiter', ruling: guilty ? 'guilty' : 'notGuilty', accepted, why: g.why });
     if (guilty && accepted) { moveCoin(tf, a, 30); settle(a, g.target, 7); L(tf.name, a.faction || a.name).griev += 1; return 'done'; }
     if (!guilty) { settle(a, g.target, 2); L(a.faction || a.name, arb.id).griev += 2; return 'done'; }
     return 'fail';
@@ -420,15 +420,17 @@ recipe({ goal: 'answer', key: 'answer.claim', who: 'f', time: 1, cost: 0, ok: (a
     const c = CLAIM[w.kind](w); w.claim = 'asked';
     const tl = leaderOf(tf), guilty = didIt(w); const ansW = W.facts[w.factId].answers != null ? W.wrongs[W.facts[w.factId].answers] : null; const answered = ansW && ansW.by === a.name;
     const sr = strengthRatio(a, tf.name);
-    const pay = guilty && !answered && (c.amount === 0 || tf.coin >= c.amount) && rnd() < clamp((c.amount > tf.coin * .5 ? -.25 : 0) + .2 + tl.vals.fair * .25 + (sr - 1) * .4 + (w.size <= 2 ? .2 : 0) + (w.kind === 'land' ? -.25 : 0) - feudWeight(tf.name, a.name).x / 30, .05, .85);
+    const landPl = w.kind === 'land' && W.places[W.facts[w.factId].place]; const cvd = landPl && guilty && !answered ? comply(tf, a, { stakes: (tf.name.endsWith(' of ' + landPl.name) || tf.places[0] === landPl.name) ? 'seat' : 'town', arbiter: false }) : null;
+    const pay = cvd ? cvd.yes : guilty && !answered && (c.amount === 0 || tf.coin >= c.amount) && rnd() < clamp((c.amount > tf.coin * .5 ? -.25 : 0) + .2 + tl.vals.fair * .25 + (sr - 1) * .4 + (w.size <= 2 ? .2 : 0) + (w.kind === 'land' ? -.25 : 0) - feudWeight(tf.name, a.name).x / 30, .05, .85);
     if (pay) {
+      if (cvd && cvd.deal) moveCoin(a, tf, Math.min(cvd.deal, a.coin));
       if (c.amount) moveCoin(tf, a, c.amount);
       if (w.kind === 'land' && W.places[W.facts[w.factId].place].holder === tf.name) giveLand(tf, a, W.facts[w.factId].place, 'returned');
-      fact({ verb: 'claimPaid', fac: tf.name, tfac: a.name, actor: tl.id, target: a.leader, place: tl.place, size: 3, what: c.what, amount: c.amount, kind: w.kind, tags: w.kind === 'insult' ? 'apology' : 'bloodPricePaid', for: wrongText(w), why: [] });
+      fact({ verb: 'claimPaid', choice: cvd ? cvd.why : null, fac: tf.name, tfac: a.name, actor: tl.id, target: a.leader, place: tl.place, size: 3, what: c.what, amount: c.amount, kind: w.kind, tags: w.kind === 'insult' ? 'apology' : 'bloodPricePaid', for: wrongText(w), why: [] });
       closeWrong(w, 'paid'); SETTLED[a.name + '|' + tf.name] = W.year; return 'done';
     }
     w.claim = 'refused';
-    fact({ verb: guilty ? 'claimRefused' : 'claimDenied', fac: tf.name, tfac: a.name, byFac: guilty ? tf.name : a.name, actor: tl.id, target: a.leader, place: tl.place, size: 3, what: c.what, amount: c.amount, for: wrongText(w), answered: answered ? wrongText(ansW) : null, ansClause: answered && W.facts[ansW.factId].verb === 'incident', why: [g.why[1]].filter(Boolean), harmFaction: guilty ? a.name : tf.name });
+    fact({ verb: guilty ? 'claimRefused' : 'claimDenied', choice: cvd ? cvd.why : null, fac: tf.name, tfac: a.name, byFac: guilty ? tf.name : a.name, actor: tl.id, target: a.leader, place: tl.place, size: 3, what: c.what, amount: c.amount, for: wrongText(w), answered: answered ? wrongText(ansW) : null, ansClause: answered && W.facts[ansW.factId].verb === 'incident', why: [g.why[1]].filter(Boolean), harmFaction: guilty ? a.name : tf.name });
     if (!guilty) addWrongDirect(a.name, tf.name, 'insult', 2, W.facts.length - 1); // accused of something they didn't do
     g.cool = 0; return 'fail'; // escalate next season, never re-ask
   }] });
@@ -465,9 +467,13 @@ recipe({ goal: 'answer', key: 'answer.appeal', who: 'f', time: 1, cost: 10,
     let guilty = !justified && (didIt(w) || (W.facts[w.factId].shown === W.facts[w.factId].actor)); let basis = null;
     { const wf = W.facts[w.factId]; const pl = wf && wf.verb === 'placeTaken' ? W.places[wf.place] : null; if (pl && guilty) { const mine = townClaim(a.name, pl), theirs = townClaim(tf.name, pl); // a taken town: whose claim is better?
         if (theirs.score > mine.score + 1 || (theirs.score >= mine.score && rnd() < .4)) { guilty = false; basis = theirs.basis; } else if (mine.basis) basis = mine.basis; } }
-    const c = CLAIM[w.kind](w); const accepted = rnd() < clamp(leaderOf(tf).vals.order * .6, .1, .9);
-    fact({ verb: 'arbiter', tfac: a.name, ofac: tf.name, actor: arb.id, target: a.leader, other: tf.leader, place: arb.place, size: 3, tags: 'arbiter', ruling: guilty ? 'guilty' : 'notGuilty', accepted, award: c, matter: wrongText(w), matterClause: W.facts[w.factId].verb === 'incident', justified: justified ? wrongText(ans) : null, basis, why: g.why });
+    const c = CLAIM[w.kind](w); const wpl = W.facts[w.factId] && W.places[W.facts[w.factId].place];
+    const stakes = w.kind === 'land' ? (wpl && (tf.name.endsWith(' of ' + wpl.name) || tf.places[0] === wpl.name) ? 'seat' : 'town') : w.kind === 'insult' ? 'token' : 'coin';
+    const cv = guilty ? comply(tf, a, { stakes, amount: c.amount, arbiter: true, debt: W.facts[w.factId] && W.facts[w.factId].verb === 'placeForDebt' }) : { yes: true }; const accepted = cv.yes;
+    fact({ verb: 'arbiter', tfac: a.name, ofac: tf.name, actor: arb.id, target: a.leader, other: tf.leader, place: arb.place, size: 3, tags: 'arbiter', ruling: guilty ? 'guilty' : 'notGuilty', accepted, award: c, matter: wrongText(w), matterClause: W.facts[w.factId].verb === 'incident', justified: justified ? wrongText(ans) : null, basis, why: g.why, choice: guilty ? cv.why : null });
     if (!guilty) { closeWrong(w, 'judged false'); return 'done'; }
+    if (accepted && cv.deal) moveCoin(a, tf, Math.min(cv.deal, a.coin));
+    if (!accepted) defied(tf, a, cv);
     if (accepted) { if (c.amount) moveCoin(tf, a, Math.min(c.amount, tf.coin)); if (w.kind === 'land' && W.places[W.facts[w.factId].place].holder === tf.name) giveLand(tf, a, W.facts[w.factId].place, 'returned'); closeWrong(w, 'judged'); SETTLED[a.name + '|' + tf.name] = W.year; return 'done'; }
     fact({ verb: 'rulingIgnored', fac: tf.name, tfac: a.name, byFac: tf.name, actor: tf.leader, target: arb.id, place: arb.place, size: 3, tags: 'rulingIgnored', harmFaction: a.name, why: ['the ruling of ' + full(arb)] });
     return 'fail';
@@ -508,6 +514,28 @@ function townClaim(fn, pl) { const f = W.factions[fn]; if (!f || !pl) return { s
   if (fn.endsWith(' of ' + pl.name)) { score += 2; basis = `${fn} were named for ${pl.name}`; }
   if (held.some(h => h.how === 'deed' && h.fac !== fn) && held.find(h => h.how === 'deed').fac !== fn) score += 0;
   return { score, basis }; }
+// does the side a ruling or demand went against comply? (Laz) Weigh what they'd lose against what defying would cost them:
+// a force they can't stand against (the claimant and whoever a ruling brings to their side), a big enough trade, and their
+// standing with neighbours they must go on living beside. Temperament only nudges. Returns { yes, why }.
+function comply(loser, claimant, o) {
+  if (!loser || !claimant) return { yes: true, why: null }; const lead = leaderOf(loser); const r = rnd;
+  const sLoser = Math.max(1, strength(loser));
+  const allies = Object.values(W.factions).filter(x => x !== loser && x !== claimant && !x.gone && x.places.length && !x.wars.has(claimant.name) && (peek(x.name, loser.name).griev >= 4 || (o.arbiter && peek(x.name, claimant.name).trust >= 4 && peek(x.name, loser.name).griev >= 2)) && (EXT.facDist ? EXT.facDist(x, loser) <= 2 : true));
+  const sClaim = strength(claimant) + allies.reduce((t, x) => t + baseStrength(x) * .6, 0); const ratio = sClaim / sLoser;
+  let loss = { token: .4, coin: Math.min(4, .5 + 3 * (o.amount || 0) / Math.max(1, loser.coin)), captive: 1.3, relic: 1.8 + (o.power || 0), town: 3.5, seat: 6 }[o.stakes] ?? 1;
+  const force = ratio >= 2.2 ? 3.5 : ratio >= 1.5 ? 1.8 : ratio >= 1.1 ? .6 : 0;
+  const standing = (o.arbiter ? .9 : .4) + ((W.ties || []).some(t => t.active && ((t.from === loser.name && t.to === claimant.name) || (t.to === loser.name && t.from === claimant.name))) ? .4 : 0) + (W.year - (loser.defiedY ?? -99) < 15 ? -.3 : 0);
+  let deal = 0, dealCoin = 0; if ((o.stakes === 'town' || o.stakes === 'relic') && claimant.coin > taxYear(loser) * .8) { dealCoin = Math.round(Math.min(claimant.coin * .6, taxYear(loser) * (o.stakes === 'town' ? 1.2 : .6))); deal = dealCoin / Math.max(1, taxYear(loser)) * 2.2; }
+  const temper = (lead.vals.order - 1) * 1.2 - (lead.temper === 'hard' ? .4 : 0) + (lead.vals.fair - 1) * .6;
+  const press = force + standing + deal + temper + (r() - .5) * 1.4;
+  const yes = press > loss; const al = allies.length ? ' and ' + (allies.length === 1 ? allies[0].name : allies.length + ' others who sided with them') : '';
+  let why;
+  if (yes) why = force >= 1.8 && force >= deal ? `rather than face ${claimant.name}${al}` : deal >= 1 ? `for ${dealCoin.toLocaleString('en-US')} coin paid by ${claimant.name}` : o.stakes === 'token' || o.stakes === 'coin' ? `rather than lose the trust of their neighbours over it` : `rather than go against the ruling`;
+  else why = o.stakes === 'seat' ? `it was their seat, and ${claimant.name} could not take it from them` : o.stakes === 'town' ? (o.debt ? `it had come to them for an unpaid debt, and ${claimant.name} could not make them give it up` : ratio < 1.1 ? `they had taken it by force and meant to keep it, and ${claimant.name} lacked the strength to make them` : `they judged it worth the fight`) : o.stakes === 'relic' ? `its power was worth more to them than their good name` : o.stakes === 'coin' ? `the sum was more than they would part with` : o.stakes === 'captive' ? `they meant to have their price for ${o.who || 'the captive'}` : `they would not bend`;
+  return { yes, why, deal: yes && deal >= 1 && force < deal ? dealCoin : 0, allies: allies.map(x => x.name) };
+}
+// defying a ruling has a cost: neighbours trust them less, and those who sided with the claimant hold it against them
+function defied(loser, claimant, c) { loser.defiedY = W.year; for (const x of Object.values(W.factions)) if (x !== loser && !x.gone) { L(x.name, loser.name).trust = Math.max(0, peek(x.name, loser.name).trust - .5); } for (const n of (c && c.allies) || []) L(n, loser.name).griev = Math.min(10, peek(n, loser.name).griev + 2); L(claimant.name, loser.name).griev = Math.min(10, peek(claimant.name, loser.name).griev + 2); }
 function siege(a, pl, why) { const hf = W.factions[pl.holder]; if (!hf || hf === a || EXT.reachMult(a, pl.name) === 0) return false; const s = strength(a) * EXT.reachMult(a, pl.name), d = strength(hf) * (1 + pl.walls * .35) * (hf.places.length > 1 ? .6 : 1); const win = rnd() < s / (s + d); a.wars.add(hf.name); hf.wars.add(a.name); W.warY = W.warY || {}; W.warY[[a.name, hf.name].sort().join('|')] = W.year; const lead = leaderOf(a); const dead = Math.round(a.size * .01 + hf.size * .01); a.size = Math.max(0, a.size - Math.round(dead / 2)); hf.size = Math.max(0, hf.size - Math.round(dead / 2)); const back = (pl.held || []).filter(h => h.fac === a.name).pop(); fact({ verb: win ? 'placeTaken' : 'siegeFailed', fac: a.name, actor: lead.id, target: hf.leader, place: pl.name, size: 6, tags: 'seize', harmFaction: back && win && townClaim(hf.name, pl).score < 2 ? undefined : hf.name, dead, why, retakeY: back ? back.until : undefined }); if (win) { const hfClaim = back ? townClaim(hf.name, pl).score : 0; if (hf.places.length === 1) { hf.homeless = true; } giveLand(hf, a, pl.name, 'taken'); if (back && hfClaim < 2) for (const w of W.wrongs) if (w.open && w.by === hf.name && w.to === a.name && W.facts[w.factId] && W.facts[w.factId].place === pl.name) closeWrong(w, 'answered'); L(hf.name, a.name).griev = back ? Math.max(peek(hf.name, a.name).griev, 4) : 10; L(hf.name, a.name).fear += 3; } else L(a.name, hf.name).griev += 2; return win; }
 function clearAvenge(xs, ys) { const yset = new Set(ys); for (const x of xs) x.goals = x.goals.filter(g => !(g.type === 'avenge' || g.type === 'remove') || !(yset.has(g.target) || (P(g.target) && yset.has(P(g.target).faction)))); }
 function makePeace(a, b) { for (const w of W.wrongs) if (w.open && ((w.to === a.name && w.by === b.name) || (w.to === b.name && w.by === a.name))) closeWrong(w, 'peace'); for (const t of W.ties) if (!t.active && t.cutY && ((t.from === a.name && t.to === b.name) || (t.from === b.name && t.to === a.name))) { t.active = true; t.cutY = null; } SETTLED[a.name + '|' + b.name] = SETTLED[b.name + '|' + a.name] = W.year; L(a.name, b.name).griev = Math.min(1.5, L(a.name, b.name).griev); L(b.name, a.name).griev = Math.min(1.5, L(b.name, a.name).griev); clearAvenge([a, ...members(a)], [b.name, ...members(b).map(p => p.id)]); clearAvenge([b, ...members(b)], [a.name, ...members(a).map(p => p.id)]); for (const x of members(a)) for (const y of members(b)) { if (peek(x.id, y.id).griev > 1) L(x.id, y.id).griev = 1; if (peek(y.id, x.id).griev > 1) L(y.id, x.id).griev = 1; }  a.wars.delete(b.name); b.wars.delete(a.name); L(a.name, b.name).griev *= .3; L(b.name, a.name).griev *= .3; L(a.name, b.name).trust += 1; L(b.name, a.name).trust += 1; delete a.withheld[b.name]; delete b.withheld[a.name]; for (const p of [...members(a), ...members(b)]) { const other = p.faction === a.name ? b.name : a.name; L(p.id, other).griev *= .5; } }
@@ -567,7 +595,7 @@ function economy() {
     const cutOff = Object.values(f.withheld).filter(x => x > 0).length + W.ties.filter(t => t.to === f.name && t.cutY && (t.kind === 'tenders' || t.kind === 'boats')).length;
     const war = f.wars.size;
     // food: harvest in autumn, fish all year on the coast, three months eaten a season
-    if (W.season === 3) f.grain += f.size * MONEY.BASE_YIELD * land * (W.weather || 1) * (.9 + rnd() * .2) * Math.pow(.75, war) * Math.pow(.95, cutOff);
+    if (W.season === 3) f.grain += (1 + (f.grainBonus || 0)) * f.size * MONEY.BASE_YIELD * land * (W.weather || 1) * (.9 + rnd() * .2) * Math.pow(.75, war) * Math.pow(.95, cutOff);
     if (pls.some(p => p.coast)) f.grain += f.size * MONEY.COAST_FISH * Math.pow(.9, cutOff) * (EXT.fishMult ? EXT.fishMult() : 1);
     f.grain -= f.size * 3 * ((f.rationed || 0) >= W.year ? .8 : 1); // rationing stretches stores
     const home = pls.reduce((s, p) => s + (p.base || p.size || 0), 0);
@@ -590,7 +618,7 @@ function economy() {
         o.coin -= pay; fees += pay; } }
     const warCost = war * f.size * .03 * DAY * 45;
     f.coin = Math.max(0, Math.round(f.coin + tax * (1 - MONEY.UPKEEP) + fees - warCost));
-    { const keep = taxYear(f) * 2.5; if (f.coin > keep) f.coin = Math.round(f.coin - (f.coin - keep) * .06); } // a great treasury doesn't sit idle: halls, retainers, gifts and the court spend what's above a couple of years' taxes
+    { const keep = taxYear(f) * 2.5; if (f.coin > keep) f.coin = Math.round(f.coin - (f.coin - keep) * .03); } // a great treasury doesn't sit idle: halls, retainers, gifts and the court spend what's above a couple of years' taxes
     const rich = taxYear(f) * 2; if (f.coin > rich) f.coin = Math.round(f.coin - (f.coin - rich) * .25); // a fat treasury gets spent on works and display
     // Qotiro hire out to guard the fields of Roduro neighbours they have no feud with
     if (f.people === 'Qotiro' && rnd() < .05) { const o = Object.values(W.factions).find(o => !o.gone && o.people === 'Roduro' && !liveTies(f.name, o.name).some(t => t.kind === 'guards') && !W.ties.some(t => t.kind === 'guards' && t.from === f.name && t.to === o.name && !t.active && W.year - (t.since || 0) < 10) && !cutBetween(f.name, o.name) && feudLevel(f.name, o.name) === 0 && peek(o.name, f.name).griev < 3 && o.coin > taxYear(o) * .3);

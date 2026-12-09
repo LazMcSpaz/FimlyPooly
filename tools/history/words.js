@@ -14,7 +14,7 @@ function render(W, h) {
   const short = id => { const p = P(id); return p ? full(p) : '?'; };
   const FA = f => (f.fac || FN(f.actor)).replace(/^t/, 'T');
   // every sentence starts with a capital, even when it opens with 'someone'
-  const L = f => { const s = L0(f); return typeof s === 'string' && s ? s[0].toUpperCase() + s.slice(1) : s; };
+  const L = f => { let s = L0(f); if (typeof s === 'string' && f.choice && f.verb === 'claimPaid') s = s.replace(/\.$/, ', ' + f.choice + '.'); return typeof s === 'string' && s ? s[0].toUpperCase() + s.slice(1) : s; };
   const L0 = f => {
     CUR = f; const a = nm(f.actor, 'actor'), t = nm(f.target, 'target'), at = f.place ? ` at ${f.place}` : '';
     // a person with no town yet (a newly landed people): drop the missing place rather than print 'null'
@@ -33,7 +33,7 @@ function render(W, h) {
       case 'withdrawSupport': return `${a} refused to back ${f.fac}'s decision on ${f.what}, and kept their retainers at home.`;
       case 'bloodPrice': return `${a} paid a blood-price of ${(+f.amount).toLocaleString('en-US')} to ${t}.`;
       case 'bloodPriceRefused': return `${a} refused to pay the ${(+f.amount).toLocaleString('en-US')} blood-price demanded by ${t}.`;
-      case 'arbiter': { const aw = f.award ? (f.award.amount ? f.award.what + ' of ' + (+f.award.amount).toLocaleString('en-US') + ' coin' : f.award.what) : 'payment of 30'; return `The arbiter ${short(f.actor)} heard ${f.tfac} against ${f.ofac}${f.matter ? (f.matterClause ? ' over what happened in ' + f.matter.replace(/^(\d+): /, '$1, when ') + ',' : ' over ' + f.matter.replace(/^\d+: /, '')) : ''} and ruled that ${f.ofac} ${f.ruling === 'guilty' ? 'was at fault' + (f.basis ? ', since ' + f.basis : '') : f.justified ? 'was not at fault, since it answered ' + f.justified.replace(/^\d+: /, '') : 'was not at fault' + (f.basis ? ', since ' + f.basis : '')}${f.ruling === 'guilty' ? (f.accepted ? `; ${f.ofac} accepted and owed ${aw}` : `; ${f.ofac} would not accept it`) : ''}.`; }
+      case 'arbiter': { const aw = f.award ? (f.award.amount ? f.award.what + ' of ' + (+f.award.amount).toLocaleString('en-US') + ' coin' : f.award.what) : 'payment of 30'; return `The arbiter ${short(f.actor)} heard ${f.tfac} against ${f.ofac}${f.matter ? (f.matterClause ? ' over what happened in ' + f.matter.replace(/^(\d+): /, '$1, when ') + ',' : ' over ' + f.matter.replace(/^\d+: /, '')) : ''} and ruled that ${f.ofac} ${f.ruling === 'guilty' ? 'was at fault' + (f.basis ? ', since ' + f.basis : '') : f.justified ? 'was not at fault, since it answered ' + f.justified.replace(/^\d+: /, '') : 'was not at fault' + (f.basis ? ', since ' + f.basis : '')}${f.ruling === 'guilty' ? (f.accepted ? `; ${f.ofac} accepted and owed ${aw}${f.choice ? ', ' + f.choice : ''}` : `; ${f.ofac} would not accept it${f.choice ? ': ' + f.choice : ''}`) : ''}.`; }
       case 'withhold': return `${FA(f)} ${/s$/.test(f.fac) ? f.what.replace(' its ', ' their ') : f.what} ${f.tfac}.`;
       case 'badHarvest': return `A poor harvest across the island.`;
       case 'famine': return f.ended && (f.lasted || 0) < 1 && (f.dead || 0) < 400 ? `A hungry season among ${f.fac}: the stores ran out before the harvest.` : `Famine among ${f.fac}: the stores ran out.`;
