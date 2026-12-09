@@ -15,7 +15,7 @@ const TOWN = new Map(W.places.filter(p => p.detail).map(p => [p.name, p]));
 const facTown = f => (S.places.find(p => p.holder === f && TOWN.has(p.name)) || {}).name;
 const famOf = id => { const p = P[id]; if (!p) return []; return [p.spouse, ...(p.parents || []), ...(p.children || [])].filter(Boolean); };
 const yr = why => +((/^(\d{3})/.exec((why || [])[0] || '') || [])[1] || NOW);
-const seeds = [], seedKeys = new Set(); const add = s => { const k = s.note ? s.kind + '|' + s.note : s.kind + '|' + (s.cast || []).slice().sort().join(',') + '|' + (s.places || []).join(',') + '|' + (s.site || ''); if (seedKeys.has(k)) return; seedKeys.add(k); s.places = [...new Set(s.places.filter(t => TOWN.has(t)))]; if (s.places.length || s.site || s.item) seeds.push(s); }; // a site or an item is a place to start from even with no living town nearby
+const seeds = [], seedKeys = new Set(); const add = s => { const k = s.note ? s.kind + '|' + s.note : s.kind + '|' + (s.cast || []).slice().sort().join(',') + '|' + (s.places || []).join(',') + '|' + (s.site || ''); if (seedKeys.has(k)) return; seedKeys.add(k); s.places = [...new Set(s.places.filter(t => TOWN.has(t)))]; if (s.places.length || s.site || s.item || s.stead) seeds.push(s); }; // a site or an item is a place to start from even with no living town nearby
 
 for (const p of S.persons) if (!p.died) for (const g of p.goals || []) {
   const kind = { avenge: 'revenge', remove: 'revenge', truth: 'hidden truth', seat: 'usurper', hush: 'silence' }[g.type]; if (!kind) continue;
@@ -40,6 +40,8 @@ for (const w of (S.wrongs || []).filter(w => NOW - w.y >= 20 && ['death', 'land'
 
 // everything else still live at the end (open personal goals, outbreaks, beasts, captives, mysteries, new sects, laws...),
 // listed by the sim itself (goals_9zzzzy_hooks.js). A hook the watchers set up counts a little more.
+// small places in trouble, or taken over (outlaws, a beast, a cult): small stories that start at the place itself
+for (const x of W.steads || []) if (x.offers === 'problem' || x.hostile || x.lawless) add({ kind: x.hostile ? `${x.kind} taken over` : x.lawless ? `lawless ${x.kind}` : `trouble at a ${x.kind}`, cast: [], facts: x.fromEvent != null ? [x.fromEvent] : [], stead: x.name, places: [x.nearTown], base: x.hostile || x.lawless ? 2 : 1.5, note: `${x.name}: ${x.now}` });
 for (const h of S.hooks || []) add({ kind: h.kind, theme: h.theme, old: false, watcher: !!h.watcher, cast: h.cast || [], facts: h.facts || [], places: [h.place], base: 2 + (h.watcher ? 1 : 0), note: h.note });
 
 // tangle: same person, same family, same event, same faction pair
@@ -52,7 +54,7 @@ for (let i = 0; i < seeds.length; i++) for (let j = i + 1; j < seeds.length; j++
   if (share && find(i) !== find(j) && size(i) + size(j) <= 5) { par[find(i)] = find(j); links++; } }
 const clusters = {}; seeds.forEach((s, i) => (clusters[find(i)] = clusters[find(i)] || []).push(s));
 const stories = Object.values(clusters).map(ss => { const kinds = [...new Set(ss.map(s => s.kind))]; const pts = ss.reduce((a, s) => a + s.base, 0) + 2 * (ss.length - 1) + (kinds.length > 1 ? 2 : 0);
-  ss.sort((a, b) => b.base - a.base); const steps = ss.flatMap(s => s.places), start = ss[0].places[0] || ss[0].site || ss[0].item;
+  ss.sort((a, b) => b.base - a.base); const steps = ss.flatMap(s => s.places), start = ss[0].stead || ss[0].places[0] || ss[0].site || ss[0].item;
   return { seeds: ss, kinds, size: ss.length, pts, start, steps, watcher: ss.some(s => s.watcher), notes: ss.map(s => `[${s.kind}${s.watcher ? ', watcher' : ''}] ${s.note}`) }; }).sort((a, b) => b.pts - a.pts);
 
 // where everyone and everything is: a person in a small place counts there, not in the town

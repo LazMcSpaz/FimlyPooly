@@ -4,7 +4,8 @@
 // a manor whose family has not said whom it backs. Every line here is present-day and marked "invented": it says
 // nothing new about the past (the past comes only from the history's log). Used by builder.js (route beats) and
 // story_seeds.js (quest points), so both pick the same places. Deterministic: the same story always gets the same place.
-const V = (key, arr) => arr[hash(key) % arr.length]; // a few ways of saying each, so lines don't repeat
+const VN = new Map(); // a few ways of saying each; the least-used one wins, so lines don't repeat on one island
+const V = (key, arr) => { const h = hash(key); let best = null, bn = 1e9; for (let i = 0; i < arr.length; i++) { const t = arr[(h + i) % arr.length], n = VN.get(t) || 0; if (n < bn) { best = t; bn = n; } } VN.set(best, bn + 1); return best; };
 const GROUPS = [
   // [test on the story's kinds, part, small-place kinds in order of fit, the line] (opts.itemTown: where the history keeps an item)
   [/captive|hostage/, 'held', ['holdfast'], (p, s) => `${s.name} is where they are being held now; ${p.full} (${p.role}) can be got at`],
