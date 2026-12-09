@@ -17,7 +17,7 @@
   // a failed theft or a rumour is forgotten within a few years.
   const WRONG_T = { killOpen: [12, 35], killHidden: [12, 35], duelKill: [10, 30], capture: [8, 25], exiled: [8, 25], burned: [8, 25], raid: [4, 12], theft: [3, 10], theftFail: [2, 6], attackFail: [3, 10], blameSpread: [4, 15] };
   const OLD_WRONG = new Set(['killOpen', 'killHidden', 'theft', 'theftFail', 'blameSpread', 'exiled', 'capture', 'raid', 'burned', 'duelKill', 'attackFail']);
-  const adultP = p => !p.died && age(p) >= 16 && age(p) < PEOPLES[p.people].life * .85;
+  const adultP = p => !p.died && age(p) >= 16 && age(p) < PEOPLES[p.people].life * .75; // nobody near the end of life is set on a new course
   // any open goal a quest can start from counts as a seed, not only grudges (see goals_9zzzzy_hooks.js)
   const SEEDGOAL = new Set(['avenge', 'remove', 'truth', 'seat', 'hush', 'build', 'seek', 'explore', 'teach', 'prophesy', 'love', 'cure', 'slayBeast', 'freeCaptive', 'leverage', 'expose', 'honour', 'returnHome', 'overthrow', 'escapeDebt', 'getObject', 'huntBandit', 'affair']);
   const THEME = { revenge: 'feud & violence', truth: 'crime & secrets', secret: 'crime & secrets', return: 'power & office', seat: 'power & office' };
@@ -27,7 +27,9 @@
     return n; };
   // how a reason to act weakens with the years: halves every `half` years, never below `floor`
   const fade = (yrs, half, floor = 0) => Math.max(floor, Math.pow(.5, Math.max(0, yrs) / half));
-  const want = pl => 1 + Math.min(3, Math.floor((pl.size || 0) / 900));
+  const NOT_FATED = new Set(['leaveMarriage', 'secretAffair']); // a marriage breaks, or an affair starts, from what happens to people, not by the fates' design
+  const CAP = { hermit: 1, greatFeast: 2 }; // a few ambitions read oddly in bunches
+  const want = pl => 2 + Math.min(4, Math.floor((pl.size || 0) / 700)); // the fates aim for a town full of stories: 2 in a hamlet, up to 6 in a city
   // the raw stuff complications are made of: ties across the lines, kindnesses owed, secret orders with a foot in more than one camp.
   // Once a year in the window, if the world is short of any of these, the watchers make one more through things the sim already does.
   let lastC = -1; W.watchC = [];
@@ -37,7 +39,7 @@
     // 1. marriages across the lines
     const cross = [...W.persons.values()].filter(p => !p.died && p.spouse && P(p.spouse) && !P(p.spouse).died && P(p.spouse).faction !== p.faction).length / 2;
     if (cross < Math.max(2, F)) {
-      const single = [...W.persons.values()].filter(p => !p.died && !p.spouse && !p.captive && age(p) >= PEOPLES[p.people].adult && age(p) < PEOPLES[p.people].life * .55);
+      const single = [...W.persons.values()].filter(p => !p.died && !p.spouse && !p.captive && !p.goals.some(g => g.hold || g.watchHold || g.type === 'love' || g.type === 'marry' || (g.life && /winBack|matchmaker/.test(g.life))) && !W.facts.some(f => f.actor === p.id && ['vowedAlone', 'secretLove', 'loveForbidden', 'elope'].includes(f.verb) && W.year - f.y <= 10) && age(p) >= PEOPLES[p.people].adult && age(p) < PEOPLES[p.people].life * .55);
       const pairs = []; for (const x of single) for (const y of single) if (x.sex === 'M' && y.sex === 'F' && x.people === y.people && x.faction !== y.faction && Math.abs(age(x) - age(y)) <= 15 && age(x) < PEOPLES[x.people].life * .45 && age(y) < PEOPLES[y.people].life * .45 && !kin(x).some(k => k.id === y.id)) pairs.push([x, y, (x.place === y.place ? 2 : 0) + Math.min(3, peek(x.faction, y.faction).griev)]);
       pairs.sort((a, b) => b[2] - a[2]); const pk = pairs[Math.floor(wr() * Math.min(4, pairs.length))];
       if (pk) { marry(pk[0], pk[1], ['a match made at market, across the old lines', 'a match their families argued over for a year', 'a match made at a feast, against advice', 'a match that surprised both their houses'][Math.floor(wr() * 4)]); W.watchC.push({ y: W.year, kind: 'marriage', a: pk[0].id, b: pk[1].id }); } }
@@ -95,8 +97,11 @@
     return out; }
   let last = -1;
   HOOKS.economy.push(() => {
-    if (W.year < FROM || W.year === last) return; if (W.season !== 1) return; last = W.year;
-    for (const [name, pl] of Object.entries(W.places)) {
+    if (W.year < FROM || W.season % 2 === 0 || last === W.year * 4 + W.season) return; last = W.year * 4 + W.season; // spring and autumn
+    // spread the fates' hand over the five years: a few towns a season, in a different order each time
+    const order = Object.entries(W.places).map(e => [e, wr()]).sort((a, b) => a[1] - b[1]).map(x => x[0]); let budget = Math.max(2, Math.ceil(order.filter(([, pl]) => pl.holder && !pl.swallowed).length / 3));
+    let seen = W.watch.length;
+    for (const [name, pl] of order) { budget -= W.watch.length - seen; seen = W.watch.length; if (budget <= 0) break; /* only nudges that happened use up the season */
       if (!pl.holder || pl.swallowed) continue;
       const have = seedsAt(name), need = want(pl); if (have >= need) continue;
       const folk = [...W.persons.values()].filter(p => p.place === name && adultP(p) && !p.captive && !p.away && p.goals.length < 3 && !W.watch.some(x => x.who === p.id));
@@ -113,7 +118,7 @@
       for (const p of folk) {
         if (p.exiledFrom && W.factions[p.exiledFrom] && !W.factions[p.exiledFrom].gone && p.faction !== p.exiledFrom && !p.goals.some(g => g.type === 'returnHome')) cands.push({ p, kind: 'return', pull: fade(W.year - (p.exiledY || W.year), 20, .3), w: 1.6 * fade(W.year - (p.exiledY || W.year), 20, .3) });
         const f = W.factions[p.faction], L0 = f && P(f.leader);
-        if (f && L0 && L0.id !== p.id && !L0.died && age(L0) > PEOPLES[L0.people].life * .6 && (!f.heir || !P(f.heir) || P(f.heir).died) && p.role === 'head' && !p.goals.some(g => g.type === 'seat')) cands.push({ p, kind: 'seat', w: 1.3 });
+        if (f && L0 && L0.id !== p.id && !L0.died && age(L0) > PEOPLES[L0.people].life * .6 && (!f.heir || !P(f.heir) || P(f.heir).died) && p.role === 'head' && !p.goals.some(g => g.type === 'seat')) if (!W.watch.some(x => x.kind === 'seat' && P(x.who) && P(x.who).faction === p.faction)) cands.push({ p, kind: 'seat', w: 1.3 });
         const hidden = W.facts.find(f2 => ['blackmail', 'hushPaid', 'buriedEvidence', 'forgery'].includes(f2.verb) && (f2.target === p.id || f2.actor === p.id) && f2.y >= W.year - 40 && !W.watch.some(x => x.fact === f2.id));
         if (hidden && hidden.target === p.id) cands.push({ p, kind: 'truth2', f: hidden, pull: fade(W.year - hidden.y, 10, .05), w: 1.4 * fade(W.year - hidden.y, 10, .05) }); }
       // live dangers someone here could stand up to: kin held captive, a beast hunting the town, a sickness with no healer
@@ -124,7 +129,10 @@
       const sk = (EXT.sickness || []).find(x => x.place === name && !x.healer), heal = sk && folk.find(p => p.vals.mercy > 1.1 || p.craft === 'healing');
       if (heal) cands.push({ p: heal, kind: 'cure', theme: 'plague & disaster', sick: sk, w: 2.2 });
       // old events someone here could still take up as a goal of their own (a kinsman who vanished, a fire they were blamed for)
-      if (EXT.lateLife) for (const x of EXT.lateLife(name, W.year - 40, a => a.length ? a[Math.floor(wr() * a.length)] : undefined)) if (!W.watch.some(y => y.who === x.r.p.id)) cands.push({ p: x.r.p, kind: 'life', life: x, theme: x.d.theme, pull: x.pull, w: 2.4 * x.pull });
+      if (EXT.lateLife) for (const x of EXT.lateLife(name, W.year - 40, a => a.length ? a[Math.floor(wr() * a.length)] : undefined)) if (!W.watch.some(y => y.who === x.r.p.id) && age(x.r.p) < PEOPLES[x.r.p.people].life * .75) cands.push({ p: x.r.p, kind: 'life', life: x, theme: x.d.theme, pull: x.pull, w: 2.4 * x.pull });
+      // present-day ambitions: someone here who is the right sort for a goal of their own (needs no past event)
+      if (EXT.characterLife) { const used = {}; for (const x of W.watch) if (x.character) used[x.life] = (used[x.life] || 0) + 1;
+        for (const p of folk.filter(q => age(q) < PEOPLES[q.people].life * .7)) { const ds = EXT.characterLife(p).filter(d => !NOT_FATED.has(d.key) && (used[d.key] || 0) < (CAP[d.key] || 3) && !W.watch.some(x => x.character && x.life === d.key && x.y === W.year && x.s === W.season) && ![...W.persons.values()].some(q => !q.died && q.goals.some(g => g.life === d.key && (g.where || q.place) === name))); /* one chronicle (or feast, or school) per town at a time */ if (ds.length) { const d = ds[Math.floor(wr() * ds.length)]; cands.push({ p, kind: 'life', character: true, life: { d, r: { p }, f: null }, theme: d.theme, pull: .5, w: .6 }); } } } // no ambition more than 3 times on one island
       // revivals: now and then someone new takes up an old matter for reasons of their own (rare: at most one per island, and not on every island)
       if (EXT.lifeDef && W.fatesRevive && !W.watch.some(x => x.revival)) for (const rv of revivals(name, folk)) cands.push(rv);
       if (!cands.length) continue;
@@ -136,7 +144,7 @@
       if (c.kind === 'captive') { if (addGoal(c.p, 'freeCaptive', c.target.id, [`${full(c.target)} held by ${c.target.captive.by}`], { urg: 1, hold: true })) W.watch.push({ y: W.year, place: name, who: c.p.id, kind: 'captive', theme: c.theme, target: c.target.id, had: have, need }); continue; }
       if (c.kind === 'beast') { if (addGoal(c.p, 'slayBeast', null, [`${c.beast.name || 'a ' + c.beast.kind} hunts around ${name}`], { beast: c.beast.id, urg: 1, hold: true })) W.watch.push({ y: W.year, place: name, who: c.p.id, kind: 'beast', theme: c.theme, beast: c.beast.id, had: have, need }); continue; }
       if (c.kind === 'cure') { if (addGoal(c.p, 'cure', null, [`${c.sick.what} at ${name}`], { causeId: c.sick.cause, sick: c.sick, urg: 1, hold: true })) { c.sick.healer = c.p.id; W.watch.push({ y: W.year, place: name, who: c.p.id, kind: 'cure', theme: c.theme, fact: c.sick.cause, had: have, need }); } continue; }
-      if (c.kind === 'life') { const x = c.life; if (EXT.beginLife(x.d, c.p, x.r, x.f.id)) W.watch.push({ y: W.year, place: name, who: c.p.id, kind: 'life', life: x.d.key, theme: x.d.theme, fact: x.f.id, age: W.year - x.f.y, revival: !!c.revival, had: have, need }); continue; }
+      if (c.kind === 'life') { const x = c.life; if (EXT.beginLife(x.d, c.p, x.r, x.f ? x.f.id : undefined)) W.watch.push({ y: W.year, s: W.season, place: name, who: c.p.id, kind: 'life', life: x.d.key, theme: x.d.theme, fact: x.f ? x.f.id : null, age: x.f ? W.year - x.f.y : null, revival: !!c.revival, character: !!c.character, had: have, need }); continue; }
       if (c.kind === 'return') { addGoal(c.p, 'returnHome', c.p.exiledFrom, [`exiled from ${c.p.exiledFrom} in ${c.p.exiledY}; wants to go home`], { urg: 1, hold: true }); W.watch.push({ y: W.year, place: name, who: c.p.id, kind: 'return', theme: 'power & office', had: have, need }); continue; }
       if (c.kind === 'seat') { addGoal(c.p, 'seat', null, [`${W.factions[c.p.faction].name}'s leader is old and has named no heir`], { urg: 1, hold: true }); W.watch.push({ y: W.year, place: name, who: c.p.id, kind: 'seat', theme: 'power & office', had: have, need }); continue; }
       if (c.kind === 'truth2') { addGoal(c.p, 'truth', c.f.id, [`${c.f.y}: wants to know who holds the secret over them`], { urg: 1, hold: true }); W.watch.push({ y: W.year, place: name, who: c.p.id, kind: 'secret', theme: 'crime & secrets', fact: c.f.id, had: have, need }); continue; }

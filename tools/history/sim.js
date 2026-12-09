@@ -692,7 +692,7 @@ function act() {
   for (const a of actors) {
     for (const g of [...a.goals].sort((x, y) => (y.urg || 0) - (x.urg || 0))) {
       const def = GOALS[g.type]; const isF = !!a.name && !a.id;
-      if (g.hold) { if (def.done(a, g) || (def.gone && def.gone(g)) || (isF ? !a.leader : a.died)) a.goals = a.goals.filter(x => x !== g); continue; } // waits for the player, but closes if the situation ends (a captive freed, a beast slain)
+      if (g.hold) { if (def.done(a, g) || (def.gone && def.gone(g)) || (isF ? !a.leader : a.died) || (g.type === 'seat' && a.id && W.factions[a.faction] && [W.factions[a.faction].leader, W.factions[a.faction].heir].includes(a.id))) a.goals = a.goals.filter(x => x !== g); continue; } // waits for the player, but closes if the situation ends (a captive freed, a beast slain)
       if ((g.type === 'seat' && a.id && g.fac && a.faction !== g.fac) || def.done(a, g) || (def.gone && def.gone(g)) || (W.year * 4 + W.season - g.since) > def.maxAge || (isF ? !a.leader : a.died)) { a.goals = a.goals.filter(x => x !== g); continue; }
       if (!g.plan) {
         const opts = R.filter(r => r.goal === g.type && r.key !== g.forbid && (r.who === 'both' || r.who === (isF ? 'f' : 'p')) && (!r.ok || r.ok(a, g)));

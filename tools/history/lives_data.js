@@ -102,7 +102,7 @@ goal({ key: 'fleet', theme: 'trade & wealth', who: (p, c) => c.grown(p),
       { id: 'Spread', p: 1, text: 'Every boat family at {p} built to {A}\'s pattern.', size: 3, then: 'done', fx: c => c.change(c.a.faction, 'deep-keeled boats') },
       { id: 'Kept', p: .7, text: '{A} kept the pattern of the new boats to the house, and grew rich on it.', then: 'done', fx: c => c.coin(c.a, 1) }] }] });
 
-goal({ key: 'invent', theme: 'new ways & change', who: (p, c) => c.grown(p) && V(p, 'order') > 1.15, rate: .00012,
+goal({ key: 'invent', theme: 'new ways & change', who: (p, c) => c.grown(p) && c.age(p) < c.life(p) * .75 && V(p, 'order') > 1.15, rate: .00012,
   what: c => c.pick(['tide-turned mill', 'plough with an iron share', 'smokeless fish-oil lamp', 'lock no picker could open', 'saw that cuts stone with water', 'cart with a turning front axle', 'loom worked by the feet', 'kiln that fires twice as hot']),
   stages: [
     { out: [{ id: 'Begun', p: 1, text: '{a} set to work on a new {w}.', then: 'next' }] },
@@ -125,7 +125,7 @@ goal({ key: 'payDebt', theme: 'trade & wealth', who: (p, c) => c.grown(p),
       { id: 'Bonded', p: .6, text: '{A} could not pay, and was bound to work for the lender.', size: 2, then: 'done' }] }] });
 
 // ---------------- standing and fame ----------------
-goal({ key: 'councilSeat', theme: 'power & office', who: (p, c) => c.grown(p) && p.role !== 'head' && c.fac(p) && c.fac(p).gov === 'council' && c.fac(p).leader !== p.id, rate: .00015,
+goal({ key: 'councilSeat', theme: 'power & office', who: (p, c) => c.grown(p) && c.age(p) > c.life(p) * .25 && c.age(p) < c.life(p) * .8 && p.role !== 'head' && !p.offices.length && c.fac(p) && c.fac(p).gov === 'council' && c.fac(p).leader !== p.id, rate: .00015,
   stages: [
     { out: [{ id: 'Seek', p: 1, text: '{a} began working for a seat on the council at {p}.', then: 'next' }] },
     { cool: 6, out: [
@@ -156,7 +156,7 @@ goal({ key: 'greatFeast', theme: 'culture & custom', who: (p, c) => c.grown(p) &
       { id: 'Brawl', p: .5, text: '{A}\'s feast at {p} ended in a brawl between two houses.', size: 3, then: 'done', fx: c => c.rep(c.a, -1) },
       { id: 'Snub', p: .5, text: 'The leading houses stayed away from {A}\'s feast, and everyone noticed.', size: 2, then: 'done', fx: c => c.rep(c.a, -2) }] }] });
 
-goal({ key: 'earnName', theme: 'travel & fortune', who: (p, c) => c.grown(p) && c.age(p) < 35 && V(p, 'honour') > 1.05, rate: .0002,
+goal({ key: 'earnName', theme: 'travel & fortune', who: (p, c) => c.grown(p) && c.age(p) < c.life(p) * .35 && V(p, 'honour') > 1.05, rate: .0002,
   from: { songMade: (f, c) => { const y = c.pick(c.alive().filter(p => p.place === f.place && c.grown(p) && c.age(p) < 35 && p.id !== f.target)); return y && { p: y }; }, fameWon: (f, c) => { const y = c.pick(c.alive().filter(p => p.place === f.place && c.grown(p) && c.age(p) < 35 && p.id !== f.actor)); return y && { p: y }; } },
   what: c => c.pick(['swimming the strait in winter', 'walking the bounds of the whole island alone', 'carrying the leader\'s word through the Overgrowth', 'spending a winter on the high peak', 'guarding the pass for a season alone']),
   stages: [
@@ -228,7 +228,7 @@ goal({ key: 'studyZone', theme: 'mystery', who: (p, c) => c.grown(p) && (p.guild
       { id: 'Ignored', p: 1, text: '{A} warned the towns which way the Overgrowth would move next, and no one listened.', size: 2, then: 'done' },
       { id: 'Burned', p: .3, text: '{A}\'s notes on the Overgrowth were burned by people who said such things should not be written.', size: 2, then: 'done' }] }] });
 
-goal({ key: 'chronicle', theme: 'learning', who: (p, c) => c.age(p) > 45 && (p.people === 'Tadoro' || V(p, 'order') > 1.2), rate: .00015,
+goal({ key: 'chronicle', theme: 'learning', who: (p, c) => c.age(p) > c.life(p) * .45 && c.age(p) < c.life(p) * .85 && (p.people === 'Tadoro' || V(p, 'order') > 1.2), rate: .00015,
   stages: [
     { out: [{ id: 'Began', p: 1, text: '{a} began writing down the history of {p} from the oldest people living.', then: 'next' }] },
     { cool: 10, out: [
@@ -320,7 +320,7 @@ goal({ key: 'secretAffair', theme: 'love & family', who: (p, c) => c.grown(p) &&
       { id: 'Left', w: c => c.leaderish(c.a) || c.leaderish(c.t) ? 0 : .3, leaves: true, alt: '{A} and {t} meant to run away together, and lost their nerve.', text: '{A} and {t} left their families and went away together.', size: 3, then: 'done', fx: c => { if (!c.leave(c.a)) return false; c.unwed(c.a); c.unwed(c.t); if (c.t) { c.t.place = c.a.place; c.t.faction = c.a.faction; c.t.movedY = c.a.movedY; } return true; } }] }] });
 
 goal({ key: 'matchmaker', theme: 'love & family', who: (p, c) => c.grown(p) && p.role === 'head', rate: .0006,
-  target: (p, c) => { const k = p.children.map(c.P).find(k => k && !c.married(k) && !k.died && !k.away && c.grown(k)); return k && k.id; },
+  target: (p, c) => { const k = p.children.map(c.P).find(k => k && !c.married(k) && !k.died && !k.away && c.grown(k) && c.age(k) < c.life(k) * .4); return k && k.id; }, // a match for a young unmarried child, not a widowed one of 80
   stages: [
     { out: [{ id: 'Sought', p: 1, text: '{a} set out to find a great match for {t}.', then: 'next' }] },
     { cool: 4, out: [
@@ -357,7 +357,7 @@ goal({ key: 'poet', theme: 'culture & custom', who: (p, c) => c.grown(p),
       { id: 'Banned', p: .4, text: 'The council at {p} forbade {A}\'s song about {t}; it named a house that wanted it forgotten.', size: 2, then: 'done' },
       { id: 'Forgot', p: .6, text: '{A}\'s song about {t} was soon forgotten.', then: 'done' }] }] });
 
-goal({ key: 'hermit', theme: 'faith & prophecy', who: (p, c) => c.age(p) > 50 && V(p, 'piety') > 1.15 && p.role !== 'head', rate: .0002,
+goal({ key: 'hermit', theme: 'faith & prophecy', who: (p, c) => c.age(p) > c.life(p) * .45 && V(p, 'piety') > 1.15 && p.role !== 'head' && !c.leaderish(p) && !p.offices.length, rate: .0002,
   what: c => c.pick(['a cave above the river', 'a hut at the edge of the Overgrowth', 'the old watch-tower on the headland', 'a ruined shrine in the hills']),
   stages: [
     { out: [{ id: 'Left', p: 1, text: '{a} gave away everything and went to live alone in {w}.', then: 'next', fx: c => { c.coin(c.a, -1); c.a.hermit = true; } }] },
@@ -368,7 +368,7 @@ goal({ key: 'hermit', theme: 'faith & prophecy', who: (p, c) => c.age(p) > 50 &&
       { id: 'Counsel', p: 1, text: 'A leader went out to {w} to ask {A}\'s advice, and took it.', size: 3, then: 'done' },
       { id: 'Found', p: .6, text: '{A} was found dead in {w} one spring, sitting as if asleep.', size: 2, then: 'done', fx: c => c.kill(c.a) }] }] });
 
-goal({ key: 'orchard', theme: 'family & home', who: (p, c) => c.grown(p) && c.age(p) > 35 && V(p, 'kin') > 1.1, rate: .0002,
+goal({ key: 'orchard', theme: 'family & home', who: (p, c) => c.grown(p) && c.age(p) > c.life(p) * .3 && c.age(p) < c.life(p) * .75 && V(p, 'kin') > 1.1, rate: .0002,
   what: c => c.pick(['an apple orchard', 'a walnut grove', 'a terrace of vines', 'an oak wood for the house\'s grandchildren to build with']),
   stages: [
     { out: [{ id: 'Planted', p: 1, text: '{a} planted {w} at {p} that would take years to grow.', then: 'next' }] },
@@ -413,7 +413,7 @@ goal({ key: 'leaveMarriage', theme: 'love & family', who: (p, c) => c.grown(p) &
 
 goal({ key: 'sponsor', theme: 'learning', who: (p, c) => c.grown(p) && p.coin > 15 * c.DAY * 10 && V(p, 'mercy') > 1, rate: .0002,
   from: { schoolGrew: (f, c) => { const x = c.pick(c.alive().filter(p => p.place === f.place && c.grown(p) && p.coin > 15 * c.DAY * 10 && p.id !== f.actor)); return x && { p: x }; }, studentSurpassed: (f, c) => { const x = c.pick(c.alive().filter(p => p.place === f.place && c.grown(p) && p.coin > 15 * c.DAY * 10)); return x && { p: x }; } },
-  target: (p, c) => { const k = c.pick(c.alive().filter(o => c.age(o) >= 10 && c.age(o) < 16 && o.place === p.place && !p.children.includes(o.id))); return k && k.id; },
+  target: (p, c) => { const kids = x => (c.P(x) || { children: [] }).children, gps = p.parents.flatMap(x => (c.P(x) || { parents: [] }).parents); const fam = new Set([...p.children, ...p.children.flatMap(kids), ...p.parents.flatMap(kids), ...gps.flatMap(kids), ...gps.flatMap(kids).flatMap(kids)]); /* children, grandchildren, siblings, aunts/uncles, cousins */ const k = c.pick(c.alive().filter(o => c.age(o) >= 10 && c.age(o) < 16 && o.place === p.place && !fam.has(o.id) && !o.parents.some(x => fam.has(x)) && o.parents.every(x => !c.P(x) || c.P(x).coin < p.coin * .5))); return k && k.id; }, // a poor child, not their own kin
   stages: [
     { out: [{ id: 'Took', p: 1, text: '{a} paid for {t}, a poor child of {p}, to be taught.', then: 'next', fx: c => c.coin(c.a, -.2) }] },
     { cool: 40, out: [

@@ -12,6 +12,8 @@
   const near = (p, place) => p.place === place || ((fac(p) || {}).places || []).includes(place);
   const helpers = {
     P, pick, alive, age, grown, fac, home, DAY, married, near, W,
+    life: p => PEOPLES[p.people].life, // lifespan of their people: ages below are fractions of it
+    leaderish: p => !!(p && fac(p) && (fac(p).leader === p.id || fac(p).heir === p.id)),
     otherPeoples: p => PEOPLE_NAMES.filter(n => n !== p.people && alive().some(o => o.people === n)),
   };
   const busy = p => p.goals.some(g => g.type.startsWith('life_') || ['build', 'seek', 'explore', 'teach', 'prophesy', 'love'].includes(g.type));
@@ -22,6 +24,7 @@
     if (d.key === 'findKin') { const t = P(o.target); if (!t || t.died || !t.away) return null; } // nobody sets out to find someone already found
     const what = o.what || (d.what ? d.what(helpers) : null);
     const target = o.target || (d.target ? d.target(p, helpers) : null); if (d.target && !target) return null;
+    if (target && alive().some(q => q !== p && q.goals.some(g => g.life === d.key && g.target === target))) return null; // one sponsor per child, one matchmaker per match
     const g = addGoal(p, 'life_' + d.key, target || null, [d.key], { what, other: o.other || null, causeId: cause, chain: true, life: d.key, where: home(p) });
     if (g) { p.lives = (p.lives || 0) + 1; (p.livedKeys = p.livedKeys || []).push(d.key); if (cause != null) (W.lifeCauses = W.lifeCauses || new Set()).add(d.key + '|' + cause); } return g;
   }
@@ -47,6 +50,8 @@
         const [half, max] = EXT.lifeTiming(d.key), yrs = W.year - f.y; if (yrs > max) continue;
         out.push({ d, r, f, pull: Math.pow(.5, yrs / half) }); } }
     return out; };
+  // present-day ambitions the fates can offer: goals that need no past event, only the right person (an inventor, a would-be councillor, a chronicler)
+  EXT.characterLife = p => able(p) && grown(p) ? D.filter(d => d.rate && !d.revival && !(p.livedKeys || []).includes(d.key) && d.who(p, helpers)) : [];
   EXT.lifeDef = key => D.find(d => d.key === key);
   EXT.beginLife = (d, p, r, cause) => { const g = begin(d, p, r, cause); if (g) g.watchHold = true; return g; };
   for (const d of D) {

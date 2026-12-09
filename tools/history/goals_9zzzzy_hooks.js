@@ -30,15 +30,16 @@
       for (const g of p.goals) {
         if (g.type.startsWith('life_')) { const d = LIFE[g.life]; if (!d) continue; const tg = g.target && P(g.target); if (g.target && (!tg || tg.died) && P(g.target)) continue; if (g.life === 'findKin' && tg && !tg.away) continue; // the one sought is dead or already home
           add({ kind: 'life: ' + d.key, theme: d.theme, who: p.id, goal: g.type, place: p.place || g.where, cast: [p.id, g.target, g.other].filter(x => P(x) && !P(x).died), facts: [g.causeId].filter(x => x != null), stage: g.step || 0, what: g.what || null, watcher: !!g.hold, note: `${full(p)}: ${d.key}${g.what ? ' (' + g.what + ')' : ''}${g.step ? ', ' + g.step + (g.step === 1 ? ' step' : ' steps') + ' in' : ''}` }); continue; }
-        const m = GOAL[g.type]; if (!m) continue; if (g.type === 'standing' && !/win a name/.test((g.why || [])[0] || '')) continue; // a dip in reputation is not a story if (m[2] === 'away' ? !p.away : p.away) continue;
+        const m = GOAL[g.type]; if (!m) continue; if (g.type === 'standing' && !/win a name/.test((g.why || [])[0] || '')) continue; /* a dip in reputation is not a story */ if (m[2] === 'away' ? !p.away : p.away) continue;
         add({ kind: m[0], theme: m[1], who: p.id, goal: g.type, place: p.place || g.where, cast: [p.id, typeof g.target === 'string' && P(g.target) && !P(g.target).died ? g.target : null].filter(Boolean), facts: [g.causeId].filter(x => x != null), what: g.what || g.where || g.art || g.vision || null, watcher: !!g.hold, note: `${full(p)}: ${(g.why || [])[0] || m[0]}` }); } }
     // 2. outbreaks and famines still running
-    for (const s of EXT.sickness || []) add({ kind: 'outbreak', theme: 'plague & disaster', place: s.place, facts: [s.cause], cast: [s.healer].filter(x => P(x) && !P(x).died), what: s.what, note: `${s.what} at ${s.place} since ${s.start}` });
+    const goalOn = (type, f) => [...W.persons.values()].some(p => !p.died && p.goals.some(g => g.type === type && f(g))); // a person already set on it covers the world hook
+    for (const s of EXT.sickness || []) if (!goalOn('cure', g => g.sick === s)) add({ kind: 'outbreak', theme: 'plague & disaster', place: s.place, facts: [s.cause], cast: [s.healer].filter(x => P(x) && !P(x).died), what: s.what, note: `${s.what} at ${s.place} since ${s.start}` });
     for (const f of Object.values(W.factions)) if (!f.gone && f.inFamine) add({ kind: 'famine', theme: 'plague & disaster', place: f.places[0], cast: [f.leader].filter(Boolean), note: `${f.name} are going hungry` });
     // 3. beasts still alive near towns
-    for (const b of W.beasts || []) if (!b.dead && !b.asleep && b.tier !== 'lesser') add({ kind: b.tier === 'legend' ? 'a legendary beast' : 'a beast', theme: 'beasts & the wild', place: b.ground || b.lair, beast: b.id, what: b.name || b.kind, note: `${b.name || 'a ' + b.kind} hunts around ${b.ground || b.lair}` });
+    for (const b of W.beasts || []) if (!b.dead && !b.asleep && b.tier !== 'lesser' && !goalOn('slayBeast', g => g.beast === b.id)) add({ kind: b.tier === 'legend' ? 'a legendary beast' : 'a beast', theme: 'beasts & the wild', place: b.ground || b.lair, beast: b.id, what: b.name || b.kind, note: `${b.name || 'a ' + b.kind} hunts around ${b.ground || b.lair}` });
     // 4. people held captive, with kin free to want them back
-    for (const id of W.captives || []) { const c = P(id); if (!c || c.died || !c.captive) continue; const k = kin(c).find(ok);
+    for (const id of W.captives || []) { const c = P(id); if (!c || c.died || !c.captive || goalOn('freeCaptive', g => g.target === id)) continue; const k = kin(c).find(ok);
       add({ kind: 'a captive', theme: 'feud & violence', place: k ? k.place : c.place, who: k ? k.id : null, cast: [c.id, k && k.id].filter(Boolean), what: c.captive.by, note: `${full(c)} held by ${c.captive.by}` }); }
     // 5. the vanished and the unexplained
     const alive1 = x => P(x) && !P(x).died, mystAt = new Set(), SETTLE = new Set(['foundAlive', 'foundDead', 'mysteryExplained']);

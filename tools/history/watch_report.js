@@ -41,7 +41,11 @@ const hk = tally(hooks.map(h => h.theme || KIND_THEME[h.kind] || 'other'));
 // 3. loose threads: open goals no reader uses
 const loose = tally(S.persons.filter(p => !p.died).flatMap(p => (p.goals || []).filter(g => !READ[g.type] && !(S.hooks || []).some(h => h.who === p.id && h.goal === g.type)).map(g => g.type)));
 
-const res = { seed: +seed, year: NOW, recentFacts: recent.length, historyThemes: Object.keys(hist).length, hookThemes: Object.keys(hk).length,
+const towns = S.places.filter(p => p.holder && !p.swallowed && S.persons.some(q => !q.died && q.place === p.name)).map(p => p.name) /* towns with no named people are left to the quest layer */, per = Object.fromEntries(towns.map(t => [t, 0]));
+for (const p of S.persons) if (!p.died && per[p.place] != null) for (const g of p.goals || []) if (READ[g.type] && !((g.type === 'avenge' || g.type === 'remove') && !live(g.target))) per[p.place]++;
+for (const h of S.hooks || []) if (per[h.place] != null) per[h.place]++;
+const cover = { towns: towns.length, none: towns.filter(t => !per[t]).length, three: towns.filter(t => per[t] >= 3).length, avg: +(Object.values(per).reduce((a, b) => a + b, 0) / Math.max(1, towns.length)).toFixed(1) };
+const res = { seed: +seed, year: NOW, cover, recentFacts: recent.length, historyThemes: Object.keys(hist).length, hookThemes: Object.keys(hk).length,
   hooks: hooks.length, history: share(hist), hookShare: share(hk), hookKinds: tally(hooks.map(h => h.kind)), loose, watch: tally((S.watch || []).map(w => w.kind)), watchC: tally((S.watchC || []).map(w => w.kind)) };
 if (process.argv.includes('--json')) { console.log(JSON.stringify(res)); process.exit(0); }
 const fmt = o => Object.entries(o).map(([k, v]) => `${k} ${v}`).join(', ');
@@ -50,4 +54,5 @@ console.log(`  history %: ${fmt(res.history)}`);
 console.log(`  hooks %:   ${fmt(res.hookShare)}`);
 console.log(`  hook kinds: ${fmt(res.hookKinds)}`);
 console.log(`  open goals nobody reads: ${fmt(loose) || 'none'}`);
+console.log(`  per town: ${cover.avg} stories on average; ${cover.three} of ${cover.towns} towns have 3+, ${cover.none} have none`);
 console.log(`  watcher nudges: ${fmt(res.watch) || 'none'} | supply: ${fmt(res.watchC) || 'none'}`);
