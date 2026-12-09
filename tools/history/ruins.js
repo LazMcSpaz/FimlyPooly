@@ -121,6 +121,12 @@ function ruins(o, M, ST) {
       design: design(w), layers, occupant: { kind: occ.kind, who: occ.kind, text: occ.text, peaceful: !occ.hostile && !occ.dangerous, hostile: !!occ.hostile, why: occ.why || null, guarded: !!occ.guarded },
       fromHistory: !occ.invented, invented: !!occ.invented };
     if (broke) s.occupant.text = broke + s.occupant.text; (o.sites = o.sites || []).push(s); made.push(s); }
+  // wrecks of the great storms (from the history), on the shore nearest the town that lost its boats
+  for (const wk of (ST.wrecks || []).filter(wk => wk.boats >= 5)) { const t = town(wk.place); if (!t) continue; const c = where({ kind: 'tidevault', state: 'left' }, t); if (c == null) continue;
+    const occ = wpick([[{ kind: 'scavengers', text: 'salvagers pick over the timbers at low tide, and do not like company' }, 1], [{ kind: 'risen', text: 'the drowned of the storm walk the shore on stormy nights', hostile: true, why: 'the restless dead' }, .6 * Math.sqrt(K.faith)], [{ kind: 'beasts', text: 'something from the deep has made the wrecks its lair', hostile: true, why: 'beasts' }, .6 * K.beasts], [{ kind: 'empty', text: 'the ribs of the boats stick out of the sand; some cargo may still lie in the holds' }, 1]]);
+    const s = { id: 'r' + (made.length + 1), type: 'wreck', kind: 'storm wreck', cell: c, x: +(X(c) * MI).toFixed(1), y: +(Y(c) * MI).toFixed(1), tier: 'site', site: true, name: nameOf({ kind: 'tidevault', crude: false, town: wk.place }).replace('Tide Cellar', 'Wrecks'), nearTown: wk.place, era: 'recorded', built: wk.y,
+      layers: [{ year: wk.y, text: wk.what }, { year: Math.min(NOW, 450), text: 'now: ' + occ.text }], occupant: { kind: occ.kind, who: occ.kind, text: occ.text, peaceful: !occ.hostile, hostile: !!occ.hostile, why: occ.why || null }, fromHistory: false, invented: true };
+    o.sites.push(s); made.push(s); }
   o.ruinCount = made.length;
   return problems;
 }

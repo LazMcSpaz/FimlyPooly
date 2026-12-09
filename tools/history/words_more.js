@@ -62,6 +62,14 @@ module.exports = {
   workingSpread: (f, x) => `${U(f.what)}, found by ${x.short(f.actor)}, came into use.`,
   workingForbidden: (f, x) => `${C(f.fac)} forbade ${f.what}, found by ${x.short(f.actor)}.`,
 
+  // great calamities (goals_9zzs_calamity.js)
+  greatStorm: (f, x) => `${U(f.what)} came in off the sea and struck ${f.places.join(', ')}.`,
+  greatQuake: (f, x) => `${U(f.what)}: the ground shook under ${f.places.join(', ')}.`,
+  stormStruck: (f, x) => `${f.place} lost about ${n2(f.lost)} people${f.boats ? ` and ${f.boats} boats` : ''} in ${f.what}.`,
+  quakeStruck: (f, x) => `${f.place} lost about ${n2(f.lost)} people in ${f.what}${f.wallsFell ? ', and its walls came down' : ''}.`,
+  diedInCalamity: (f, x) => `${x.a} died in ${f.what}.`,
+  calamityRefugees: (f, x) => `About ${n2(f.count)} survivors of ${f.from} came to ${f.place} after ${f.what}.`,
+  calamityBlamed: (f, x) => `${x.a} said ${f.what} was a judgement on ${f.realm ? 'the ' + f.title + ' and ' + f.realm : f.tfac}.`,
   // realms (goals_9zzu_realms.js)
   realmVassalBroke: (f, x) => `${C(f.fac)} ${f.reason}, and no longer counted themselves part of ${f.what}.`,
   realmProvinceRose: (f, x) => `${x.a} led ${f.place} out of ${f.what}, and it became ${f.fac}: ${f.reason}.`,
