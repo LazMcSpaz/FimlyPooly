@@ -97,6 +97,22 @@ const seatOf = f => f && places.find(p => p.seat && p.faction === f.name);
       || fs2.filter(f => f.verb === 'killOpen' && f.snap && f.snap.target)[0];
     if (dead) marks.push({ kind: 'memorial', year: dead.y, who: dead.snap.target.name, what: dead.verb === 'beastKill' ? `killed by ${dead.beast || 'a beast'}` : dead.verb === 'killOpen' ? `killed here${dead.snap.actor ? ' by ' + dead.snap.actor.name : ''}` : 'died here' });
     if (marks.length) p.marks = marks; } }
+// the settlement ledger from the history: what was built, damaged, destroyed or changed in each place (for the map builder)
+for (const p of places) { const sp = ST.places.find(q => q.name === p.name); if (sp && sp.ledger) { p.built = sp.ledger.structures; p.changes = sp.ledger.events; } }
+// and what the early history (years 0-300) left standing or broke, read from each town's notes
+for (const p of places) { const t = H.towns.find(t => t.name === p.name); if (!t) continue; const early = [], ev = [];
+  for (const nt of t.notes || []) { let m;
+    if ((m = /its grown-stone bridge dates from (\d+)/.exec(nt))) early.push({ kind: 'bridge', name: 'a grown-stone bridge', built: +m[1], by: 'Stone Tenders', where: 'over the river', state: 'standing', history: [{ y: +m[1], what: 'grown across the river by Stone Tenders' }] });
+    else if ((m = /its great hall was grown between (\d+) and (\d+)/.exec(nt))) early.push({ kind: 'hall', name: 'the great hall', built: +m[2], by: 'Stone Tenders', where: 'in the centre', state: 'standing', history: [{ y: +m[1], what: 'growing begun' }, { y: +m[2], what: 'finished; its roof-stone carries the marks of every house that helped' }] });
+    else if ((m = /worked out in (\d+)/.exec(nt))) early.push({ kind: 'mine', name: 'the old mine', built: t.founded, where: 'in the hillside', state: 'worked out', history: [{ y: t.founded, what: 'opened' }, { y: +m[1], what: 'worked out; the old galleries run deep under the hill' }] });
+    else if ((m = /collapsed in (\d+)/.exec(nt))) early.push({ kind: 'mine', name: 'the old mine', built: t.founded, where: 'in the hillside', state: 'collapsed', history: [{ y: t.founded, what: 'opened' }, { y: +m[1], what: 'collapsed; the dead were never brought up' }] });
+    else if ((m = /burned in (\d+) \(([^)]*)\)/.exec(nt))) ev.push({ y: +m[1], kind: 'fire', what: 'burned (' + m[2] + ')' });
+    else if ((m = /flooded in (\d+)/.exec(nt))) ev.push({ y: +m[1], kind: 'flood', what: 'flooded' });
+    else if ((m = /drowned in (\d+)/.exec(nt))) ev.push({ y: +m[1], kind: 'lost', what: 'drowned; its old floors are still under the silt' });
+    else if ((m = /taken by (.*) from (.*) in (\d+)/.exec(nt))) ev.push({ y: +m[3], kind: 'taken', what: `taken by ${m[1]} from ${m[2]}` });
+    else if ((m = /abandoned in (\d+) because (.*)/.exec(nt))) ev.push({ y: +m[1], kind: 'abandoned', what: 'abandoned because ' + m[2] });
+    else if ((m = /left in (\d+) when (.*)/.exec(nt))) ev.push({ y: +m[1], kind: 'abandoned', what: 'left when ' + m[2] }); }
+  if (early.length || ev.length) { p.built = [...early.map((x, i) => ({ id: 'e' + (i + 1), early: true, ...x })), ...(p.built || [])]; p.changes = [...ev, ...(p.changes || [])].sort((a, b) => a.y - b.y); } }
 const ranked = places.filter(p => !p.ruined).sort((a, b) => (b.tier === 'great') - (a.tier === 'great') || (ST.places.find(s => s.name === b.name).size - ST.places.find(s => s.name === a.name).size));
 const hc = (ranked[0] || places[0]).cell, ref = (ranked.find(p => p.people === 'Roduro') || ranked[0]).cell;
 const fromHC = travel([hc]);
