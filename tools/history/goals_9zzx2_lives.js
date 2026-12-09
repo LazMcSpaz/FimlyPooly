@@ -11,7 +11,7 @@
   const married = p => !!(p && p.spouse && P(p.spouse) && !P(p.spouse).died);
   const near = (p, place) => p.place === place || ((fac(p) || {}).places || []).includes(place);
   const helpers = {
-    P, pick, alive, age, grown, fac, home, DAY, married, near, W,
+    P, pick, alive, age, grown, fac, home, DAY, married, near, W, EXT,
     life: p => PEOPLES[p.people].life, // lifespan of their people: ages below are fractions of it
     leaderish: p => !!(p && fac(p) && (fac(p).leader === p.id || fac(p).heir === p.id)),
     otherPeoples: p => PEOPLE_NAMES.filter(n => n !== p.people && alive().some(o => o.people === n)),
@@ -20,6 +20,7 @@
   const able = p => p && !p.died && !p.captive && !p.away && home(p) && p.goals.length < 3 && !busy(p) && (p.lives || 0) < 3 && !p.goals.some(g => (g.urg || 0) >= 2);
   function begin(d, p, o = {}, cause) {
     if (!able(p) || !d.who(p, helpers)) return null;
+    if (d.once && (p.livedKeys || []).includes(d.key)) return null; // some goals are taken up once in a life
     if (o.target && (o.target === p.id || !P(o.target))) return null;
     if (d.key === 'findKin') { const t = P(o.target); if (!t || t.died || !t.away) return null; } // nobody sets out to find someone already found
     const what = o.what || (d.what ? d.what(helpers) : null);

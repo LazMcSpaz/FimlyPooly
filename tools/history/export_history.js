@@ -4,6 +4,7 @@ const fs = require('fs'), Deep = require('./deephistory.js');
 const SEED = +process.argv[2];
 const ST = require(`/home/claude/peoplesim/out/state_${SEED}.json`), H = require(`/home/claude/worldmap/out/world300_${SEED}.json`), LOG = require(`/home/claude/peoplesim/out/log_${SEED}.json`);
 const M = JSON.parse(fs.readFileSync(__dirname + '/canon/island.json', 'utf8'));
+const CATAMAP = require('./cataexport.js').applyMap(M, ST); // a sundered or drowned coast, for this world only
 const N = M.N, MI = M.cell, idx = (x, y) => y * N + x, X = c => c % N, Y = c => (c / N) | 0;
 const W = { seed: SEED, factions: [] }, L = { build: 'roads', capital: 'holds', calamity: { threat: ST.zoneThreat ? 'overgrowth' : 'none', blows: [], order: '' } }, R = Deep.rng(SEED * 977 + 5);
 const land = c => M.elev[c] > 0 && M.B[c] !== 'islet';
@@ -80,6 +81,7 @@ for (const s of ST.places.filter(s => s.x == null && s.near)) { const nearP = pl
   if (c < 0) continue; used.add(c); const hf = F.find(f => f.name === s.holder); const founder = (LOG.find(f => f.verb === 'founded' && f.place === s.name) || {}).fac || s.holder || 'settlers';
   const own = ST.places.filter(q => q.holder === s.holder);
   places.push({ id: slug(s.name), name: s.name, cell: c, x: +(X(c) * MI).toFixed(1), y: +(Y(c) * MI).toFixed(1), faction: sw ? null : s.holder, kind: sw ? 'swallowed town' : s.people === 'Qotiro' ? 'walled camp' : 'new town', tier: sw ? 'village' : s.size > 2500 ? 'town' : 'village', seat: !!hf && own.length === 1, era: 'E5', founded: s.founded || 400, founder, why: `founded in ${s.founded} in the hard country near ${s.near}`, fate: sw ? [{ year: sw.y, what: `swallowed by ${ZONE}` }] : [], ruined: sw ? sw.y : undefined, people: s.people, archetype: hf ? hf.archetype : null, origin: 'remnant', label: null, walls: s.walls }); }
+require('./cataexport.js').lostTowns(places, ST, LOG, { toLand, idx, used, slug, X, Y, MI });
 // ruined towns of the broad history
 for (const t of H.towns.filter(t => t.ruin && !places.some(p => p.name === t.name))) { const c = toLand(idx(t.x, t.y)); if (c < 0 || used.has(c)) continue; used.add(c); const m = /\bin (\d+)\b/.exec((t.notes || []).join(' ')); const ry = m ? +m[1] : 150;
   places.push({ id: slug(t.name), name: t.name, cell: c, x: +(X(c) * MI).toFixed(1), y: +(Y(c) * MI).toFixed(1), faction: null, kind: KIND[t.kind] || 'town', tier: 'village', seat: false, era: 'E1', founded: Math.max(0, t.founded), founder: (grp(t.holder) || {}).name || 'settlers', why: `${t.what}; ${t.why}`, fate: (t.notes || []).map(n => ({ year: ry, what: n })), ruined: ry, people: (t.peoples || ['Roduro'])[0], origin: 'remnant' }); }
@@ -94,7 +96,7 @@ const seatOf = f => f && places.find(p => p.seat && p.faction === f.name);
     if (dead) marks.push({ kind: 'memorial', year: dead.y, who: dead.snap.target.name, what: dead.verb === 'beastKill' ? `killed by ${dead.beast || 'a beast'}` : dead.verb === 'killOpen' ? `killed here${dead.snap.actor ? ' by ' + dead.snap.actor.name : ''}` : 'died here' });
     if (marks.length) p.marks = marks; } }
 const ranked = places.filter(p => !p.ruined).sort((a, b) => (b.tier === 'great') - (a.tier === 'great') || (ST.places.find(s => s.name === b.name).size - ST.places.find(s => s.name === a.name).size));
-const hc = ranked[0].cell, ref = (ranked.find(p => p.people === 'Roduro') || ranked[0]).cell;
+const hc = (ranked[0] || places[0]).cell, ref = (ranked.find(p => p.people === 'Roduro') || ranked[0]).cell;
 const fromHC = travel([hc]);
 const ocean = new Uint8Array(N * N); { const st = []; for (let i = 0; i < N; i++) for (const c of [i, (N - 1) * N + i, i * N, i * N + N - 1]) if (!land(c) && !ocean[c]) { ocean[c] = 1; st.push(c); }
   while (st.length) { const c = st.pop(); for (const [q] of nbrs(c)) if (!land(q) && !ocean[q]) { ocean[q] = 1; st.push(q); } } }
@@ -305,6 +307,7 @@ const out = { guilds: (ST.guilds || []).filter(g => !g.gone).map(g => ({ name: g
 { const pp = require('./people.js').people(out); out.checks['people hang together'] = pp.join('; ') || 'yes'; }
 { const sp = require('./steadings.js').steadings(out, M, ST, LOG); out.checks['small places hang together'] = sp.join('; ') || 'yes'; }
 { const rp = require('./ruins.js').ruins(out, M, ST); out.checks['ruins placed'] = rp.join('; ') || 'yes'; }
+{ out.cataclysm = require('./cataexport.js').describe(out, ST, LOG, { X, Y, MI, M }); if (out.cataclysm && CATAMAP) out.cataclysm.mapChange = CATAMAP; }
 { const ep = require('./economy.js').economy(out, M); out.checks['economy hangs together'] = ep.join('; ') || 'yes'; }
 { const qp = require('./quests.js').quests(out); out.checks['quests hang together'] = qp.join('; ') || 'yes'; }
 fs.writeFileSync(process.argv[3] || '/tmp/hist.json', JSON.stringify(out));

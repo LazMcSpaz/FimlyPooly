@@ -70,7 +70,7 @@
         if (rnd() < .5) laterW(1, () => { const acc = pick(alive().filter(p => p.place === pl.name && grown(p) && !p.guild && p.vals.piety > 1)); if (acc) fact({ verb: 'magesFeared', actor: acc.id, target: m.id, place: pl.name, size: 3, cause: wr.id, demand: pick(['that the mages leave the town', 'that no working be done inside the walls', 'that the mage be tried before the council']) }); }); } }
     // a mage finds a new working: it spreads, or the town forbids it
     if (ms.length && rnd() < .006 * K.magic) { const m = pick(ms); W.workingsFound = W.workingsFound || []; const left = NEWWORK.filter(w => !W.workingsFound.includes(w)); if (!left.length) return; const what = pick(left); W.workingsFound.push(what); const f = fact({ verb: 'workingFound', actor: m.id, place: m.place, what, size: 3, guild: m.guild });
-      laterW(2 + Math.floor(rnd() * 4), () => { const ok = rnd() < .55; fact({ verb: ok ? 'workingSpread' : 'workingForbidden', actor: m.id, place: m.place, what, size: 3, cause: f.id, fac: m.faction }); if (ok) (W.changes = W.changes || []).push({ y: W.year, fac: m.faction, what, cause: W.facts.length - 1 }); }); }
+      laterW(2 + Math.floor(rnd() * 4), () => { if (K.magic === 0) return; const ok = rnd() < .55; fact({ verb: ok ? 'workingSpread' : 'workingForbidden', actor: m.id, place: m.place, what, size: 3, cause: f.id, fac: m.faction }); if (ok) (W.changes = W.changes || []).push({ y: W.year, fac: m.faction, what, cause: W.facts.length - 1 }); }); }
   });
   const WQ = []; const laterW = (y, fn) => WQ.push({ t: (W.year + y) * 4 + Math.floor(rnd() * 4), fn });
   // after a flood or fire: rebuilt better, families move away, or the leader is blamed

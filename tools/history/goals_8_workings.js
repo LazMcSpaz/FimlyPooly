@@ -17,7 +17,7 @@
     callWinter: { side: 'villain', needs: ['barrow', 'relic', 'blood'], name: 'the Calling of Winter', what: 'call down a year without a harvest' },
     tremor: { side: 'villain', needs: ['beastHeart', 'barrow'], name: 'the Great Tremor', what: 'break the walls of a town from afar' },
     greatWard: { side: 'hero', needs: ['relic', 'barrow', 'blessing'], name: 'the Great Ward', what: 'ward a town against ' + W.zone.zone + ' for a hundred years', ok: () => !!W.zone.rate && border().some(pn => (W.zone.creepAt[pn] || 0) >= 5) },
-    turning: { side: 'hero', needs: ['relic', 'beastHeart', 'barrow', 'blessing'], name: 'the Turning', what: 'turn ' + W.zone.zone + ' back out of a swallowed place', ok: () => Object.values(W.places).some(pl => pl.swallowed) },
+    turning: { side: 'hero', needs: ['relic', 'beastHeart', 'barrow', 'blessing'], name: 'the Turning', what: 'turn ' + W.zone.zone + ' back out of a swallowed place', ok: () => Object.values(W.places).some(pl => pl.swallowed && !pl.swallowedBy) },
     unbinding: { side: 'hero', needs: ['relic', 'blessing'], name: 'the Unbinding', what: 'break what was bound', ok: () => W.workings.some(w => w.done && !w.undone && (w.kind === 'crownBinding' || w.kind === 'bindLegend')) },
   };
   W.workings = [];
@@ -38,7 +38,7 @@
     for (const p of legends()) {
       if (p.captive || active(p) || W.year - (p.workedY || -99) < (p.legend === 'hero' ? 15 : 8) || age(p) > PEOPLES[p.people].life * .7) continue;
       const opts = Object.entries(KINDS).filter(([k, d]) => d.side === p.legend && (!d.ok || d.ok()));
-      if (!opts.length || rnd() > (p.legend === 'villain' ? .3 : .1)) continue;
+      if (!opts.length || K.magic === 0 || rnd() > (p.legend === 'villain' ? .3 : .1)) continue;
       let pickK = pick(opts)[0];
       if (p.legend === 'hero' && opts.some(o => o[0] === 'unbinding')) pickK = 'unbinding';
       start(p, pickK);
@@ -50,7 +50,7 @@
     // targets chosen up front
     if (kind === 'crownBinding' || kind === 'callWinter' || kind === 'tremor') { const t = EXT.facs().filter(f => f.name !== p.faction && f.leader).sort((x, y) => peek(p.id, y.name).griev + (y.coin / 1e5) - peek(p.id, x.name).griev - (x.coin / 1e5))[0]; w.tfac = t && t.name; }
     if (kind === 'greatWard') w.site = border().sort((x, y) => (W.zone.creepAt[y] || 0) - (W.zone.creepAt[x] || 0))[0];
-    if (kind === 'turning') w.site = Object.values(W.places).find(pl => pl.swallowed).name;
+    if (kind === 'turning') w.site = Object.values(W.places).find(pl => pl.swallowed && !pl.swallowedBy).name;
     if (kind === 'unbinding') w.undo = W.workings.find(x => x.done && !x.undone && (x.kind === 'crownBinding' || x.kind === 'bindLegend')).id;
     if (kind === 'bindLegend') w.beast = liveBig().sort((x, y) => y.str - x.str)[0].id;
     W.workings.push(w);

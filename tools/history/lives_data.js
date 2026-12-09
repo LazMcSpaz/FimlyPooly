@@ -480,4 +480,5 @@ goal({ key: 'wakeHunt', theme: 'beasts & the wild', revival: true, who: (p, c) =
       { id: 'Found', p: .8, text: '{A} found where {w} lies, and came home and told no one but the elders.', size: 3, then: 'done' },
       { id: 'Lost', p: .6, text: '{A} searched the wild country for {w} for a season and came home with nothing but stories.', size: 2, then: 'done' }] }] });
 
+require('./lives_cata.js')(goal, V);
 module.exports = { list: L };

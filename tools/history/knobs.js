@@ -30,6 +30,7 @@ const SLIDERS = {
   lives:       { group: 'People', label: 'Personal goals', what: 'How often people take up goals of their own (a trade, a search, a love, a name to clear).' },
   ripples:     { group: 'People', label: 'Consequences', what: 'How often good and ordinary events lead to something else (1 is the most).', max: 1 },
   mysteries:   { group: 'People', label: 'Mysteries', what: 'Omens, strange lights, people vanishing.' },
+  cataclysm:   { group: 'Threats', label: 'Cataclysms', what: 'How likely the world is to suffer one great cataclysm (a rift, the risen dead, a sundered coast, a god answering...). 1 = about one world in six; 0 = never; 5 = almost always, and worse.' },
 };
 // 0 = never for the goal-level parts of war, forgiveness, infighting, grabbing power, secret dealings and crime;
 // above 1 they are chosen more often when the chance comes up. Threat sliders scale rates directly.
@@ -41,6 +42,7 @@ const PRESETS = {
   plagueYears: { sickness: 3, harvests: 1.6, faith: 1.8, mysteries: 1.6, kindness: 1.3 },
   intrigue: { secrecy: 2.5, ambition: 2.2, crime: 2, infighting: 1.3 },
   ageOfMages: { magic: 3, mysteries: 2, faith: 0.7, strangers: 1.3 },
+  worldOfRuins: { cataclysm: 5, disasters: 2, beasts: 1.5, sickness: 1.3 },
   quiet: { infighting: 0.5, war: 0.3, ambition: 0.5, beasts: 0.5, sickness: 0.5, disasters: 0.5 },
 };
 function load() {

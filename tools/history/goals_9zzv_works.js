@@ -44,7 +44,7 @@
       return { p: ldr(f), fac: f.name, place: pl, what: `a refuge warren under ${pl}, tunnels, wells and store-rooms to hide in`, why: raid ? `after the raid of ${raid.y}` : `against ${W.zone ? W.zone.zone : 'the wild'} at its edge`, cause: raid && raid.id }; } },
     pens: { k: () => K.beasts, find: () => { const e = dp(W.facts.filter(f => (/^tameBeast/.test(f.verb) || f.verb === 'beastFed') && W.year - f.y <= 15 && live(P(f.actor)))); if (!e) return null; const q = P(e.actor);
       return { p: q, place: q.place, what: `beast pens cut into the hill near ${q.place}, cages and a pit behind a gate of bars`, why: e.verb === 'beastFed' ? `to keep the beasts they had been feeding since ${e.y}` : 'to keep and breed the beasts they had learned to handle', cause: e.id }; } },
-    undercroft: { k: () => K.crime, vis: 'hidden', find: () => { const g = dp(crime()); const q = g && P(g.head); if (!live(q)) return null; const pl = g.hq && W.places[g.hq] ? g.hq : q.place;
+    undercroft: { k: () => K.crime, vis: 'hidden', find: () => { const g = dp(crime()); const q = g && P(g.head); if (!live(q)) return null; const pl = g.hq && W.places[g.hq] && !W.places[g.hq].swallowed ? g.hq : q.place; if (!W.places[pl] || W.places[pl].swallowed) return null;
       return { p: q, place: pl, what: `tunnels under ${pl}, from the cellars of ${poss(g.name)} houses out past the walls`, why: `so ${poss(g.name)} goods and people could come and go unseen`, guild: g.name, syn: true }; } },
     temple: { k: () => K.faith, find: () => { const e = dp(recent(['sectFounded'], 20).filter(f => live(P(f.actor)))); if (!e) return null; const q = P(e.actor);
       return { p: q, place: q.place, what: `a sunken temple cut into the rock near ${q.place}, a stair down to a hall of carved pillars`, why: 'for the new teaching, away from those who mocked it', cause: e.id }; } },
@@ -58,7 +58,7 @@
   HOOKS.economy.push(() => {
     if (W.season !== 2) return;
     // ---- new works
-    for (const [kind, d] of Object.entries(T)) { if (dr() > BASE * (RARE[kind] || 1) * d.k()) continue; const r = d.find(); if (!r || !r.p || !r.place || !W.places[r.place] || has(kind, r.place)) continue;
+    for (const [kind, d] of Object.entries(T)) { if (dr() > BASE * (RARE[kind] || 1) * d.k()) continue; const r = d.find(); if (!r || !r.p || !r.place || !W.places[r.place] || W.places[r.place].swallowed || has(kind, r.place)) continue;
       const w = { id: 'w' + W.works.length, y: W.year, kind, crude: false, by: r.p.id, builderId: r.p.id, builder: full(r.p), people: r.p.people, town: r.place, x: W.places[r.place].x, ty: W.places[r.place].y, holder: r.syn ? null : r.fac || r.p.faction, syndicate: r.syn ? r.guild : null, what: r.what, why: r.why, state: 'building', doneAt: W.year + 2 + Math.floor(dr() * 4), layers: [], maker: !!(r.maker || r.p.craft), mage: !!(r.mage || (r.p.guild && mgs().some(g => g.name === r.p.guild))), guild: r.guild || null, vis: d.vis || 'public' };
       W.works.push(w); say(w, wfact(w, 'delveBegun', { cause: r.cause, size: 3, vis: w.vis }), `${w.builder} began ${w.what}, ${w.why}`); }
     // ---- works being built: finished, fallen in, or left half-done when the builder dies

@@ -47,7 +47,7 @@
     return parts.length ? J(parts) : 'it held too little to call itself a realm'; }
   // the moves of the fall
   const MOVES = {
-    vassalBreaks: r => { const vs = sworn(r); if (!vs.length) return null; const o = W.factions[r.overlord];
+    vassalBreaks: r => { const vs = sworn(r); if (!vs.length || (r.shield || 0) > W.year) return null; const o = W.factions[r.overlord];
       const reel = EXT.reeling && EXT.reeling(r); const v = vs.slice().sort((a, b) => peek(b.name, o.name).griev - peek(a.name, o.name).griev)[0]; const hungry = recent(['famine', 'sicknessCame', 'badHarvest'], 4).find(f => v.places.includes(f.place) || f.fac === v.name);
       const why = reel ? rp([`could not pay what ${r.capital} asked after ${reel.name}`, `had its own dead to bury after ${reel.name}, and sent nothing to ${r.capital}`]) : hungry ? `would not send another year's due to ${r.capital} in a ${hungry.verb === 'sicknessCame' ? 'sick' : 'hungry'} year` : peek(v.name, o.name).griev >= 3 ? `would no longer kneel to ${o.name}` : rp([`sent the ${r.title}'s envoys back with nothing`, `stopped paying the old due to ${r.capital}`, `kept the spears ${r.capital} asked for at home`]);
       return { w: (1.5 + peek(v.name, o.name).griev * .3) * (reel ? 2 : 1), run: () => { const t = W.tribute.find(t => t.active && t.from === v.name && t.to === o.name && t.kind === 'fealty'); if (t) t.active = false;

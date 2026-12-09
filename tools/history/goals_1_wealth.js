@@ -305,7 +305,7 @@
       const from = W.factions[t.from], to = W.factions[t.to]; if (!from || !to || from.gone || to.gone) { t.active = false; continue; }
       const due = Math.min(from.coin, Math.round(taxYear(from) / 4 * t.share)); moveCoin(from, to, due);
       const fl = leaderOf(from);
-      if (W.season === 1 && t.kind === 'fealty' && (W.year < 350 ? strength(from) < baseStrength(to) * 1.8 : rnd() > Math.min(1, (W.year - 350) / 80) * .5)) continue; // a sworn house keeps its oath while the realm is strong; after 350 the oath frays
+      if (W.season === 1 && t.kind === 'fealty' && ((W.realms || []).some(r => r.overlord === to.name && (r.shield || 0) > W.year) || W.year < 350 ? strength(from) < baseStrength(to) * 1.8 : rnd() > Math.min(1, (W.year - 350) / 80) * .5)) continue; // a sworn house keeps its oath while the realm is strong; after 350 the oath frays
       if (W.season === 1 && (strength(from) > baseStrength(to) * 1.2 || (fl.vals.honour > 1.3 && fl.temper === 'hard' && rnd() < .05) || (from.coin < taxYear(from) * .05 && rnd() < .3))) {
         t.active = false; for (const x of W.allies) if (x.active && x.kind === 'protector' && x.a === to.name && x.b === from.name) x.active = false;
         const realm = t.kind === 'fealty' && (W.realms || []).find(r => !r.ended && r.overlord === to.name); if (realm) { fact({ verb: 'realmVassalBroke', fac: from.name, tfac: to.name, actor: from.leader, target: to.leader, place: (P(from.leader) || {}).place, size: 4, what: realm.name, reason: EXT.reeling && EXT.reeling(realm) ? `could not pay what ${realm.capital} asked after ${EXT.reeling(realm).name}` : strength(from) > baseStrength(to) * 1.2 ? `had grown stronger than ${to.name}` : `could no longer pay what was owed to ${realm.capital}`, byFac: from.name, harmFaction: to.name }); if (W.year >= 350) { realm.blows.push('vassalBreaks'); realm.blowYear = W.year; } continue; }
@@ -318,7 +318,7 @@
   recipe({ goal: 'food', key: 'food.tighten', who: 'f', time: 1, cost: 0, ok: a => !(a.rationed >= W.year) && W.year - (a.lastRation || -99) > 3,
     w: a => mult(leaderOf(a).vals.order, 1 / leaderOf(a).vals.mercy, canBuy(a) ? .2 : 1),
     steps: [a => { a.rationed = W.year + 1; a.lastRation = W.year; hungerOf(a); a.unrest = (a.unrest || 0) + 1; const l = P(a.leader); if (l) l.legit = Math.max(.3, l.legit - .05); fact({ verb: 'rationing', fac: a.name, actor: a.leader, place: a.places[0], size: 2, tags: 'ration' }); return 'done'; }] });
-  recipe({ goal: 'food', key: 'food.leave', who: 'f', time: 1, cost: 0, ok: a => a.food >= 6 && !canBuy(a) && W.year - (a.lastLeave || -99) > 6,
+  recipe({ goal: 'food', key: 'food.leave', who: 'f', time: 1, cost: 0, ok: a => !a.outcast && a.food >= 6 && !canBuy(a) && W.year - (a.lastLeave || -99) > 6,
     w: a => mult(leaderOf(a).vals.outsiders, leaderOf(a).vals.mercy),
     steps: [a => { const to = facs().filter(f => f !== a && spare(f) > 1 && peek(f.name, a.name).griev < 4 && !a.wars.has(f.name)).sort((x, y) => spare(y) - spare(x))[0]; if (!to) return 'fail'; const n = Math.round(a.size * .12); a.lastLeave = W.year; a.size -= n; to.size += n; to.grain += 0; to.incomers = to.incomers || {}; to.incomers[a.people] = (to.incomers[a.people] || 0) + n; hungerOf(a); fact({ verb: 'migration', fac: a.name, tfac: to.name, actor: a.leader, target: to.leader, place: to.places[0], size: 3, count: n }); return 'done'; }] });
 
