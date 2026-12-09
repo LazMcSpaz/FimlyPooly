@@ -337,7 +337,7 @@
       const to = facs().filter(x => x !== f && x.size > 500).sort((x, y) => ((y.incomers || {})[f.people] || 0) - ((x.incomers || {})[f.people] || 0))[0];
       fact({ verb: 'dispersed', fac: f.name, tfac: to ? to.name : null, actor: f.leader, place: f.places[0] || null, size: 6 });
       for (const pn of f.places) { W.places[pn].lastHolder = f.name; W.places[pn].emptiedY = W.year; W.places[pn].holder = null; W.places[pn].size = 0; }
-      f.places = []; f.gone = true; f.goals = [];
+      f.places = []; f.gone = true; f.goals = []; if (to) to.coin += f.coin; f.coin = 0; // what was left in the treasury goes with the people
       for (const p of members(f)) { p.offices = []; if (f.host && p.id === f.leader) { const back = W.factions[p.prevFaction]; p.faction = back && !back.gone ? back.name : (to ? to.name : p.faction); p.outlaw = true; p.hostScatteredY = W.year; continue; } p.faction = to ? to.name : p.faction; } ALIVE = null;
       for (const x of Object.values(W.factions)) if (x !== f) { if (x.wars) x.wars.delete(f.name); x.goals = (x.goals || []).filter(g => g.target !== f.name); }
       for (const c of (W.coalitions || []).filter(c => c.active && c.against === f.name)) { c.active = false; c.endY = W.year; }

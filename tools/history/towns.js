@@ -177,7 +177,7 @@ function detail(o, M) {
 
   for (const p of live) { const site = siteType(p), d = { site, founded: p.founded };
     d.makes = makes(p, site); d.mix = mix(p, site);
-    const [lo, hi] = POP[p.tier] || POP.village; const hurt = /half the houses|stand empty|crept to its walls/.test(hist(p)) ? .6 : 1; const pr = (((Math.imul(p.cell + 7, 2654435761) ^ Math.imul(o.world || 1, 40503)) >>> 0) % 1000) / 1000; d.population = Math.round((lo + pr * (hi - lo)) * (p.resettled ? .6 : 1) * hurt / 10) * 10;
+    const [lo, hi] = POP[p.tier] || POP.village; const hurt = /half the houses|stand empty|crept to its walls/.test(hist(p)) ? .6 : 1; const pr = (((Math.imul(p.cell + 7, 2654435761) ^ Math.imul(o.world || 1, 40503)) >>> 0) % 1000) / 1000; d.population = p.simPop ? p.simPop : Math.round((lo + pr * (hi - lo)) * (p.resettled ? .6 : 1) * hurt / 10) * 10; // the history's own count where there is one
     const TR = { Roduro: d.mix.Roduro >= 30 ? ['Stone Tenders', 'claygrowers', 'slategrowers'] : ['claygrowers', 'slategrowers', 'masons'], Qotiro: ['bronzecasters', 'armourers', 'glassblowers'], Horaro: ['weavers', 'sealers', 'boatwrights', 'divers'], Tadoro: ['scribes', 'exchangers', 'arbiters'] };
     d.crafts = []; for (const [k, v] of Object.entries(d.mix)) { const n = v >= 40 ? 3 : v >= 15 ? 2 : v >= 8 && p.tier !== 'village' ? 1 : 0; d.crafts.push(...TR[k].slice(0, n)); }
     const b = buildings(p, d); d.services = b.have; d.missing = b.miss; d.servicesCombined = Object.values(d.mix).filter(v => v >= 15).length >= 3;
