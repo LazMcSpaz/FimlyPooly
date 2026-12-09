@@ -9,7 +9,7 @@
 // Rule: anything said about the past comes from the log/state. Present-day detail the builder invents is marked "invented".
 const S = require(`/home/claude/peoplesim/out/state_${process.argv[2]}.json`), LOG = require(`/home/claude/peoplesim/out/log_${process.argv[2]}.json`);
 const N = +(process.argv[3] || 3), NOW = S.year;
-const SP = require('./setpieces.js'), wArg = process.argv.indexOf('--world'), WORLD = wArg > 0 ? require(process.argv[wArg + 1]) : { sites: [], places: [] };
+const SP = require('./setpieces.js'), SUP = require('./support.js'), supUsed = new Map(), wArg = process.argv.indexOf('--world'), WORLD = wArg > 0 ? require(process.argv[wArg + 1]) : { sites: [], places: [] };
 const siteKey = x => `${x.type}/${(x.occupant || {}).kind}`;
 const near = (town, classes) => WORLD.sites.filter(x => x.nearTown === town && (SP.BY_SITE[siteKey(x)] || []).some(c => classes.includes(c)));
 const P = Object.fromEntries(S.persons.map(p => [p.id, p])), live = id => P[id] && !P[id].died ? P[id] : null;
@@ -314,6 +314,10 @@ function route(b) { const { st, e, O, G } = b; const r = [];
   if (st.stakes && st.stakes.id && live(st.stakes.id)) r.push({ beat: 'turn: the other quarrel', id: st.stakes.id, who: st.stakes.who, where: live(st.stakes.id).place, what: st.stakes.text });
   for (const l of st.layers) { const p = l.id && live(l.id); r.push({ beat: 'turn: ' + l.type, id: p ? p.id : undefined, who: p ? p.full : l.who, where: p ? p.place : '', what: l.text }); }
   if (st.hidden) r.push({ beat: 'reveal', what: st.hidden });
+  // supporting parts in the small places round the story's towns (present-day, invented; see support.js)
+  { const towns = [...new Set([G && G.place, O && O.place, anchor && anchor.place].filter(Boolean))], kinds = [e.kind, st.kind, anchor && anchor.verb].filter(Boolean);
+    st.support = SUP.supports(WORLD, kinds, towns, (st.title || e.kind) + (G ? G.id : ''), st.layers.length >= 2 ? 2 : 1, supUsed, [G && G.faction, O && O.faction, anchor && anchor.fac, anchor && anchor.tfac].filter(Boolean), { startFac: G && G.faction, itemTown: e.kind && /relic/.test(e.kind) ? (e.where || (anchor && anchor.place) || '(nowhere near)') : null });
+    for (const x of st.support) r.push({ beat: x.part === 'kept' || x.part === 'held' || x.part === 'hidden' ? 'find' : 'ask', who: x.person, where: `${x.stead} (${x.kind}, near ${x.near})`, what: x.line, source: 'invented present' }); }
   if (st.obstacle && O && G && tie(G.id, O.id)) st.obstacle.tie = `the giver's ${tie(G.id, O.id)}`;
   if (st.obstacle) r.push({ beat: 'face', id: O ? O.id : undefined, tie: st.obstacle.tie, who: st.obstacle.name, where: st.obstacle.place, what: st.obstacle.why });
   if (st.setpiece) r.push({ beat: 'climax: ' + st.setpiece.name, where: st.setpiece.site || '', what: st.setpiece.does });

@@ -7,7 +7,7 @@
 // where the story starts (a double share), where each living key person lives (a town, or a small place if they live in
 // one), where a needed item lies, and where its events happened. Towns have a budget that scales with their size; small
 // places and sites have none (they mostly host parts of stories that start elsewhere), so they are reported by how many play a part.
-const fs = require('fs');
+const fs = require('fs'), SUP = require('./support.js'), supUsed = new Map();
 const [seed, worldPath] = process.argv.slice(2);
 const S = require(`/home/claude/peoplesim/out/state_${seed}.json`), LOG = require(`/home/claude/peoplesim/out/log_${seed}.json`), W = require(worldPath);
 const NOW = S.year, P = Object.fromEntries(S.persons.map(p => [p.id, p])), live = id => P[id] && !P[id].died ? P[id] : null;
@@ -15,7 +15,7 @@ const TOWN = new Map(W.places.filter(p => p.detail).map(p => [p.name, p]));
 const facTown = f => (S.places.find(p => p.holder === f && TOWN.has(p.name)) || {}).name;
 const famOf = id => { const p = P[id]; if (!p) return []; return [p.spouse, ...(p.parents || []), ...(p.children || [])].filter(Boolean); };
 const yr = why => +((/^(\d{3})/.exec((why || [])[0] || '') || [])[1] || NOW);
-const seeds = []; const add = s => { s.places = [...new Set(s.places.filter(t => TOWN.has(t)))]; if (s.places.length || s.site || s.item) seeds.push(s); }; // a site or an item is a place to start from even with no living town nearby
+const seeds = [], seedKeys = new Set(); const add = s => { const k = s.note ? s.kind + '|' + s.note : s.kind + '|' + (s.cast || []).slice().sort().join(',') + '|' + (s.places || []).join(',') + '|' + (s.site || ''); if (seedKeys.has(k)) return; seedKeys.add(k); s.places = [...new Set(s.places.filter(t => TOWN.has(t)))]; if (s.places.length || s.site || s.item) seeds.push(s); }; // a site or an item is a place to start from even with no living town nearby
 
 for (const p of S.persons) if (!p.died) for (const g of p.goals || []) {
   const kind = { avenge: 'revenge', remove: 'revenge', truth: 'hidden truth', seat: 'usurper', hush: 'silence' }[g.type]; if (!kind) continue;
@@ -29,7 +29,7 @@ for (const f of LOG.filter(f => f.verb === 'killHidden' && live(f.actor) && !LOG
 for (const f of LOG.filter(f => f.verb === 'exiled' && live(f.target)))
   add({ kind: 'return', old: NOW - f.y >= 20, cast: [f.target, f.actor].filter(id => live(id)), facts: [f.id], places: [live(f.target).place, facTown(f.fac)], base: 2, note: `exile of ${live(f.target).name}, ${f.y}` });
 for (const l of S.loans || []) if (l.due <= NOW + 1) add({ kind: 'debt', cast: [], facts: [], places: [facTown(l.from), facTown(l.to)], base: 1, note: `${l.to} owes ${l.from} for ${l.what}` });
-for (const o of S.objects || []) if (o.lost || o.hidden || (o.holderFac && o.origin && o.holderFac !== o.origin)) add({ kind: 'lost relic', cast: [], facts: [], item: o.place, places: [facTown(o.origin), o.place], base: 3, note: `${o.name}${o.lost ? ' (lost)' : o.hidden ? ' (hidden)' : ` (held by ${o.holderFac})`}` });
+for (const o of S.objects || []) if (o.lost || o.hidden || (o.holderFac && o.origin && o.holderFac !== o.origin)) add({ kind: 'lost relic', cast: [], facts: [], item: o.place, holder: o.holderFac, facs: [o.holderFac, o.origin].filter(Boolean), places: [facTown(o.origin), o.place], base: 3, note: `${o.name}${o.lost ? ' (lost)' : o.hidden ? ' (hidden)' : ` (held by ${o.holderFac})`}` });
 const FACS = S.factions.filter(f => !f.gone).map(f => f.name), PEOPLES = ['Roduro', 'Horaro', 'Qotiro', 'Tadoro', 'Ṭaḍoro'];
 for (const x of W.sites.filter(x => ['barrow', 'shrine', 'battlefield', 'ward', 'hermitage', 'delve', 'wreck'].includes(x.type))) {
   const old = (x.layers || []).filter(l => l.year <= NOW - 40); if (!old.length) continue;
@@ -67,13 +67,18 @@ const roles = st => { const top = st.seeds[0], mv0 = moved(top), out = [[mv0.get
     if (sd.site) out.push([sd.site, 1, 'scene']);
     for (const fid of sd.facts) { const f = FACT[fid]; if (f && f.place) out.push([f.place, .5, 'scene']); }
     for (const pl of sd.places) if (!mv.has(pl)) out.push([pl, .5, 'scene']); }
+  // supporting parts in nearby small places (the same ones the builder uses; see support.js)
+  const facs = [...new Set(st.seeds.flatMap(sd => [...(sd.facs || []), sd.claim, sd.holder, ...sd.cast.map(id => (P[id] || {}).faction)]).filter(Boolean))];
+  const itemSeed = st.seeds.find(sd => sd.item), startFac = (TOWN.get(st.start) || {}).faction;
+  st.support = SUP.supports(W, [...st.kinds, ...st.notes], [...new Set([st.start, ...st.steps, itemSeed && TOWN.has(itemSeed.item) && itemSeed.item].filter(Boolean))], st.notes[0], st.size >= 3 ? 2 : 1, supUsed, facs, { itemTown: itemSeed && TOWN.has(itemSeed.item) ? itemSeed.item : (itemSeed ? '(nowhere near)' : null), startFac }); for (const x of st.support) out.push([x.stead, 1, 'support']);
   return out.filter(([n]) => n && (TOWN.has(n) || STEAD.has(n) || SITE.has(n))); };
 const budget = t => { const sp = S.places.find(p => p.name === t); return 3 + Math.min(9, Math.round(((sp && sp.size) || 300) / 400)); };
-const fill = Object.fromEntries([...TOWN.keys()].map(t => [t, 0])), part = {}, roleCount = { start: 0, person: 0, item: 0, scene: 0 };
+const fill = Object.fromEntries([...TOWN.keys()].map(t => [t, 0])), part = {}, roleCount = { start: 0, person: 0, item: 0, scene: 0, support: 0 };
 for (const st of stories) { const rs = roles(st), tot = rs.reduce((a, r) => a + r[1], 0); for (const [n, w, kind] of rs) { const v = st.pts * w / tot; if (n in fill) fill[n] += v; else part[n] = (part[n] || 0) + v; roleCount[kind]++; } }
 const rows = [...TOWN.keys()].map(t => ({ t, have: +fill[t].toFixed(1), need: budget(t) }));
 const res = { seed: +seed, towns: rows.length, full: rows.filter(r => r.have >= r.need).length, empty: rows.filter(r => r.have < .5).length, pts: +rows.reduce((a, r) => a + r.have, 0).toFixed(0), need: rows.reduce((a, r) => a + r.need, 0), stories: stories.length, big: stories.filter(s => s.size >= 3).length, watcherStories: stories.filter(s => s.watcher).length, kinds: seeds.reduce((m, s) => (m[s.kind] = (m[s.kind] || 0) + 1, m), {}), rows, top: stories.slice(0, 4) };
 res.small = { total: STEAD.size, withPart: Object.keys(part).filter(n => STEAD.has(n)).length, pts: +Object.entries(part).filter(([n]) => STEAD.has(n)).reduce((a, [, v]) => a + v, 0).toFixed(0) };
+res.storyList = stories.map(st => ({ kinds: st.kinds, start: st.start, steps: st.steps, pts: st.pts, support: st.support || [], notes: st.notes }));
 res.sites = { total: SITE.size, withPart: Object.keys(part).filter(n => SITE.has(n)).length }; res.roles = roleCount;
 if (process.argv.includes('--json')) fs.writeFileSync(process.argv[process.argv.indexOf('--json') + 1], JSON.stringify(res, null, 1));
 console.log(`seed ${seed}: small places with a part ${res.small.withPart}/${res.small.total} (${res.small.pts} pts), sites ${res.sites.withPart}/${res.sites.total} | roles: ${Object.entries(res.roles).map(([k, v]) => k + ' ' + v).join(', ')}`);
