@@ -3,6 +3,7 @@ a=json.load(open('/home/claude/game/ui/assets.json'))
 s=open('/home/claude/game/ui/index.src.html').read()
 for k in ['panel','btn','btngo','btnon','thin','parch','night','wood','icons']:
     s=s.replace('%%'+k.upper()+'%%',a[k])
+s=s.replace('%%ZME%%','<i class="ic" aria-hidden="true" style="width:32px;height:32px;background-size:'+str(len(a['names'])*32)+'px 32px;background-position:-'+str(a['names'].index('company')*32)+'px 0"></i>')
 s=s.replace('%%ICONNAMES%%',json.dumps(a['names']))
 assert '%%' not in s
 open('/home/claude/game/build/index.html','w').write(s.replace('/*TESTHOOK*/',''))

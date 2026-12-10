@@ -347,7 +347,7 @@
       else for (const x of st.sites || []) if (marks.has(x.name) || x.name === destName) L.push({ n: x.name, pri: -5, size: 12, r: 9, q: x, kind: 'site', it: 1 });
       L.sort((a, b) => a.pri - b.pri);
       const occ = boxes.map(o => ({ ...o, b: [o.b[0] + 2, o.b[1] + 2, o.b[2] - 4, o.b[3] - 4] }));
-      for (const l of L) { const [sx, sy] = toS(l.q); if (sx < -150 || sy < -40 || sx > cw + 150 || sy > ch + 40) continue; ctx.font = `${l.it ? 'italic ' : ''}${l.size}px "IM Fell English", Georgia, serif`; const tw = ctx.measureText(l.n).width, th = l.size, pad = 3;
+      for (const l of L) { const [sx, sy] = toS(l.q); if (sx < -150 || sy < -40 || sx > cw + 150 || sy > ch + 40) continue; ctx.font = `${Math.round(l.size * 1.35)}px "Jersey 10", "DotGothic16", sans-serif`; const tw = ctx.measureText(l.n).width, th = l.size, pad = 3;
         const rank = l.kind === 'site' ? 5 : order[l.q.tier], mine = boxes.filter(o => o.n === l.n), occupied = occ.filter(o => o.n !== l.n && (o.rank <= rank || (o.rank === 5 && view.z >= 10))).map(o => o.b);
         let bx0 = sx - 6, bx1 = sx + 6, by0 = sy - 6, by1 = sy + 6; for (const o of mine) { bx0 = Math.min(bx0, o.b[0]); bx1 = Math.max(bx1, o.b[0] + o.b[2]); by0 = Math.min(by0, o.b[1]); by1 = Math.max(by1, o.b[1] + o.b[3]); }
         const cand = [[bx1 + 2, sy - th / 2], [bx0 - 2 - tw, sy - th / 2], [sx - tw / 2, by1], [sx - tw / 2, by0 - th - 2]];
