@@ -158,7 +158,7 @@
   // ---------------- answers to beasts ----------------
   const bOf = g => B[g.beast];
   const gone = b => !b || b.dead || b.asleep;
-  const odds = (base, b, mods) => ((b.def.unkillable && EXT.cata && EXT.cata() && EXT.cata().active) || (b.def.deep && b.surfacedY !== W.year)) ? 0 : clamp(base * (b.def.str / b.str) + mods, .01, .9); // the Rift's things cannot be killed while it is open
+  const odds = (base, b, mods) => ((b.def.unkillable && EXT.cata && EXT.cata() && EXT.cata().active) || ((b.def.deep || b.def.lured) && b.surfacedY !== W.year)) ? 0 : clamp(base * (b.def.str / b.str) + mods, .01, .9); // the Rift's things cannot be killed while it is open
   const sacred = (b, people) => b.def.sacred && b.def.sacred === people;
   EXT.slainBeast = (b, by) => slain(b, by);
   function slain(b, by, fac2, paid) {
@@ -213,7 +213,7 @@
         if ((b.fed[o.name] || 0) >= W.year) continue; if (sacred(b, o.people)) { refused.push(o.name); continue; }
         const yes = !a.wars.has(o.name) && feudLevel(a.name, o.name) < 2 && rnd() < clamp(.25 + hurt * .1 + peek(o.name, a.name).trust / 15 - peek(o.name, a.name).griev / 12 + (b.tier === 'legend' ? .2 : 0), .05, .9); (yes ? came : refused).push(o); }
       if (came.length < 2) { fact({ verb: 'greatHuntUnanswered', fac: a.name, actor: a.leader, place: b.ground || b.lair, size: 3, beast: bn(b), beastId: b.id, refused: refused.map(f => f.name || f), quiet: !!b.unanswered }); b.unanswered = true; for (const o of refused) if (o.name) L(a.name, o.name).griev = Math.min(10, peek(a.name, o.name).griev + 1); (a.beastTry = a.beastTry || {})[b.id] = W.year; return 'done'; }
-      const power = came.reduce((s, f) => s + Math.sqrt(baseStrength(f) / 250), 0); const base = b.tier === 'legend' ? .025 : .16; const reach = !((b.def.unkillable && EXT.cata && EXT.cata() && EXT.cata().active) || (b.def.deep && b.surfacedY !== W.year)); const win = reach && rnd() < clamp(base * power * (b.def.str / b.str), .02, .85);
+      const power = came.reduce((s, f) => s + Math.sqrt(baseStrength(f) / 250), 0); const base = b.tier === 'legend' ? .025 : .16; const reach = !((b.def.unkillable && EXT.cata && EXT.cata() && EXT.cata().active) || ((b.def.deep || b.def.lured) && b.surfacedY !== W.year)); const win = reach && rnd() < clamp(base * power * (b.def.str / b.str), .02, .85);
       const caps = came.map(captain).filter(Boolean); const fallen = caps.filter(() => rnd() < (win ? .15 : .3) * (b.tier === 'legend' ? 1.3 : 1)).slice(0, 3);
       fact({ verb: 'greatHunt', fac: a.name, actor: a.leader, place: b.ground || b.lair, size: b.tier === 'legend' ? 6 : 5, beast: bn(b), beastId: b.id, came: came.map(f => f.name), refused: refused.map(f => f.name || f), win, fallen: fallen.map(p => p.id), fallenNames: fallen.map(p => full(p)), leaders: caps.map(p => p.id) });
       for (const p of fallen) { kill(p, 'beast'); b.named++; }

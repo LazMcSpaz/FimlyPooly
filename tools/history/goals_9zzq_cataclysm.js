@@ -91,11 +91,21 @@
     if (def === 'forgeHeart') def = { name: 'the Forge-Heart', str: 50, walls: true, machine: true, text: `the first guardian, grown huge on what it has built of itself; it leads the others, made ${X.purpose || 'to keep its orders'}; walls fall where it walks` };
     if (def === 'graveLord') { X.risenUsed = X.risenUsed || []; const dead = [...W.facts.filter(f => f.verb === 'legendDied').map(f => P(f.target)), ...[...W.persons.values()].filter(q => q.died && ((q.renown || 0) >= 2 || q.epithet))].filter(q => q && !X.risenUsed.includes(q.id)); const hero = dead[0]; if (hero) X.risenUsed.push(hero.id);
       def = { kind: 'a Grave-Lord', str: 14, names: hero ? [`${hero.name} the Unburied`] : ['the Grave-Lord'], text: hero ? `${full(hero)}, dead since ${hero.died}, risen wrong: a sorcerer of bone that floats above the dead it commands` : 'a sorcerer of bone that floats above the dead it commands' }; }
-    def = { ...def, cata: X.kind, zoneName: X.zone || ('the lands of ' + X.name) };
+    def = { ...def, cata: X.kind, zoneName: X.zone || ('the lands of ' + X.name) }; if (X.kind === 'wildmagic' && tier === 'legend') def.lured = true; // the Shimmer steps away from any fight; only a lure of raw magic holds it
     const edge = Object.keys(X.edge || {}).filter(pn => W.places[pn] && !W.places[pn].swallowed);
     const pn = X.kind === 'waking' ? X.beastAt : (def.sea || (def.hab || []).includes('coast')) ? (kp(held().filter(pl => pl.coast).map(p => p.name)) || X.at) : (kp(edge) || (W.places[X.at] && !W.places[X.at].swallowed ? X.at : kp(held().map(p => p.name))));
     if (!pn) return null; const b = EXT.spawnBeast(tier, def, pn, true); if (tier === 'legend') b.until = W.year + 999; return b; }
   function creatures() { const X = W.cata, cb = CB[X.kind];
+    // the Shimmer can be lured: a people it has hurt sets a lure of raw magic (their mages pour a working into a ring of stones and leave it open), and when it lands they fall on it
+    for (const b of cataBeasts().filter(b => b.def.lured && !b.dead)) {
+      const hasMage = f => alive().some(q => q.faction === f.name && q.guild && (W.guilds || []).some(g => g.name === q.guild && g.kind === 'magic' && !g.gone));
+      const hurt = facs().filter(f => f.places.length && ((f.beastHarm || {})[b.id] || 0) >= 2 && f.coin >= DAY * 800 && hasMage(f) && W.year - (f.lureY ?? -99) >= 15 && W.year - (W.cata.lureY ?? -99) >= 8);
+      if (!hurt.length || kr() > .15) continue; const f = kp(hurt); f.lureY = W.cata.lureY = W.year; f.coin -= DAY * 800; const pn = kp(f.places.filter(n => W.places[n] && !W.places[n].swallowed)) || f.places[0];
+      b.surfacedY = W.year; b.ground = pn; const lure = kp(['charged a ring of standing stones with an open working', 'left a half-done working humming in the old circle', 'piled every charm and charged stone they owned in the square']);
+      const win = kr() < clamp(.18 + .08 * Math.sqrt(baseStrength(f) / 250) + (b.lureTries || 0) * .07, .18, .55); b.lureTries = (b.lureTries || 0) + 1; const lead = P(f.leader);
+      if (win) { fact({ verb: 'cataLured', fac: f.name, actor: f.leader, place: pn, size: 6, beast: b.name, lure, won: true }); EXT.slainBeast(b, lead && !lead.died ? lead : null); }
+      else { const n = Math.max(5, Math.round(f.size * .008)); f.size = Math.max(0, f.size - n); fact({ verb: 'cataLured', fac: f.name, actor: f.leader, place: pn, size: 4, beast: b.name, lure, won: false, dead: n }); }
+    }
     // the Thing in the Trench can be baited up: by a coast it has hurt, to fight it; or by a villain, against an enemy's harbour
     for (const b of cataBeasts().filter(b => b.def.deep && !b.dead)) {
       const coastOf = f => f.places.find(pn => W.places[pn] && W.places[pn].coast && !W.places[pn].swallowed);

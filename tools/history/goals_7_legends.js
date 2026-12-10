@@ -189,7 +189,7 @@
   recipe({ goal: 'slayBeast', key: 'slay.legendHunt', who: 'p', time: 1, cost: 0, ok: (a, g) => { const b = W.beasts[g.beast]; return a.legend === 'hero' && b && !b.dead && !b.asleep && b.ground && EXT.placeDist(a.place, b.ground) <= 2 && W.year - (a.huntedY ?? -99) >= 1; },
     w: () => 4,
     steps: [(a, g) => { const b = W.beasts[g.beast]; const party = [a, ...bondOf(a, 'companion').filter(c => !c.captive && EXT.placeDist(c.place, a.place) <= 1)]; for (const m of party) m.place = b.ground; a.huntedY = W.year;
-      const p = ((b.def.unkillable && EXT.cata && EXT.cata() && EXT.cata().active) || (b.def.deep && b.surfacedY !== W.year)) ? 0 : b.tier === 'legend' ? clamp(.05 + (party.length - 1) * .03 + (a.renown || 0) * .002, .03, .2) : clamp(.4 * (b.def.str / b.str) + (party.length - 1) * .06 + (a.renown || 0) * .004 + a.retainers * .004, .05, .8); const win = rnd() < p;
+      const p = ((b.def.unkillable && EXT.cata && EXT.cata() && EXT.cata().active) || ((b.def.deep || b.def.lured) && b.surfacedY !== W.year)) ? 0 : b.tier === 'legend' ? clamp(.05 + (party.length - 1) * .03 + (a.renown || 0) * .002, .03, .2) : clamp(.4 * (b.def.str / b.str) + (party.length - 1) * .06 + (a.renown || 0) * .004 + a.retainers * .004, .05, .8); const win = rnd() < p;
       const fallen = win ? party.filter(m => m !== a && rnd() < .15) : party.filter(() => rnd() < .35).slice(0, 2);
       if (EXT.noticeBeast) EXT.noticeBeast(b);
       fact({ verb: 'legendHunt', actor: a.id, place: b.ground, size: b.tier === 'legend' ? 6 : 5, beast: b.name || b.kind, beastId: b.id, win, party: party.slice(1).map(m => full(m)), fallen: fallen.map(m => full(m)), fallenIds: fallen.map(m => m.id), toll: b.toll, namedToll: b.named, years: W.year - b.born });
