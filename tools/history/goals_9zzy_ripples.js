@@ -140,7 +140,7 @@
       const r = rnd(); const ms = members(fl).filter(grown); if (!ms.length) return;
       if (r < .3) { const p = pick(ms); fact({ verb: 'newCropTried', actor: p.id, place: p.place, size: 2, cause: f.id, crop: pick(CROP) }); RIPPLES.newWay(p, W.facts.length - 1, W.facts[W.facts.length - 1].crop); }
       else if (r < .55) { // a household really moves: to another town of their own people if there is one, else any town that will have them
-        const p = pick(ms.filter(o => o.place && !o.captive && !o.away && !Object.values(W.factions).some(fx => fx.leader === o.id || fx.heir === o.id))); if (!p) return;
+        if (fl.player) return; const p = pick(ms.filter(o => o.place && !o.captive && !o.away && !Object.values(W.factions).some(fx => fx.leader === o.id || fx.heir === o.id))); if (!p) return;
         const open = Object.values(W.places).filter(pl => pl.holder && !pl.swallowed && pl.name !== p.place), own = open.filter(pl => pl.holder === p.faction), to = pick(own.length ? own : open); if (!to) return;
         const from = p.place, house = [p, P(p.spouse), ...p.children.map(P)].filter(q => q && !q.died && !q.captive && !q.away && q.place === from && (q === p || q.id === p.spouse || age(q) < 16));
         fact({ verb: 'familyLeft', actor: p.id, place: from, size: 2, cause: f.id, to: to.name });

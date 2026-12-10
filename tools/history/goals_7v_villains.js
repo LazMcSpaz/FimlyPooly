@@ -19,7 +19,7 @@
   const renown = (p, n, why) => EXT.addRenown && EXT.addRenown(p, n, why);
   const mOf = p => p && W.menaces.find(m => m.id === p.id && !m.end);
   const active = () => W.menaces.filter(m => !m.end);
-  EXT.menaceOf = mOf;
+  EXT.menaceOf = mOf; EXT.menaceEnd = (m, how, p, extra) => end(m, how, p, extra);
   const LABEL = { bandit: 'bandit chief', reeve: 'reeve', smuggler: 'smuggler', slaver: 'slaver', necro: 'grave-robber', cult: 'cult-leader', poisoner: 'poisoner', beasts: 'beast-caller' };
   const DREADBY = { bandit: 'bandit', reeve: 'cruelty', smuggler: 'bandit', slaver: 'cruelty', necro: 'graves', cult: 'zeal', poisoner: 'kill', beasts: 'feed' };
   // a feared menace is not named heir or chosen to lead while their menace lasts

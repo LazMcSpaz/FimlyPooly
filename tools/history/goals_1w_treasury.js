@@ -5,7 +5,7 @@
 (() => {
   const DR = (() => { let s = (SEED * 2654435761 + 97) >>> 0; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; })(); // own dice
   const dp = a => a[Math.floor(DR() * a.length)];
-  const facs = () => Object.values(W.factions).filter(f => !f.gone && f.places.length);
+  const facs = () => Object.values(W.factions).filter(f => !f.gone && !f.player && f.places.length);
   const ty = f => taxYear(f);
   const WORKS = [
     { k: 'granary', text: 'built stone granaries at {p}', fx: f => { f.grainBonus = (f.grainBonus || 0) + .1; } },

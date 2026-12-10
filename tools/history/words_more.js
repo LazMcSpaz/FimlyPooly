@@ -9,6 +9,7 @@ const n2 = x => (+x || 0).toLocaleString('en-US');
 const U = s => (s || '').charAt(0).toUpperCase() + (s || '').slice(1);
 const LIVES = require('./lives_data.js').list;
 module.exports = {
+  companyDeed: f => f.text, // the player's company (game mode)
   // change, ties, mysteries
   lawMade: (f, x) => `${x.a} made it law that ${f.law}.`,
   lawBroken: (f, x) => `${x.a} broke the law that ${f.law}, and the old argument over it started again.`,

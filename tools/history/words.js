@@ -92,6 +92,7 @@ function render(W, h) {
     const con = v.con && v.want && WANT[v.want] ? '; ' + v.con + ' wanted ' + WANT[v.want](v.wantT) : '';
     return (v.pro ? v.pro + ' spoke for it and ' : '') + how + con;
   };
+  if (h.lineOnly) return { line: f => { PREV = null; try { return L(f); } catch (e) { return null; } } }; // the game asks for one fact at a time
   const VSHOWN = new Set();
   let year = null;
   const md = [`# Generated history, seed ${h.SEED}, years ${h.START}–${h.END}`, '', 'Plain lines from the coded log. **Public story** is what people believed; *[truth: …]* marks where the log knows better. *Why* lists the top reasons the sim recorded.', ''];

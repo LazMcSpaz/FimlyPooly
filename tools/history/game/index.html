@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sellswords of Gahturiyu</title>
+<meta name="claude:search" content="A text-and-menu strategy game for phones: lead a landless company of sellswords on a living island, take contracts, fight auto-resolved battles with a few tactical choices, and rise to a house with land and heirs. Dark green and bone colours, an island map, a contract board and a camp roster. Similar to Mount and Blade or Battle Brothers in menus.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Alegreya:wght@500;700&family=Alegreya+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a sellsword captain's ledger by lantern light — terse, grim, warm.
+   IDEA: the contract board nailed up in a town, and the captain's own book.
+   PICTURE: the island chart with towns, beasts and bandits; the board of jobs.
+   COLOUR and TYPE: peat-green ground, bone ink, lantern red accent, moss support; Alegreya + Alegreya Sans.
+   LAYOUT: one column for phones; sticky status strip on top, tabs at the bottom, battles as a full sheet. */
+:root{color-scheme:dark;--bg:#16201c;--panel:#1e2a25;--panel2:#25332d;--ink:#ece6d6;--dim:#a9ae9e;--line:#34443c;--red:#e0553a;--moss:#8fae74;--gold:#d8b45c;--bad:#e27a6a;--good:#9fcf87}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Alegreya Sans",system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+h1,h2,h3{font-family:Alegreya,Georgia,serif;font-weight:700;line-height:1.1;margin:0;text-wrap:balance}
+button{font:inherit;color:inherit;cursor:pointer;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--panel2);padding:8px 14px}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+button.go{background:var(--red);border-color:var(--red);color:#fff;font-weight:700}button:disabled{opacity:.45;cursor:default}
+input,select{font:inherit;font-size:16px;color:var(--ink);background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px 12px;width:100%;min-height:44px}
+.dim{color:var(--dim)}.small{font-size:14px}.good{color:var(--good)}.bad{color:var(--bad)}.gold{color:var(--gold)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+#start{max-width:640px;margin:0 auto;padding:28px 18px 60px}
+#start .hero{position:relative;height:200px;margin:0 -18px 18px;overflow:hidden}
+#start .hero svg{position:absolute;inset:0;width:100%;height:100%}
+#start h1{font-size:40px}#start .lede{color:var(--dim);margin:8px 0 22px}
+.field{margin:14px 0}.field label{display:block;font-weight:700;margin-bottom:6px}
+.chips{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.chip{text-align:left;padding:10px 12px;line-height:1.3}.chip b{display:block}.chip span{font-size:14px;color:var(--dim)}
+.chip[aria-pressed=true]{border-color:var(--gold);background:#2f3b2c}
+.how{margin-top:26px;border-top:1px solid var(--line);padding-top:16px;color:var(--dim);font-size:15px}
+.how li{margin:6px 0}
+</style>
+<section id="start">
+  <div class="hero" aria-hidden="true">
+    <svg viewBox="0 0 640 200" preserveAspectRatio="xMidYMid slice">
+      <defs><radialGradient id="glow" cx="50%" cy="60%" r="45%"><stop offset="0" stop-color="#e0553a" stop-opacity=".55"/><stop offset="1" stop-color="#e0553a" stop-opacity="0"/></radialGradient>
+      <linearGradient id="hill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2c3d33"/><stop offset="1" stop-color="#16201c"/></linearGradient></defs>
+      <rect width="640" height="200" fill="#121a17"/>
+      <circle cx="320" cy="130" r="150" fill="url(#glow)"/>
+      <path d="M0 150 Q120 95 230 132 T440 118 T640 140 V200 H0Z" fill="url(#hill)"/>
+      <path d="M0 172 Q160 140 320 160 T640 158 V200 H0Z" fill="#16201c"/>
+      <g fill="#0d1311"><rect x="306" y="96" width="4" height="66"/><rect x="292" y="96" width="26" height="4"/>
+      <path d="M296 100 h16 l-2 20 h-12z" fill="#e0553a"/><path d="M299 103 h10 l-1 13 h-8z" fill="#ffb27a"/>
+      <g transform="translate(250 128)"><circle cx="0" cy="0" r="6"/><path d="M-6 6 h12 l3 30 h-18z"/><rect x="8" y="-30" width="2" height="66"/></g>
+      <g transform="translate(372 130)"><circle cx="0" cy="0" r="6"/><path d="M-6 6 h12 l3 28 h-18z"/><path d="M-10 -26 l2 0 l0 60 l-2 0z"/></g>
+      <g transform="translate(410 136)"><circle cx="0" cy="0" r="5"/><path d="M-5 5 h10 l3 24 h-16z"/></g></g>
+    </svg>
+  </div>
+  <h1>Sellswords of Gahturiyu</h1>
+  <p class="lede">Raise a company with eight swords and no name. The island goes on without you: towns feud, villains rise, beasts come down from the hills. Take its work, and maybe its land.</p>
+  <div id="cont"></div>
+  <div class="field"><label for="island">Island</label><select id="island"></select></div>
+  <div class="field"><label>Your captain's people</label><div class="chips" id="peoples"></div></div>
+  <div class="field"><label for="cname">Captain's name <span class="dim small">(blank for one of your people's names)</span></label><input id="cname" maxlength="24" autocomplete="off"></div>
+  <div class="field"><label for="coname">Company</label><input id="coname" maxlength="32" value="the Red Lantern Company" autocomplete="off"></div>
+  <div class="field"><label>Captain</label><div class="chips" id="sexes"></div></div>
+  <button class="go" id="begin" style="width:100%;margin-top:10px">Raise the company</button>
+  <ul class="how">
+    <li>Each choice you make spends a season. The rest of the island moves at the same time.</li>
+    <li>Contracts come from what is really happening: a beast's lair, a villain's band, an old grudge, a relic in the wrong hands.</li>
+    <li>Pay your swords every season or they leave. Wounded swords mend faster when you rest.</li>
+    <li>Win renown and a patron's trust and you may be offered land, a marriage, a house that outlives you.</li>
+  </ul>
+</section>
+
+<style>
+#load{display:none;max-width:520px;margin:30vh auto 0;padding:0 24px;text-align:center}
+#load .bar{height:10px;border-radius:6px;background:var(--panel2);overflow:hidden;margin:16px 0 8px}
+#load .bar i{display:block;height:100%;width:0;background:var(--red);transition:width .2s}
+</style>
+<section id="load"><h2 id="loadT">Writing the island's last hundred years…</h2><div class="bar"><i id="loadBar"></i></div><p class="dim small" id="loadY">Year 300</p></section>
+
+<style>
+#app{display:none;max-width:720px;margin:0 auto;padding-bottom:90px}
+#top{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);padding:10px 14px 8px}
+#top .where{display:flex;justify-content:space-between;gap:10px;align-items:baseline}
+#top .where h2{font-size:20px}
+#stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:8px}
+#stats div{background:var(--panel);border-radius:8px;padding:4px 8px;font-size:13px;color:var(--dim);line-height:1.2}
+#stats b{display:block;font-size:17px;color:var(--ink);white-space:nowrap}
+#view{padding:14px}
+#tabs{position:fixed;left:0;right:0;bottom:0;z-index:6;background:#111a16;border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(5,minmax(0,1fr));padding:4px 4px calc(4px + env(safe-area-inset-bottom))}
+#tabs button{border:0;background:none;font-size:14px;color:var(--dim);min-height:52px;padding:4px}
+#tabs button[aria-current=true]{color:var(--ink);font-weight:700;box-shadow:inset 0 3px 0 var(--red)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px;margin:0 0 12px}
+.card h3{font-size:20px}.card .meta{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:14px;color:var(--dim);margin:6px 0 8px}
+.card .row{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.pay{font-family:Alegreya,serif;font-size:22px;color:var(--gold);white-space:nowrap}
+.risk{font-weight:700;text-transform:capitalize}.r-easy{color:var(--good)}.r-fair{color:var(--moss)}.r-hard{color:var(--gold)}.r-deadly{color:var(--bad)}
+.sec{font-size:22px;margin:6px 0 10px}
+.man{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;padding:10px 0;border-bottom:1px solid var(--line)}
+.man:last-child{border:0}.man .nm{font-weight:700}.man .sub{font-size:14px;color:var(--dim)}
+.tag{display:inline-block;font-size:12px;padding:1px 7px;border-radius:9px;background:var(--panel2);margin-left:6px;vertical-align:1px}
+.w1{color:var(--gold)}.w2{color:var(--bad)}
+.feed p{margin:0;padding:8px 0;border-bottom:1px solid var(--line);font-size:15px}.feed .when{display:block;font-size:12px;color:var(--dim)}
+.feed .k-good{color:var(--good)}.feed .k-bad{color:var(--bad)}.feed .k-ours{color:var(--gold)}.feed .k-world{color:#cfd3c4}
+.empty{color:var(--dim);text-align:center;padding:24px 8px}
+.miles li{margin:6px 0;list-style:none}.miles{padding:0}
+.btnrow{display:flex;gap:8px;flex-wrap:wrap}.btnrow button{flex:1 1 140px}
+</style>
+<section id="app">
+  <header id="top"><div class="where"><h2 id="whereT"></h2><span class="dim small" id="whenT"></span></div><div id="stats"></div></header>
+  <main id="view"></main>
+  <nav id="tabs" aria-label="Screens"></nav>
+</section>
+
+<style>
+.map{position:relative;aspect-ratio:1/1;background:#173039;border-radius:14px;overflow:hidden;border:1px solid var(--line)}
+.map svg{position:absolute;inset:0;width:100%;height:100%}
+.map text{font:600 11px "Alegreya Sans",sans-serif;fill:#f2ecdc;paint-order:stroke;stroke:#14231f;stroke-width:3px}
+.legend{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:13px;color:var(--dim);margin:10px 0}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:0}
+</style>
+
+<style>
+#modal{display:none;position:fixed;inset:0;z-index:20;background:rgba(8,12,10,.78);overflow:auto;padding:max(16px,env(safe-area-inset-top)) 12px 24px}
+#modal .sheet{max-width:560px;margin:4vh auto 0;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px}
+#modal h2{font-size:26px;margin-bottom:6px}
+.vs{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:8px;align-items:center;margin:14px 0}
+.vs .side{background:var(--panel2);border-radius:10px;padding:10px;text-align:center}.vs .side b{display:block;font-size:24px;font-family:Alegreya,serif}
+.opts{display:grid;gap:8px;margin-top:12px}.opts button{text-align:left;line-height:1.3;padding:10px 14px}.opts button span{display:block;font-size:14px;color:var(--dim)}
+.log p{margin:6px 0;padding-left:10px;border-left:2px solid var(--line)}
+</style>
+<div id="modal" role="dialog" aria-modal="true"><div class="sheet" id="sheet"></div></div>
+
+<script src="sim.bundle.js"></script>
+<script src="game.js"></script>
+<script>
+{
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fmt = n => Math.round(n).toLocaleString('en-US');
+const KEY = 'sellswords-gahturiyu-v1';
+const store = { get() { try { return JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { return null; } }, set(v) { try { localStorage.setItem(KEY, JSON.stringify(v)); } catch (e) {} }, clear() { try { localStorage.removeItem(KEY); } catch (e) {} } };
+const PEOPLES = [
+  { k: 'Roduro', t: 'Roduro', d: 'Stone-folk, live to 150. Steady in a fight.' },
+  { k: 'Horaro', t: 'Horaro', d: 'Sea-folk, live to 100. Hit hard.' },
+  { k: 'Qotiro', t: 'Qotiro', d: 'Quick, live to 60. Scouts. Many generations.' },
+  { k: 'Tadoro', t: 'Ṭaḍoro', d: 'Lamp-keepers, live to 90. Healers.' },
+];
+let opts = { people: 'Roduro', sex: 'M' }, A = null, g = null, tab = 'board', selTown = null, saved = null;
+
+// ---- start screen
+$('#island').innerHTML = window.SIM_SEEDS.map((s, i) => `<option value="${s.seed}">Island ${i + 1} — ${s.towns} towns, ${s.peoples} peoples</option>`).join('');
+function chips() {
+  $('#peoples').innerHTML = PEOPLES.map(p => `<button class="chip" aria-pressed="${opts.people === p.k}" data-p="${p.k}"><b>${p.t}</b><span>${p.d}</span></button>`).join('');
+  $('#sexes').innerHTML = [['M', 'A man'], ['F', 'A woman']].map(([k, t]) => `<button class="chip" aria-pressed="${opts.sex === k}" data-s="${k}"><b>${t}</b></button>`).join('');
+}
+chips();
+$('#peoples').onclick = e => { const b = e.target.closest('[data-p]'); if (b) { opts.people = b.dataset.p; chips(); } };
+$('#sexes').onclick = e => { const b = e.target.closest('[data-s]'); if (b) { opts.sex = b.dataset.s; chips(); } };
+saved = store.get();
+if (saved && saved.opts) $('#cont').innerHTML = `<div class="card"><div class="row"><div><b>${esc(saved.title || 'Your company')}</b><div class="dim small">${esc(saved.when || '')} · saved on this device</div></div><button class="go" id="resume">Continue</button></div></div>`;
+if (saved && saved.opts) $('#begin').textContent = 'Raise a new company (replaces the saved one)';
+$('#cont').onclick = e => { if (e.target.id === 'resume') boot(saved.opts, saved.actions || []); };
+$('#begin').onclick = () => {
+  const o = { seed: +$('#island').value, people: opts.people, sex: opts.sex, name: $('#cname').value.trim() || undefined, company: normCo($('#coname').value) };
+  if (saved && !confirmNew()) return; boot(o, []);
+};
+function normCo(s) { s = (s || '').trim() || 'the Red Lantern Company'; if (!/^the /i.test(s)) s = 'the ' + s; return s.replace(/^The /, 'the '); }
+function confirmNew() { return true; } // starting a new company replaces the old save; the Continue card says so plainly
+
+// ---- boot: build the island, run its first hundred years, then replay any saved choices
+function boot(o, actions) {
+  $('#start').style.display = 'none'; $('#load').style.display = 'block';
+  A = window.bootSim(o.seed); const W = A.W; const total = 400 - W.year;
+  const step = () => {
+    const t0 = performance.now(); while (W.year < 400 && performance.now() - t0 < 40) A.tick();
+    $('#loadBar').style.width = Math.round(100 * (1 - (400 - W.year) / total)) + '%'; $('#loadY').textContent = 'Year ' + W.year;
+    if (W.year < 400) return setTimeout(step, 0);
+    g = window.SellswordGame(A, { ...o, render: A.line });
+    if (actions.length) { $('#loadT').textContent = 'Retracing your company’s steps…'; for (const [t, a] of actions) g.act(t, a); }
+    saveMeta = o; $('#load').style.display = 'none'; $('#app').style.display = 'block'; render();
+  };
+  setTimeout(step, 30);
+}
+let saveMeta = null;
+function act(t, a) { g.act(t, a); const v = g.view(); store.set({ opts: saveMeta, actions: g.G.actions, title: `${v.company} — ${v.cap ? v.cap.name : ''}`, when: v.when }); render(); }
+
+// ---- the main screens
+const TABS = [['board', 'Board'], ['camp', 'Camp'], ['map', 'Map'], ['house', 'House'], ['news', 'News']];
+$('#tabs').onclick = e => { const b = e.target.closest('[data-t]'); if (b) { tab = b.dataset.t; selTown = null; render(); window.scrollTo(0, 0); } };
+function render() {
+  const v = g.view();
+  $('#whereT').textContent = v.at.name; $('#whenT').textContent = v.when;
+  const seasonsPaid = v.wages ? Math.floor(v.coin / v.wages) : 99;
+  $('#stats').innerHTML = `<div>Silver<b class="${seasonsPaid < 2 ? 'bad' : ''}">${fmt(v.coin)}</b></div><div>Swords<b>${v.fit}<span class="dim small"> / ${v.men}</span></b></div><div>Heart<b class="${v.morale < 30 ? 'bad' : ''}">${v.morale}</b></div><div>Renown<b>${v.renown}</b></div>`;
+  $('#tabs').innerHTML = TABS.map(([k, t]) => `<button data-t="${k}" aria-current="${tab === k}">${t}</button>`).join('');
+  $('#view').innerHTML = v.over && tab !== 'news' && tab !== 'house' ? board(v) : ({ board, camp, map, house, news })[tab](v);
+  modal(v);
+}
+const traitTag = m => m.trait ? `<span class="tag">${esc(m.trait)}</span>` : '';
+const wound = w => w === 2 ? '<span class="w2">badly hurt</span>' : w === 1 ? '<span class="w1">wounded</span>' : '';
+
+function board(v) {
+  const head = `<div class="card"><div class="dim small">${esc(v.at.holder.replace(/^t/, 'T'))}${v.at.leader ? ' · ' + esc(v.at.leader) : ''} · about ${fmt(v.at.size)} people${v.at.landmarks.length ? ' · ' + esc(v.at.landmarks.join(', ')) : ''}</div></div>`;
+  if (v.over) return head + `<div class="card"><h3>The company is gone.</h3><p>${esc(v.feed[0] && v.feed[0].text)}</p><button class="go" onclick="localStorage.removeItem('${KEY}');location.reload()">Start again</button></div>`;
+  const jobs = v.board.map(c => `<div class="card"><div class="row"><h3>${esc(c.title)}</h3>${c.own ? '<span class="gold small">your land</span>' : `<span class="pay">${fmt(c.pay)}</span>`}</div>
+    <div class="meta"><span>${c.own ? 'Your own people' : esc(c.employer.replace(/^t/, 'T'))}</span><span>${c.travel ? c.travel + ' season' + (c.travel > 1 ? 's' : '') + ' away' : 'here'}</span><span class="risk r-${c.risk}">${c.risk}</span></div>
+    <p style="margin:0 0 10px">${esc(c.desc)}</p><button class="go" data-take="${c.id}">Take it</button></div>`).join('');
+  return head + `<h2 class="sec">Work on offer</h2>` + (jobs || `<p class="empty">No one here is hiring this season. Rest, or march somewhere busier.</p>`) +
+    `<div class="btnrow"><button data-rest="1">Rest a season</button><button data-tab="map">March elsewhere</button></div>`;
+}
+function camp(v) {
+  const pays = v.wages ? Math.floor(v.coin / v.wages) : 0;
+  const roster = v.roster.map(m => `<div class="man"><div><span class="nm">${esc(m.name)}</span>${traitTag(m)}<div class="sub">${esc(v.peoples[m.people])} · level ${m.lvl} · ${m.battles} fights ${m.wound ? '· ' + wound(m.wound) : ''}</div></div><div style="text-align:right"><span class="dim small">${fmt(m.wage)}/season</span><br><button class="small" data-dismiss="${m.id}" style="min-height:36px;padding:4px 10px">Let go</button></div></div>`).join('');
+  const pool = v.pool.map(m => `<div class="man"><div><span class="nm">${esc(m.name)}</span>${traitTag(m)}<div class="sub">${esc(v.peoples[m.people])} · level ${m.lvl} · wants ${fmt(m.wage)}/season</div></div><div><button data-hire="${m.id}" ${v.coin < m.fee ? 'disabled' : ''}>Hire · ${fmt(m.fee)}</button></div></div>`).join('');
+  const traits = Object.entries(v.traits).map(([k, t]) => `<b>${k}</b> ${esc(t)}`).join(' · ');
+  return `<div class="card"><div class="row"><div><h3>${esc(v.company.replace(/^t/, 'T'))}</h3><div class="dim small">Fighting strength ${v.power.toFixed(0)} · wages ${fmt(v.wages)} a season · ${v.wages ? `purse lasts ${pays} season${pays === 1 ? '' : 's'}` : 'no one to pay'}</div></div><button data-rest="1">Rest a season</button></div></div>
+    <h2 class="sec">Your swords</h2><div class="card">${roster || '<p class="empty">No one is left.</p>'}</div>
+    <h2 class="sec">Looking for work in ${esc(v.at.name)}</h2><div class="card">${pool || '<p class="empty">No one is looking this season.</p>'}</div>
+    <p class="dim small">${traits}</p>`;
+}
+function map(v) {
+  const pts = v.map.filter(p => isFinite(p.x) && isFinite(p.y)); const xs = pts.map(p => p.x), ys = pts.map(p => p.y);
+  const x0 = Math.min(...xs) - 18, x1 = Math.max(...xs) + 18, y0 = Math.min(...ys) - 18, y1 = Math.max(...ys) + 18, S = Math.max(x1 - x0, y1 - y0);
+  const fx = x => ((x - x0) / S * 100).toFixed(2), fy = y => ((y - y0) / S * 100).toFixed(2);
+  const facs = [...new Set(pts.map(p => p.holder))]; const PAL = ['#d8b45c', '#7fb3c9', '#c98a9a', '#9fbf6f', '#b49ad6', '#d89a5c', '#6fbfae', '#bfae8a'];
+  const col = h => h === v.company ? '#e0553a' : PAL[facs.filter(f => f !== v.company).indexOf(h) % PAL.length];
+  const boxes = pts.map(p => { const r = 1 + Math.sqrt(p.size) / 45; return [+fx(p.x) - r, +fy(p.y) - r, +fx(p.x) + r, +fy(p.y) + r]; }); // dots, then labels as they are placed
+  const hits = (b) => boxes.some(o => b[0] < o[2] && b[2] > o[0] && b[1] < o[3] && b[3] > o[1]);
+  function place(p, r) { const x = +fx(p.x), y = +fy(p.y), w = p.name.length * 1.55, h = 3.2;
+    const tries = [[x, y + r + 3.4, 'middle', x - w / 2, y + r + .6], [x, y - r - 1.2, 'middle', x - w / 2, y - r - 4], [x + r + 1, y + 1.1, 'start', x + r + 1, y - 1.6], [x - r - 1, y + 1.1, 'end', x - r - 1 - w, y - 1.6]];
+    for (const [tx, ty, a, bx, by] of tries) { const b = [bx, by, bx + w, by + h]; if (!hits(b) && bx > 0 && bx + w < 100) { boxes.push(b); return { x: tx, y: ty, a }; } }
+    const t = tries[0]; const bx = Math.max(1, Math.min(99 - w, t[3])); boxes.push([bx, t[4], bx + w, t[4] + h]); return { x: bx, y: t[1], a: 'start' }; }
+  const hull = blob(pts.map(p => [+fx(p.x), +fy(p.y)]));
+  const thr = [...v.threats.beasts.map(b => ({ ...b, k: 'b' })), ...v.threats.menaces.map(m => ({ ...m, k: 'm' }))];
+  const mark = {}; for (const t of thr) (mark[t.at] = mark[t.at] || []).push(t);
+  const svg = `<svg viewBox="0 0 100 100" aria-label="Map of the island">
+    <path d="${hull}" fill="#2b4436" stroke="#3d5a47" stroke-width=".6"/>
+    ${pts.map(p => { const r = 1 + Math.sqrt(p.size) / 45; const here = p.name === v.at.name; const m = mark[p.name] || []; const L = place(p, r);
+      return `<g data-town="${esc(p.name)}" style="cursor:pointer"><circle cx="${fx(p.x)}" cy="${fy(p.y)}" r="4.5" fill="transparent"/>
+      ${here ? `<circle cx="${fx(p.x)}" cy="${fy(p.y)}" r="${(r + 2.2).toFixed(2)}" fill="none" stroke="#fff" stroke-width=".7"/>` : ''}
+      <circle cx="${fx(p.x)}" cy="${fy(p.y)}" r="${r.toFixed(2)}" fill="${col(p.holder)}" stroke="#14231f" stroke-width=".5"/>
+      ${m.length ? `<text x="${(+fx(p.x) + r + .8).toFixed(2)}" y="${(+fy(p.y) - r).toFixed(2)}" style="font-size:4px;fill:${m.some(t => t.k === 'b') ? '#ff9a7a' : '#e6c46a'}">${m.some(t => t.k === 'b') ? '▲' : '✕'}</text>` : ''}
+      <text x="${L.x.toFixed(2)}" y="${L.y.toFixed(2)}" text-anchor="${L.a}" style="font-size:3.1px;stroke-width:.8px">${esc(p.name)}</text></g>`; }).join('')}
+  </svg>`;
+  const legend = `<div class="legend">${facs.map(f => `<span><i style="background:${col(f)}"></i>${esc(f.replace(/^the /, ''))}</span>`).join('')}<span style="color:#ff9a7a">▲ beast</span><span style="color:#e6c46a">✕ villain</span></div>`;
+  let sel = '';
+  if (selTown) { const p = pts.find(x => x.name === selTown); const m = mark[selTown] || []; const f = v.factions.find(x => x.name === p.holder);
+    sel = `<div class="card"><div class="row"><h3>${esc(p.name)}</h3><span class="dim small">${p.travel ? p.travel + ' season' + (p.travel > 1 ? 's' : '') + ' away' : 'you are here'}</span></div>
+      <div class="meta"><span>${esc(p.holder.replace(/^t/, 'T'))}</span><span>about ${fmt(p.size)} people</span>${f ? `<span>trusts you ${f.trust}</span>${f.griev ? `<span class="bad">grudge ${f.griev}</span>` : ''}` : ''}</div>
+      ${m.map(t => `<p style="margin:4px 0">${t.k === 'b' ? '▲' : '✕'} ${esc(t.name)}${t.k === 'b' ? ' (' + esc(t.tier) + ' beast)' : ' (' + esc(t.kind) + ')'}</p>`).join('')}
+      ${p.travel ? `<button class="go" data-march="${esc(p.name)}" style="margin-top:8px">March here</button>` : ''}</div>`; }
+  const facList = v.factions.map(f => `<div class="man"><div><span class="nm">${esc(f.name.replace(/^t/, 'T'))}</span><div class="sub">${esc(f.people)} · ${f.towns} town${f.towns === 1 ? '' : 's'}</div></div><div class="small" style="text-align:right">trust ${f.trust}${f.griev ? `<br><span class="bad">grudge ${f.griev}</span>` : ''}</div></div>`).join('');
+  return `<div class="map">${svg}</div>${legend}${sel || '<p class="dim small">Tap a town to see it, or to march there.</p>'}<h2 class="sec">The powers of the island</h2><div class="card">${facList}</div>`;
+}
+function blob(pts) { // a soft island shape around the towns
+  if (pts.length < 3) return ''; const c = pts.reduce((a, p) => [a[0] + p[0] / pts.length, a[1] + p[1] / pts.length], [0, 0]);
+  const N = 36, rs = []; for (let i = 0; i < N; i++) { const a = i / N * Math.PI * 2; let best = 8; for (const p of pts) { const dx = p[0] - c[0], dy = p[1] - c[1]; const d = Math.hypot(dx, dy); const ang = Math.atan2(dy, dx); const diff = Math.abs(Math.atan2(Math.sin(ang - a), Math.cos(ang - a))); if (diff < .7) best = Math.max(best, d * Math.cos(diff) + 9); } rs.push(best); }
+  const sm = rs.map((r, i) => (rs[(i + N - 1) % N] + 2 * r + rs[(i + 1) % N]) / 4);
+  const P = sm.map((r, i) => { const a = i / N * Math.PI * 2; return [c[0] + Math.cos(a) * r, c[1] + Math.sin(a) * r]; });
+  let d = `M${P[0][0].toFixed(1)} ${P[0][1].toFixed(1)}`; for (let i = 0; i < N; i++) { const a = P[i], b = P[(i + 1) % N]; d += ` Q${a[0].toFixed(1)} ${a[1].toFixed(1)} ${((a[0] + b[0]) / 2).toFixed(1)} ${((a[1] + b[1]) / 2).toFixed(1)}`; } return d + 'Z';
+}
+function house(v) {
+  const c = v.cap; const M = v.milestones;
+  const goals = [['twenty', 'Twenty swords under your banner'], ['relic', 'Bring a relic home'], ['greatBeast', 'Slay a great beast'], ['married', 'Marry into a house'], ['child', 'A child born to the house'], ['land', 'Hold land of your own'], ['heir', 'An heir of your blood takes command']];
+  return `<div class="card"><h3>${esc(c ? c.name : '—')}</h3><div class="meta"><span>${c ? esc(c.people) + ', ' + c.age : ''}</span><span>captain, rank ${c ? c.lvl : ''}</span><span>generation ${v.generation}</span></div>
+    <p style="margin:0">${c && c.spouse ? `Married to ${esc(c.spouse.name)}${c.spouse.died ? ' (dead)' : ', ' + c.spouse.age}.` : 'Unmarried. Offers come to captains with a name.'}</p>
+    ${v.kids.length ? `<p style="margin:8px 0 0">Children: ${v.kids.map(k => `${esc(k.name)} (${k.age}${k.adult ? '' : ', a child'})`).join(', ')}.</p>` : ''}</div>
+    <div class="card"><h3>Land</h3><p style="margin:6px 0 0">${v.land.length ? v.land.map(l => `${esc(l.name)}, about ${fmt(l.size)} people`).join('; ') + (v.liege ? `, held in the name of ${esc(v.liege)}.` : '.') : 'None yet. Renown of 30 and a patron who trusts you well (6 or more) may bring a grant.'}</p></div>
+    <h2 class="sec">The road ahead</h2><div class="card"><ul class="miles">${goals.map(([k, t]) => `<li>${M[k] ? '<span class="good">✓</span>' : '<span class="dim">○</span>'} ${t}${M[k] ? ` <span class="dim small">${esc(M[k])}</span>` : ''}</li>`).join('')}</ul></div>
+    <div class="card"><div class="row"><span class="dim small">${v.deeds} contracts done · seed ${g.G.seed}</span><button data-newgame="1">New company</button></div></div>`;
+}
+function news(v) { return `<h2 class="sec">What the company has heard</h2><div class="card feed">${v.feed.map(f => `<p class="k-${f.kind}"><span class="when">${esc(f.when)}</span>${esc(f.text)}</p>`).join('')}</div>`; }
+
+// ---- battles and offers
+function modal(v) {
+  const m = $('#modal'), s = $('#sheet');
+  if (v.event) { m.style.display = 'block'; s.innerHTML = `<h2>${esc(v.event.title)}</h2><p>${esc(v.event.text)}</p><div class="opts">${v.event.choices.map((c, i) => `<button ${i === 0 ? 'class="go"' : ''} data-ev="${i}">${esc(c.label)}</button>`).join('')}</div>`; return; }
+  const b = v.battle;
+  if (!b || !['prebattle', 'turning', 'result'].includes(v.state)) { m.style.display = 'none'; return; }
+  m.style.display = 'block';
+  const vs = b.E ? `<div class="vs"><div class="side">Your company<b>${Math.round(v.state === 'prebattle' ? v.power : b.P0)}</b></div><span class="dim">against</span><div class="side">${esc(b.foe)}<b>${Math.round(b.E)}</b></div></div>` : '';
+  const log = b.log.length ? `<div class="log">${b.log.map(l => `<p>${esc(l)}</p>`).join('')}</div>` : '';
+  if (v.state === 'prebattle') {
+    const st = [['charge', 'Charge', 'Hit hard and fast. You take more hurt.'], ['hold', 'Hold the line', 'Fewer losses, slower to win.']];
+    if (!b.beast) st.push(['parley', 'Parley', 'Talk first. They may yield or pay. If not, they strike first.']);
+    st.push(['withdraw', 'Walk away', 'No fight, no pay, a little shame.']);
+    s.innerHTML = `<h2>${esc(b.title)}</h2><p class="dim">${b.ambush ? 'An ambush on the road. ' : ''}The odds look <span class="risk r-${b.risk}">${b.risk}</span>.</p>${vs}${log}<div class="opts">${st.map(([k, t, d]) => `<button data-stance="${k}"><b>${t}</b><span>${d}</span></button>`).join('')}</div>`;
+  } else if (v.state === 'turning') {
+    s.innerHTML = `<h2>${esc(b.title)}</h2>${vs}${log}<p style="font-size:18px;margin:14px 0 4px"><b>${esc(b.turn.text)}</b></p><div class="opts"><button data-turn="a">${esc(b.turn.a.label)}</button><button data-turn="b">${esc(b.turn.b.label)}</button></div>`;
+  } else {
+    const head = { win: 'Victory', yield: 'They yielded', partial: 'A half-won fight', loss: 'Beaten', withdrew: 'You walked away', quiet: 'Done' }[b.result] || 'Done';
+    s.innerHTML = `<h2 class="${b.result === 'loss' ? 'bad' : b.result === 'win' || b.result === 'yield' ? 'good' : ''}">${head}</h2><p class="dim">${esc(b.title)}</p>${log}<button class="go" data-done="1" style="width:100%;margin-top:12px">Back to camp</button>`;
+  }
+}
+document.addEventListener('click', e => {
+  const t = e.target.closest('button,[data-town]'); if (!t || !g) return; const d = t.dataset;
+  if (d.take) act('take', d.take); else if (d.rest) act('rest'); else if (d.hire) act('hire', d.hire); else if (d.dismiss) act('dismiss', d.dismiss);
+  else if (d.march) { selTown = null; act('travel', d.march); } else if (d.town) { selTown = d.town; render(); }
+  else if (d.stance) act('stance', d.stance); else if (d.turn) act('turn', d.turn); else if (d.done) { act('done'); } else if (d.ev) act('event', +d.ev);
+  else if (d.tab) { tab = d.tab; render(); }
+  else if (d.newgame) { if (t.dataset.sure) { store.clear(); location.reload(); } else { t.dataset.sure = 1; t.textContent = 'Tap again: this ends your company'; } }
+});
+}
+</script>
+</body>
+</html>

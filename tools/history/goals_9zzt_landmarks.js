@@ -67,7 +67,7 @@
       if (x.verb === 'flood' && x.coastal && (x.lost || 0) >= 30 && LR() < .25) makeStrange('sunken', 'the Drowned Street', 'a street the sea took and never gave back; its roofs show at low tide', 'the sea came in and kept a street of the town');
     }
     // ---- building and enlarging
-    for (const f of Object.values(W.factions).filter(f => !f.gone && f.places.length)) {
+    for (const f of Object.values(W.factions).filter(f => !f.gone && !f.player && f.places.length)) {
       const t = taxYear(f); if (!t) continue;
       for (const pn of f.places) { const pl = W.places[pn]; if (!pl || pl.swallowed || !big(pl)) continue;
         const here = W.landmarks.filter(l => l.place === pn && !['ruined'].includes(l.state));

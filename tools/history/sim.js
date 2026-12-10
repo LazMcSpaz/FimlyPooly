@@ -121,6 +121,7 @@ function addFaction(def, year) {
 }
 // Offices: the leading seat. Filled by the people's custom: council = eldest house head; sole = by people's leader custom; rotating = a new speaker each year.
 function seatLeader(f, quiet) {
+  if (f.player) return; // the player names their own heir
   const heads = adults(f).filter(p => (p.role === 'head' || p.offices.includes('council')) && !p.outlaw && !p.captive && !(EXT.unfit && EXT.unfit(p)));
   const pp = PEOPLES[f.people];
   let cand = adults(f).filter(p => (!pp.leaderSex || p.sex === pp.leaderSex) && !p.captive && !p.outlaw && !p.away && !(EXT.unfit && EXT.unfit(p)));
@@ -542,6 +543,7 @@ function makePeace(a, b) { for (const w of W.wrongs) if (w.open && ((w.to === a.
 function single(f) { return adults(f).filter(p => !p.spouse && age(p) < PEOPLES[p.people].life * .5); }
 function marry(x, y, why, elope) {
   if (x.captive || y.captive || x.spouse || y.spouse || x.away || y.away) return; // no courting from a cell, or from over the sea
+  if ((W.factions[x.faction] || {}).player || (W.factions[y.faction] || {}).player) return; // the player's house marries by the player's choice
   if (x.parents.some(q => y.parents.includes(q)) || x.parents.includes(y.id) || y.parents.includes(x.id)) return; // never kin
   x.spouse = y.id; y.spouse = x.id;
   const cust = PEOPLES[x.people].marriage; const [m, w] = x.sex === 'M' ? [x, y] : [y, x];
@@ -568,7 +570,7 @@ function lifecycle() {
     if (a > life * .75 && rnd() < ((a - life * .75) / (life * .5)) * .25) { ALIVE = null; p.died = W.year; p.diedOf = 'age'; noteDeath(p); endOffices(p); continue; }
     if (rnd() < .0015) { ALIVE = null; p.died = W.year; p.diedOf = 'illness'; noteDeath(p); endOffices(p); continue; }
     const sp = p.spouse && P(p.spouse);
-    if (!p.spouse && p.sex === 'F' && a >= PEOPLES[p.people].adult && a < life * .4 && rnd() < .06) { const m = alive().find(q => q.sex === 'M' && !q.spouse && q.faction === p.faction && q.house !== p.house && age(q) >= PEOPLES[q.people].adult && age(q) < life * .5); if (m) { p.spouse = m.id; m.spouse = p.id; const cust = PEOPLES[p.people].marriage; if (cust === 'wifeJoins') { p.house = m.house; } else if (cust === 'husbandJoins') { m.house = p.house; } } }
+    if (!p.spouse && p.sex === 'F' && !(W.factions[p.faction] || {}).player && a >= PEOPLES[p.people].adult && a < life * .4 && rnd() < .06) { const m = alive().find(q => q.sex === 'M' && !q.spouse && q.faction === p.faction && q.house !== p.house && age(q) >= PEOPLES[q.people].adult && age(q) < life * .5); if (m) { p.spouse = m.id; m.spouse = p.id; const cust = PEOPLES[p.people].marriage; if (cust === 'wifeJoins') { p.house = m.house; } else if (cust === 'husbandJoins') { m.house = p.house; } } }
     if (sp && !sp.died && p.sex === 'F' && a >= PEOPLES[p.people].adult * .8 && a < life * .45 && p.children.length < 6 && rnd() < .05 && members(fac(p) || { name: p.faction }).length < 40) {
       const cust = PEOPLES[p.people].marriage; const houseOf = cust === 'husbandJoins' ? p.house : sp.house;
       const fp = (fac(p) || {}).people; const cpeople = [p, sp].some(x => x.people === fp) ? fp : p.people;
@@ -590,6 +592,7 @@ function economy() {
   if (W.season === 3) { const r = rnd(); W.weather = W.forceWeather && W.forceWeather.y === W.year ? W.forceWeather.v : r < .1 * K.harvests ? .6 + rnd() * .15 : r < .1 * K.harvests + .05 ? 1.15 + rnd() * .1 : .85 + rnd() * .3; if (W.weather < .8) fact({ verb: 'badHarvest', size: 3, place: null }); } // one harvest weather for the island
   for (const f of Object.values(W.factions)) {
     if (f.gone || !f.size) continue;
+    if (f.player && !f.places.length) { f.grain = f.size * 10; continue; } // a landless company lives on its pay (the game keeps its purse)
     const pls = f.places.map(n => W.places[n]);
     const land = pls.length ? pls.reduce((s, p) => s + p.land * (p.size || 1), 0) / pls.reduce((s, p) => s + (p.size || 1), 0) : 0.2;
     const cutOff = Object.values(f.withheld).filter(x => x > 0).length + W.ties.filter(t => t.to === f.name && t.cutY && (t.kind === 'tenders' || t.kind === 'boats')).length;
@@ -730,7 +733,7 @@ function memberScore0(m, f, c) {
 }
 // choose a recipe and take one step on each goal
 function act() {
-  const actors = [...Object.values(W.factions).filter(f => !f.gone), ...alive().filter(p => !p.captive && !p.away)];
+  const actors = [...Object.values(W.factions).filter(f => !f.gone && !f.player), ...alive().filter(p => !p.captive && !p.away && !(W.factions[p.faction] || {}).player)];
   for (const a of actors) {
     for (const g of [...a.goals].sort((x, y) => (y.urg || 0) - (x.urg || 0))) {
       const def = GOALS[g.type]; const isF = !!a.name && !a.id;
@@ -807,9 +810,14 @@ for (const gf of fs.readdirSync(__dirname).filter(n => /^goals_.*\.js$/.test(n))
 // ---------------- run ----------------
 initTies();
 if (BROAD) { W.year = START; W.season = 1; for (const o of BROAD.OPEN) { const f = fact({ verb: 'oldThread', text: o.text, wtext: o.wtext, fac: o.to || null, tfac: o.by || null, byFac: o.by || null, harmFaction: o.to || null, size: 3, place: null }); if (o.kind && W.factions[o.to] && W.factions[o.by]) addWrongDirect(o.to, o.by, o.kind, o.size, f.id); } }
-for (; W.year <= END; W.season === 4 ? (W.season = 1, W.year++) : W.season++) {
+function tick() {
   arrivals(); lifecycle(); economy(); if (W.season === 4 && W.year % 10 === 0) (W.diag = W.diag || []).push({ y: W.year, f: Object.values(W.factions).filter(f => !f.gone).map(f => [f.name.replace('the ', ''), f.size, Math.round(f.coin), +(months(f)).toFixed(1), +f.food.toFixed(1)]) }); incidents(); pressures(); act(); gossip(); decay();
+  if (W.season === 4) { W.season = 1; W.year++; } else W.season++;
 }
+const GAME = !!process.env.GAME;
+if (GAME) globalThis.SIMAPI = { W, tick, P, fact, kill, full, age, alive, members, makePerson, newName, strength, baseStrength, giveLand, leaderOf, EXT, HOOKS, PEOPLES, L, peek, rnd, DAY, MONEY, taxYear, moveCoin, SEED, START };
+else while (W.year <= END) tick();
+if (!GAME) {
 if (process.env.DIAG) { require('fs').writeFileSync(__dirname + '/out/diag_' + SEED + '.json', JSON.stringify(W.diag || [])); require('fs').writeFileSync(__dirname + '/out/recipes_' + SEED + '.json', JSON.stringify({ used: DBG.recipes || {}, all: R.map(r => r.key), goals: Object.keys(GOALS) })); }
 
 // ---------------- output ----------------
@@ -840,3 +848,4 @@ if (BROAD) { // end state for the game export
 }
 console.log(`seed ${SEED}: ${W.facts.length} facts, ${alive().length} alive, ${W.persons.size} ever lived; timeline lines ${out.lines}`);
 if (process.env.DEBUG) { const c = {}; for (const w of W.wrongs) c[w.kind + ':' + (w.closedHow || 'open')] = (c[w.kind + ':' + (w.closedHow || 'open')] || 0) + 1; console.log('wrongs', W.wrongs.length, JSON.stringify(c)); console.log('answerGoalsMade', DBG.answers, 'chosen', JSON.stringify(DBG.choices)); }
+}

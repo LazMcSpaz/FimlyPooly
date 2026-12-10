@@ -333,7 +333,7 @@
   });
   // a people reduced to a remnant scatters: its notables join the neighbour that took most of them in, its land stands empty
   HOOKS.economy.push(() => {
-    for (const f of Object.values(W.factions)) if (!f.gone && f.size < 150 && W.year > (f.since || 0) + 2) {
+    for (const f of Object.values(W.factions)) if (!f.gone && !f.player && f.size < 150 && W.year > (f.since || 0) + 2) {
       const to = facs().filter(x => x !== f && x.size > 500).sort((x, y) => ((y.incomers || {})[f.people] || 0) - ((x.incomers || {})[f.people] || 0))[0];
       fact({ verb: 'dispersed', fac: f.name, tfac: to ? to.name : null, actor: f.leader, place: f.places[0] || null, size: 6 });
       for (const pn of f.places) { W.places[pn].lastHolder = f.name; W.places[pn].emptiedY = W.year; W.places[pn].holder = null; W.places[pn].size = 0; }
