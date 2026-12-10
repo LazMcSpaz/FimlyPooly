@@ -192,7 +192,7 @@ $('#tabs').onclick = e => { const b = e.target.closest('[data-t]'); if (b) { tab
 function render() {
   const v = g.view();
   $('#whereT').textContent = v.at.name; $('#whenT').textContent = v.when;
-  const seasonsPaid = v.wages ? Math.floor(v.coin / v.wages) : 99;
+  const seasonsPaid = v.wages + v.upkeep ? Math.floor(v.coin / (v.wages + v.upkeep)) : 99;
   $('#stats').innerHTML = `<div>Silver<b class="${seasonsPaid < 2 ? 'bad' : ''}">${fmt(v.coin)}</b></div><div>Swords<b>${v.fit}<span class="dim small"> / ${v.men}</span></b></div><div>Heart<b class="${v.morale < 30 ? 'bad' : ''}">${v.morale}</b></div><div>Renown<b>${v.renown}</b></div>`;
   $('#tabs').innerHTML = TABS.map(([k, t]) => `<button data-t="${k}" aria-current="${tab === k}">${t}</button>`).join('');
   $('#view').innerHTML = v.over && tab !== 'news' && tab !== 'house' ? board(v) : ({ board, camp, map, house, news })[tab](v);
@@ -204,18 +204,28 @@ const wound = w => w === 2 ? '<span class="w2">badly hurt</span>' : w === 1 ? '<
 function board(v) {
   const head = `<div class="card"><div class="dim small">${esc(v.at.holder.replace(/^t/, 'T'))}${v.at.leader ? ' · ' + esc(v.at.leader) : ''} · about ${fmt(v.at.size)} people${v.at.landmarks.length ? ' · ' + esc(v.at.landmarks.join(', ')) : ''}</div></div>`;
   if (v.over) return head + `<div class="card"><h3>The company is gone.</h3><p>${esc(v.feed[0] && v.feed[0].text)}</p><button class="go" onclick="localStorage.removeItem('${KEY}');location.reload()">Start again</button></div>`;
-  const jobs = v.board.map(c => `<div class="card"><div class="row"><h3>${esc(c.title)}</h3>${c.own ? '<span class="gold small">your land</span>' : `<span class="pay">${fmt(c.pay)}</span>`}</div>
-    <div class="meta"><span>${c.own ? 'Your own people' : esc(c.employer.replace(/^t/, 'T'))}</span><span>${c.travel ? c.travel + ' season' + (c.travel > 1 ? 's' : '') + ' away' : 'here'}</span><span class="risk r-${c.risk}">${c.risk}</span></div>
+  const jobs = v.board.map(c => `<div class="card"><div class="row"><h3>${esc(c.title)}</h3>${c.self ? '<span class="gold small">loot is yours</span>' : c.own ? '<span class="gold small">your land</span>' : `<span class="pay">${fmt(c.pay)}</span>`}</div>
+    <div class="meta"><span>${c.self ? 'Your own venture' : c.own ? 'Your own people' : esc(c.employer.replace(/^t/, 'T'))}</span><span>${c.travel ? c.travel + ' season' + (c.travel > 1 ? 's' : '') + ' away' : 'here'}</span><span class="risk r-${c.risk}">${c.risk}</span></div>
     <p style="margin:0 0 10px">${esc(c.desc)}</p><button class="go" data-take="${c.id}">Take it</button></div>`).join('');
   return head + `<h2 class="sec">Work on offer</h2>` + (jobs || `<p class="empty">No one here is hiring this season. Rest, or march somewhere busier.</p>`) +
-    `<div class="btnrow"><button data-rest="1">Rest a season</button><button data-tab="map">March elsewhere</button></div>`;
+    `<div class="btnrow"><button data-explore="1">Explore the country (a season)</button><button data-rest="1">Rest a season</button><button data-tab="map">March elsewhere</button></div>
+    <p class="dim small">Exploring can turn up old works to delve, caches, wanderers looking for a company, and talk of hidden relics. Sometimes bandits.</p>`;
 }
-function camp(v) {
-  const pays = v.wages ? Math.floor(v.coin / v.wages) : 0;
+const svc = (k, t, d, off) => `<div class="man"><div><span class="nm">${t}</span><div class="sub">${d}</div></div><div><button data-svc="${k}" ${off || v_used(k) ? 'disabled' : ''}>${v_used(k) ? 'Done' : 'Do it'}</button></div></div>`;
+let V = null; const v_used = k => V && V.used[k];
+function camp(v) { V = v;
+  const pays = v.wages + v.upkeep ? Math.floor(v.coin / (v.wages + v.upkeep)) : 0;
   const roster = v.roster.map(m => `<div class="man"><div><span class="nm">${esc(m.name)}</span>${traitTag(m)}<div class="sub">${esc(v.peoples[m.people])} · level ${m.lvl} · ${m.battles} fights ${m.wound ? '· ' + wound(m.wound) : ''}</div></div><div style="text-align:right"><span class="dim small">${fmt(m.wage)}/season</span><br><button class="small" data-dismiss="${m.id}" style="min-height:36px;padding:4px 10px">Let go</button></div></div>`).join('');
   const pool = v.pool.map(m => `<div class="man"><div><span class="nm">${esc(m.name)}</span>${traitTag(m)}<div class="sub">${esc(v.peoples[m.people])} · level ${m.lvl} · wants ${fmt(m.wage)}/season</div></div><div><button data-hire="${m.id}" ${v.coin < m.fee ? 'disabled' : ''}>Hire · ${fmt(m.fee)}</button></div></div>`).join('');
   const traits = Object.entries(v.traits).map(([k, t]) => `<b>${k}</b> ${esc(t)}`).join(' · ');
-  return `<div class="card"><div class="row"><div><h3>${esc(v.company.replace(/^t/, 'T'))}</h3><div class="dim small">Fighting strength ${v.power.toFixed(0)} · wages ${fmt(v.wages)} a season · ${v.wages ? `purse lasts ${pays} season${pays === 1 ? '' : 's'}` : 'no one to pay'}</div></div><button data-rest="1">Rest a season</button></div></div>
+  return `<div class="card"><div class="row"><div><h3>${esc(v.company.replace(/^t/, 'T'))}</h3><div class="dim small">Fighting strength ${v.power.toFixed(0)} · wages ${fmt(v.wages)} + upkeep ${fmt(v.upkeep)} a season · ${v.wages ? `purse lasts ${pays} season${pays === 1 ? '' : 's'}` : 'no one to pay'}</div></div><button data-rest="1">Rest a season</button></div></div>
+    <h2 class="sec">In ${esc(v.at.name)}</h2><div class="card">
+      ${svc('feast', 'Stand them a feast', `${fmt(40 * v.men + 200)} silver · heart +15`, !v.men || v.coin < 40 * v.men + 200)}
+      ${svc('healer', 'Pay the town healers', v.wounded ? `${fmt(150 * v.wounded)} silver · ${v.wounded} wounded mended a step` : 'no one is wounded', !v.wounded || v.coin < 150 * v.wounded)}
+      ${svc('rumours', 'Buy drinks and listen', '300 silver · news of old works, hidden relics, far-off beasts', v.coin < 300)}
+      <div class="man"><div><span class="nm">Drill the company</span><div class="sub">${fmt(100 * v.men)} silver and a season · everyone gains experience${v.drillHall ? ' (double here: good yard)' : ''}</div></div><div><button data-drill="1" ${!v.men || v.coin < 100 * v.men ? 'disabled' : ''}>Drill</button></div></div></div>
+    <h2 class="sec">Quartermaster</h2><div class="card">${v.gear.map(g => `<div class="man"><div><span class="nm">${g.name}</span> <span class="gold">${'●'.repeat(g.lvl)}${'○'.repeat(3 - g.lvl)}</span><div class="sub">${g.lvl ? 'Have: ' + esc(g.now) + '. ' : ''}${g.next ? 'Next: ' + esc(g.nextName) + '. ' : ''}${esc(g.eff)}${g.per ? '; upkeep per sword' : ''}</div></div><div>${g.next ? `<button data-gear="${g.k}" ${v.coin < g.next ? 'disabled' : ''}>Buy · ${fmt(g.next)}</button>` : '<span class="dim small">best there is</span>'}</div></div>`).join('')}
+      <p class="dim small" style="margin:8px 0 0">Gear and holdings cost ${fmt(v.upkeep)} a season to keep up, on top of wages.</p></div>
     <h2 class="sec">Your swords</h2><div class="card">${roster || '<p class="empty">No one is left.</p>'}</div>
     <h2 class="sec">Looking for work in ${esc(v.at.name)}</h2><div class="card">${pool || '<p class="empty">No one is looking this season.</p>'}</div>
     <p class="dim small">${traits}</p>`;
@@ -234,6 +244,7 @@ function map(v) {
     const t = tries[0]; const bx = Math.max(1, Math.min(99 - w, t[3])); boxes.push([bx, t[4], bx + w, t[4] + h]); return { x: bx, y: t[1], a: 'start' }; }
   const hull = blob(pts.map(p => [+fx(p.x), +fy(p.y)]));
   const thr = [...v.threats.beasts.map(b => ({ ...b, k: 'b' })), ...v.threats.menaces.map(m => ({ ...m, k: 'm' }))];
+  for (const st of v.sites.filter(x => !x.cleared)) thr.push({ name: st.name, at: st.town, k: 's' });
   const mark = {}; for (const t of thr) (mark[t.at] = mark[t.at] || []).push(t);
   const svg = `<svg viewBox="0 0 100 100" aria-label="Map of the island">
     <path d="${hull}" fill="#2b4436" stroke="#3d5a47" stroke-width=".6"/>
@@ -241,18 +252,18 @@ function map(v) {
       return `<g data-town="${esc(p.name)}" style="cursor:pointer"><circle cx="${fx(p.x)}" cy="${fy(p.y)}" r="4.5" fill="transparent"/>
       ${here ? `<circle cx="${fx(p.x)}" cy="${fy(p.y)}" r="${(r + 2.2).toFixed(2)}" fill="none" stroke="#fff" stroke-width=".7"/>` : ''}
       <circle cx="${fx(p.x)}" cy="${fy(p.y)}" r="${r.toFixed(2)}" fill="${col(p.holder)}" stroke="#14231f" stroke-width=".5"/>
-      ${m.length ? `<text x="${(+fx(p.x) + r + .8).toFixed(2)}" y="${(+fy(p.y) - r).toFixed(2)}" style="font-size:4px;fill:${m.some(t => t.k === 'b') ? '#ff9a7a' : '#e6c46a'}">${m.some(t => t.k === 'b') ? '▲' : '✕'}</text>` : ''}
+      ${m.length ? `<text x="${(+fx(p.x) + r + .8).toFixed(2)}" y="${(+fy(p.y) - r).toFixed(2)}" style="font-size:4px;fill:${m.some(t => t.k === 'b') ? '#ff9a7a' : m.some(t => t.k === 'm') ? '#e6c46a' : '#9fd0e0'}">${m.some(t => t.k === 'b') ? '▲' : m.some(t => t.k === 'm') ? '✕' : '◆'}</text>` : ''}
       <text x="${L.x.toFixed(2)}" y="${L.y.toFixed(2)}" text-anchor="${L.a}" style="font-size:3.1px;stroke-width:.8px">${esc(p.name)}</text></g>`; }).join('')}
   </svg>`;
-  const legend = `<div class="legend">${facs.map(f => `<span><i style="background:${col(f)}"></i>${esc(f.replace(/^the /, ''))}</span>`).join('')}<span style="color:#ff9a7a">▲ beast</span><span style="color:#e6c46a">✕ villain</span></div>`;
+  const legend = `<div class="legend">${facs.map(f => `<span><i style="background:${col(f)}"></i>${esc(f.replace(/^the /, ''))}</span>`).join('')}<span style="color:#ff9a7a">▲ beast</span><span style="color:#e6c46a">✕ villain</span><span style="color:#9fd0e0">◆ found by you</span></div>`;
   let sel = '';
   if (selTown) { const p = pts.find(x => x.name === selTown); const m = mark[selTown] || []; const f = v.factions.find(x => x.name === p.holder);
     sel = `<div class="card"><div class="row"><h3>${esc(p.name)}</h3><span class="dim small">${p.travel ? p.travel + ' season' + (p.travel > 1 ? 's' : '') + ' away' : 'you are here'}</span></div>
       <div class="meta"><span>${esc(p.holder.replace(/^t/, 'T'))}</span><span>about ${fmt(p.size)} people</span>${f ? `<span>trusts you ${f.trust}</span>${f.griev ? `<span class="bad">grudge ${f.griev}</span>` : ''}` : ''}</div>
-      ${m.map(t => `<p style="margin:4px 0">${t.k === 'b' ? '▲' : '✕'} ${esc(t.name)}${t.k === 'b' ? ' (' + esc(t.tier) + ' beast)' : ' (' + esc(t.kind) + ')'}</p>`).join('')}
+      ${m.map(t => `<p style="margin:4px 0">${t.k === 'b' ? '▲' : t.k === 'm' ? '✕' : '◆'} ${esc(t.name)}${t.k === 'b' ? ' (' + esc(t.tier) + ' beast)' : t.k === 'm' ? ' (' + esc(t.kind) + ')' : ' (yours to delve)'}</p>`).join('')}
       ${p.travel ? `<button class="go" data-march="${esc(p.name)}" style="margin-top:8px">March here</button>` : ''}</div>`; }
-  const facList = v.factions.map(f => `<div class="man"><div><span class="nm">${esc(f.name.replace(/^t/, 'T'))}</span><div class="sub">${esc(f.people)} · ${f.towns} town${f.towns === 1 ? '' : 's'}</div></div><div class="small" style="text-align:right">trust ${f.trust}${f.griev ? `<br><span class="bad">grudge ${f.griev}</span>` : ''}</div></div>`).join('');
-  return `<div class="map">${svg}</div>${legend}${sel || '<p class="dim small">Tap a town to see it, or to march there.</p>'}<h2 class="sec">The powers of the island</h2><div class="card">${facList}</div>`;
+  const facList = v.factions.map(f => `<div class="man"><div><span class="nm">${esc(f.name.replace(/^t/, 'T'))}</span><div class="sub">${esc(f.people)} · ${f.towns} town${f.towns === 1 ? '' : 's'}</div></div><div class="small" style="text-align:right">trust ${f.trust}${f.griev ? `<br><span class="bad">grudge ${f.griev}</span>` : ''}<br><button class="small" style="min-height:36px;padding:2px 8px;margin-top:4px" data-gift="${esc(f.name)}|small" ${v.coin < 2000 ? 'disabled' : ''}>Gift 2,000</button> <button class="small" style="min-height:36px;padding:2px 8px;margin-top:4px" data-gift="${esc(f.name)}|big" ${v.coin < 6000 ? 'disabled' : ''}>Gift 6,000</button></div></div>`).join('');
+  return `<div class="map">${svg}</div>${legend}${sel || '<p class="dim small">Tap a town to see it, or to march there.</p>'}<h2 class="sec">The powers of the island</h2><p class="dim small">Gifts raise trust (marriages and land need it) and soften grudges. A second gift in the same year counts for less.</p><div class="card">${facList}</div>`;
 }
 function blob(pts) { // a soft island shape around the towns
   if (pts.length < 3) return ''; const c = pts.reduce((a, p) => [a[0] + p[0] / pts.length, a[1] + p[1] / pts.length], [0, 0]);
@@ -263,11 +274,13 @@ function blob(pts) { // a soft island shape around the towns
 }
 function house(v) {
   const c = v.cap; const M = v.milestones;
-  const goals = [['twenty', 'Twenty swords under your banner'], ['relic', 'Bring a relic home'], ['greatBeast', 'Slay a great beast'], ['married', 'Marry into a house'], ['child', 'A child born to the house'], ['land', 'Hold land of your own'], ['heir', 'An heir of your blood takes command']];
+  const goals = [['twenty', 'Twenty swords under your banner'], ['relic', 'Bring a relic home'], ['greatBeast', 'Slay a great beast'], ['married', 'Marry into a house'], ['child', 'A child born to the house'], ['land', 'Hold land of your own'], ['heir', 'An heir of your blood takes command'], ['delve', 'Delve an old work you found yourself']];
   return `<div class="card"><h3>${esc(c ? c.name : '—')}</h3><div class="meta"><span>${c ? esc(c.people) + ', ' + c.age : ''}</span><span>captain, rank ${c ? c.lvl : ''}</span><span>generation ${v.generation}</span></div>
     <p style="margin:0">${c && c.spouse ? `Married to ${esc(c.spouse.name)}${c.spouse.died ? ' (dead)' : ', ' + c.spouse.age}.` : 'Unmarried. Offers come to captains with a name.'}</p>
     ${v.kids.length ? `<p style="margin:8px 0 0">Children: ${v.kids.map(k => `${esc(k.name)} (${k.age}${k.adult ? '' : ', a child'})`).join(', ')}.</p>` : ''}</div>
     <div class="card"><h3>Land</h3><p style="margin:6px 0 0">${v.land.length ? v.land.map(l => `${esc(l.name)}, about ${fmt(l.size)} people`).join('; ') + (v.liege ? `, held in the name of ${esc(v.liege)}.` : '.') : 'None yet. Renown of 30 and a patron who trusts you well (6 or more) may bring a grant.'}</p></div>
+    ${v.holds ? `<h2 class="sec">Build at ${esc(v.at.name)}</h2><div class="card">${v.holds.map(h => `<div class="man"><div><span class="nm">${h.name}</span> <span class="gold">${'●'.repeat(h.n)}${'○'.repeat(h.max - h.n)}</span><div class="sub">${esc(h.eff)}${h.up ? ' · upkeep ' + h.up + ' a season' : ''}</div></div><div>${h.cost ? `<button data-build="${h.k}" ${v.coin < h.cost ? 'disabled' : ''}>Build · ${fmt(h.cost)}</button>` : '<span class="dim small">done</span>'}</div></div>`).join('')}</div>` : v.land.length ? `<p class="dim small">Go to your own town to build there.</p>` : ''}
+    ${v.trove.length ? `<h2 class="sec">In the house's keeping</h2><div class="card">${v.trove.map(t => `<div class="man"><div><span class="nm">${esc(t.name)}</span><div class="sub">worth about ${fmt(t.value)}${t.fac ? ' · made by forebears of ' + esc(t.fac) : ''}</div></div><div class="btnrow" style="flex-direction:column"><button data-trove="${t.id}|sell">Sell</button>${t.fac ? `<button data-trove="${t.id}|give">Give to them</button>` : ''}</div></div>`).join('')}</div>` : ''}
     <h2 class="sec">The road ahead</h2><div class="card"><ul class="miles">${goals.map(([k, t]) => `<li>${M[k] ? '<span class="good">✓</span>' : '<span class="dim">○</span>'} ${t}${M[k] ? ` <span class="dim small">${esc(M[k])}</span>` : ''}</li>`).join('')}</ul></div>
     <div class="card"><div class="row"><span class="dim small">${v.deeds} contracts done · seed ${g.G.seed}</span><button data-newgame="1">New company</button></div></div>`;
 }
@@ -298,6 +311,8 @@ document.addEventListener('click', e => {
   const t = e.target.closest('button,[data-town]'); if (!t || !g) return; const d = t.dataset;
   if (d.take) act('take', d.take); else if (d.rest) act('rest'); else if (d.hire) act('hire', d.hire); else if (d.dismiss) act('dismiss', d.dismiss);
   else if (d.march) { selTown = null; act('travel', d.march); } else if (d.town) { selTown = d.town; render(); }
+  else if (d.explore) act('explore'); else if (d.svc) act('service', d.svc); else if (d.drill) act('drill'); else if (d.gear) act('gear', d.gear);
+  else if (d.gift) act('gift', d.gift.split('|')); else if (d.build) act('build', d.build); else if (d.trove) act('trove', d.trove.split('|'));
   else if (d.stance) act('stance', d.stance); else if (d.turn) act('turn', d.turn); else if (d.done) { act('done'); } else if (d.ev) act('event', +d.ev);
   else if (d.tab) { tab = d.tab; render(); }
   else if (d.newgame) { if (t.dataset.sure) { store.clear(); location.reload(); } else { t.dataset.sure = 1; t.textContent = 'Tap again: this ends your company'; } }

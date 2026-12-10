@@ -621,8 +621,9 @@ function economy() {
         o.coin -= pay; fees += pay; } }
     const warCost = war * f.size * .03 * DAY * 45;
     f.coin = Math.max(0, Math.round(f.coin + tax * (1 - MONEY.UPKEEP) + fees - warCost));
-    { const keep = taxYear(f) * 2.5; if (f.coin > keep) f.coin = Math.round(f.coin - (f.coin - keep) * .03); } // a great treasury doesn't sit idle: halls, retainers, gifts and the court spend what's above a couple of years' taxes
-    const rich = taxYear(f) * 2; if (f.coin > rich) f.coin = Math.round(f.coin - (f.coin - rich) * .25); // a fat treasury gets spent on works and display
+    if (!f.player) { const keep = taxYear(f) * 2.5; if (f.coin > keep) f.coin = Math.round(f.coin - (f.coin - keep) * .03); } // a great treasury doesn't sit idle: halls, retainers, gifts and the court spend what's above a couple of years' taxes
+    if (f.player && f.places.length) { const keep = Math.max(60000, taxYear(f) * 3); if (f.coin > keep) f.coin = Math.round(f.coin - (f.coin - keep) * .08); } // the player's house: stewards, kin and hangers-on eat a hoard, but slowly
+    const rich = taxYear(f) * 2; if (!f.player && f.coin > rich) f.coin = Math.round(f.coin - (f.coin - rich) * .25); // a fat treasury gets spent on works and display
     // Qotiro hire out to guard the fields of Roduro neighbours they have no feud with
     if (f.people === 'Qotiro' && rnd() < .05) { const o = Object.values(W.factions).find(o => !o.gone && o.people === 'Roduro' && !liveTies(f.name, o.name).some(t => t.kind === 'guards') && !W.ties.some(t => t.kind === 'guards' && t.from === f.name && t.to === o.name && !t.active && W.year - (t.since || 0) < 10) && !cutBetween(f.name, o.name) && feudLevel(f.name, o.name) === 0 && peek(o.name, f.name).griev < 3 && o.coin > taxYear(o) * .3);
       if (o) { const old = W.ties.find(t => t.kind === 'guards' && t.from === f.name && t.to === o.name); if (old) { old.active = true; old.since = W.year; } else addTie(f.name, o.name, 'guards'); fact({ verb: 'guardsHired', fac: f.name, tfac: o.name, actor: o.leader, target: f.leader, place: (P(o.leader) || {}).place, size: 2 }); } }
