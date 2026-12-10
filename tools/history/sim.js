@@ -2,7 +2,7 @@
 // People act; factions choose what their people push for; everything goes into a coded log of facts;
 // news spreads by who saw it and who talks; a word table turns the log into a readable timeline.
 // node sim.js [seed] [endYear]  -> out/timeline_<seed>.md, out/log_<seed>.json
-const fs = require('fs');
+require('./detsort.js'); const fs = require('fs');
 const { MONEY, PEOPLES, TAGS, LEAN, PLACES, FACTIONS, ARRIVALS, NEIGHBOURS, INCIDENTS, BROAD } = require('./data');
 const KN = require('./knobs'), K = KN.K; // sliders (knobs.js): PRESET=... or KNOBS='{...}'
 
@@ -474,7 +474,7 @@ recipe({ goal: 'answer', key: 'answer.appeal', who: 'f', time: 1, cost: 10,
     fact({ verb: 'arbiter', tfac: a.name, ofac: tf.name, actor: arb.id, target: a.leader, other: tf.leader, place: arb.place, size: 3, tags: 'arbiter', ruling: guilty ? 'guilty' : 'notGuilty', accepted, award: c, matter: wrongText(w), matterClause: W.facts[w.factId].verb === 'incident', justified: justified ? wrongText(ans) : null, basis, why: g.why, choice: guilty ? cv.why : null });
     if (!guilty) { closeWrong(w, 'judged false'); return 'done'; }
     if (accepted && cv.deal) moveCoin(a, tf, Math.min(cv.deal, a.coin));
-    if (!accepted) defied(tf, a, cv);
+    if (!accepted) { defied(tf, a, cv); const dz = W.defiances[W.defiances.length - 1]; if (dz && dz.loser === tf.name) { dz.stakes = stakes; dz.place = w.kind === 'land' ? W.facts[w.factId].place : null; dz.amount = c.amount || 0; } }
     if (accepted) { if (c.amount) moveCoin(tf, a, Math.min(c.amount, tf.coin)); if (w.kind === 'land' && W.places[W.facts[w.factId].place].holder === tf.name) giveLand(tf, a, W.facts[w.factId].place, 'returned'); closeWrong(w, 'judged'); SETTLED[a.name + '|' + tf.name] = W.year; return 'done'; }
     fact({ verb: 'rulingIgnored', fac: tf.name, tfac: a.name, byFac: tf.name, actor: tf.leader, target: arb.id, place: arb.place, size: 3, tags: 'rulingIgnored', harmFaction: a.name, why: ['the ruling of ' + full(arb)] });
     return 'fail';
@@ -536,7 +536,7 @@ function comply(loser, claimant, o) {
   return { yes, why, deal: yes && deal >= 1 && force < deal ? dealCoin : 0, allies: allies.map(x => x.name) };
 }
 // defying a ruling has a cost: neighbours trust them less, and those who sided with the claimant hold it against them
-function defied(loser, claimant, c) { loser.defiedY = W.year; for (const x of Object.values(W.factions)) if (x !== loser && !x.gone) { L(x.name, loser.name).trust = Math.max(0, peek(x.name, loser.name).trust - .5); } for (const n of (c && c.allies) || []) L(n, loser.name).griev = Math.min(10, peek(n, loser.name).griev + 2); L(claimant.name, loser.name).griev = Math.min(10, peek(claimant.name, loser.name).griev + 2); }
+function defied(loser, claimant, c) { loser.defiedY = W.year; (W.defiances = W.defiances || []).push({ id: W.defiances.length, y: W.year, loser: loser.name, claimant: claimant.name, stakes: (c && c.stakes) || 'token', place: null, amount: (c && c.amount) || 0, open: true }); /* the game lets the claimant hire swords to enforce it */ for (const x of Object.values(W.factions)) if (x !== loser && !x.gone) { L(x.name, loser.name).trust = Math.max(0, peek(x.name, loser.name).trust - .5); } for (const n of (c && c.allies) || []) L(n, loser.name).griev = Math.min(10, peek(n, loser.name).griev + 2); L(claimant.name, loser.name).griev = Math.min(10, peek(claimant.name, loser.name).griev + 2); }
 function siege(a, pl, why) { const hf = W.factions[pl.holder]; if (!hf || hf === a || EXT.reachMult(a, pl.name) === 0) return false; const s = strength(a) * EXT.reachMult(a, pl.name), d = strength(hf) * (1 + pl.walls * .35) * (hf.places.length > 1 ? .6 : 1); const win = rnd() < s / (s + d); a.wars.add(hf.name); hf.wars.add(a.name); W.warY = W.warY || {}; W.warY[[a.name, hf.name].sort().join('|')] = W.year; const lead = leaderOf(a); const dead = Math.round(a.size * .01 + hf.size * .01); a.size = Math.max(0, a.size - Math.round(dead / 2)); hf.size = Math.max(0, hf.size - Math.round(dead / 2)); const back = (pl.held || []).filter(h => h.fac === a.name).pop(); fact({ verb: win ? 'placeTaken' : 'siegeFailed', fac: a.name, actor: lead.id, target: hf.leader, place: pl.name, size: 6, tags: 'seize', harmFaction: back && win && townClaim(hf.name, pl).score < 2 ? undefined : hf.name, dead, why, retakeY: back ? back.until : undefined }); if (win) { const hfClaim = back ? townClaim(hf.name, pl).score : 0; if (hf.places.length === 1) { hf.homeless = true; } giveLand(hf, a, pl.name, 'taken'); if (back && hfClaim < 2) for (const w of W.wrongs) if (w.open && w.by === hf.name && w.to === a.name && W.facts[w.factId] && W.facts[w.factId].place === pl.name) closeWrong(w, 'answered'); L(hf.name, a.name).griev = back ? Math.max(peek(hf.name, a.name).griev, 4) : 10; L(hf.name, a.name).fear += 3; } else L(a.name, hf.name).griev += 2; return win; }
 function clearAvenge(xs, ys) { const yset = new Set(ys); for (const x of xs) x.goals = x.goals.filter(g => !(g.type === 'avenge' || g.type === 'remove') || !(yset.has(g.target) || (P(g.target) && yset.has(P(g.target).faction)))); }
 function makePeace(a, b) { for (const w of W.wrongs) if (w.open && ((w.to === a.name && w.by === b.name) || (w.to === b.name && w.by === a.name))) closeWrong(w, 'peace'); for (const t of W.ties) if (!t.active && t.cutY && ((t.from === a.name && t.to === b.name) || (t.from === b.name && t.to === a.name))) { t.active = true; t.cutY = null; } SETTLED[a.name + '|' + b.name] = SETTLED[b.name + '|' + a.name] = W.year; L(a.name, b.name).griev = Math.min(1.5, L(a.name, b.name).griev); L(b.name, a.name).griev = Math.min(1.5, L(b.name, a.name).griev); clearAvenge([a, ...members(a)], [b.name, ...members(b).map(p => p.id)]); clearAvenge([b, ...members(b)], [a.name, ...members(a).map(p => p.id)]); for (const x of members(a)) for (const y of members(b)) { if (peek(x.id, y.id).griev > 1) L(x.id, y.id).griev = 1; if (peek(y.id, x.id).griev > 1) L(y.id, x.id).griev = 1; }  a.wars.delete(b.name); b.wars.delete(a.name); L(a.name, b.name).griev *= .3; L(b.name, a.name).griev *= .3; L(a.name, b.name).trust += 1; L(b.name, a.name).trust += 1; delete a.withheld[b.name]; delete b.withheld[a.name]; for (const p of [...members(a), ...members(b)]) { const other = p.faction === a.name ? b.name : a.name; L(p.id, other).griev *= .5; } }
@@ -606,11 +606,11 @@ function economy() {
       if (!f.inFamine) { f.inFamine = true; const ff = fact({ verb: 'famine', fac: f.name, actor: f.leader, place: f.places[0], size: 4, why: f.famineWhy ? [f.famineWhy] : [] }); for (const hk of HOOKS.famine) hk(f, ff); } } // famine: people die or leave
     else if (f.inFamine && f.grain >= f.size * 4) { fact({ verb: 'famineEnd', fac: f.name, actor: f.leader, place: f.places[0], size: 2, amount: f.famine, quiet: !!f.relapse && W.year - (f.famineEndY ?? -99) < 3 }); f.relapse = false; f.inFamine = false; f.famineEndY = W.year; f.lastFamine = f.famine; f.famine = 0; } // ends only when two months of stores are back
     else if (spare(f) > 0 && f.size < home * 1.3) f.size = Math.round(f.size * 1.0015); // fed years: slow growth up to what the land holds
-    const cap = f.size * MONEY.CAP_MONTHS; if (f.grain > cap) { f.coin += Math.round((f.grain - cap) * GRAIN * .5); f.grain = cap; } // surplus sold
+    const cap = f.size * MONEY.CAP_MONTHS; if (f.grain > cap) { f.coin += Math.round((f.grain - cap) * GRAIN * (f.player ? .3 : .5)); f.grain = cap; } // surplus sold (a sellsword lord has no merchants of his own; most of it rots or is skimmed)
     hungerOf(f);
     for (const k of Object.keys(f.withheld)) f.withheld[k]--;
     // coin: taxes (each faction its own rate), fees for live exchange houses, guard pay, then upkeep and war
-    const tax = taxYear(f) / 4 * (f.food > 7 ? .6 : 1);
+    const tax = taxYear(f) / 4 * (f.food > 7 ? .6 : 1) * (f.player ? .9 : 1); // townsfolk pay a hired sword's house grudgingly
     let fees = 0;
     for (const t of W.ties.filter(t => t.from === f.name && t.active)) { const o = W.factions[t.to]; if (!o || o.gone) continue;
       if (t.kind === 'exchange') { const fee = Math.min(o.coin, o.size * MONEY.ADULTS * 1 * DAY / 4); o.coin -= fee; fees += fee; }
@@ -622,7 +622,7 @@ function economy() {
     const warCost = war * f.size * .03 * DAY * 45;
     f.coin = Math.max(0, Math.round(f.coin + tax * (1 - MONEY.UPKEEP) + fees - warCost));
     if (!f.player) { const keep = taxYear(f) * 2.5; if (f.coin > keep) f.coin = Math.round(f.coin - (f.coin - keep) * .03); } // a great treasury doesn't sit idle: halls, retainers, gifts and the court spend what's above a couple of years' taxes
-    if (f.player && f.places.length) { const keep = Math.max(60000, taxYear(f) * 3); if (f.coin > keep) f.coin = Math.round(f.coin - (f.coin - keep) * .08); } // the player's house: stewards, kin and hangers-on eat a hoard, but slowly
+    if (f.player && f.places.length) { const keep = Math.max(60000, taxYear(f) * 3); if (f.coin > keep) f.coin = Math.round(f.coin - (f.coin - keep) * .12); } // the player's house: stewards, kin and hangers-on eat a hoard, but slowly
     const rich = taxYear(f) * 2; if (!f.player && f.coin > rich) f.coin = Math.round(f.coin - (f.coin - rich) * .25); // a fat treasury gets spent on works and display
     // Qotiro hire out to guard the fields of Roduro neighbours they have no feud with
     if (f.people === 'Qotiro' && rnd() < .05) { const o = Object.values(W.factions).find(o => !o.gone && o.people === 'Roduro' && !liveTies(f.name, o.name).some(t => t.kind === 'guards') && !W.ties.some(t => t.kind === 'guards' && t.from === f.name && t.to === o.name && !t.active && W.year - (t.since || 0) < 10) && !cutBetween(f.name, o.name) && feudLevel(f.name, o.name) === 0 && peek(o.name, f.name).griev < 3 && o.coin > taxYear(o) * .3);

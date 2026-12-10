@@ -499,7 +499,7 @@ for (const d of LIVES) for (const st of d.stages) for (const o of st.out) { if (
       mage: f.side === 'villain' ? `${x.a} made the mage ${x.t} serve them.` : `The mage ${x.t} agreed to help ${f.snap.actor.name}.`,
       lives: `Followers of ${x.a} killed a dozen people at ${f.place} in one night, for a working.`,
       envoy: `${x.a} sent a ship over the sea from ${f.place}, and it came back with an answer.`,
-      silver: f.silverFrom ? `${x.a} robbed ${f.silverFrom} of a fortune in silver.` : `${x.a} set aside a fortune in silver.`,
+      silver: f.silverFrom ? `${x.a} robbed ${f.silverFrom} of a fortune in coin.` : `${x.a} set aside a fortune in coin.`,
       cataHeart: `${x.a} went in past ${f.place} and came back with ${f.compName}.`,
       high: `${x.a} lit a great fire on the heights above ${f.place}.`,
       changed: `${x.a} took blood from one of the changed at ${f.place}.`,
@@ -516,7 +516,7 @@ for (const d of LIVES) for (const st of d.stages) for (const o of st.out) { if (
       case 'sleepSong': return f.ok ? `${a} sang the Sleep-Song at ${f.place}, and ${f.beast} lay down where it stood and slept${died(f, n)}.` : `${a} sang the Sleep-Song at ${f.place}; ${f.beast} slowed, but did not sleep.`;
       case 'darkCalling': return f.place2 ? `${a} worked the Dark Calling, and ${f.beast} followed the singing from ${f.from} straight into ${f.place2}, a town of ${f.tfac}.` : `${a} worked the Dark Calling, but ${f.beast} did not answer.`;
       } return base.workingDone(f, x); },
-    workingBacklash: (f, x) => f.pact ? (f.kind === 'callFleet' ? `${U(f.name)}, made by ${x.a}, came to nothing: the war-house kept the silver, and no ships came.` : `${U(f.name)}, worked by ${x.a} at ${f.place}, broke apart before it was done, and nothing answered.`) : base.workingBacklash(f, x),
+    workingBacklash: (f, x) => f.pact ? (f.kind === 'callFleet' ? `${U(f.name)}, made by ${x.a}, came to nothing: the war-house kept the coin, and no ships came.` : `${U(f.name)}, worked by ${x.a} at ${f.place}, broke apart before it was done, and nothing answered.`) : base.workingBacklash(f, x),
     workingOvertaken: (f, x) => f.why === 'taken' ? `${x.a} gave up on ${f.name}: ${f.what} had come without them.` : `${x.a} gave up on ${f.name}; it was no longer needed.`,
     hvCrownSeized: (f, x) => `${x.a} came to ${f.place} with ${n2(f.men)} followers while ${f.what} was breaking apart${f.target ? `, killed ${x.t},` : ''} and took the seat of the ${f.title} for themselves.`,
     hvCrownFailed: (f, x) => `${x.a} tried to take the seat of the ${f.title} of ${f.what} at ${f.place}, and was ${f.dies ? 'killed in the attempt' : 'driven off'}.`,
