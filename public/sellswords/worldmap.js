@@ -1,4 +1,4 @@
-// worldmap.js: the province map as a canvas, pixel-art terrain baked once, pan and zoom by touch and mouse.
+// worldmap.js (from Gahturiyu Roads; taps also report the map point): the province map as a canvas, pixel-art terrain baked once, pan and zoom by touch and mouse.
 // const wm = WorldMap.create(canvas); wm.set({ land, roads, places, sites, here, dest, marks, season }); wm.onTap = hit => {}
 // places: { name, x, y, tier, people?, coast? }: people 'Roduro'|'Qotiro'|'Horaro'|'Tadoro' (the town's largest people; default Roduro) picks the icon style; coast puts Horaro stilts over water.
 // Zoom is "css pixels per map cell" (one land cell, about 1.25 miles). Settled zooms snap so the terrain is drawn at whole device pixels.
@@ -284,7 +284,7 @@
   function create(canvas) {
     const ctx = canvas.getContext('2d'); canvas.style.touchAction = 'none'; canvas.style.display = 'block';
     const st = { land: null, roads: [], places: [], sites: [], here: null, dest: null, marks: [], season: 'spring' };
-    let terr = null, bakeKey = '', graph = null, dpr = 1, cw = 0, ch = 0, view = { x: 0, y: 0, z: 16 }, started = false, anim = 0, labels = [], raf = 0;
+    let fogCv = null, fogVer = -1, terr = null, bakeKey = '', graph = null, dpr = 1, cw = 0, ch = 0, view = { x: 0, y: 0, z: 16 }, started = false, anim = 0, labels = [], raf = 0;
     const wm = { onTap: null };
 
     const zMin = () => terr ? Math.min(cw / (terr.PW / CW), ch / (terr.PH / CW)) * 0.95 : 2, zMax = () => 40;
@@ -315,6 +315,11 @@
       if (!cw || !ch) return; ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = Wt[0]; ctx.fillRect(0, 0, canvas.width, canvas.height); if (!terr) return;
       const s = view.z * dpr / CW, ox = Math.round(canvas.width / 2 - view.x * s), oy = Math.round(canvas.height / 2 - view.y * s);
       ctx.imageSmoothingEnabled = s < 1; ctx.imageSmoothingQuality = 'high'; ctx.drawImage(terr.cv, ox, oy, terr.PW * s, terr.PH * s); ctx.imageSmoothingEnabled = false;
+      // fog over the country the company has not seen yet (one soft pixel per map cell)
+      if (st.fog && st.fog.data) { const F = st.fog; if (!fogCv || fogVer !== F.ver) { fogVer = F.ver; fogCv = fogCv || document.createElement('canvas'); fogCv.width = F.cols; fogCv.height = F.rows; const fx = fogCv.getContext('2d'), im = fx.createImageData(F.cols, F.rows);
+          for (let i = 0; i < F.cols * F.rows; i++) { if (F.data[i]) continue; im.data[i * 4] = 24; im.data[i * 4 + 1] = 19; im.data[i * 4 + 2] = 15; im.data[i * 4 + 3] = 205; } fx.putImageData(im, 0, 0); }
+        const [ax, ay] = terr.toPx(-F.cell / 2, -F.cell / 2), [bx, by] = terr.toPx((F.cols - .5) * F.cell, (F.rows - .5) * F.cell);
+        ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; ctx.drawImage(fogCv, ox + ax * s, oy + ay * s, (bx - ax) * s, (by - ay) * s); ctx.imageSmoothingEnabled = false; }
       // overlay in css px; snap so sprites stay crisp
       const toS = q => { const [X, Y] = mp(q); return [(ox + X * s) / dpr, (oy + Y * s) / dpr]; };
       const iscale = Math.max(1, Math.round(dpr * Math.max(0.7, Math.min(2.6, view.z / 9)))); // device px per sprite px
@@ -347,7 +352,7 @@
       else for (const x of st.sites || []) if (marks.has(x.name) || x.name === destName) L.push({ n: x.name, pri: -5, size: 12, r: 9, q: x, kind: 'site', it: 1 });
       L.sort((a, b) => a.pri - b.pri);
       const occ = boxes.map(o => ({ ...o, b: [o.b[0] + 2, o.b[1] + 2, o.b[2] - 4, o.b[3] - 4] }));
-      for (const l of L) { const [sx, sy] = toS(l.q); if (sx < -150 || sy < -40 || sx > cw + 150 || sy > ch + 40) continue; ctx.font = `${l.it ? 'italic ' : ''}${l.size}px "IM Fell English", Georgia, serif`; const tw = ctx.measureText(l.n).width, th = l.size, pad = 3;
+      for (const l of L) { const [sx, sy] = toS(l.q); if (sx < -150 || sy < -40 || sx > cw + 150 || sy > ch + 40) continue; ctx.font = `${Math.round(l.size * 1.35)}px "Jersey 10", "DotGothic16", sans-serif`; const tw = ctx.measureText(l.n).width, th = l.size, pad = 3;
         const rank = l.kind === 'site' ? 5 : order[l.q.tier], mine = boxes.filter(o => o.n === l.n), occupied = occ.filter(o => o.n !== l.n && (o.rank <= rank || (o.rank === 5 && view.z >= 10))).map(o => o.b);
         let bx0 = sx - 6, bx1 = sx + 6, by0 = sy - 6, by1 = sy + 6; for (const o of mine) { bx0 = Math.min(bx0, o.b[0]); bx1 = Math.max(bx1, o.b[0] + o.b[2]); by0 = Math.min(by0, o.b[1]); by1 = Math.max(by1, o.b[1] + o.b[3]); }
         const cand = [[bx1 + 2, sy - th / 2], [bx0 - 2 - tw, sy - th / 2], [sx - tw / 2, by1], [sx - tw / 2, by0 - th - 2]];
@@ -387,7 +392,7 @@
       if (!wasTap) { settle(); return; }
       const hit = hitAt(e.offsetX, e.offsetY), now = performance.now();
       if (!hit && lastTap && !lastTap.hit && now - lastTap.t < 340 && Math.hypot(lastTap.x - gx, lastTap.y - gy) < 30) { lastTap = null; zoomAt(2, e.offsetX, e.offsetY, true); return; }
-      lastTap = { t: now, x: gx, y: gy, hit: !!hit }; if (wm.onTap) wm.onTap(hit); };
+      lastTap = { t: now, x: gx, y: gy, hit: !!hit }; if (wm.onTap) { const [X, Y] = fromScr(e.offsetX, e.offsetY); wm.onTap(hit, terr ? { x: (X / CW - 0.5 + terr.x0) * terr.cell, y: (Y / CW - 0.5 + terr.y0) * terr.cell } : null); } };
     canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
     canvas.addEventListener('wheel', e => { e.preventDefault(); cancelAnimationFrame(anim); const f = Math.exp(-Math.max(-120, Math.min(120, e.deltaY * (e.deltaMode ? 30 : 1))) * 0.0025); zoomAt(f, e.offsetX, e.offsetY, false); clearTimeout(wheelT); wheelT = setTimeout(settle, 160); }, { passive: false });
     canvas.addEventListener('dblclick', e => e.preventDefault());

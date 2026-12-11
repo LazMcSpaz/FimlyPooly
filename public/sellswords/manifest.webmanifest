@@ -1,10 +1,10 @@
 {
- "name": "Gahturiyu Roads",
- "short_name": "Gahturiyu",
+ "name": "Sellswords of Gahturiyu",
+ "short_name": "Sellswords",
  "start_url": "./",
  "scope": "./",
  "display": "standalone",
- "orientation": "any",
+ "orientation": "portrait",
  "background_color": "#17181e",
  "theme_color": "#17181e",
  "icons": [
