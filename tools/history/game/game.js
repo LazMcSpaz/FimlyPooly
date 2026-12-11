@@ -148,8 +148,10 @@
       return { id: 'm' + G.nid++, name: A.newName(people), people, lvl, xp: 0, wound: 0, trait: tr, joined: W.year, battles: 0 };
     }
     for (let i = 0; i < 8; i++) G.men.push(newMan(r() < .6 ? opts.people : pick(Object.keys(A.PEOPLES)), r() < .3 ? 2 : 1));
-    const fighters = () => G.men.filter(m => m.wound < 2);
-    const manPow = m => (1 + .5 * (m.lvl - 1)) * (m.wound === 1 ? .5 : 1) * (m.trait === 'brute' ? 1.25 : 1);
+    const fighters = () => G.men.filter(m => m.wound < 2 && !(m.trainT > G.T));
+    function gearOf(m) { return m.gear || (m.gear = { w: 0, a: 0, k: null }); }
+    const harmOf = m => opts.world && m && m.gear ? (1 - .12 * m.gear.a) * (1 - .05 * m.gear.w) * (m.gear.k === 'shield' ? .8 : 1) : 1;
+    const manPow = m => (1 + .5 * (m.lvl - 1)) * (m.wound === 1 ? .5 : 1) * (m.trait === 'brute' ? 1.25 : 1) * (opts.world && m.gear ? 1 + .15 * m.gear.w : 1);
     const capLvl = () => 1 + Math.min(4, Math.floor(G.renown / 20));
     function power() { return fighters().reduce((s, m) => s + manPow(m), 0) * (.7 + G.morale / 200) * (1 + .05 * capLvl()) * (1 + .15 * G.gear.weapons); }
     function fame(n) { G.renown += Math.round(n * (n > 0 ? 1 + .2 * G.gear.banner : 1)); if (G.renown < 0) G.renown = 0; }
@@ -189,7 +191,7 @@
       for (const m of G.men.filter(() => r() < short * Math.min(1, d / 91) * .6 * (G.gear.banner ? .5 : 1))) quit(m, 'left over unpaid wages');
     }
     function heal(d, resting) {
-      const pm = (1 / 10) * (1 + (has('medic') ? .3 : 0) + .25 * G.gear.surgeon + (resting ? .8 : 0) + (charm('mend') ? .5 : 0)), pb = pm / 1.8; // a cut mends in a week or two; a bad wound in a few weeks
+      const pm = (1 / 10) * (1 + (has('medic') ? .3 : 0) + .25 * G.gear.surgeon + (resting ? .8 : 0) + (charm('mend') ? .5 : 0) + (LEGACY ? 0 : .1 * Math.min(3, kitCount('medkit')))), pb = pm / 1.8; // a cut mends in a week or two; a bad wound in a few weeks
       for (const m of G.men) { if (m.wound === 2 && r() < 1 - Math.pow(1 - pb, d)) m.wound = 1; else if (m.wound === 1 && r() < 1 - Math.pow(1 - pm, d)) m.wound = 0; }
     }
     const crosses = d => G.day + d >= SEASON_DAYS;
@@ -201,8 +203,8 @@
         if (G.letters.length && crosses(d) && G.day >= SEASON_DAYS - 1) { lettersDue(); return; }
         const step = Math.min(d, SEASON_DAYS - G.day - (G.letters.length ? 1 : 0)); if (step <= 0) { lettersDue(); return; }
         payDays(step); heal(step, o.rest);
-        if (G.morale < 25 && G.gear.banner < 3) for (const m of G.men.filter(m => m.trait !== 'steady' && r() < .08 * step / 30)) quit(m, 'deserted; the company has lost heart');
-        G.day += step; G.T += step; d -= step; bandsStep(); tlPush({ days: step });
+        if (G.morale < 25 && G.gear.banner < 3) for (const m of G.men.filter(m => m.trait !== 'steady' && (LEGACY || (m.bond || 0) < 3) && r() < .08 * step / 30 * (!LEGACY && (m.bond || 0) <= -2 ? 2 : 1))) quit(m, 'deserted; the company has lost heart');
+        G.day += step; G.T += step; d -= step; bandsStep(); if (!LEGACY) trainStep(); tlPush({ days: step });
         if (G.away && G.away.length) { const back = G.away.filter(a => a.back <= G.T); if (back.length) { G.away = G.away.filter(a => a.back > G.T); let lost = 0; for (const a of back) { if (r() < .12) { lost++; continue; } if (r() < .3) a.m.wound = 1; a.m.xp += 2; G.men.push(a.m); } feed(`${back.length - lost} of the swords you lent your liege came back${lost ? `; ${lost} did not` : ''}.`, lost ? 'bad' : 'company'); } }
         if (G.day >= SEASON_DAYS) { G.day = 0; const n0 = G.feedSeq || 0; seasonTick();
           const lines = G.feed.slice(0, Math.min(G.feed.length, (G.feedSeq || 0) - n0)).reverse().filter(f => f.kind !== 'company').slice(0, 5).map(f => ({ text: f.text, kind: f.kind }));
@@ -921,7 +923,7 @@
       if (c.jobBeats && !c.eveDone && !['escort', 'smuggle', 'garrison'].includes(c.kind)) { c.eveDone = true; openEve(c); return; }
       if (!startEnc(c)) startBattle(c, foeName(c)); }
     const lateFor = o => { const d = o.days || (o.eff && o.eff.days) || 0; return d > 0 && G.letters.length > 0 && crosses(d); };
-    function sceneAct(k) { const S = G.scene; if (!S || G.state !== 'scene') return; if (['sp', 'grp', 'wild'].includes(S.kind)) return xSceneAct(S, k); const c = S.c;
+    function sceneAct(k) { const S = G.scene; if (!S || G.state !== 'scene') return; if (['sp', 'grp', 'wild', 'talk'].includes(S.kind)) return xSceneAct(S, k); const c = S.c;
       if (S.result && k === 'next') { G.scene.result = null; return sceneNext(S); }
       const o = (S.opts || []).find(x => x.k === k); if (!o || lateFor(o)) return;
       if (o.cost) { if (pf$().coin < o.cost) { sceneLine("You can't afford it.", 'bad'); return; } pf$().coin -= o.cost; }
@@ -1093,6 +1095,7 @@
       if (!o) return; const end = (txt, kind) => { G.scene.result = { text: txt, kind: kind || '' }; G.scene.opts = [opt('next', S.kind === 'wild' ? 'Carry on' : 'Done', '')]; };
       if (k === 'leave' || k === 'on') { if (S.kind === 'wild' && o.t) return end(o.t); G.scene = null; G.state = 'camp'; if (S.kind === 'wild' && G.resume) { const rs = G.resume; G.resume = null; march(rs.x, rs.y, { name: rs.name, cont: true }); } return; }
       if (o.cost) { if (pf$().coin < o.cost) return; pf$().coin -= o.cost; }
+      if (S.kind === 'talk') { if (o.eff && o.eff.cost && pf$().coin < o.eff.cost) return; if (o.skill) { const ok = beatChk(o.skill, o.diff); talkEff(S, ok ? o.win : o.lose); return end(ok ? o.okT : o.badT, ok ? 'good' : 'bad'); } talkEff(S, o.eff); return end(o.t || 'Done.'); }
       if (S.kind === 'wild') { if (o.skill) { const ok = beatChk(o.skill, o.diff); wildEff(ok ? o.win : o.lose); return end(ok ? o.okT : o.badT, ok ? 'good' : 'bad'); } wildEff(o.eff); return end(o.t || 'Done.'); }
       if (S.kind === 'sp') { const s = SP().find(x => x.id === S.sp); if (!s) return;
         if (k === 'talk') { G.spTalk[s.id] = G.T; return end(talkSP(s)); }
@@ -1119,6 +1122,126 @@
           const hidden = (W.works || []).find(w => w.town && W.places[w.town] && w.state !== 'inUse' && !G.sites.some(s => s.work === w.id) && du(W.places[w.town], g) < 25 * CELL); if (hidden && typeof siteFrom === 'function') { siteFrom(hidden); return end(`They tell old stories through the night. One is about ${hidden.name || 'an old work'} not far from here. You mark it on your map.`, 'good'); }
           return end(`They tell old stories through the night. ${line}`, 'good'); }
         return end('Done.'); } }
+
+    // ==== YOUR OWN PEOPLE: who each sword is, what they say to you, and what they ask of you
+    // Every man has a short life (home, why he took up the sword, family) built from a hash of his id, so it costs no dice.
+    // In new games swords stop to talk now and then, ask small things of you, and sometimes a favour; how you answer builds loyalty.
+    const WHY = ['lost the family farm to debt and needed coin', 'was a watchman until the lord stopped paying', 'ran from a marriage his father arranged', 'wanted to see more of the island than one valley', 'killed a man in a fight and could not stay home', 'followed an older brother into the trade', 'was a hunter until the game ran out', 'grew up in a garrison town and never knew anything else', 'is saving to buy a boat', 'owes money to the wrong people', 'swore to find the men who burned his village', 'was a novice at a temple and lost his faith'];
+    const KINF = ['a mother', 'a sister', 'a younger brother', 'a wife and two small children', 'an old father', 'a twin brother', 'nobody left'];
+    const LIKES = ['dice', 'singing on the march', 'old stories', 'fishing', 'carving little animals', 'arguing about the gods', 'cooking for the others', 'betting on anything'];
+    const ALLTOWNS = Object.values(W.places).filter(p => isFinite(p.x)).sort((a, b) => a.name < b.name ? -1 : 1);
+    function bioOf(m) { const hh = k => h01(m.id + (m.name || ''), k); const towns = ALLTOWNS.filter(t => t.people === m.people); const all = towns.length ? towns : ALLTOWNS;
+      const home = m.homeFix || (all.length ? all[Math.floor(hh('home') * all.length)].name : null); if (m.kinFix) return { home, why: WHY[Math.floor(hh('why') * WHY.length)], kin: m.kinFix, likes: LIKES[Math.floor(hh('like') * LIKES.length)] }; return { home, why: WHY[Math.floor(hh('why') * WHY.length)], kin: KINF[Math.floor(hh('kin') * KINF.length)], likes: LIKES[Math.floor(hh('like') * LIKES.length)] }; }
+    const bondTxt = b => b >= 5 ? 'devoted to you' : b >= 3 ? 'loyal' : b >= 1 ? 'warming to you' : b > -1 ? 'steady' : b > -3 ? 'unhappy with you' : 'resentful';
+    function bondAdd(m, n) { if (!m) return; m.bond = clamp((m.bond || 0) + n, -5, 6); }
+    function introLine(m) { const b = bioOf(m); return `${m.name} comes from ${b.home || 'far away'}. He ${b.why}, and has ${b.kin} at home. He likes ${b.likes}.`; }
+    // talk: one sword, one topic, a choice of answers
+    const TOPICS = {
+      intro: m => { const b = bioOf(m); return { say: `I don't think we've properly spoken, captain. I'm ${m.name.split(' ')[0]}, from ${b.home || 'a long way off'}. I ${b.why.replace(/^is /, 'am ').replace(/^owes /, 'owe ').replace(/ his /g, ' my ')}.`,
+        opts: [opt('warm', 'Glad to have you with us', '', { t: 'He grins and goes back to the fire.', eff: { bond: 1 } }), opt('cool', 'Just do your job', '', { t: 'He nods and says nothing more.', eff: {} })] }; },
+      home: m => { const b = bioOf(m); const my = b.kin.replace('a wife and two small children', 'my wife and children').replace(/^an? /, 'my '); return { say: `That's the road to ${b.home}. ${/nobody/.test(b.kin) ? 'There is nobody left there for me, but I would like to see the place' : cap1(my) + (/and/.test(b.kin) ? ' still live there' : ' still lives there')}. Could I have a day, captain?`,
+        opts: [opt('yes', 'Take a day. We will wait', 'Costs a day', { t: 'He comes back the next morning, quiet and happier, with a bag of bread for the others.', eff: { bond: 2, morale: 1, days: 1 } }), opt('no', 'Not now. We have work', '', { t: 'He nods. He does not ask again.', eff: { bond: -1 } })] }; },
+      grief: (m, x) => ({ say: `I keep thinking about ${x.dead}. ${x.n > 1 ? 'We were in the same fights for a long time.' : 'We had only just started to get on.'} ${vpick('gr' + m.id + x.dead, ['He owed me three bits. I would let him keep them.', 'He snored like a bear. I miss it, if you can believe that.', 'He always took the first watch so I could sleep. I never thanked him.'])}`,
+        opts: [opt('drink', 'Share a drink to him', '5 bits', { t: 'You drink to the dead. A few others join you.', eff: { bond: 1, morale: 2, coin: -5 } }), opt('risk', 'We all knew the risk', '', { t: '"Aye," he says. "We did."', eff: {} })] }),
+      pride: (m, x) => ({ say: vpick('pr' + m.id + G.T, [`Did you see us at the end there, in the fight at ${x.job}? I thought we were finished, and then we weren't.`, `My hands are still shaking from ${x.job}. Is that normal, captain? It does not feel like winning yet.`, `They will be singing about ${x.job} in the taverns. Badly, but they will be singing.`]),
+        opts: [opt('praise', 'You fought well. I saw it', '', { t: 'He stands a little taller for the rest of the day.', eff: { bond: 1 } }), opt('luck', 'We were lucky', '', { t: '"Lucky," he says, and laughs. "I\'ll take it."', eff: {} })] }),
+      kit: m => ({ say: `This blade was my father's. It's more rust than edge now. If I ever have the coin, I'll get something that won't snap.`,
+        opts: [opt('promise', 'I will see you get a better one', 'He will remember it', { t: 'He looks surprised, then pleased.', eff: { bond: 1, promise: 'kit' } }), opt('fine', 'It will do', '', { t: 'He shrugs and goes back to sharpening it.', eff: {} })] }),
+      why: m => { const want = ['coin', 'name', 'men'][Math.floor(h01(m.id, 'want') * 3)]; return { say: 'Can I ask you something, captain? Why do you do this? You could have been a lord\'s man, or a merchant.',
+        opts: [opt('coin', 'For the coin, same as you', '', { t: want === 'coin' ? 'He laughs. "Honest, at least."' : '"Fair enough," he says, but he looks a little let down.', eff: { bond: want === 'coin' ? 1 : 0 } }),
+          opt('name', 'To make a name that lasts', '', { t: want === 'name' ? '"Then I want to be there when you do," he says.' : 'He nods slowly.', eff: { bond: want === 'name' ? 1 : 0 } }),
+          opt('men', 'For all of you', '', { t: want === 'men' ? 'He does not say anything, but he does not forget it.' : '"Kind of you," he says, and means it, mostly.', eff: { bond: want === 'men' ? 2 : 0 } })] }; },
+      tired: m => ({ say: 'The lads are worn thin, captain. A few nights in a proper bed and a hot meal would do more than any speech.',
+        opts: [opt('promise', 'You will have it soon', '', { t: 'He passes the word around. Spirits lift a little.', eff: { bond: 1, morale: 2 } }), opt('hard', 'Tell them to harden up', '', { t: 'He says nothing. The word goes round anyway.', eff: { bond: -1, morale: -2 } })] }),
+      wound: (m, x) => ({ say: x.text, opts: [opt('listen', 'Listen', '', { t: 'You let him talk. It seems to help.', eff: { bond: 1 } }), opt('move', 'We should move on', '', { t: 'He falls quiet.', eff: {} })] }),
+      likes: m => { const b = bioOf(m); return { say: { 'dice': 'Fancy a game of dice, captain? I promise I will only take a little of your money.', 'singing on the march': 'You never sing with us on the march, captain. Not even the one about the miller\'s daughter.', 'old stories': 'My grandmother used to say the old towers were built by giants. Do you think there is any truth in it?', 'fishing': 'There is good water near here. If we stop tonight I can have fish for everyone by morning.', 'carving little animals': 'I made this for you, captain. It is meant to be a hound. Mostly.', 'arguing about the gods': 'Settle something for us, captain. Do the gods care what happens to people like us, or not?', 'cooking for the others': 'I found some wild garlic. Tonight the stew will taste of something, for once.', 'betting on anything': 'I have a bet with the others that you cannot hit that post from here. Will you try?' }[b.likes],
+        opts: [opt('join', 'Join in', '', { t: 'For an evening, the company is just a group of friends round a fire.', eff: { bond: 1, morale: 1 } }), opt('busy', 'Not tonight', '', { t: 'He shrugs and goes back to the others.', eff: {} })] }; },
+    };
+    // favours: rare, personal, and tied to a real place on the island
+    function favourAsk(m) { const b = bioOf(m); const towns = live().filter(t => t.name !== G.at && estDays(G.pos, t) <= reach() + 2 && W.factions[t.holder]); if (!towns.length) return null; const kind = /owes money/.test(b.why) ? 'debt' : /burned his village/.test(b.why) ? 'revenge' : /brother/.test(b.kin) ? pick(['debt', 'kin']) : 'debt';
+      const t = kind === 'kin' && b.home && W.places[b.home] && !W.places[b.home].swallowed ? W.places[b.home] : pick(towns); if (!t) return null;
+      if (kind === 'debt') { const crime = guilds().find(x => x.kind === 'crime' && x.halls.includes(t.name)); const who = crime ? crime.name : 'a moneylender'; const amt = Math.round((150 + r() * 450) / 10) * 10;
+        return { kind, place: t.name, who, amt, say: `I need to tell you something, captain. I owe ${amt} bits to ${who}. They have started asking my family for it. If we pass through ${t.name}, could you help me settle it? I will pay you back, somehow.` }; }
+      if (kind === 'revenge') { const mn = (W.menaces || []).filter(x => !x.end && W.places[x.home] && P(x.id) && !P(x.id).died); const foe = mn.length ? A.full(P(pick(mn).id)) : null; if (!foe) return null; const at = mn.find(x => A.full(P(x.id)) === foe).home;
+        return { kind, place: at, who: foe, say: `The men who burned my village rode for ${foe}. I have heard ${foe} has been seen near ${at}. I am not asking you to start a war, captain. I am asking for one night, and my sword.` }; }
+      return { kind: 'kin', place: t.name, who: m.name.split(' ')[0] + '\'s brother', say: `My ${/younger/.test(b.kin) ? 'little ' : /twin/.test(b.kin) ? 'twin ' : ''}brother in ${t.name} wants to join the company. I said I would ask. He is tougher than I am, honestly.` }; }
+    function talkScene(m, topic, x) { const T0 = topic === 'favour' ? null : TOPICS[topic](m, x); if (topic !== 'favour' && !T0) return; G.lastTalk = G.T; m.talks = (m.talks || 0) + 1;
+      if (topic === 'favour') { const f = x; scene({ kind: 'talk', man: m.id, title: `${m.name.split(' ')[0]} asks a favour`, text: 'He waits until the others are asleep before he comes to find you.', say: f.say, speaker: swordSpk(m),
+        opts: [opt('accept', 'I will help', `It will be waiting for you in ${f.place}`, { t: `He looks at you for a long moment. "Thank you, captain."`, eff: { bond: 2, favour: f } }), opt('refuse', 'I cannot', '', { t: 'He nods and walks back to his blanket without a word.', eff: { bond: -1 } })] }); return; }
+      scene({ kind: 'talk', man: m.id, title: `A word with ${m.name.split(' ')[0]}`, text: vpick('tt' + m.id + G.T, ['At the evening fire, one of the men comes to sit by you.', 'On the march, one of the men falls into step beside you.', 'While the others make camp, one of the men comes over.']), say: T0.say, speaker: swordSpk(m), opts: T0.opts }); }
+    function talkTick() { if (LEGACY || G.state !== 'camp' || G.scene || G.job || !G.men.length) return;
+      // a favour waiting in this town comes first
+      const f = (G.favours || []).find(x => x.place === G.at && G.men.some(m => m.id === x.man)); if (f) return favourScene(f);
+      if (G.T - (G.lastTalk ?? -99) < 5 || r() > .3) return;
+      const men = G.men.filter(m => m.wound < 2 && !(m.trainT > G.T)); if (!men.length) return; const m = men.slice().sort((a, b) => (a.talks || 0) - (b.talks || 0) + (h01(a.id + G.T, 'o') - h01(b.id + G.T, 'o')) * 1.5)[0];
+      const opts0 = []; const b = bioOf(m);
+      if (!m.talks) opts0.push(['intro', 5]);
+      if (b.home && G.at && G.at !== b.home && W.places[b.home] && !W.places[b.home].swallowed && du(W.places[b.home], W.places[G.at]) < 18 && !m.wentHome) opts0.push(['home', 3]);
+      if (G.lastFallen && G.T - G.lastFallen.T < 30 && !G.lastFallen.talked) opts0.push(['grief', 3]);
+      if (G.lastWin && G.T - G.lastWin.T < 6) opts0.push(['pride', 2]);
+      if (m.gear && !m.gear.w && !m.promise) opts0.push(['kit', 1.5]);
+      if (G.morale < 40) opts0.push(['tired', 2.5]);
+      const ws = woundSay({ id: m.id, vals: {}, sword: true }, G.at ? W.places[G.at] : G.pos, 'talk'); if (ws) opts0.push(['wound', 1]);
+      opts0.push(['why', m.askedWhy ? 0 : 1], ['likes', 1.5]); if (m.talks >= 1 && !m.favourAsked && r() < .15) opts0.push(['favour', 2]);
+      const tot = opts0.reduce((s, o) => s + o[1], 0); let u = r() * tot; let topic = 'likes'; for (const [k, w] of opts0) { if ((u -= w) <= 0) { topic = k; break; } }
+      if (topic === 'favour') { m.favourAsked = true; const fv = favourAsk(m); if (!fv) return; fv.man = m.id; fv.id = 'fv' + G.nid++; return talkScene(m, 'favour', fv); }
+      if (topic === 'home') m.wentHome = true; if (topic === 'why') m.askedWhy = true; if (topic === 'grief') G.lastFallen.talked = true;
+      talkScene(m, topic, topic === 'grief' ? { dead: G.lastFallen.name, n: G.lastFallen.battles } : topic === 'pride' ? { job: G.lastWin.title } : topic === 'wound' ? ws : null); }
+    function favourScene(f) { const m = G.men.find(x => x.id === f.man); if (!m) { G.favours = G.favours.filter(x => x !== f); return; } const first = m.name.split(' ')[0]; G.favours = G.favours.filter(x => x !== f);
+      if (f.kind === 'debt') return scene({ kind: 'talk', man: m.id, title: `${first}'s debt`, text: `In ${f.place}, ${f.who} ${/^a /.test(f.who) ? 'sends' : 'send'} a man to find ${first}. He is polite, and he has friends waiting outside.`, say: `${first} owes ${f.amt} bits. We would like them today.`, speaker: null,
+        opts: [opt('pay', `Pay the debt (${f.amt} bits)`, '', { t: `You count out the coin. ${first} does not say much, but he will not forget it.`, eff: { bond: 3, coin: -f.amt, cost: f.amt } }),
+          opt('lean', 'Lean on them until they forget it', 'Cunning check', { skill: 'cunning', diff: 2.2, win: { bond: 3 }, lose: { wound: 1, bond: 1 }, okT: `By the end of the night ${f.who} have decided the debt was a misunderstanding.`, badT: `It turns into a brawl in the street. You win, barely, and one of your men takes a knife in the arm. The debt is not mentioned again.` }),
+          opt('drop', 'This is between him and them', '', { t: `${first} pays what he can from his wages, and does not look at you for a week.`, eff: { bond: -2 } })] });
+      if (f.kind === 'revenge' && !A.alive().some(q => A.full(q) === f.who)) { feed(`Word reaches ${first} that ${f.who} is already dead. He does not know what to feel.`, 'company'); return; }
+      if (f.kind === 'revenge') return scene({ kind: 'talk', man: m.id, title: `${first}'s reckoning`, text: `Near ${f.place}, your scouts find the camp of ${f.who}. ${first} stands very still when he hears.`, say: 'This is the one, captain. I am sure of it.', speaker: swordSpk(m),
+        opts: [opt('strike', 'Strike the camp tonight', 'Command check: a hard fight', { skill: 'command', diff: 2.6, win: { bond: 4, morale: 3, coin: 60 }, lose: { wound: 2, bond: 2 }, okT: `You hit the camp before dawn. When it is over, ${first} sits alone for a long time. Then he thanks you.`, badT: `They were ready. You get out with two men hurt. ${first} thanks you anyway, for trying.` }),
+          opt('later', 'Not now. Another day', '', { t: `${first} says nothing. He looks at the hills for a long time.`, eff: { bond: -2 } })] });
+      return scene({ kind: 'talk', man: m.id, title: `${first}'s family`, text: `In ${f.place}, ${first}'s brother is waiting at the gate with a pack on his back.`, say: `This is the one I told you about, captain. Will you take him?`, speaker: swordSpk(m),
+        opts: [opt('take', 'Welcome to the company', 'A new sword, no fee', { t: `${first} cannot stop grinning for the rest of the day.`, eff: { bond: 2, recruit: m.people, home: bioOf(m).home, sib: m.name } }), opt('no', 'We cannot take anyone else', '', { t: 'There are quiet goodbyes at the gate.', eff: { bond: -1 } })] }); }
+    function talkEff(S, e) { if (!e) return; const m = G.men.find(x => x.id === S.man); if (e.bond) bondAdd(m, e.bond); if (e.promise && m) m.promise = e.promise; if (e.favour) (G.favours = G.favours || []).push(e.favour);
+      if (e.recruit) { const n = newMan(e.recruit, 1); n.joined = W.year; n.talks = 1; if (e.home) n.homeFix = e.home; if (e.sib) n.kinFix = `a brother in the company, ${e.sib}`; G.men.push(n); feed(`${n.name} joins the company. ${introLine(n)}`, 'company'); syncSim(); }
+      wildEff({ morale: e.morale, coin: e.coin, wound: e.wound, days: e.days }); }
+
+    // ==== EACH SWORD'S OWN KIT, TRAINING, AND THE DEAD
+    // In new games every man carries his own weapon, armour and one piece of kit, bought in towns or handed down;
+    // men can be sent away to train; and when one falls you decide what is buried with him and how he is mourned.
+    const WPN = ['his own old blade', 'a spear and a dirk', 'a cutlass and javelins', 'a Forgeiron sword'];
+    const ARM = ['his own clothes', 'a padded coat and a cap', 'hide armour and a bronze cap', 'Forgeiron mail and a helm'];
+    const WPN_P = [0, 45, 140, 420], ARM_P = [0, 70, 230, 900];
+    const KITS = { shield: { name: 'a Ringstone shield', what: 'he takes a fifth less harm', price: 90 }, bow: { name: 'a hunting bow', what: 'he fights as an archer, shooting from behind the line', price: 75 },
+      medkit: { name: 'a healer\'s satchel', what: 'the company\'s wounded mend faster', price: 120 }, horn: { name: 'a war-horn', what: 'the company\'s heart lifts after each fight', price: 60 } };
+    function shopAt(pn) { const t = W.places[pn]; if (!t || LEGACY) return null; const forge = (W.landmarks || []).some(l => l.place === pn && /forge|smith|foundry|mine/.test(l.kind) && l.state !== 'ruined');
+      const top = Math.min(3, 1 + ((t.size || 0) > 1200 ? 1 : 0) + ((t.size || 0) > 3000 || forge ? 1 : 0)); const kits = Object.keys(KITS).filter((k, i) => i === 0 || h01(pn + k, 'kit') < .6); return { top, kits }; }
+    const itemName = it => it.t === 'w' ? WPN[it.v] : it.t === 'a' ? ARM[it.v] : KITS[it.v].name;
+    const itemPrice = it => it.t === 'w' ? WPN_P[it.v] : it.t === 'a' ? ARM_P[it.v] : KITS[it.v].price;
+    const kitCount = k => fighters().filter(m => m.gear && m.gear.k === k && !(m.trainT > G.T)).length;
+    function toStores(it, from) { if (!it || (it.t !== 'k' && !it.v)) return; (G.stores = G.stores || []).push({ id: 'it' + G.nid++, t: it.t, v: it.v, from }); }
+    function equip(arg) { if (LEGACY || G.state !== 'camp') return; const [id, slot, how, val] = String(arg).split('|'); const m = G.men.find(x => x.id === id); if (!m || !['w', 'a', 'k'].includes(slot)) return; const gr = gearOf(m);
+      const cur = slot === 'k' ? (gr.k ? { t: 'k', v: gr.k } : null) : { t: slot, v: gr[slot] }; const set = it => { if (slot === 'k') gr.k = it ? it.v : null; else gr[slot] = it ? it.v : 0; };
+      if (how === 'off') { if (!cur || (slot !== 'k' && !cur.v)) return; toStores(cur, m.name); set(null); feed(`${m.name} handed in ${itemName(cur)}. It goes into the company's stores.`, 'company'); return; }
+      if (how === 'store') { const i = (G.stores || []).findIndex(x => x.id === val && x.t === slot); if (i < 0) return; const it = G.stores.splice(i, 1)[0]; toStores(cur, m.name); set(it); feed(`${m.name} now carries ${itemName(it)}${it.from ? `, that once belonged to ${it.from}` : ''}.`, 'company'); return; }
+      if (how === 'sell') { if (!G.at) return; const i = (G.stores || []).findIndex(x => x.id === val); if (i < 0) return; const it = G.stores.splice(i, 1)[0]; const c = Math.round(itemPrice(it) * .4); pf$().coin += c; feed(`Sold ${itemName(it)} from the stores (${money(c)}).`, 'company'); return; }
+      if (how === 'buy') { const sh = G.at && shopAt(G.at); if (!sh) return; const it = slot === 'k' ? { t: 'k', v: val } : { t: slot, v: +val }; if (slot === 'k' ? !sh.kits.includes(val) || gr.k === val : !(it.v >= 1 && it.v <= sh.top && it.v > gr[slot])) return;
+        const price = itemPrice(it); if (pf$().coin < price) return; pf$().coin -= price; toStores(cur, m.name); set(it); feed(`You bought ${itemName(it)} for ${m.name} in ${G.at} (${money(price)}).`, 'company'); if (m.promise === 'kit' && slot === 'w') { delete m.promise; bondAdd(m, 1); feed(`${m.name} remembers that you promised him a better blade, and kept your word.`, 'company'); } } }
+    function train(id) { if (LEGACY || G.state !== 'camp' || !G.at) return; const m = G.men.find(x => x.id === id); if (!m || m.lvl >= 5 || m.wound || m.trainT > G.T) return; const c = trainCost(m); if (pf$().coin < c) return;
+      pf$().coin -= c; m.trainT = G.T + 21; feed(`${m.name} stays behind in ${G.at} to train with the arms-masters for three weeks (${money(c)}). He will catch up with the company.`, 'company'); }
+    function trainCost(m) { return 200 * m.lvl + 100 * m.lvl * m.lvl; }
+    function trainStep() { for (const m of G.men) if (m.trainT && m.trainT <= G.T) { delete m.trainT; m.lvl = Math.min(5, m.lvl + 1); feed(`${m.name} is back from training, a better fighter for it (now level ${m.lvl}).`, 'company'); } }
+    // the dead: what goes into the ground with him, and how he is mourned
+    const RITES = { leave: { t: 'Leave him where he fell', d: 'No time to stop. The men will not forget it.', cost: () => 0, heart: m => -4 - (m.lvl >= 3 ? 2 : 0) },
+      road: { t: 'Bury him by the road', d: 'A shallow grave and a few words from his friends.', cost: () => 0, heart: () => 0 },
+      temple: { t: 'Pay the temple for rites', d: 'Priests say the proper words over him and keep his name.', cost: m => 40 + 30 * m.lvl, heart: m => 2 + Math.floor(m.lvl / 2) },
+      funeral: { t: 'Hold a funeral for the company', d: 'Rites, a pyre or a proper grave, and a night of drinking to his name.', cost: m => 90 + 45 * m.lvl + 3 * G.men.length, heart: m => 4 + m.lvl } };
+    function mournStart(B, m) { if (LEGACY) return; (G.mourn = G.mourn || []).push({ id: m.id, name: m.name, lvl: m.lvl, battles: m.battles, bond: m.bond || 0, gear: m.gear ? { ...m.gear } : { w: 0, a: 0, k: null }, bid: B.n }); }
+    function mourn(arg) { if (LEGACY) return; const [id, keep, rite] = String(arg).split('|'); const q = (G.mourn || []).find(x => x.id === id); if (!q || !RITES[rite]) return; const R = RITES[rite]; const cost = R.cost(q); if (pf$().coin < cost) return;
+      pf$().coin -= cost; G.mourn = G.mourn.filter(x => x !== q); let heart = R.heart(q) + ((q.bond || 0) >= 3 ? (rite === 'temple' || rite === 'funeral' ? 1 : rite === 'leave' ? -2 : 0) : 0); const g0 = q.gear; const has = g0.w || g0.a || g0.k;
+      if (has && keep === 'keep') { toStores({ t: 'w', v: g0.w }, q.name); toStores({ t: 'a', v: g0.a }, q.name); if (g0.k) toStores({ t: 'k', v: g0.k }, q.name); if (q.lvl >= 3 || q.battles >= 8) heart -= 1; }
+      else if (has) heart += 2;
+      G.morale = clamp(G.morale + heart, 0, 100); const what = has ? (keep === 'keep' ? ' His kit was taken back for the living.' : ' He was buried with his weapons and armour.') : '';
+      feed(`${q.name}: ${rite === 'leave' ? 'left where he fell.' : rite === 'road' ? 'buried by the road.' : rite === 'temple' ? `rites at the temple (${money(cost)}).` : `the company held a funeral (${money(cost)}).`}${what}${heart ? ` (heart ${heart > 0 ? '+' : ''}${heart})` : ''}`, 'company'); }
+    function mournDefaults() { for (const q of (G.mourn || []).slice()) mourn(`${q.id}|bury|road`); }
+    function kitView() { return LEGACY ? null : { WPN, ARM, WPN_P, ARM_P, KITS, shop: G.at ? shopAt(G.at) : null, stores: (G.stores || []).map(x => ({ id: x.id, t: x.t, v: x.v, name: itemName(x), from: x.from })),
+      mourn: (G.mourn || []).map(q => ({ ...q, rites: Object.fromEntries(Object.entries(RITES).map(([k, R]) => [k, { t: R.t, d: R.d, cost: R.cost(q), heart: R.heart(q) + ((q.bond || 0) >= 3 ? (k === 'temple' || k === 'funeral' ? 1 : k === 'leave' ? -2 : 0) : 0) }])), hasGear: !!(q.gear.w || q.gear.a || q.gear.k), gearText: [q.gear.w ? WPN[q.gear.w] : null, q.gear.a ? ARM[q.gear.a] : null, q.gear.k ? KITS[q.gear.k].name : null].filter(Boolean).join(', ') })) }; }
 
     // ==== THE WORLD'S WOUND: cataclysms and spreading lands, in talk and in work
     // Each kind of disaster has a short profile. People's lines and jobs are built from a stance (how it touched them)
@@ -1154,7 +1277,7 @@
     const NEAR_W = 30;
     // how a person stands towards it, from what the history knows of them (deterministic, no dice)
     const STANCE_W = { grief: [3, .6], displaced: [2, .3], bitter: [1.4, 1], haunted: [1.6, .4], profit: [.8, 1.6], scavenger: [1.2, .4], climber: [.6, 1], landgrab: [.8, .6], judgment: [1, 1], worship: [.3, .2], doom: [1.4, .8], scholar: [.4, 1.2], defender: [2, .2], zealot: [.8, .6], carer: [1, .8], hunter: [1.2, .4], denier: [.2, 2], hardened: [1.6, .8], escapist: [.8, 1.2], planner: [1, 1] };
-    function stanceOf(p, wd, near) { const v = (p && p.vals) || {}; const w = {}; for (const [k, [a, b]] of Object.entries(STANCE_W)) w[k] = near ? a : b; if (wd.P.soft) { w.defender = w.hunter = w.scavenger = w.displaced = w.zealot = w.worship = 0; w.landgrab *= .5; w.profit *= .5; }
+    function stanceOf(p, wd, near) { const v = (p && p.vals) || {}; const w = {}; for (const [k, [a, b]] of Object.entries(STANCE_W)) w[k] = near ? a : b; if (p && p.sword) { w.profit = w.landgrab = w.climber = w.carer = w.scholar = w.worship = 0; } if (wd.P.soft) { w.defender = w.hunter = w.scavenger = w.displaced = w.zealot = w.worship = 0; w.landgrab *= .5; w.profit *= .5; }
       if (!wd.threat) { w.defender = w.hunter = w.scavenger = 0; w.haunted *= .5; } if (!wd.lost.length && !wd.at) { w.grief *= .5; w.displaced = 0; w.scavenger = 0; } if (!wd.cult) w.worship = 0; if (!wd.order) w.zealot *= .4;
       if ((v.piety || 1) > 1.15) { w.judgment *= 3; w.zealot *= 2; w.worship *= 2; } if ((v.piety || 1) < .85) { w.judgment *= .3; w.scholar *= 2; }
       if ((v.mercy || 1) > 1.15) { w.carer *= 3; w.hunter *= .5; } if ((v.mercy || 1) < .85) { w.hunter *= 2; w.scavenger *= 2; w.profit *= 1.5; w.carer *= .3; }
@@ -1192,7 +1315,7 @@
         ago: wd.y ? `${Math.max(1, W.year - wd.y)} years` : 'years', house, kin: KIN[Math.floor(h01((p && p.id) || 'k', 'kin') * KIN.length)] };
       return t.replace(/\{([A-Za-z]+)\}/g, (m, k) => { const v = map[k.toLowerCase()]; if (v == null) return m; return k[0] === k[0].toUpperCase() ? cap1(String(v)) : String(v); }); }
     function woundSay(p, q, salt) { const wd = woundFor(q); if (!wd) return null; const near = woundDist(wd, q) < NEAR_W; const st = stanceOf(p, wd, near);
-      const soft = !!wd.P.soft; const L = WSAY[st].concat(soft ? WSOFT[st] || [] : []).filter(t => !(soft && t[0] === '^') && (wd.threat || !/\{threat\}/i.test(t)) && ((!soft && (wd.lost.length || wd.at)) || !/\{lost\}/i.test(t)) && (wd.cult || !/\{cult\}/i.test(t))); if (!L.length) return null;
+      const soft = !!wd.P.soft; const L = WSAY[st].concat(soft ? WSOFT[st] || [] : []).filter(t => !(soft && t[0] === '^') && (wd.threat || !/\{threat\}/i.test(t)) && ((!soft && (wd.lost.length || wd.at)) || !/\{lost\}/i.test(t)) && (wd.cult || !/\{cult\}/i.test(t)) && (wd.at || !/\{source\}/i.test(t))); if (!L.length) return null;
       return { stance: st, text: woundFill(vpick('ws' + ((p && p.id) || '') + (salt || ''), L).replace(/^\^/, ''), wd, p, q), wd }; }
     // a town near the wound, when you walk in
     function woundArrive(pn) { const t = W.places[pn]; const wd = t && woundFor(t); if (!wd || wd.P.soft || woundDist(wd, t) >= NEAR_W || wd.ended) return; const seen = G.woundSeen || (G.woundSeen = {}); if (G.T - (seen[pn] ?? -999) < 120) return; seen[pn] = G.T;
@@ -1423,7 +1546,7 @@
       { ctx: 'men', k: 'letgo', t: 'Let them go and hold the field', d: 'They are breaking. Let them run and end it for part pay.', when: B => B.EH < B.EH0 * .5 && !['raid', 'relic'].includes(B.ctx), go: B => { B.end = 'partial'; B.log.push('You let them run.'); } },
     ];
     function hurt(B, n, kill) { for (let i = 0; i < n; i++) { const pool = fighters(); if (!pool.length) return; const m = pick(pool); if (kill || (m.wound >= 1 && r() < .45 - .1 * G.gear.surgeon)) { G.men = G.men.filter(x => x !== m); B.dead.push(m.name); markFallen(B, m); } else { m.wound++; B.hurt++; } } }
-    function markFallen(B, m) { (B.fallen = B.fallen || []).push({ id: m.id, name: m.name, people: m.people, lvl: m.lvl, trait: m.trait || null, battles: m.battles, joined: m.joined }); }
+    function markFallen(B, m) { (B.fallen = B.fallen || []).push({ id: m.id, name: m.name, people: m.people, lvl: m.lvl, trait: m.trait || null, battles: m.battles, joined: m.joined, bond: m.bond || 0, bio: LEGACY ? null : introLine(m) }); mournStart(B, m); if (!LEGACY) G.lastFallen = { T: G.T, name: m.name, battles: m.battles }; }
     function duel(B) { B.dueled = true; const odds = clamp(.4 + .08 * capLvl() + (power() / B.E - 1) * .2, .15, .85);
       if (r() < odds) { B.end = 'win'; B.log.push('You cut down their leader; the rest throw down their weapons or run.'); }
       else { set(B, .8, 1.3); B.log.push('Their leader beats you back.'); if (r() < .07) { B.capDied = true; B.log.push('The captain fell in the fighting.'); } } }
@@ -1462,7 +1585,7 @@
       const place = (list, x0, dir) => { const used = Math.min(list.length, rows), top = Math.round((yLo + yHi) / 2 - used + 1); list.forEach((u, i) => { const col = Math.floor(i / rows), row = i % rows; u.x = x0 - dir * col * 2; u.y = clamp(top + row * 2 + (col % 2), yLo, yHi); }); };
       const tot = fighters().reduce((s, m) => s + manPow(m), 0) || 1, mul = power() / tot;
       const front = [], back = [];
-      for (const m of fighters()) { const u = { s: 0, k: m.trait === 'archer' ? 'a' : 'm', id: m.id, hp: 1, mx: 1, at: manPow(m) * mul }; (u.k === 'a' ? back : front).push(u); }
+      for (const m of fighters()) { const u = { s: 0, k: m.trait === 'archer' || (m.gear && m.gear.k === 'bow') ? 'a' : 'm', id: m.id, hp: 1, mx: 1, at: manPow(m) * mul }; (u.k === 'a' ? back : front).push(u); }
       const nAl = Math.round(clamp((B.ally || 0) / 1.2, 0, 40)), al = []; for (let i = 0; i < nAl; i++) al.push({ s: 0, k: 'l', hp: 1, mx: 1, at: (B.ally || 0) / Math.max(1, nAl), ally: true });
       const ox = S.wall && !S.wallSide ? 20 : S.wall ? 34 : 25; place(front, ox, 1); place(al, ox - 2 * Math.ceil(front.length / rows) - 1, 1); place(back, ox - 2 * Math.ceil((front.length + al.length) / rows) - 3, 1);
       const cp = capP(); const cap = cp ? [{ s: 0, k: 'c', hp: 1, mx: 1, at: 0, cap: true, x: Math.max(1, ox - 2 * Math.ceil((front.length + al.length + back.length) / rows) - 5), y: (yLo + yHi) >> 1 }] : [];
@@ -1504,7 +1627,7 @@
               if (r() < clamp(.9 * a / (a + d0 + 1e-9), .08, .85)) { const ti = t, ai = U.indexOf(u), di = U.indexOf(tg);
                 if (u.s === 0) { const dmg = u.at * K1 * (tg.big ? 1.7 : 1); tg.hp -= dmg; dealt += dmg; if (tg.hp <= 1e-6) { tg.gone = true; ev.push([ti, ai, di, 1]); } else ev.push([ti, ai, di, 0]); }
                 else if (tg.ally) { if (r() < Math.min(1, u.at * K2 * 2)) { tg.gone = true; B.ally = Math.max(0, (B.ally || 0) - tg.at); ev.push([ti, ai, di, 1]); } else ev.push([ti, ai, di, 0]); }
-                else { const p = u.at * (u.hp / u.mx * .6 + .4) * K2 * armour * beastM * (1 - .08 * G.gear.weapons) * 2; const p2 = u.big ? Math.min(p * BIGF, 2) : p; let steps = Math.floor(p2) + (r() < p2 - Math.floor(p2) ? 1 : 0); if (steps) hitMan(tg, steps, ti, ai); if (!tg.gone) ev.push([ti, ai, di, 0]); } } }
+                else { const p = u.at * (u.hp / u.mx * .6 + .4) * K2 * armour * beastM * (1 - .08 * G.gear.weapons) * 2 * harmOf(G.men.find(x => x.id === tg.id)); const p2 = u.big ? Math.min(p * BIGF, 2) : p; let steps = Math.floor(p2) + (r() < p2 - Math.floor(p2) ? 1 : 0); if (steps) hitMan(tg, steps, ti, ai); if (!tg.gone) ev.push([ti, ai, di, 0]); } } }
             continue; }
           // archers shoot from behind the line
           if (u.k === 'a' && td < 19 && r() < (form === 'loose' ? .2 : .1)) { const a = u.at * out; if (r() < clamp(.55 * a / (a + tg.at * inn + 1e-9) + .1, .05, .6)) { const dmg = u.at * K1 * .8; tg.hp -= dmg; dealt += dmg; if (tg.hp <= 1e-6) { tg.gone = true; ev.push([t, U.indexOf(u), U.indexOf(tg), 3]); } else ev.push([t, U.indexOf(u), U.indexOf(tg), 2]); } continue; }
@@ -1671,7 +1794,7 @@
       if (!part && r() < .4) { const w = (W.works || []).find(x => x.id === st.work); const fac = w && Object.values(W.factions).find(x => !x.gone && x.name !== FN && x.people === w.people);
         const item = { id: 't' + G.nid++, name: pick(['a carved stone of the first days', 'a bronze crown, green with age', 'a book in the old lamp-writing', 'a sealed reliquary', 'a sword with a name cut in it', 'a cup of black glass']) + ' from ' + st.name.replace(/ near .*/, ''), value: Math.round(200 + r() * 1300), fac: fac ? fac.name : null };
         G.trove.push(item); G.battle.log.push(`You also found ${item.name}. Your house keeps it now.`); }
-      if (!part && G.gear.weapons === 0 && r() < .2) { G.gear.weapons = 1; G.battle.log.push('Among the rust, a store of good arms. The company is better armed (weapons now level 1).'); } }
+      if (!part && G.gear.weapons === 0 && r() < .2) { if (LEGACY) { G.gear.weapons = 1; G.battle.log.push('Among the rust, a store of good arms. The company is better armed (weapons now level 1).'); } else { for (let i = 0; i < 3; i++) toStores({ t: 'w', v: 2 }, st.name); G.battle.log.push('Among the rust, a rack of good arms: three cutlasses go into the company stores.'); } } }
     function rumour(field) {
       const here = G.pos; const opts = []; const near = p => p && isFinite(p.x) && du(p, here);
       // old works nearby (scouts) or anywhere on the island (tavern talk), nearest first
@@ -1796,7 +1919,9 @@
     function manSkills(m) { const s = Object.fromEntries(SKILLS.map(k => [k, 1 + (m.lvl - 1) * .35])); s.command += (m.lvl - 1) * .2; s.nerve += (m.lvl - 1) * .2;
       if (TRAIT_SKILL[m.trait]) s[TRAIT_SKILL[m.trait]] += 1.6; if (m.trait === 'oath') s.nerve += .8; s.stewardship = .6 + (m.lvl - 1) * .15;
       for (const k of SKILLS) s[k] = clamp(+s[k].toFixed(1), 0, 5); return s; }
-    function skillsOf(who) { if (!who) return personSkills(null); const base = who.vals ? personSkills(who) : manSkills(who); const xp = SXP(who.id);
+    // a captain the player shaped at the start: every skill begins at 1, plus the points the player spent
+    const pickedSkills = () => { let left = 8; return Object.fromEntries(SKILLS.map(k => { const v = Math.max(0, Math.min(3, +(opts.capPick[k] || 0), left)); left -= v; return [k, 1 + v]; })); };
+    function skillsOf(who) { if (!who) return personSkills(null); const base = who.vals ? (opts.capPick && who.id === G.founder ? pickedSkills() : personSkills(who)) : manSkills(who); const xp = SXP(who.id);
       const out = {}; for (const k of SKILLS) out[k] = clamp(+(base[k] + Math.min(1.5, (xp[k] || 0) / 8)).toFixed(1), 0, 5); return out; }
     function useSkill(who, k, ok) { if (!who) return; if (G.enc && G.enc.xp && G.enc.leader === who.id) { G.enc.xp.push([k, ok ? 1 : .5]); return; } const xp = SXP(who.id); xp[k] = (xp[k] || 0) + (ok ? 1 : .5); }
     function encXp(e) { const L = P(e.leader) || encLeader(); if (!L || !e.xp) return; const xp = SXP(L.id); for (const [k, n] of e.xp) xp[k] = (xp[k] || 0) + n; e.xp = []; }
@@ -2135,7 +2260,7 @@
     }
 
     // ---- player inputs
-    function act(type, arg) { G.halted = false; G.tl = []; tlPush(); act0(type, arg); if (G.state === 'camp' && !G.over) pushOut(type); if (G.debrief && G.state === 'camp' && !G.over) { const d = G.debrief; G.debrief = null; openDebrief(d); } tlPush({ end: true }); { const c0 = capP(); if (!G.over && (!c0 || c0.died)) checkCaptain(); } if (!G.over && G.state === 'camp' && !G.men.length && !G.bands.length && !(G.away || []).length && !pf$().places.length && pf$().coin < 100) { G.over = true; G.state = 'over'; feed('No swords left and no coin to hire more. The company is finished.', 'bad'); } if (!G.over && G.at && G.state === 'camp' && !G.events.length) { board(); pool(); } }
+    function act(type, arg) { G.halted = false; G.tl = []; tlPush(); const T0act = G.T; act0(type, arg); if (G.state === 'camp' && !G.over) pushOut(type); if (!LEGACY && G.state === 'camp' && !G.over && (G.T > T0act || type === 'done')) talkTick(); if (G.debrief && G.state === 'camp' && !G.over) { const d = G.debrief; G.debrief = null; openDebrief(d); } tlPush({ end: true }); { const c0 = capP(); if (!G.over && (!c0 || c0.died)) checkCaptain(); } if (!G.over && G.state === 'camp' && !G.men.length && !G.bands.length && !(G.away || []).length && !pf$().places.length && pf$().coin < 100) { G.over = true; G.state = 'over'; feed('No swords left and no coin to hire more. The company is finished.', 'bad'); } if (!G.over && G.at && G.state === 'camp' && !G.events.length) { board(); pool(); } }
     function act0(type, arg) {
       if (G.over) return;
       G.actions.push([type, arg]);
@@ -2149,7 +2274,7 @@
         case 'march': { if (G.state !== 'camp' || !Array.isArray(arg)) return; const [x, y, name] = arg; if (!isFinite(x) || !isFinite(y)) return; march(+x, +y, { name }); return; }
         case 'strike': { if (G.state !== 'camp' || !G.job || ['escort', 'smuggle', 'garrison'].includes(G.job.kind)) return; if (du(G.pos, G.job) > 2.5) return; engage(G.job); return; }
         case 'choose': if (G.state === 'prebattle' || G.state === 'turning') choose(arg); return;
-        case 'done': if (G.state === 'result') { const B = G.battle; G.battle = null; G.state = 'camp';
+        case 'done': if (G.state === 'result') { const B = G.battle; if (!LEGACY) { if (B.result === 'win' || B.result === 'yield') G.lastWin = { T: G.T, title: B.c.place || 'the last job' }; mournDefaults(); const hn = kitCount('horn'); if (hn && B.result !== 'loss') { G.morale = clamp(G.morale + Math.min(4, 2 * hn), 0, 100); } } G.battle = null; G.state = 'camp';
           const encHandled = B && encAfterFight(B);
           if (G.encDays && G.state !== 'encounter') { const d = G.encDays; G.encDays = 0; advance(d); if (G.over) return; }
           if (encHandled) return;
@@ -2176,9 +2301,12 @@
         case 'explore': if (G.state === 'camp') { if (G.letters.length && crosses(5)) { lettersDue(); return; } explore(); } return;
         case 'hire': { if (G.state !== 'camp' || !G.at) return; const m = pool().find(x => x.id === arg); if (!m) return; const fee = signOn(m); if (pf$().coin < fee) return; pf$().coin -= fee;
           if (G.pools[G.at]) G.pools[G.at] = G.pools[G.at].filter(x => x !== m); G.vets = G.vets.filter(x => x !== m); delete m.metT; delete m.vet; m.joined = W.year; G.men.push(m);
-          feed(`${m.name} (${PEOPLE_NAME[m.people]}, level ${m.lvl}) signed on for ${money(fee)} with kit.`); syncSim(); return; }
+          feed(`${m.name} (${PEOPLE_NAME[m.people]}, level ${m.lvl}) signed on for ${money(fee)}${LEGACY ? ' with kit' : ''}.${LEGACY ? '' : ' ' + introLine(m)}`); syncSim(); return; }
+        case 'equip': equip(arg); return;
+        case 'train': train(arg); return;
+        case 'mourn': mourn(arg); return;
         case 'dismiss': { const m = G.men.find(x => x.id === arg); if (m && G.state === 'camp') { G.men = G.men.filter(x => x !== m); feed(`${m.name} was paid off and let go.`); syncSim(); } return; }
-        case 'gear': if (G.state === 'camp' && G.at) buyGear(arg); return;
+        case 'gear': if (G.state === 'camp' && G.at && (LEGACY || (arg !== 'armour' && arg !== 'weapons'))) buyGear(arg); return;
         case 'ungear': if (G.state === 'camp') dropGear(arg); return;
         case 'service': if (G.state === 'camp') service(arg); return;
         case 'drill': if (G.state === 'camp') { if (G.letters.length && crosses(30)) { lettersDue(); return; } drill(); } return;
@@ -2202,7 +2330,7 @@
         pos: G.pos, terrain: terrainName(G.pos), dest: G.dest, lastTrip: G.lastTrip,
         at: town ? { name: G.at, holder: town.holder || 'no one', size: town.size, people: town.people, walls: town.walls || 0, leader: hf && P(hf.leader) ? A.full(P(hf.leader)) : null, landmarks: (W.landmarks || []).filter(l => l.place === G.at && l.state !== 'ruined').map(l => l.name), ours: f.places.includes(G.at) } : null,
         board: G.at && G.state === 'camp' ? (G.boards[G.at] || []).map(c => ({ ...c, facs: jobFacs(c), risk: (c.known || charm('sight') || !c.Est ? (c.E ? risk(c.E * arcM(c), c.ally) : 'easy') : risk(c.Est * arcM(c), c.ally)), told: c.Est ? Math.round(c.Est) : null, counted: c.known ? Math.round(c.E) : null, giverFeel: c.giver ? feeling(opinion(P(c.giver))) : null })) : [], job: G.job && { ...G.job, daysLeft: G.job.until - G.T, here: du(G.pos, G.job) <= 2.5 },
-        pool: G.at && G.state === 'camp' ? (G.pools[G.at] || []).concat(G.vets.filter(v => G.T - v.metT <= 120)).map(m => ({ ...m, wage: wageDay(m), fee: signOn(m) })) : [], roster: G.men.map(m => ({ ...m, wage: wageDay(m) })), traits: TRAITS, peoples: PEOPLE_NAME,
+        pool: G.at && G.state === 'camp' ? (G.pools[G.at] || []).concat(G.vets.filter(v => G.T - v.metT <= 120)).map(m => ({ ...m, wage: wageDay(m), fee: signOn(m) })) : [], roster: G.men.map(m => ({ ...m, bio: LEGACY ? null : bioOf(m), loyal: LEGACY ? null : bondTxt(m.bond || 0), wage: wageDay(m) })), traits: TRAITS, peoples: PEOPLE_NAME,
         battle: B && { field: fieldView(B), ourN: fighters().length + (B.result ? 0 : 0), theirN: clamp(Math.round(B.E / Math.max(.5, power() / Math.max(1, fighters().length))), 1, 40), ef: +(Math.max(0, B.EH / B.EH0)).toFixed(2), bid0: B.n, twist: B.twist || null, rlog: B.rlog || [], order: B.order || null, ctxKind: B.ctx, P: Math.round(power() + B.ally), fallen: B.result ? (B.fallen || []) : [], bid: B.n, standoff: B.round === 0 && B.standoff || null, title: B.c.title, foe: B.foe, E: B.E, P0: B.P0, ctx: B.ctx, round: B.round, rounds: B.rounds, log: B.log, result: B.result, opts: B.opts, risk: risk(B.E, B.ally), now: Math.round(power() + (B.ally || 0) * (B.allyMul ?? 1)), enemyLeft: Math.max(0, B.EH / B.EH0) },
         letters: G.letters.map(L => ({ id: L.id, kind: L.kind, title: L.title, text: L.text, came: L.came, who: L.who && personView(P(L.who)), choices: L.choices.map(c => c.label) })), seasonLeft: SEASON_DAYS - G.day - 1,
         enc: G.state === 'encounter' && G.enc ? encView(G.enc) : null, scene: G.state === 'scene' ? sceneView() : null,
@@ -2214,12 +2342,14 @@
         realm: realmState(), fameMul: +fameMul().toFixed(2), labourEarn: G.at && G.men.length ? Math.round((G.men.reduce((s2, m) => s2 + wageDay(m), 0) + campUpDay()) * 14) : 0, feuds: (G.feuds || []).map(fd => ({ ...fd })), host: G.host ? { ...G.host } : null, refusals: (G.refusals || []).length, townUpkeep: Math.round(townUpDay()), duesShare: 28,
         powers: Object.values(W.factions).filter(x => !x.gone && x.name !== FN && x.places.length).map(x => ({ name: x.name, leader: personView(P(x.leader)), families: familiesOf(x), news: factionNews(x) })),
         event: G.events[0] || null, notice: G.notice || null, tl: G.tl || [], feed: G.feed, milestones: G.milestones, deeds: G.deeds,
-        gear: Object.entries(GEAR).map(([k, g]) => ({ k, name: g.name, lvl: G.gear[k], cost: gearCost(k), day: g.day ? g.day[G.gear[k]] || 0 : 0, now: G.gear[k] ? g.what[G.gear[k] - 1] : 'none', nextName: G.gear[k] < 3 ? g.what[G.gear[k]] : null, eff: g.eff, kit: !!g.kit })),
+        kit: kitView(), capPick: !!opts.capPick,
+        gear: Object.entries(GEAR).filter(([k]) => LEGACY || (k !== 'armour' && k !== 'weapons')).map(([k, g]) => ({ k, name: g.name, lvl: G.gear[k], cost: gearCost(k), day: g.day ? g.day[G.gear[k]] || 0 : 0, now: G.gear[k] ? g.what[G.gear[k] - 1] : 'none', nextName: G.gear[k] < 3 ? g.what[G.gear[k]] : null, eff: g.eff, kit: !!g.kit })),
         used: Object.fromEntries(['feast', 'healer', 'rumours'].map(k => [k, G.used[k] != null && G.T - G.used[k] < 7])), wounded: G.men.filter(m => m.wound).length,
         prices: { feast: 3 * G.men.length + 5, healer: 25 * G.men.filter(m => m.wound).length, rumours: 6, drill: 17 * 30 + 2 * G.men.length * 30 },
         holds: town && f.places.includes(G.at) ? Object.entries(HOLD).map(([k, h]) => { const n = k === 'walls' ? Math.min(3, town.walls || 0) : (G.builds[G.at] || {})[k] || 0; return { k, name: h.name, n, max: h.max, cost: n < h.max ? holdCost(k, G.at, n) : null, eff: h.eff, up: h.up }; }) : null,
         trove: G.trove, drillHall: !!town && ((W.landmarks || []).some(l => l.place === G.at && ['arena', 'college'].includes(l.kind) && l.state !== 'ruined') || !!((G.builds[G.at] || {}).barracks && f.places.includes(G.at))),
         places: live().map(p => ({ name: p.name, x: p.x, y: p.y, holder: p.holder, size: p.size, people: p.people, coast: !!p.coast, tier: p.size >= 6000 ? 'great' : p.size >= 3000 ? 'large' : p.size >= 900 ? 'town' : 'village', ours: p.holder === FN, known: (G.kp || {})[p.name] || null })),
+        T: G.T,
         rep: repView(), theme: THEME,
         magic: { on: magicOn(), gone: MAGIC_GONE, mages: mages().length, charms: (G.charms || []).map(c => ({ name: c.name, what: CHARMS[c.eff].what, from: c.from, dead: !magicOn() })), hall: magesHall() ? magesHall().name : null, prices: { mheal: 90 * G.men.filter(m => m.wound).length, mscry: 240, mcharm: 1800 }, spells: G.battle ? G.battle.spells || 0 : 0 },
         sites: [

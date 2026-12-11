@@ -97,6 +97,7 @@ button{overflow-wrap:break-word}
     <div class="field"><label>Your captain's people</label><div class="chips" id="peoples"></div></div>
     <div class="field"><label for="cname">Captain's name <span class="dim small">(blank for one of your people's names)</span></label><input id="cname" maxlength="24" autocomplete="off"></div>
     <div class="field"><label for="coname">Company</label><input id="coname" maxlength="32" value="the Red Lantern Company" autocomplete="off"></div>
+    <div class="field"><label>Your captain's skills <span class="dim small" id="skleft"></span></label><div id="capsk"></div></div>
     <div class="field"><label>Captain</label><div class="chips" id="sexes"></div></div>
     <button class="go" id="begin" style="width:100%;margin-top:6px">Raise the company</button>
   </div>
@@ -210,7 +211,7 @@ const PEOPLES = [
   { k: 'Qotiro', t: 'Qotiro', d: 'Quick, live to 60. Scouts. Many generations.' },
   { k: 'Tadoro', t: 'Ṭaḍoro', d: 'Lamp-keepers, live to 90. Healers.' },
 ];
-let fallenAck = { bid: null, i: 0 }, seenNotice = 0, opts = { people: 'Roduro', sex: 'M' }, A = null, g = null, tab = 'map', saved = null, saveMeta = null, wm = null, sel = null;
+let mournSel = {}; let fallenAck = { bid: null, i: 0 }, seenNotice = 0, opts = { people: 'Roduro', sex: 'M' }, A = null, g = null, tab = 'map', saved = null, saveMeta = null, wm = null, sel = null;
 const stack = { map: [], town: [], camp: [], house: [], news: [] }, pg = {};
 
 // ---- start screen
@@ -233,6 +234,12 @@ const WORLDS = [
     d: 'In 333 Rugeḍura the Hill King worked a great rite of the dead at Redpit, to raise a host that would never tire. The dead rose, and they are still rising. Redpit and Ryestead are lost, the Ash-Burners fight to hold the edge, and a cult called the Pale Congregation welcomes the dead.' },
 ];
 const worldOf = o => WORLDS.find(w => w.id === o.world) || null;
+const CAPSK = [['command', 'Command', 'leading the line in battle'], ['nerve', 'Nerve', 'holding firm when it goes badly'], ['scouting', 'Scouting', 'spotting ambushes, finding places'], ['cunning', 'Cunning', 'tricks, deals and break-ins'], ['speech', 'Speech', 'talking people round'], ['lore', 'Lore', 'old places, relics and magic'], ['fieldcraft', 'Fieldcraft', 'living and fighting in the wild'], ['stewardship', 'Stewardship', 'running lands and money']];
+const SKPTS = 8; opts.capPick = { command: 2, nerve: 2, scouting: 1, speech: 1, fieldcraft: 1, cunning: 1 };
+function capSkills() { const used = Object.values(opts.capPick).reduce((a, b) => a + b, 0); $('#skleft').textContent = `· ${SKPTS - used} point${SKPTS - used === 1 ? '' : 's'} left`;
+  $('#capsk').innerHTML = CAPSK.map(([k, n, d]) => { const v = opts.capPick[k] || 0; return `<div class="row" style="margin:3px 0"><div style="flex:1;min-width:0"><b>${n}</b> <span class="dim small">${d}</span></div><button class="small" data-sk="${k}:-1" ${v <= 0 ? 'disabled' : ''} style="flex:none">−</button><b style="width:28px;text-align:center;flex:none">${1 + v}</b><button class="small" data-sk="${k}:1" ${v >= 3 || used >= SKPTS ? 'disabled' : ''} style="flex:none">+</button></div>`; }).join(''); }
+capSkills();
+$('#capsk').onclick = e => { const b = e.target.closest('[data-sk]'); if (!b) return; const [k, d] = b.dataset.sk.split(':'); const used = Object.values(opts.capPick).reduce((a, x) => a + x, 0); const v = (opts.capPick[k] || 0) + +d; if (v < 0 || v > 3 || (+d > 0 && used >= SKPTS)) return; opts.capPick[k] = v; capSkills(); };
 opts.world = WORLDS[0].id;
 function worldChips() { $('#worlds').innerHTML = WORLDS.map(w => `<button class="chip${opts.world === w.id ? ' on' : ''}" aria-pressed="${opts.world === w.id}" data-w="${w.id}"><b>${esc(w.name)}</b><span>${esc(w.tag)}</span></button>`).join('');
   const w = WORLDS.find(x => x.id === opts.world); $('#wdesc').innerHTML = `<b>${esc(w.name)}</b><i>${esc(w.tag)}</i>${esc(w.d)}`; setTimeout(() => fixGlyphs($('#start')), 0); }
@@ -250,7 +257,7 @@ $('#sexes').onclick = e => { const b = e.target.closest('[data-s]'); if (b) { op
 saved = store.get();
 if (saved && saved.opts) { $('#cont').innerHTML = `<div class="pn"><div class="row"><div><b>${esc(saved.title || 'Your company')}</b><div class="dim small">${esc(saved.when || '')} · saved on this device</div></div><button class="go" id="resume">Continue</button></div></div>`; $('#begin').textContent = 'Raise a new company (replaces the saved one)'; }
 $('#cont').onclick = e => { if (e.target.id === 'resume') boot(saved.opts, saved.actions || []); };
-$('#begin').onclick = () => { const w = WORLDS.find(x => x.id === opts.world); boot({ seed: w.seed, world: w.id, people: opts.people, sex: opts.sex, name: $('#cname').value.trim() || undefined, company: normCo($('#coname').value) }, []); };
+$('#begin').onclick = () => { const w = WORLDS.find(x => x.id === opts.world); boot({ seed: w.seed, world: w.id, capPick: { ...opts.capPick }, people: opts.people, sex: opts.sex, name: $('#cname').value.trim() || undefined, company: normCo($('#coname').value) }, []); };
 function normCo(s) { s = (s || '').trim() || 'the Red Lantern Company'; if (!/^the /i.test(s)) s = 'the ' + s; return s.replace(/^The /, 'the '); }
 
 // ---- boot: run the island's first hundred years, then replay any saved choices
@@ -556,7 +563,25 @@ function campHub(v) {
 SCREENS.roster = v => ({ title: 'Swords', body: `<div class="pn">${v.roster.length ? pager('roster', v.roster, fit(130, 58), m => row(face(m, 40, { armour: true, fac: '__company' }), `${esc(m.name)}${traitTag(m)}`, `${esc(v.peoples[m.people])} · lvl ${m.lvl} · ${m.battles} fights${m.wound ? ' · ' + wound(m.wound) : ''}`, `<span class="dim">${money(m.wage)}/d</span>`, 'man', m.id)) : '<p class="empty">No one is left.</p>'}</div>` });
 SCREENS.man = (v, id) => { const m = v.roster.find(x => String(x.id) === String(id)); if (!m) return null; const tr = m.trait && v.traits[m.trait];
   return { title: esc(m.name), body: `<div class="pn"><div class="hubhead">${face(m, 96, { armour: true, fac: '__company' })}<div><h3>${esc(m.name)}</h3><div class="meta"><span>level ${m.lvl}</span>${m.trait ? `<span>${esc(m.trait)}</span>` : ''}</div></div></div><dl class="kv"><dt>People</dt><dd>${esc(v.peoples[m.people])}</dd><dt>Level</dt><dd>${m.lvl}</dd><dt>Fights</dt><dd>${m.battles}</dd><dt>Pay</dt><dd>${money(m.wage)} a day</dd>${m.wound ? `<dt>Health</dt><dd>${wound(m.wound)}</dd>` : ''}${m.trait ? `<dt>Trait</dt><dd>${esc(m.trait)}${tr ? ` <span class="dim small">${esc(tr)}</span>` : ''}</dd>` : ''}</dl>
+    ${m.bio ? `<p style="margin:8px 0 2px">${esc(m.name.split(' ')[0])} comes from ${esc(m.bio.home || 'far away')}. He ${esc(m.bio.why)}, and has ${esc(m.bio.kin)} at home. He likes ${esc(m.bio.likes)}.</p><p class="dim">He is <b>${esc(m.loyal)}</b>.</p>` : ''}
+    ${v.kit ? manKit(v, m) : ''}
     <button style="width:100%;margin-top:10px" data-dismiss="${m.id}">Let ${esc(m.name.split(' ')[0])} go</button></div>` }; };
+function manKit(v, m) { const K = v.kit, g = m.gear || { w: 0, a: 0, k: null }; const away = m.trainT && m.trainT > v.T;
+  const slot = (sl, label, name) => `<div class="li" ${goBtn('slot', m.id + ':' + sl)}><div class="t" style="white-space:normal"><b>${label}</b><span style="white-space:normal">${esc(cap1(name))}</span></div><div class="v"><span class="dim">change ›</span></div></div>`;
+  const cost = 200 * m.lvl + 100 * m.lvl * m.lvl;
+  return `<h3 style="margin:10px 0 2px">Kit</h3>${slot('w', 'Weapon', K.WPN[g.w])}${slot('a', 'Armour', K.ARM[g.a])}${slot('k', 'Equipment', g.k ? K.KITS[g.k].name + ' (' + K.KITS[g.k].what + ')' : 'nothing')}
+    <h3 style="margin:10px 0 2px">Training</h3>${away ? `<p class="dim">Away training. Back in ${m.trainT - v.T} days.</p>` : m.lvl >= 5 ? '<p class="dim">There is nothing more the arms-masters can teach.</p>' : v.at ? `<div class="li"><div class="t" style="white-space:normal"><b>Send to the arms-masters</b><span style="white-space:normal">Three weeks away, ${money(cost)}. He comes back a level higher.</span></div><div class="v"><button class="small" data-train="${m.id}" ${m.wound || v.coin < cost ? 'disabled' : ''}>Send</button></div></div>` : '<p class="dim">Only in a town.</p>'}`; }
+SCREENS.slot = (v, param) => { const [id, sl] = String(param).split(':'); const m = v.roster.find(x => String(x.id) === id); if (!m || !v.kit) return null; const K = v.kit, g = m.gear || { w: 0, a: 0, k: null };
+  const label = { w: 'Weapon', a: 'Armour', k: 'Equipment' }[sl]; const cur = sl === 'k' ? g.k : g[sl];
+  const nameOf = (t, x) => t === 'w' ? K.WPN[x] : t === 'a' ? K.ARM[x] : K.KITS[x].name;
+  const stores0 = K.stores.filter(x => x.t === sl); const grp = {}; for (const x of stores0) (grp[x.name] = grp[x.name] || []).push(x); const stores = Object.values(grp).map(a => ({ ...a[0], n: a.length, sell: Math.round((sl === 'w' ? K.WPN_P[a[0].v] : sl === 'a' ? K.ARM_P[a[0].v] : K.KITS[a[0].v].price) * .4) }));
+  const buy = K.shop ? (sl === 'k' ? K.shop.kits.map(k => ({ v: k, name: K.KITS[k].name, what: K.KITS[k].what, price: K.KITS[k].price })) : [1, 2, 3].filter(t => t <= K.shop.top).map(t => ({ v: t, name: nameOf(sl, t), what: sl === 'w' ? `+${15 * t}% fighting strength` : `${12 * t}% less harm taken`, price: (sl === 'w' ? K.WPN_P : K.ARM_P)[t] }))) : [];
+  const li = (name, sub, btn) => `<div class="li"><div class="t" style="white-space:normal"><b>${esc(cap1(name))}</b><span style="white-space:normal">${sub}</span></div><div class="v">${btn}</div></div>`;
+  return { title: `${esc(m.name.split(' ')[0])}: ${label}`, body: `<div class="pn"><p>Now: <b>${esc(cur ? nameOf(sl, cur) : sl === 'k' ? 'nothing' : nameOf(sl, 0))}</b></p>
+    ${stores.length ? `<h3 style="margin:8px 0 2px">From the company's stores</h3>${stores.map(x => li(x.name + (x.n > 1 ? ` (×${x.n})` : ''), x.from ? `Once carried by ${esc(x.from)}.` : '', `<button class="small" data-equip="${m.id}|${sl}|store|${x.id}">Give</button>${v.at ? ` <button class="small" data-equip="${m.id}|${sl}|sell|${x.id}">Sell ${money(x.sell)}</button>` : ''}`)).join('')}` : ''}
+    ${K.shop ? `<h3 style="margin:8px 0 2px">Buy in ${esc(v.at.name || v.at)}</h3>${buy.map(x => li(x.name, `${esc(x.what)} · ${money(x.price)}`, `<button class="small" data-equip="${m.id}|${sl}|buy|${x.v}" ${v.coin < x.price || x.v === cur || (sl !== 'k' && x.v <= cur) ? 'disabled' : ''}>Buy</button>`)).join('')}${sl !== 'k' && K.shop.top < 3 ? `<p class="dim small">The smiths here cannot make anything better. Bigger towns, or towns with a forge, can.</p>` : ''}` : '<p class="dim">You can only buy kit in a town.</p>'}
+    ${cur ? `<button style="width:100%;margin-top:10px" data-equip="${m.id}|${sl}|off|">Take it off him (into the stores)</button>` : ''}
+    <p class="dim small">Whatever he carried before goes into the stores, to hand on to someone else.</p></div>` }; };
 SCREENS.gear = v => ({ title: 'Quartermaster', body: `<div class="pn">${pager('gear', v.gear, fit(170, 58), x => row(null, `${x.name} ${pips(x.lvl, 3)}`, x.lvl ? esc(x.now) : 'none yet', x.cost != null ? money(x.cost) : '<span class="dim">best</span>', 'gearitem', x.k))}
   <p class="dim small" style="margin:4px 0 0">${v.at ? 'Priced per sword; kit wears and needs mending (part of upkeep).' : 'You can only buy in a town.'}</p></div>` });
 SCREENS.gearitem = (v, k) => { const x = v.gear.find(g => g.k === k); if (!x) return null;
@@ -742,10 +767,10 @@ function encSheet(v) { const e = v.enc; const st = e.stage;
     <div class="opts">${st.opts.map(o => `<button data-enc="${esc(o.k)}"><b>${esc(o.label)}</b><span>${o.fight ? `A fight: odds <span class="risk r-${o.risk}">${esc(o.risk)}</span>` : `${esc(o.skill)} check: about ${o.chance}% for ${esc(e.leader || 'your captain')}`}</span></button>`).join('')}
     <button data-encleave="1"><b>Turn back</b><span>Give it up for now. The contract stays yours.</span></button></div>
     <details style="margin-top:6px"><summary class="dim small">${esc(e.leader || 'Your captain')}'s skills</summary>${skillLine(e.skills, v.skillNames)}</details>`; }
-const SCENE_IC = { brief: 'letter', prep: 'purse', road: 'explore', eve: 'rest', debrief: 'coin', sp: 'town', grp: 'rest', wild: 'explore' };
+const SCENE_IC = { brief: 'letter', prep: 'purse', road: 'explore', eve: 'rest', debrief: 'coin', sp: 'town', grp: 'rest', wild: 'explore', talk: 'recruit' };
 function sceneSheet(v) { const S = v.scene; const p = S.prep;
   const marks = p && (p.edge || p.alert || p.food > 0) ? `<div class="meta">${p.edge ? `<span class="good">edge in the fight +${p.edge}</span>` : ''}${p.alert ? `<span class="bad">they expect you +${p.alert}</span>` : ''}${p.food > 0 ? `<span>extra food ${p.food}</span>` : ''}</div>` : '';
-  const kicker = { brief: 'The job', prep: 'Before you set out', road: 'On the road', eve: 'Before the fight', debrief: 'The return', sp: 'A small place', grp: 'Out in the wild', wild: 'In the wild' }[S.kind] || '';
+  const kicker = { brief: 'The job', prep: 'Before you set out', road: 'On the road', eve: 'Before the fight', debrief: 'The return', sp: 'A small place', grp: 'Out in the wild', wild: 'In the wild', talk: 'In the company' }[S.kind] || '';
   const res = S.result ? `<p class="${S.result.kind === 'good' ? 'good' : S.result.kind === 'bad' ? 'bad' : ''}" style="font-size:17px"><b>${esc(S.result.text)}</b></p>` : '';
   return `<div class="row" style="justify-content:flex-start;gap:8px">${ic(SCENE_IC[S.kind] || 'news', 32)}<div><p class="dim small" style="margin:0">${kicker}</p><h2 style="margin:0">${esc(S.title)}</h2></div></div>${marks}
     ${S.speaker ? `<div class="speaker">${face(S.speaker, 72, { armour: S.speaker.sword })}<div><b>${esc(S.speaker.name)}</b><span class="dim small">${esc(S.speaker.tag || '')}</span>${S.say ? `<p class="say">“${esc(S.say)}”</p>` : ''}</div></div>` : S.who ? `<p class="dim small" style="margin:6px 0 0">From ${esc(S.who)}</p>` : ''}${S.facs && (S.facs.emp || S.facs.against) ? `<div class="facline">${S.facs.emp ? `<span>${crest(S.facs.emp, 22, S.facs.empRel)} For ${T(S.facs.emp)} <i class="dim">(${REL_TXT[S.facs.empRel] || ''})</i></span>` : ''}${S.facs.against ? `<span>${crest(S.facs.against, 22, S.facs.againstRel)} Against ${T(S.facs.against)} <i class="dim">(${REL_TXT[S.facs.againstRel] || ''})</i></span>` : ''}</div>` : ''}${S.facs && S.facs.warn.length ? S.facs.warn.map(w => `<p class="bad small">${esc(w)}</p>`).join('') : ''}${S.est ? `<p class="small dim">${S.est.counted ? `Counted strength: about ${S.est.counted}.` : `Strength as they tell it: about ${S.est.told} (not confirmed).`}</p>` : ''}<p>${esc(S.text)}</p>${S.say && !S.speaker ? `<p><i>${esc(S.say)}</i></p>` : ''}
@@ -757,6 +782,11 @@ function fade(cb) { const f = document.getElementById('fade'); if (!f || FADING)
   setTimeout(() => { try { cb(); } finally { setTimeout(() => { f.style.opacity = '0'; f.style.pointerEvents = 'none'; setTimeout(() => { FADING = false; }, 280); }, 60); } }, 270); }
 // ---- the battlefield: pixel soldiers acting out each round the game already rolled
 const BV = { seen: {}, raf: 0, dead: {}, playing: false };
+function mournBox(v, m) { const q = v.kit && v.kit.mourn.find(x => String(x.id) === String(m.id)); if (!q) return ''; const S = mournSel[q.id] = mournSel[q.id] || { keep: 'bury', rite: 'road' };
+  const pickB = (grp, k, t, sub, off) => `<button class="${S[grp] === k ? 'go' : ''} small" data-msel="${q.id}|${grp}|${k}" style="width:100%;margin:2px 0;text-align:left;white-space:normal" ${off ? 'disabled' : ''}><b>${t}</b><br><span class="small">${sub}</span></button>`;
+  const hs = h => h ? ` · heart ${h > 0 ? '+' : ''}${h}` : '';
+  return `<div style="text-align:left;margin-top:8px">${q.hasGear ? `<p class="small" style="margin:4px 0">He carried ${esc(q.gearText)}.</p>${pickB('keep', 'bury', 'Bury him with his kit', 'The men respect it' + hs(2))}${pickB('keep', 'keep', 'Take his kit for the living', 'It goes into the stores' + (q.lvl >= 3 || q.battles >= 8 ? ' · some of his friends will not like it' : ''))}` : ''}
+    <p class="small" style="margin:6px 0 2px">How is he mourned?</p>${Object.entries(q.rites).map(([k, R]) => pickB('rite', k, R.t, `${esc(R.d)}${R.cost ? ' · ' + money(R.cost) : ''}${hs(R.heart)}`, R.cost > v.coin)).join('')}</div>`; }
 const TICK_MS = 125, segMs = b => b && b.field && b.field.fr ? (b.field.fr.length - 1) * TICK_MS + 250 : 0;
 // The field: every sword and every foe is one pixel (a beast that fights alone is bigger). Plays the last round tick by tick.
 function drawBattle(b) { const cv = document.getElementById('bfield'); if (!cv) return; if (!b.field) { cv.style.display = 'none'; const t = document.getElementById('bcall'); if (t) t.style.display = 'none'; return; } const F = b.field; const x = cv.getContext('2d'); const W = cv.width, H = cv.height, sx = W / F.W, sy = H / F.H;
@@ -808,7 +838,7 @@ function modal(v) {
     const yrs = m.joined ? v.year - m.joined : 0;
     s.innerHTML = `<div class="fallen"><p class="dim small" style="margin:0">${b.fallen.length > 1 ? `${fallenAck.i + 1} of ${b.fallen.length}` : ''}</p>${face(m, 112, { armour: true, fac: '__company' })}<h2>${esc(m.name)}</h2><p class="tag">Fallen in battle</p>
       <p class="dim">${esc(v.peoples[m.people] || m.people)} sword, level ${m.lvl}${m.trait ? ', ' + esc(m.trait) : ''}. ${m.battles} fight${m.battles === 1 ? '' : 's'} with the company${yrs > 0 ? `, ${yrs} year${yrs > 1 ? 's' : ''} under your banner` : ''}.</p>
-      <p style="font-style:italic">Fell during the job: ${esc(b.title)}.</p><button class="go" data-fallen="1" style="width:100%;margin-top:6px">${fallenAck.i + 1 < b.fallen.length ? 'Next' : 'Farewell'}</button></div>`; return; }
+      ${m.bio ? `<p class="small">${esc(m.bio)}</p>` : ''}${m.bond >= 3 ? `<p class="small"><b>He was ${m.bond >= 5 ? 'devoted to you' : 'loyal to you'}.</b></p>` : ''}<p style="font-style:italic">Fell during the job: ${esc(b.title)}.</p>${mournBox(v, m)}<button class="go" data-fallen="1" style="width:100%;margin-top:6px">${fallenAck.i + 1 < b.fallen.length ? 'Next' : 'Farewell'}</button></div>`; return; }
   if (v.state === 'result' && b.field && (b.rlog || []).length && BV.shown !== b.bid0 + ':' + b.field.seg) { const k = b.bid0 + ':' + b.field.seg;
     s.innerHTML = `${head}<canvas id="bfield" class="bfield" width="192" height="87"></canvas><p class="bcall" id="bcall"></p><p class="dim small" style="text-align:center">Tap the field to skip.</p>`; BV.after = () => { BV.shown = k; render(); }; drawBattle(b); return; }
   if (v.state === 'result') {
@@ -827,13 +857,14 @@ document.addEventListener('click', e => {
   const t = e.target.closest('button'); if (!t || !g) return; const d = t.dataset;
   if (d.ev && g.view().event && g.view().event.kind === 'due') { act('event', 0); tab = 'house'; stack.house = [['letters']]; render(); return; }
   if (d.notice) { seenNotice = +d.notice; render(); return; }
-  if (d.fallen) { fade(() => { fallenAck.i++; render(); }); return; }
+  if (d.msel) { const [id, grp, k] = d.msel.split('|'); (mournSel[id] = mournSel[id] || { keep: 'bury', rite: 'road' })[grp] = k; render(); return; }
+  if (d.fallen) { const v0 = g.view(), bb = v0.battle, m0 = bb && bb.fallen && bb.fallen[fallenAck.i]; const q = m0 && v0.kit && v0.kit.mourn.find(x => String(x.id) === String(m0.id)); if (q) { const S = mournSel[q.id] || { keep: 'bury', rite: 'road' }; act('mourn', `${q.id}|${S.keep}|${S.rite}`); } fade(() => { fallenAck.i++; render(); }); return; }
   if (d.anim) { FX.on = !FX.on; try { localStorage.setItem('ss-anim', FX.on ? 'on' : 'off'); } catch (e) {} render(); return; }
   if (d.go) { const i = d.go.indexOf('|'); const scr = d.go.slice(0, i), param = d.go.slice(i + 1); if (scr === 'sendband') pickBand = null; stack[tab].push([scr, param]); render(); $('#view').scrollTop = 0; return; }
   if (d.back) { const st = stack[tab]; const top = st[st.length - 1]; if (top && top[0] === 'sendband' && pickBand) { pickBand = null; render(); return; } st.pop(); render(); return; }
   if (d.pg) { const [k, dlt] = [d.pg.slice(0, d.pg.lastIndexOf('|')), +d.pg.slice(d.pg.lastIndexOf('|') + 1)]; pg[k] = Math.max(0, (pg[k] || 0) + dlt); render(); return; }
   if (d.take) { const jb = ((g.G.boards || {})[g.G.at] || []).find(x => String(x.id) === d.take); if (jb && jb.kind === 'garrison') { stack.town = []; tab = 'map'; } act('take', d.take); }
-  else if (d.labour) act('labour', 1); else if (d.rest) act('rest', d.rest); else if (d.hire) act('hire', d.hire); else if (d.dismiss) act('dismiss', d.dismiss);
+  else if (d.labour) act('labour', 1); else if (d.rest) act('rest', d.rest); else if (d.hire) act('hire', d.hire); else if (d.dismiss) act('dismiss', d.dismiss); else if (d.equip) act('equip', d.equip); else if (d.train) act('train', d.train);
   else if (d.march) { const [x, y, n] = d.march.split('|'); tab = 'map'; act('march', [+x, +y, n || null]); }
   else if (d.strike) act('strike'); else if (d.drop) act('drop'); else if (d.unsel) { sel = null; render(); }
   else if (d.choose) act('choose', d.choose); else if (d.done) act('done'); else if (d.ev) act('event', +d.ev);
