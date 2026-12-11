@@ -59,8 +59,10 @@
       if (p.temper) t.push(p.temper === 'soft' ? 'mild-tempered' : p.temper === 'hot' ? 'quick to anger' : p.temper === 'cold' ? 'cold' : p.temper);
       return t.slice(0, 3); }
     const feeling = n => n >= 6 ? 'trusts you' : n >= 3 ? 'thinks well of you' : n > -2 ? 'has no strong view of you' : n > -6 ? 'dislikes you' : 'hates you';
+    // each house keeps one backdrop colour for its portraits, handed out in the order the houses were founded
+    let FCOLS = null; function facCols() { if (!FCOLS) { FCOLS = {}; let i = 0; for (const k of Object.keys(W.factions)) if (k !== FN) FCOLS[k] = i++; } else { let i = Object.keys(FCOLS).length; for (const k of Object.keys(W.factions)) if (k !== FN && !(k in FCOLS)) FCOLS[k] = i++; } return FCOLS; }
     function personView(p) { if (!p) return null; const hf = W.factions[p.faction];
-      return { id: p.id, name: A.full(p), age: A.age(p), people: PEOPLE_NAME[p.people] || p.people, sex: p.sex, house: p.house, role: hf && hf.leader === p.id ? 'head of ' + p.faction.replace(/^the /, 'the ') : (hf && hf.heir === p.id ? 'heir' : (hf && (hf.council || []).includes(p.id) ? 'on the council' : (p.role === 'head' ? 'head of the family' : ''))),
+      return { id: p.id, name: A.full(p), age: A.age(p), people: PEOPLE_NAME[p.people] || p.people, sex: p.sex, fac: p.faction === FN ? '__company' : p.faction, house: p.house, role: hf && hf.leader === p.id ? 'head of ' + p.faction.replace(/^the /, 'the ') : (hf && hf.heir === p.id ? 'heir' : (hf && (hf.council || []).includes(p.id) ? 'on the council' : (p.role === 'head' ? 'head of the family' : ''))),
         traits: temperament(p), opinion: +opinion(p).toFixed(1), feeling: feeling(opinion(p)), married: !!p.spouse, menace: !!p.menace }; }
     function familiesOf(f) { const ms = A.alive().filter(q => q.faction === f.name && !q.captive); const by = {};
       for (const q of ms) (by[q.house || '—'] = by[q.house || '—'] || []).push(q);
@@ -560,9 +562,9 @@
     function chronAdd(title, ok, story, lore) { (G.chron = G.chron || []).unshift({ when: when(), title, ok, story: (story || []).slice(0, 24), lore: (lore || []).filter(Boolean).slice(0, 8) }); if (G.chron.length > 40) G.chron.length = 40; }
     function scene(s) { G.scene = Object.assign({ lines: [], result: null }, s); G.state = 'scene'; }
     // who is talking: a real person from the world, one of your swords, or a named stranger met on the road
-    function spk(p, tag) { return p ? { id: p.id, name: A.full(p), people: PEOPLE_NAME[p.people] || p.people, sex: p.sex, tag: tag || '' } : null; }
-    function swordSpk(m) { return m ? { id: m.id, name: m.name, people: m.people, sex: 'm', sword: true, tag: `one of your swords, level ${m.lvl}${m.trait ? ', ' + m.trait : ''}` } : null; }
-    function stranger(role, sex) { const t = nearestTown(G.pos); const pe = (t && t.people) || (capP() && capP().people) || 'Roduro'; const name = A.newName(pe); return { id: 'x' + name + role, name, people: PEOPLE_NAME[pe] || pe, sex, tag: `a ${role} from near ${t ? t.name : 'here'}` }; }
+    function spk(p, tag) { return p ? { id: p.id, name: A.full(p), people: PEOPLE_NAME[p.people] || p.people, sex: p.sex, fac: p.faction === FN ? '__company' : p.faction, tag: tag || '' } : null; }
+    function swordSpk(m) { return m ? { id: m.id, name: m.name, people: m.people, sex: 'm', sword: true, fac: '__company', tag: `one of your swords, level ${m.lvl}${m.trait ? ', ' + m.trait : ''}` } : null; }
+    function stranger(role, sex) { const t = nearestTown(G.pos); const pe = (t && t.people) || (capP() && capP().people) || 'Roduro'; const name = A.newName(pe); return { id: 'x' + name + role, name, people: PEOPLE_NAME[pe] || pe, sex, fac: t && t.holder, tag: `a ${role} from near ${t ? t.name : 'here'}` }; }
     function giverTag(g, c) { const v = personView(g); return v && v.role ? `${v.role}` : `of ${g.faction || c.employer}`; }
     function sceneLine(t, kind) { G.scene.result = { text: t, kind: kind || '' }; }
 
@@ -1478,7 +1480,7 @@
       return {
         when: when(), year: W.year, season: SEASON[W.season].toLowerCase(), day: Math.min(G.day, SEASON_DAYS - 1) + 1, T: G.T, coin: f.coin, men: G.men.length, fit: fighters().length, morale: Math.round(G.morale), renown: G.renown, power: power(),
         wagesDay: Math.round(wagesDay()), upkeepDay: Math.round(upkeepDay()), state: G.state, over: G.over, owed: G.owed, speed: speed(G.job && G.job.kind === 'escort'),
-        company: cname, cap: c && { id: c.id, name: A.full(c), age: A.age(c), people: PEOPLE_NAME[c.people], sex: c.sex, lvl: capLvl(), spouse: c.spouse && P(c.spouse) ? { name: A.full(P(c.spouse)), age: A.age(P(c.spouse)), died: !!P(c.spouse).died } : null },
+        company: cname, cap: c && { id: c.id, fac: '__company', name: A.full(c), age: A.age(c), people: PEOPLE_NAME[c.people], sex: c.sex, lvl: capLvl(), spouse: c.spouse && P(c.spouse) ? { name: A.full(P(c.spouse)), age: A.age(P(c.spouse)), died: !!P(c.spouse).died } : null },
         kids: kids.map(k => ({ name: A.full(k), age: A.age(k), sex: k.sex, adult: A.age(k) >= A.PEOPLES[k.people].adult })), generation: G.generation || 1,
         land: f.places.map(pn => ({ name: pn, size: W.places[pn].size })), liege: f.liege || null,
         pos: G.pos, terrain: terrainName(G.pos), dest: G.dest, lastTrip: G.lastTrip,
@@ -1487,7 +1489,7 @@
         pool: G.at && G.state === 'camp' ? (G.pools[G.at] || []).concat(G.vets.filter(v => G.T - v.metT <= 120)).map(m => ({ ...m, wage: wageDay(m), fee: signOn(m) })) : [], roster: G.men.map(m => ({ ...m, wage: wageDay(m) })), traits: TRAITS, peoples: PEOPLE_NAME,
         battle: B && { fallen: B.result ? (B.fallen || []) : [], bid: B.n, standoff: B.round === 0 && B.standoff || null, title: B.c.title, foe: B.foe, E: B.E, P0: B.P0, ctx: B.ctx, round: B.round, rounds: B.rounds, log: B.log, result: B.result, opts: B.opts, risk: risk(B.E, B.ally), now: Math.round(power() + (B.ally || 0) * (B.allyMul ?? 1)), enemyLeft: Math.max(0, B.EH / B.EH0) },
         letters: G.letters.map(L => ({ id: L.id, kind: L.kind, title: L.title, text: L.text, came: L.came, who: L.who && personView(P(L.who)), choices: L.choices.map(c => c.label) })), seasonLeft: SEASON_DAYS - G.day - 1,
-        enc: G.state === 'encounter' && G.enc ? encView(G.enc) : null, scene: G.state === 'scene' ? sceneView() : null, siteHere: G.state === 'camp' && !G.job && siteAt(G.pos) ? { name: siteAt(G.pos).name, risk: risk(siteAt(G.pos).E) } : null, govern: holdView(), chron: (G.chron || []).slice(0, 20), capSkills: capP() ? skillsOf(capP()) : null, strats: STRATS, skillNames: SKN,
+        enc: G.state === 'encounter' && G.enc ? encView(G.enc) : null, scene: G.state === 'scene' ? sceneView() : null, fcol: facCols(), siteHere: G.state === 'camp' && !G.job && siteAt(G.pos) ? { name: siteAt(G.pos).name, risk: risk(siteAt(G.pos).E) } : null, govern: holdView(), chron: (G.chron || []).slice(0, 20), capSkills: capP() ? skillsOf(capP()) : null, strats: STRATS, skillNames: SKN,
         canSplit: canSplit(), bands: G.bands.map(b => ({ id: b.id, name: b.name, strat: b.strat || 'balanced', captSkills: skillsOf(b.capt), capt: b.capt, men: b.men.map(m => ({ name: m.name, lvl: m.lvl, wound: m.wound })), pos: bandPos(b), task: b.task, job: b.job && b.job.title, power: bandPow(b), log: b.log.slice(0, 6), earned: b.earned, morale: Math.round(b.morale), caution: b.caution < .8 ? 'careful' : b.caution > 1 ? 'bold' : 'steady' })),
         minor: [...guilds().map(gd => ({ name: gd.name, kind: GKIND[gd.kind] || gd.kind, halls: gd.halls.filter(h => W.places[h]), members: (gd.members || []).length, head: gd.head && P(gd.head) ? personView(P(gd.head)) : null, opinion: +grep(gd).toFixed(1), rival: gd.rivalOf || null, why: gd.why || null })),
           ...landless().map(lf => ({ name: lf.name, kind: 'landless people', halls: [], members: lf.size, head: personView(P(lf.leader)), opinion: +opinion(P(lf.leader)).toFixed(1) }))],

@@ -383,7 +383,7 @@ const tile = (icon, title, sub, scr, param, badge, off) => `<button class="tile"
 // ---- render
 const TABS = [['map', 'Map', 'map'], ['town', 'Town', 'town'], ['camp', 'Company', 'company'], ['house', 'House', 'house'], ['news', 'News', 'news']];
 $('#tabs').onclick = e => { const b = e.target.closest('[data-t]'); if (!b) return; if (tab === b.dataset.t) stack[tab] = []; tab = b.dataset.t; if (tab === 'news') pg.news = 0; render(); };
-function render() {
+function render() { try { FCOL = g.view().fcol || {}; } catch (e) {}
   const v = g.view();
   $('#whereT').textContent = v.at ? v.at.name : cap1(v.terrain); $('#whenT').textContent = v.when;
   const daily = v.wagesDay + v.upkeepDay; const days = daily ? Math.floor(v.coin / daily) : 999;
@@ -507,9 +507,9 @@ function campHub(v) {
     ${tile('ledger', 'Ledger', `${money(daily)} a day`, 'ledger')}
   </div>`;
 }
-SCREENS.roster = v => ({ title: 'Swords', body: `<div class="pn">${v.roster.length ? pager('roster', v.roster, fit(130, 58), m => row(face(m, 40, { armour: true }), `${esc(m.name)}${traitTag(m)}`, `${esc(v.peoples[m.people])} · lvl ${m.lvl} · ${m.battles} fights${m.wound ? ' · ' + wound(m.wound) : ''}`, `<span class="dim">${money(m.wage)}/d</span>`, 'man', m.id)) : '<p class="empty">No one is left.</p>'}</div>` });
+SCREENS.roster = v => ({ title: 'Swords', body: `<div class="pn">${v.roster.length ? pager('roster', v.roster, fit(130, 58), m => row(face(m, 40, { armour: true, fac: '__company' }), `${esc(m.name)}${traitTag(m)}`, `${esc(v.peoples[m.people])} · lvl ${m.lvl} · ${m.battles} fights${m.wound ? ' · ' + wound(m.wound) : ''}`, `<span class="dim">${money(m.wage)}/d</span>`, 'man', m.id)) : '<p class="empty">No one is left.</p>'}</div>` });
 SCREENS.man = (v, id) => { const m = v.roster.find(x => String(x.id) === String(id)); if (!m) return null; const tr = m.trait && v.traits[m.trait];
-  return { title: esc(m.name), body: `<div class="pn"><div class="hubhead">${face(m, 96, { armour: true })}<div><h3>${esc(m.name)}</h3><div class="meta"><span>level ${m.lvl}</span>${m.trait ? `<span>${esc(m.trait)}</span>` : ''}</div></div></div><dl class="kv"><dt>People</dt><dd>${esc(v.peoples[m.people])}</dd><dt>Level</dt><dd>${m.lvl}</dd><dt>Fights</dt><dd>${m.battles}</dd><dt>Pay</dt><dd>${money(m.wage)} a day</dd>${m.wound ? `<dt>Health</dt><dd>${wound(m.wound)}</dd>` : ''}${m.trait ? `<dt>Trait</dt><dd>${esc(m.trait)}${tr ? ` <span class="dim small">${esc(tr)}</span>` : ''}</dd>` : ''}</dl>
+  return { title: esc(m.name), body: `<div class="pn"><div class="hubhead">${face(m, 96, { armour: true, fac: '__company' })}<div><h3>${esc(m.name)}</h3><div class="meta"><span>level ${m.lvl}</span>${m.trait ? `<span>${esc(m.trait)}</span>` : ''}</div></div></div><dl class="kv"><dt>People</dt><dd>${esc(v.peoples[m.people])}</dd><dt>Level</dt><dd>${m.lvl}</dd><dt>Fights</dt><dd>${m.battles}</dd><dt>Pay</dt><dd>${money(m.wage)} a day</dd>${m.wound ? `<dt>Health</dt><dd>${wound(m.wound)}</dd>` : ''}${m.trait ? `<dt>Trait</dt><dd>${esc(m.trait)}${tr ? ` <span class="dim small">${esc(tr)}</span>` : ''}</dd>` : ''}</dl>
     <button style="width:100%;margin-top:10px" data-dismiss="${m.id}">Let ${esc(m.name.split(' ')[0])} go</button></div>` }; };
 SCREENS.gear = v => ({ title: 'Quartermaster', body: `<div class="pn">${pager('gear', v.gear, fit(170, 58), x => row(null, `${x.name} ${pips(x.lvl, 3)}`, x.lvl ? esc(x.now) : 'none yet', x.cost != null ? money(x.cost) : '<span class="dim">best</span>', 'gearitem', x.k))}
   <p class="dim small" style="margin:4px 0 0">${v.at ? 'Priced per sword; kit wears and needs mending (part of upkeep).' : 'You can only buy in a town.'}</p></div>` });
@@ -559,11 +559,16 @@ function houseHub(v) { const c = v.cap;
 const PORT = %%PORTIDX%%;
 const PGROUP = { Roduro: 'R', Qotiro: 'Q', Horaro: 'H', Tadoro: 'T', 'Ṭaḍoro': 'T' };
 function hashId(s) { s = String(s || ''); let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+// each house gets its own backdrop colour, so faces from the same house share it; your company is crimson
+// clearly different backdrops, none close to your company's crimson or to Horaro sea-green skin
+const FAC_COLS = ['#b8862c', '#3d5ca8', '#3f7a35', '#6c4a9e', '#b45a24', '#2a6d8e', '#8c8a2a', '#a44f72', '#5b3a24', '#7f9ac4', '#c9a45c', '#4b2f63', '#7a7a7a', '#2f4f2f', '#d0794a', '#283a6a'];
+let FCOL = {};
+function facColor(f) { if (!f) return '#2e2622'; if (f === '__company') return '#8e2b22'; const i = FCOL[f]; return FAC_COLS[(i == null ? hashId(f) : i) % FAC_COLS.length]; }
 function face(p, px, opt) { px = px || 56; opt = opt || {}; const pre = p && PGROUP[p.people]; const key = pre && (pre + (/^f/i.test(p.sex || '') ? (opt.priest && PORT.groups.QP && pre === 'Q' ? 'P' : 'F') : 'M') + (opt.armour && PORT.groups[pre + 'Ma'] && !/^f/i.test(p.sex || '') ? 'a' : ''));
   const grp = key && PORT.groups[key]; const gs = (typeof g !== 'undefined' && g && g.G && g.G.seed) || ''; const box = `width:${px}px;height:${px}px`;
   if (!grp) return `<i class="face sil" style="${box}" aria-hidden="true">${ic('captain', Math.round(px * .6))}</i>`;
   const n = hashId(String(p.id || p.name) + '|' + gs) % grp[1]; const x = (n % PORT.cols) * px, y = (grp[0] + Math.floor(n / PORT.cols)) * px;
-  return `<i class="face" style="${box};background-size:${PORT.cols * px}px ${PORT.rows * px}px;background-position:-${x}px -${y}px" aria-hidden="true"></i>`; }
+  return `<i class="face" style="${box};background-color:${facColor((p && p.fac) || opt.fac)};background-size:${PORT.cols * px}px ${PORT.rows * px}px;background-position:-${x}px -${y}px" aria-hidden="true"></i>`; }
 function person(p, extra) { if (!p) return ''; return `<div class="li" style="gap:8px">${face(p, 48)}<div class="t" style="white-space:normal"><b>${esc(p.name)}${p.role ? ` <span class="dim small">${esc(p.role)}</span>` : ''}</b><span style="white-space:normal">${esc(p.people)}, ${p.age} · ${esc(p.traits.join(', ') || 'hard to read')} · <span class="${p.opinion >= 3 ? 'good' : p.opinion <= -2 ? 'bad' : ''}">${esc(p.feeling)}</span></span></div><div class="v">${extra || ''}</div></div>`; }
 SCREENS.letters = v => ({ title: 'Letters', body: `<div class="pn">${v.letters.length ? v.letters.map(L => row('letter', esc(L.title), `came ${esc(L.came)}${L.who ? ' · ' + esc(L.who.name) : ''}`, null, 'letter', L.id)).join('') : '<p class="empty">No letters wait for an answer.</p>'}${v.letters.length ? `<p class="dim small">Answer before the season turns (${v.seasonLeft} days).</p>` : ''}</div>` });
 SCREENS.letter = (v, id) => { const L = v.letters.find(x => String(x.id) === String(id)); if (!L) return null;
@@ -662,7 +667,7 @@ function modal(v) {
   if (v.state === 'result' && b.fallen && b.fallen.length && !(fallenAck.bid === b.bid && fallenAck.i >= b.fallen.length)) {
     if (fallenAck.bid !== b.bid) fallenAck = { bid: b.bid, i: 0 }; const m = b.fallen[fallenAck.i];
     const yrs = m.joined ? v.year - m.joined : 0;
-    s.innerHTML = `<div class="fallen"><p class="dim small" style="margin:0">${b.fallen.length > 1 ? `${fallenAck.i + 1} of ${b.fallen.length}` : ''}</p>${face(m, 112, { armour: true })}<h2>${esc(m.name)}</h2><p class="tag">Fallen in battle</p>
+    s.innerHTML = `<div class="fallen"><p class="dim small" style="margin:0">${b.fallen.length > 1 ? `${fallenAck.i + 1} of ${b.fallen.length}` : ''}</p>${face(m, 112, { armour: true, fac: '__company' })}<h2>${esc(m.name)}</h2><p class="tag">Fallen in battle</p>
       <p class="dim">${esc(v.peoples[m.people] || m.people)} sword, level ${m.lvl}${m.trait ? ', ' + esc(m.trait) : ''}. ${m.battles} fight${m.battles === 1 ? '' : 's'} with the company${yrs > 0 ? `, ${yrs} year${yrs > 1 ? 's' : ''} under your banner` : ''}.</p>
       <p style="font-style:italic">Fell during the job: ${esc(b.title)}.</p><button class="go" data-fallen="1" style="width:100%;margin-top:6px">${fallenAck.i + 1 < b.fallen.length ? 'Next' : 'Farewell'}</button></div>`; return; }
   if (v.state === 'result') {

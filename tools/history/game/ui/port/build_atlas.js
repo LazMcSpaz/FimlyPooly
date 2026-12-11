@@ -3,10 +3,18 @@
 const P = require('/root/.claude/skills/synced/9f6b0cf9-ba83-47f9-93ac-a0cb63e27cb6_c8f52afe-14b0-4451-8572-74a15055a11a/codixel/core/pixel.js');
 const { execSync } = require('child_process'); const fs = require('fs');
 const D = '/home/claude/game/portraits/', S = 56;
-const png = f => { const o = '/tmp/atlas_' + f.replace(/\W/g, '_') + '.png'; execSync(`python3 -c "from PIL import Image; Image.open('${f}').convert('RGB').save('${o}')"`); return P.load(o); };
-function cut(file, cols, rows) { const src = png(file); const cw = src.w / cols, ch = src.h / rows, side = Math.round(Math.min(cw, ch) * 0.94); const out = [];
+// the background is cut away first (ui/port/cutbg.py), so the game can paint a colour behind each face
+const png = (f, cols, rows) => { const o = '/tmp/atlas_' + f.replace(/\W/g, '_') + '.png'; execSync(`python3 /home/claude/game/ui/port/cutbg.py '${f}' '${o}' ${cols} ${rows}`); return P.load(o); };
+// after shrinking, clear pale warm pixels left on the outline (leftover cream)
+function defringe(b) { const o = b.scaled ? b : b; const kill = [];
+  for (let y = 0; y < b.h; y++) for (let x = 0; x < b.w; x++) { const c = b.get(x, y); if (!c || (c >>> 24) === 0 && c === 0) continue;
+    const r = c & 255, g = (c >> 8) & 255, bl = (c >> 16) & 255, a = c >>> 24; if (!a) continue;
+    const edge = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => { const n = b.get(x + dx, y + dy); return !n || (n >>> 24) === 0; });
+    if (edge && Math.min(r, g, bl) > 175 && r - bl >= 8 && Math.max(r, g, bl) - Math.min(r, g, bl) < 60) kill.push([x, y]); }
+  for (const [x, y] of kill) b.pset(x, y, 0); return b; }
+function cut(file, cols, rows) { const src = png(file, cols, rows); const cw = src.w / cols, ch = src.h / rows, side = Math.round(Math.min(cw, ch) * 0.94); const out = [];
   for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) { const x = Math.round(c * cw + (cw - side) / 2), y = Math.round(r * ch + (ch - side) / 2);
-    const q = P.quantize(P.crop(src, x, y, side, side), 24, { dither: true }).buf; out.push(P.cleanup(P.resize(q, S, { mode: true }), { tol: 20 })); } return out; }
+    const q = P.quantize(P.crop(src, x, y, side, side), 24, { dither: true }).buf; out.push(defringe(P.cleanup(P.resize(q, S, { mode: true }), { tol: 20 }))); } return out; }
 const G = {
   RM: [...cut('/mnt/user-data/outputs/roduro_men_sheet_01.jpg', 4, 4), ...cut('/mnt/user-data/outputs/roduro_men_husky_01.jpg', 4, 4)],
   RF: cut(D + 'roduro_women_8_04.jpg', 4, 2),
