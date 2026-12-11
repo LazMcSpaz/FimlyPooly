@@ -5,6 +5,9 @@ for k in ['panel','btn','btngo','btnon','thin','parch','night','wood','icons']:
     s=s.replace('%%'+k.upper()+'%%',a[k])
 s=s.replace('%%ZME%%','<i class="ic" aria-hidden="true" style="width:32px;height:32px;background-size:'+str(len(a['names'])*32)+'px 32px;background-position:-'+str(a['names'].index('company')*32)+'px 0"></i>')
 s=s.replace('%%ICONNAMES%%',json.dumps(a['names']))
+import base64
+s=s.replace('%%PORTRAITS%%','data:image/png;base64,'+base64.b64encode(open('/home/claude/game/ui/port/portraits.png','rb').read()).decode())
+s=s.replace('%%PORTIDX%%',open('/home/claude/game/ui/port/portraits.json').read())
 assert '%%' not in s
 open('/home/claude/game/build/index.html','w').write(s.replace('/*TESTHOOK*/',''))
 open('/home/claude/game/build/index_t.html','w').write(s.replace('/*TESTHOOK*/',"window.__T = { get g() { return g; }, get A() { return A; }, render: () => render(), setTab: t => { tab = t; render(); }, stack, go: (s,p) => { stack[tab].push([s,p]); render(); } };"))

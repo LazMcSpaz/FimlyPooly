@@ -62,6 +62,10 @@ button{overflow-wrap:break-word}
 .li .v button{white-space:nowrap}
 .li .v{flex:none;max-width:45%}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.standoff{margin:6px 0;padding:6px 8px;background:#2b1c10;color:#f3e3c0;border:3px solid #1a0f07}.standoff p{margin:3px 0;display:flex;gap:6px;align-items:flex-start}.standoff .foe{color:#ffc9b8}.standoff svg,.standoff img,.standoff canvas{flex:none}
+.face{box-sizing:content-box;display:inline-block;flex:none;background-image:url(%%PORTRAITS%%);background-repeat:no-repeat;image-rendering:pixelated;border:3px solid #1a0f07;box-shadow:inset 0 0 0 1px #6b4a26;vertical-align:middle}.face.sil{background:#3a2a1a;display:inline-flex;align-items:center;justify-content:center}
+.speaker{display:flex;gap:10px;align-items:flex-start;margin:8px 0 4px;padding:6px;background:rgba(90,64,36,.12);border:2px solid #b89a68}.speaker b{display:block;font-family:'Jersey 10';font-weight:400;font-size:21px;line-height:1}.speaker .say{margin:4px 0 0;font-style:italic}
+.fallen{text-align:center;padding:4px 0}.fallen .face{margin:6px auto;filter:grayscale(.55) brightness(.9);border-color:#2a1a0c}.fallen h2{margin:4px 0 0}.fallen .tag{display:inline-block;margin:4px 0;padding:2px 10px;background:#3a2414;color:#f3e3c0;font-family:'Jersey 10';font-size:20px;letter-spacing:1px}
 </style>
 </head>
 <body>
@@ -188,7 +192,7 @@ details summary{cursor:pointer}
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const money = window.sellMoney;
-const KEY = 'sellswords-gahturiyu-v2';
+const KEY = 'sellswords-gahturiyu-v3';
 const store = { get() { try { return JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { return null; } }, set(v) { try { localStorage.setItem(KEY, JSON.stringify(v)); } catch (e) {} }, clear() { try { localStorage.removeItem(KEY); } catch (e) {} } };
 const ICONS = %%ICONNAMES%%;
 const ic = (n, sz = 32, cls = '') => { const i = ICONS.indexOf(n); return i < 0 ? '' : `<i class="ic ${cls}" aria-hidden="true" style="width:${sz}px;height:${sz}px;background-size:${ICONS.length * sz}px ${sz}px;background-position:-${i * sz}px 0"></i>`; };
@@ -198,7 +202,7 @@ const PEOPLES = [
   { k: 'Qotiro', t: 'Qotiro', d: 'Quick, live to 60. Scouts. Many generations.' },
   { k: 'Tadoro', t: 'Ṭaḍoro', d: 'Lamp-keepers, live to 90. Healers.' },
 ];
-let seenNotice = 0, opts = { people: 'Roduro', sex: 'M' }, A = null, g = null, tab = 'map', saved = null, saveMeta = null, wm = null, sel = null;
+let fallenAck = { bid: null, i: 0 }, seenNotice = 0, opts = { people: 'Roduro', sex: 'M' }, A = null, g = null, tab = 'map', saved = null, saveMeta = null, wm = null, sel = null;
 const stack = { map: [], town: [], camp: [], house: [], news: [] }, pg = {};
 
 // ---- start screen
@@ -239,7 +243,8 @@ function act(t, a) { if (FX.busy) return; sel = null; const v0 = g.view(); g.act
 const FX = { on: (() => { try { return localStorage.getItem('ss-anim') !== 'off'; } catch (e) { return true; } })(), busy: false, skip: false };
 function animKind(t, a, v0, v) { const tl = v.tl || []; if (tl.length < 2) return null; const days = tl.reduce((n, f) => n + (f.days || 0), 0); const seasons = tl.some(f => f.season);
   if (!days && !seasons) return null;
-  if (t === 'march') return 'march';
+  if (t === 'march' || (t === 'scene' && v0.scene && v0.scene.kind === 'road')) return 'march';
+  if (t === 'scene' && a === 'scout') return 'scout';
   if (t === 'rest') return a === 'heal' ? 'mend' : 'camp';
   if (t === 'labour') return 'town'; if (t === 'drill') return 'drill'; if (t === 'explore') return 'scout';
   if (days >= 3) return 'wait'; return seasons ? 'season' : null; }
@@ -361,7 +366,7 @@ const dd = n => `${n} day${n === 1 ? '' : 's'}`;
 const fmt = n => Math.round(n).toLocaleString('en-US');
 const goBtn = (scr, param) => `data-go="${esc(scr)}|${esc(param == null ? '' : param)}"`;
 // a row that opens a page
-const row = (icon, title, sub, val, scr, param) => `<button class="li" ${goBtn(scr, param)}>${icon ? ic(icon, 24) : ''}<div class="t"><b>${title}</b>${sub ? `<span>${sub}</span>` : ''}</div>${val != null ? `<div class="v">${val}</div>` : ''}<span class="chev">›</span></button>`;
+const row = (icon, title, sub, val, scr, param) => `<button class="li" ${goBtn(scr, param)}>${icon ? (icon[0] === '<' ? icon : ic(icon, 24)) : ''}<div class="t"><b>${title}</b>${sub ? `<span>${sub}</span>` : ''}</div>${val != null ? `<div class="v">${val}</div>` : ''}<span class="chev">›</span></button>`;
 // a row with its own action on the right
 const arow = (icon, title, sub, right) => `<div class="li">${icon ? ic(icon, 24) : ''}<div class="t"><b>${title}</b>${sub ? `<span>${sub}</span>` : ''}</div><div class="v">${right || ''}</div></div>`;
 // how many list rows fit on this screen
@@ -423,12 +428,13 @@ function drawer(v) {
     h += `<div class="pn"><div class="row"><h3>${esc(cap1(nm))}</h3><button data-unsel="1" class="small">Close</button></div>`;
     if (sel.place) { const f = v.factions.find(x => x.name === sel.place.holder); h += `<div class="meta"><span>${T(sel.place.holder)}</span><span>${fmt(sel.place.size)} people</span>${f ? `<span>trust ${f.trust}</span>${f.griev ? `<span class="bad">grudge ${f.griev}</span>` : ''}` : sel.place.ours ? '<span class="gold">yours</span>' : ''}</div>`; }
     if (sel.site && sel.site.band) { const b = v.bands.find(x => x.name === sel.site.name); if (b) h += `<p class="small">${b.men.length + 1} swords; ${b.task === 'job' ? 'on a contract: ' + esc(b.job) : b.task === 'roam' ? 'looking for work' : b.task === 'home' ? 'marching home' : 'resting'}.</p>`; }
-    else if (sel.site) h += `<p class="small">${sel.site.ours ? (sel.site.cleared ? 'You cleared it.' : 'Found by your company; take the delve from a town board.') : sel.site.beast ? `A ${esc(sel.site.beast)} beast's lair.` : sel.site.menace ? `A villain's camp (${esc(sel.site.menace)}).` : ''}</p>`;
+    else if (sel.site) h += `<p class="small">${sel.site.ours ? (sel.site.cleared ? 'You cleared it.' : v.siteHere && v.siteHere.name === sel.name ? 'You are standing at it.' : 'Your company found it. March there, then go in.') : sel.site.beast ? `A ${esc(sel.site.beast)} beast's lair.` : sel.site.menace ? `A villain's camp (${esc(sel.site.menace)}).` : ''}</p>`;
     if (p.water) h += `<p class="dim small">Open water. You cannot march there.</p>`;
     else if (p.none) h += `<p class="dim small">No way over land from here.</p>`;
     else if (!p.miles) h += `<p class="dim small">You are here.</p>`;
     else h += `<div class="row"><span class="small">${p.miles} miles of ${esc(p.terrain)}: <b>${dd(p.days)}</b> at ${v.speed} miles a day, about ${money((v.wagesDay + v.upkeepDay) * p.days)} in pay.${p.threat >= 2 ? ' <span class="bad">Dangerous.</span>' : ''}</span><button class="go" data-march="${sel.x}|${sel.y}|${esc(sel.name || '')}">March</button></div>`;
     h += `</div>`; }
+  if (v.siteHere && !v.job) h += `<div class="pn"><div class="row"><span class="small">You are at <b>${esc(v.siteHere.name)}</b>. Odds <span class="risk r-${v.siteHere.risk}">${v.siteHere.risk}</span></span><button class="go small" data-delvehere="1">Go in</button></div></div>`;
   if (v.job && !sel) { const j = v.job;
     h += `<div class="pn"><div class="row"><h3>${esc(j.title)}</h3>${j.own || j.self ? '' : `<span class="pay">${money(j.pay)}</span>`}</div><div class="meta"><span>${j.kind === 'escort' ? 'deliver to ' + esc(j.place) : 'at ' + esc(j.place)}</span><span class="risk r-${j.risk}">${j.risk}</span><span>${j.daysLeft > 0 ? dd(j.daysLeft) + ' left' : 'overdue'}</span></div>
       <div class="btnrow">${j.here && j.kind !== 'escort' && j.kind !== 'smuggle' ? `<button class="go" data-strike="1">Strike now</button>` : `<button class="go" data-march="${j.x}|${j.y}|${esc(j.kind === 'delve' ? '' : j.place)}">March to ${esc(j.kind === 'delve' ? 'the site' : j.place)}</button>`}<button data-drop="1" style="flex:0 1 110px">Give up</button></div></div>`; }
@@ -501,9 +507,9 @@ function campHub(v) {
     ${tile('ledger', 'Ledger', `${money(daily)} a day`, 'ledger')}
   </div>`;
 }
-SCREENS.roster = v => ({ title: 'Swords', body: `<div class="pn">${v.roster.length ? pager('roster', v.roster, fit(130, 58), m => row(null, `${esc(m.name)}${traitTag(m)}`, `${esc(v.peoples[m.people])} · lvl ${m.lvl} · ${m.battles} fights${m.wound ? ' · ' + wound(m.wound) : ''}`, `<span class="dim">${money(m.wage)}/d</span>`, 'man', m.id)) : '<p class="empty">No one is left.</p>'}</div>` });
+SCREENS.roster = v => ({ title: 'Swords', body: `<div class="pn">${v.roster.length ? pager('roster', v.roster, fit(130, 58), m => row(face(m, 40, { armour: true }), `${esc(m.name)}${traitTag(m)}`, `${esc(v.peoples[m.people])} · lvl ${m.lvl} · ${m.battles} fights${m.wound ? ' · ' + wound(m.wound) : ''}`, `<span class="dim">${money(m.wage)}/d</span>`, 'man', m.id)) : '<p class="empty">No one is left.</p>'}</div>` });
 SCREENS.man = (v, id) => { const m = v.roster.find(x => String(x.id) === String(id)); if (!m) return null; const tr = m.trait && v.traits[m.trait];
-  return { title: esc(m.name), body: `<div class="pn"><dl class="kv"><dt>People</dt><dd>${esc(v.peoples[m.people])}</dd><dt>Level</dt><dd>${m.lvl}</dd><dt>Fights</dt><dd>${m.battles}</dd><dt>Pay</dt><dd>${money(m.wage)} a day</dd>${m.wound ? `<dt>Health</dt><dd>${wound(m.wound)}</dd>` : ''}${m.trait ? `<dt>Trait</dt><dd>${esc(m.trait)}${tr ? ` <span class="dim small">${esc(tr)}</span>` : ''}</dd>` : ''}</dl>
+  return { title: esc(m.name), body: `<div class="pn"><div class="hubhead">${face(m, 96, { armour: true })}<div><h3>${esc(m.name)}</h3><div class="meta"><span>level ${m.lvl}</span>${m.trait ? `<span>${esc(m.trait)}</span>` : ''}</div></div></div><dl class="kv"><dt>People</dt><dd>${esc(v.peoples[m.people])}</dd><dt>Level</dt><dd>${m.lvl}</dd><dt>Fights</dt><dd>${m.battles}</dd><dt>Pay</dt><dd>${money(m.wage)} a day</dd>${m.wound ? `<dt>Health</dt><dd>${wound(m.wound)}</dd>` : ''}${m.trait ? `<dt>Trait</dt><dd>${esc(m.trait)}${tr ? ` <span class="dim small">${esc(tr)}</span>` : ''}</dd>` : ''}</dl>
     <button style="width:100%;margin-top:10px" data-dismiss="${m.id}">Let ${esc(m.name.split(' ')[0])} go</button></div>` }; };
 SCREENS.gear = v => ({ title: 'Quartermaster', body: `<div class="pn">${pager('gear', v.gear, fit(170, 58), x => row(null, `${x.name} ${pips(x.lvl, 3)}`, x.lvl ? esc(x.now) : 'none yet', x.cost != null ? money(x.cost) : '<span class="dim">best</span>', 'gearitem', x.k))}
   <p class="dim small" style="margin:4px 0 0">${v.at ? 'Priced per sword; kit wears and needs mending (part of upkeep).' : 'You can only buy in a town.'}</p></div>` });
@@ -511,7 +517,7 @@ SCREENS.gearitem = (v, k) => { const x = v.gear.find(g => g.k === k); if (!x) re
   return { title: esc(x.name), body: `<div class="pn"><p style="margin:0">${pips(x.lvl, 3)}</p>${x.lvl ? `<p><b>Have:</b> ${esc(x.now)}.</p>` : ''}${x.nextName ? `<p><b>Next:</b> ${esc(x.nextName)}${x.kit ? ` (for ${v.men} swords)` : x.day ? `, then ${money(x.day)} a day` : ''}.</p>` : '<p>The best there is.</p>'}<p class="dim">${esc(x.eff)}</p>
     <div class="btnrow">${x.cost != null ? `<button class="go" data-gear="${x.k}" ${!v.at || v.coin < x.cost ? 'disabled' : ''}>Buy · ${money(x.cost)}</button>` : ''}${!x.kit && x.lvl ? `<button data-ungear="${x.k}">Let go</button>` : ''}</div>${!v.at ? '<p class="dim small">You can only buy in a town.</p>' : ''}</div>` }; };
 SCREENS.captain = v => { if (!v.capSkills) return null; const c = v.cap;
-  return { title: 'Captain', body: `<div class="pn"><div class="hubhead">${ic('captain', 48)}<div><h3>${esc(c ? c.name : '')}</h3><div class="meta"><span>${c ? esc(c.people) + ', ' + c.age : ''}</span><span>rank ${c ? c.lvl : ''}</span></div></div></div>
+  return { title: 'Captain', body: `<div class="pn"><div class="hubhead">${c ? face(c, 96) : ic('captain', 48)}<div><h3>${esc(c ? c.name : '')}</h3><div class="meta"><span>${c ? esc(c.people) + ', ' + c.age : ''}</span><span>rank ${c ? c.lvl : ''}</span></div></div></div>
     <p class="dim small">Checks that aren't fighting use these; a sword with the right trade adds a little. Skills grow with use.</p>${skillGrid(v.capSkills, v.skillNames)}</div>` }; };
 SCREENS.ledger = v => { const daily = v.wagesDay + v.upkeepDay; const days = daily ? Math.floor(v.coin / daily) : 0;
   return { title: 'Ledger', body: `<div class="pn"><dl class="kv"><dt>Purse</dt><dd>${money(v.coin)}</dd><dt>Wages</dt><dd>${money(v.wagesDay)} a day</dd><dt>Upkeep</dt><dd>${money(v.upkeepDay)} a day</dd><dt>Lasts</dt><dd class="${days < 14 ? 'bad' : ''}">${daily ? dd(days) : '—'}</dd>${v.owed ? `<dt>Owed</dt><dd class="bad">${money(v.owed)}</dd>` : ''}<dt>Strength</dt><dd>${v.power.toFixed(0)}</dd><dt>Contracts</dt><dd>${v.deeds} done</dd></dl></div>
@@ -549,7 +555,16 @@ function houseHub(v) { const c = v.cap;
     ${v.chron && v.chron.length ? tile('chronicle', 'Chronicle', `${v.chron.length} tale${v.chron.length > 1 ? 's' : ''}`, 'chron') : ''}
     ${tile('goals', 'Road ahead', `${Object.values(v.milestones).filter(Boolean).length} of 9 done`, 'goals')}
   </div>`; }
-function person(p, extra) { if (!p) return ''; return `<div class="li"><div class="t" style="white-space:normal"><b>${esc(p.name)}${p.role ? ` <span class="dim small">${esc(p.role)}</span>` : ''}</b><span style="white-space:normal">${esc(p.people)}, ${p.age} · ${esc(p.traits.join(', ') || 'hard to read')} · <span class="${p.opinion >= 3 ? 'good' : p.opinion <= -2 ? 'bad' : ''}">${esc(p.feeling)}</span></span></div><div class="v">${extra || ''}</div></div>`; }
+// ---- faces: placeholder portraits picked from the approved sheets by people, sex and a hash of the person's id
+const PORT = %%PORTIDX%%;
+const PGROUP = { Roduro: 'R', Qotiro: 'Q', Horaro: 'H', Tadoro: 'T', 'Ṭaḍoro': 'T' };
+function hashId(s) { s = String(s || ''); let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+function face(p, px, opt) { px = px || 56; opt = opt || {}; const pre = p && PGROUP[p.people]; const key = pre && (pre + (/^f/i.test(p.sex || '') ? (opt.priest && PORT.groups.QP && pre === 'Q' ? 'P' : 'F') : 'M') + (opt.armour && PORT.groups[pre + 'Ma'] && !/^f/i.test(p.sex || '') ? 'a' : ''));
+  const grp = key && PORT.groups[key]; const gs = (typeof g !== 'undefined' && g && g.G && g.G.seed) || ''; const box = `width:${px}px;height:${px}px`;
+  if (!grp) return `<i class="face sil" style="${box}" aria-hidden="true">${ic('captain', Math.round(px * .6))}</i>`;
+  const n = hashId(String(p.id || p.name) + '|' + gs) % grp[1]; const x = (n % PORT.cols) * px, y = (grp[0] + Math.floor(n / PORT.cols)) * px;
+  return `<i class="face" style="${box};background-size:${PORT.cols * px}px ${PORT.rows * px}px;background-position:-${x}px -${y}px" aria-hidden="true"></i>`; }
+function person(p, extra) { if (!p) return ''; return `<div class="li" style="gap:8px">${face(p, 48)}<div class="t" style="white-space:normal"><b>${esc(p.name)}${p.role ? ` <span class="dim small">${esc(p.role)}</span>` : ''}</b><span style="white-space:normal">${esc(p.people)}, ${p.age} · ${esc(p.traits.join(', ') || 'hard to read')} · <span class="${p.opinion >= 3 ? 'good' : p.opinion <= -2 ? 'bad' : ''}">${esc(p.feeling)}</span></span></div><div class="v">${extra || ''}</div></div>`; }
 SCREENS.letters = v => ({ title: 'Letters', body: `<div class="pn">${v.letters.length ? v.letters.map(L => row('letter', esc(L.title), `came ${esc(L.came)}${L.who ? ' · ' + esc(L.who.name) : ''}`, null, 'letter', L.id)).join('') : '<p class="empty">No letters wait for an answer.</p>'}${v.letters.length ? `<p class="dim small">Answer before the season turns (${v.seasonLeft} days).</p>` : ''}</div>` });
 SCREENS.letter = (v, id) => { const L = v.letters.find(x => String(x.id) === String(id)); if (!L) return null;
   return { title: esc(L.title), body: `<div class="pn"><p class="dim small" style="margin:0">came ${esc(L.came)} · ${v.seasonLeft} days to answer</p>${L.who ? person(L.who) : ''}<p>${esc(L.text)}</p><div class="opts">${L.choices.map((c, i) => `<button ${i === 0 ? 'class="go"' : ''} data-letter="${L.id}|${i}">${esc(c)}</button>`).join('')}</div></div>` }; };
@@ -576,10 +591,10 @@ SCREENS.holdlog = (v, name) => { const h = (v.govern || []).find(x => x.name ===
   return { title: `${esc(h.name)} log`, body: `<div class="pn feed">${pager('hlog', h.log, fit(130, 62), l => `<p><span class="when">${esc(l.when)}</span>${esc(l.text)}</p>`) || '<p class="empty">Quiet so far.</p>'}</div>` }; };
 SCREENS.realm = v => { const R = v.realm; if (!R) return null; let h = '';
   if (R.ours) h += `<div class="pn"><h3>${T(R.ours.name)}</h3><p>You are its ${esc(R.ours.title)}, since ${R.ours.since}. Sworn to you: ${esc(R.ours.vassals.join(', ') || 'no one now')}.</p></div>`;
-  else if (R.sworn) h += `<div class="pn"><h3>Sworn to ${T(R.sworn)}</h3><p>Rank: ${esc(R.rank || 'sworn sword')}. Its wars pay better, and three won fields may bring the marshal's staff.</p></div>`;
+  else if (R.sworn) h += `<div class="pn"><h3>Sworn to ${T(R.sworn)}</h3><p>Rank: ${esc(R.rank || 'sworn sword')}. Its wars pay better, and three won battles may make you its marshal.</p></div>`;
   else { if (R.standing.length) h += `<div class="pn"><h3>Realms that stand</h3>${R.standing.map(r => arow('realm', T(r.name), `its ${esc(r.title)}, ${esc(r.overlord)}`, `<button class="small" data-swear="${esc(r.name)}">Swear</button>`)).join('')}</div>`;
     if (R.fallen.length) h += `<div class="pn"><h3>Fallen realms</h3>${R.fallen.map(r => arow(null, T(r.name), `ruled until ${r.ended}`, `<button class="small" data-raise="${esc(r.name)}" ${R.canRaise ? '' : 'disabled'}>Raise</button>`)).join('')}<p class="dim small">To raise one: land, renown 400, three houses who think well of you (${R.backers.length} now), and ${money(R.raiseCost)}.</p></div>`; }
-  if (v.host) h += `<div class="pn"><h3 class="gold">Promised to the host</h3><p>You said you would march with ${esc(v.host.liege)} against ${esc(v.host.foe)}. It is on the boards; not going counts as refusing.</p></div>`;
+  if (v.host) h += `<div class="pn"><h3 class="gold">Promised to the host</h3><p>You said you would march with ${esc(v.host.liege)} against ${esc(v.host.foe)}. It is on the job board; not going counts as refusing.</p></div>`;
   if (v.refusals) h += `<p class="bad small" style="background:#e2cd9c;padding:4px 8px">You have refused your liege ${v.refusals} time${v.refusals > 1 ? 's' : ''} in two years. Twice and they take the land back.</p>`;
   if (v.feuds && v.feuds.length) h += `<button class="li" ${goBtn('feuds', '')}>${ic('skull', 24)}<div class="t"><b>Quarrels inside the houses</b><span>${v.feuds.length} feud${v.feuds.length > 1 ? 's' : ''}</span></div><span class="chev">›</span></button>`;
   return { title: 'Realm', body: h || '<div class="pn"><p class="empty">No realms to speak of.</p></div>' }; };
@@ -595,11 +610,12 @@ SCREENS.families = (v, name) => { const pw = v.powers.find(x => x.name === name)
   return { title: 'Families', body: `<div class="pn">${pager('fam:' + name, pw.families, fit(130, 64), fm => `<div class="li"><div class="t" style="white-space:normal"><b>${esc(fm.house)} <span class="dim small">${fm.n}${fm.leads ? ' · lead' : ''}${fm.council ? ` · ${fm.council} on council` : ''}${fm.heir ? ' · heir' : ''}</span></b><span>${fm.head ? esc(fm.head.name) + ' (' + esc(fm.head.traits.join(', ') || 'hard to read') + ')' : ''}${fm.rivals.length ? ` · <span class="bad">at odds with ${esc(fm.rivals.join(', '))}</span>` : ''}</span></div><div class="v ${fm.opinion >= 3 ? 'good' : fm.opinion <= -2 ? 'bad' : ''}"><span class="dim small">on you</span><br>${fm.opinion}</div></div>`)}</div>` }; };
 SCREENS.hnews = (v, name) => { const pw = v.powers.find(x => x.name === name); if (!pw || !pw.news.length) return null;
   return { title: 'Lately', body: `<div class="pn feed">${pager('hn:' + name, pw.news, fit(130, 62), n => `<p>${esc(n)}</p>`)}</div>` }; };
-SCREENS.guilds = v => (v.minor.length ? { title: 'Guilds and others', body: `<div class="pn">${pager('guilds', v.minor, fit(130, 64), m => `<div class="li"><div class="t" style="white-space:normal"><b>${T(m.name)} <span class="dim small">${esc(m.kind)}</span></b><span>${m.head ? esc(m.head.name) + ' · ' : ''}${m.halls.length ? 'halls at ' + esc(m.halls.join(', ')) : ''}${m.rival ? ' · rivals of ' + esc(m.rival) : ''}${m.kind === "mages' circle" ? ' · at 2, mages sign on' : m.kind === 'syndicate' ? ' · at 2, knives sign on' : m.kind === 'sword company' ? ' · veterans sign on' : ''}</span></div><div class="v ${m.opinion >= 2 ? 'good' : m.opinion <= -2 ? 'bad' : ''}"><span class="dim small">on you</span><br>${m.opinion}</div></div>`)}</div>` } : null);
+SCREENS.guilds = v => (v.minor.length ? { title: 'Guilds and others', body: `<div class="pn">${pager('guilds', v.minor, fit(130, 64), m => `<div class="li"><div class="t" style="white-space:normal"><b>${T(m.name)} <span class="dim small">${esc(m.kind)}</span></b><span>${m.head ? esc(m.head.name) + ' · ' : ''}${m.halls.length ? 'halls at ' + esc(m.halls.join(', ')) : ''}${m.rival ? ' · rivals of ' + esc(m.rival) : ''}${m.kind === "mages' circle" ? ' · at opinion 2, mages will join you' : m.kind === 'syndicate' ? ' · at opinion 2, knives will join you' : m.kind === 'sword company' ? ' · veterans may join you' : ''}</span></div><div class="v ${m.opinion >= 2 ? 'good' : m.opinion <= -2 ? 'bad' : ''}"><span class="dim small">on you</span><br>${m.opinion}</div></div>`)}</div>` } : null);
 SCREENS.trove = v => (v.trove.length ? { title: 'Treasury', body: `<div class="pn">${pager('trove', v.trove, fit(130, 64), t => arow('trove', esc(t.name), `about ${money(t.value)}${t.fac ? ' · forebears of ' + esc(t.fac) : ''}`, `<div style="display:flex;flex-direction:column;gap:2px"><button class="small" data-trove="${t.id}|sell">Sell</button>${t.fac ? `<button class="small" data-trove="${t.id}|give">Give</button>` : ''}</div>`))}</div>` } : null);
 SCREENS.chron = v => (v.chron && v.chron.length ? { title: 'Chronicle', body: `<div class="pn"><p class="dim small" style="margin:0 0 4px">What the company learned on its work.</p>${pager('chron', v.chron, fit(160, 58), (c) => row('chronicle', esc(c.title), `${esc(c.when)}${c.ok ? '' : ' · turned back'}`, null, 'tale', v.chron.indexOf(c)))}</div>` } : null);
 SCREENS.tale = (v, i) => { const c = v.chron && v.chron[+i]; if (!c) return null;
-  return { title: esc(c.title), body: `<div class="pn feed"><p class="dim small">${esc(c.when)}${c.ok ? '' : ' · turned back'}</p>${pager('tale:' + i, c.lore, fit(150, 70), l => `<p>${esc(l)}</p>`)}</div>` }; };
+  const lines = (c.story || []).map(t => ({ t })).concat(c.lore && c.lore.length ? [{ t: 'What was known of the place', h: 1 }, ...c.lore.map(t => ({ t, k: 1 }))] : []);
+  return { title: esc(c.title), body: `<div class="pn feed"><p class="dim small">${esc(c.when)}${c.ok ? '' : ' · it went badly'}</p>${pager('tale:' + i, lines, fit(150, 44), l => l.h ? `<h3 style="margin:6px 0 2px">${esc(l.t)}</h3>` : `<p class="${l.k ? 'dim' : ''}">${esc(l.t)}</p>`)}</div>` }; };
 SCREENS.goals = v => { const M = v.milestones;
   const goals = [['twenty', 'Twenty swords under your banner'], ['relic', 'Bring a relic home'], ['greatBeast', 'Slay a great beast'], ['battle', 'Stand in a lord\'s line and win'], ['delve', 'Delve an old work you found'], ['married', 'Marry into a house'], ['child', 'A child born to the house'], ['land', 'Hold land of your own'], ['heir', 'An heir of your blood takes command']];
   return { title: 'Road ahead', body: `<div class="pn">${goals.map(([k, t]) => `<div style="display:flex;gap:6px;align-items:baseline;padding:3px 0;border-bottom:2px dotted #b89a68">${M[k] ? '<i class="pip on"></i>' : '<i class="pip"></i>'}<span>${t}${M[k] ? ` <span class="dim small">${esc(M[k])}</span>` : ''}</span></div>`).join('')}
@@ -616,16 +632,26 @@ const skillGrid = (sk, names) => `<div style="display:grid;grid-template-columns
 function encSheet(v) { const e = v.enc; const st = e.stage;
   const lore = e.lore.filter(Boolean); const loreH = lore.length ? (e.step === 1 ? `<div class="log"><p>${esc(lore[0])}</p></div>${lore.length > 1 ? `<details style="margin:2px 0"><summary class="dim small">More of what is known (${lore.length - 1})</summary><div class="log">${lore.slice(1).map(l => `<p>${esc(l)}</p>`).join('')}</div></details>` : ''}` : `<details style="margin:4px 0"><summary class="dim small">What is known of it (${lore.length})</summary><div class="log">${lore.map(l => `<p>${esc(l)}</p>`).join('')}</div></details>`) : '';
   const last = e.last ? `<p class="${e.last.ok ? 'good' : 'bad'}">${esc(e.last.text)}${e.last.skill ? ` <span class="dim small">(${esc(e.last.skill)})</span>` : ''}</p>` : '';
-  const marks = `<span>step ${e.step} of ${e.steps}</span>${e.edge ? `<span class="good">advantage ${e.edge}</span>` : ''}${e.alert ? `<span class="bad">they are warned ${e.alert}</span>` : ''}${e.days ? `<span>${e.days} day${e.days > 1 ? 's' : ''} spent · food for ${e.food}</span>` : ''}`;
+  const marks = `<span>step ${e.step} of ${e.steps}</span>${e.edge ? `<span class="good">edge in the fight +${e.edge}</span>` : ''}${e.alert ? `<span class="bad">they expect you +${e.alert}</span>` : ''}${e.days ? `<span>${e.days} day${e.days > 1 ? 's' : ''} spent · food for ${e.food}</span>` : ''}`;
   return `<h2>${esc(e.title)}</h2><div class="meta">${marks}</div>${loreH}${last}
     <h3 style="margin:8px 0 2px">${esc(st.t)}</h3><p>${esc(st.text)}</p>
     <div class="opts">${st.opts.map(o => `<button data-enc="${esc(o.k)}"><b>${esc(o.label)}</b><span>${o.fight ? `A fight: odds <span class="risk r-${o.risk}">${esc(o.risk)}</span>` : `${esc(o.skill)} check: about ${o.chance}% for ${esc(e.leader || 'your captain')}`}</span></button>`).join('')}
     <button data-encleave="1"><b>Turn back</b><span>Give it up for now. The contract stays yours.</span></button></div>
     <details style="margin-top:6px"><summary class="dim small">${esc(e.leader || 'Your captain')}'s skills</summary>${skillLine(e.skills, v.skillNames)}</details>`; }
+const SCENE_IC = { brief: 'letter', prep: 'purse', road: 'explore', eve: 'rest', debrief: 'coin' };
+function sceneSheet(v) { const S = v.scene; const p = S.prep;
+  const marks = p && (p.edge || p.alert || p.food > 0) ? `<div class="meta">${p.edge ? `<span class="good">edge in the fight +${p.edge}</span>` : ''}${p.alert ? `<span class="bad">they expect you +${p.alert}</span>` : ''}${p.food > 0 ? `<span>extra food ${p.food}</span>` : ''}</div>` : '';
+  const kicker = { brief: 'The job', prep: 'Before you set out', road: 'On the road', eve: 'Before the fight', debrief: 'The return' }[S.kind] || '';
+  const res = S.result ? `<p class="${S.result.kind === 'good' ? 'good' : S.result.kind === 'bad' ? 'bad' : ''}" style="font-size:17px"><b>${esc(S.result.text)}</b></p>` : '';
+  return `<div class="row" style="justify-content:flex-start;gap:8px">${ic(SCENE_IC[S.kind] || 'news', 32)}<div><p class="dim small" style="margin:0">${kicker}</p><h2 style="margin:0">${esc(S.title)}</h2></div></div>${marks}
+    ${S.speaker ? `<div class="speaker">${face(S.speaker, 72, { armour: S.speaker.sword })}<div><b>${esc(S.speaker.name)}</b><span class="dim small">${esc(S.speaker.tag || '')}</span>${S.say ? `<p class="say">“${esc(S.say)}”</p>` : ''}</div></div>` : S.who ? `<p class="dim small" style="margin:6px 0 0">From ${esc(S.who)}</p>` : ''}<p>${esc(S.text)}</p>${S.say && !S.speaker ? `<p><i>${esc(S.say)}</i></p>` : ''}
+    ${S.lines.length ? `<div class="log">${S.lines.map(l => `<p>${esc(l)}</p>`).join('')}</div>` : ''}${res}
+    <div class="opts">${S.opts.map((o, i) => `<button ${(i === 0 && S.kind !== 'prep') || o.k === 'set' || o.k === 'next' ? 'class="go"' : ''} data-scene="${esc(o.k)}" ${o.can === false ? 'disabled' : ''}><b>${esc(o.label)}</b>${o.sub ? `<span>${esc(o.sub)}</span>` : ''}</button>`).join('')}</div>`; }
 function modal(v) {
   const m = $('#modal'), s = $('#sheet');
   if (v.event) { m.style.display = 'block'; s.innerHTML = `<h2>${esc(v.event.title)}</h2><p>${esc(v.event.text)}</p><div class="opts">${v.event.choices.map((c, i) => `<button ${i === 0 ? 'class="go"' : ''} data-ev="${i}">${esc(c.label)}</button>`).join('')}</div>`; return; }
-  if (v.notice && v.notice.id > seenNotice && !['prebattle', 'turning', 'result', 'encounter'].includes(v.state)) { m.style.display = 'block'; s.innerHTML = `<h2>${esc(v.notice.title)}</h2><div class="log">${v.notice.lines.map(l => `<p class="${l.kind === 'good' ? 'good' : l.kind === 'bad' ? 'bad' : ''}">${esc(l.text)}</p>`).join('')}</div><button class="go" data-notice="${v.notice.id}" style="width:100%;margin-top:8px">Good</button>`; return; }
+  if (v.notice && v.notice.id > seenNotice && !['prebattle', 'turning', 'result', 'encounter', 'scene'].includes(v.state)) { m.style.display = 'block'; s.innerHTML = `<h2>${esc(v.notice.title)}</h2><div class="log">${v.notice.lines.map(l => `<p class="${l.kind === 'good' ? 'good' : l.kind === 'bad' ? 'bad' : ''}">${esc(l.text)}</p>`).join('')}</div><button class="go" data-notice="${v.notice.id}" style="width:100%;margin-top:8px">Good</button>`; return; }
+  if (v.state === 'scene' && v.scene) { m.style.display = 'block'; s.innerHTML = sceneSheet(v); return; }
   if (v.state === 'encounter' && v.enc) { m.style.display = 'block'; s.innerHTML = encSheet(v); return; }
   const b = v.battle;
   if (!b || !['prebattle', 'turning', 'result'].includes(v.state)) { m.style.display = 'none'; return; }
@@ -633,12 +659,19 @@ function modal(v) {
   const vs = `<div class="vs"><div class="side">${ic('company', 32)}<br>Your side<b>${b.result ? Math.round(b.P0) : b.now}</b>${b.round && !b.result ? `<span class="dim small">from ${Math.round(b.P0)}</span>` : ''}</div><b>vs</b><div class="side">${ic('skull', 32)}<br>${esc(cap1(b.foe))}<b>${Math.round(b.E)}</b><div class="hp"><i style="width:${Math.round(b.enemyLeft * 100)}%"></i></div></div></div>`;
   const log = b.log.length ? `<div class="log">${b.log.map(l => `<p>${esc(l)}</p>`).join('')}</div>` : '';
   const head = `<h2>${esc(b.title)}</h2><p class="dim small" style="margin:0">${CTXNAME[b.ctx] || ''} · ${b.round ? `round ${b.round} of ${b.rounds}` : `up to ${b.rounds} rounds`} · odds <span class="risk r-${b.risk}">${b.risk}</span></p>`;
+  if (v.state === 'result' && b.fallen && b.fallen.length && !(fallenAck.bid === b.bid && fallenAck.i >= b.fallen.length)) {
+    if (fallenAck.bid !== b.bid) fallenAck = { bid: b.bid, i: 0 }; const m = b.fallen[fallenAck.i];
+    const yrs = m.joined ? v.year - m.joined : 0;
+    s.innerHTML = `<div class="fallen"><p class="dim small" style="margin:0">${b.fallen.length > 1 ? `${fallenAck.i + 1} of ${b.fallen.length}` : ''}</p>${face(m, 112, { armour: true })}<h2>${esc(m.name)}</h2><p class="tag">Fallen in battle</p>
+      <p class="dim">${esc(v.peoples[m.people] || m.people)} sword, level ${m.lvl}${m.trait ? ', ' + esc(m.trait) : ''}. ${m.battles} fight${m.battles === 1 ? '' : 's'} with the company${yrs > 0 ? `, ${yrs} year${yrs > 1 ? 's' : ''} under your banner` : ''}.</p>
+      <p style="font-style:italic">Fell during the job: ${esc(b.title)}.</p><button class="go" data-fallen="1" style="width:100%;margin-top:6px">${fallenAck.i + 1 < b.fallen.length ? 'Next' : 'Farewell'}</button></div>`; return; }
   if (v.state === 'result') {
     const t = { win: 'Victory', yield: 'They gave way', partial: 'Half a victory', loss: 'Beaten', withdrew: 'You walked away' }[b.result] || 'Done';
     s.innerHTML = `<div style="text-align:center">${ic(b.result === 'loss' ? 'skull' : b.result === 'withdrew' ? 'march' : 'star', 48)}<h2 class="${b.result === 'loss' ? 'bad' : b.result === 'win' || b.result === 'yield' ? 'good' : ''}">${t}</h2><p class="dim">${esc(b.title)}</p></div>${log}<button class="go" data-done="1" style="width:100%;margin-top:8px">Back to the march</button>`;
   } else {
     const q = v.state === 'prebattle' ? 'How do you start it?' : 'What now?';
-    s.innerHTML = `${head}${vs}${log}<p style="font-size:18px;margin:8px 0 2px"><b>${q}</b></p><div class="opts">${b.opts.map(o => `<button data-choose="${o.k}"><b>${esc(o.t)}</b><span>${esc(o.d)}</span></button>`).join('')}${v.state === 'turning' ? `<button data-choose="pull"><b>Pull back</b><span>Get the company out now; keep what you have.</span></button>` : ''}</div>`;
+    const so = b.standoff ? `<div class="standoff"><p class="foe">${ic('skull', 24)} ${esc(b.standoff.foe)}</p><p class="ours">${ic('sword', 24)} ${esc(b.standoff.ours)}</p></div>` : '';
+    s.innerHTML = `${head}${so}${vs}${log}<p style="font-size:18px;margin:8px 0 2px"><b>${q}</b></p><div class="opts">${b.opts.map(o => `<button data-choose="${o.k}"><b>${esc(o.t)}</b><span>${esc(o.d)}</span></button>`).join('')}${v.state === 'turning' ? `<button data-choose="pull"><b>Pull back</b><span>Get the company out now; keep what you have.</span></button>` : ''}</div>`;
   }
 }
 document.addEventListener('change', e => { const c = e.target.closest('[data-bandman]'); if (!c || !pickBand) return; const id = c.dataset.bandman; pickBand.men = c.checked ? [...new Set([...pickBand.men, id])] : pickBand.men.filter(x => x !== id); render(); });
@@ -646,17 +679,20 @@ document.addEventListener('click', e => {
   const t = e.target.closest('button'); if (!t || !g) return; const d = t.dataset;
   if (d.ev && g.view().event && g.view().event.kind === 'due') { act('event', 0); tab = 'house'; stack.house = [['letters']]; render(); return; }
   if (d.notice) { seenNotice = +d.notice; render(); return; }
+  if (d.fallen) { fallenAck.i++; render(); return; }
   if (d.anim) { FX.on = !FX.on; try { localStorage.setItem('ss-anim', FX.on ? 'on' : 'off'); } catch (e) {} render(); return; }
   if (d.go) { const i = d.go.indexOf('|'); const scr = d.go.slice(0, i), param = d.go.slice(i + 1); if (scr === 'sendband') pickBand = null; stack[tab].push([scr, param]); render(); $('#view').scrollTop = 0; return; }
   if (d.back) { const st = stack[tab]; const top = st[st.length - 1]; if (top && top[0] === 'sendband' && pickBand) { pickBand = null; render(); return; } st.pop(); render(); return; }
   if (d.pg) { const [k, dlt] = [d.pg.slice(0, d.pg.lastIndexOf('|')), +d.pg.slice(d.pg.lastIndexOf('|') + 1)]; pg[k] = Math.max(0, (pg[k] || 0) + dlt); render(); return; }
-  if (d.take) { stack.town = []; tab = 'map'; act('take', d.take); }
+  if (d.take) { const jb = ((g.G.boards || {})[g.G.at] || []).find(x => String(x.id) === d.take); if (jb && jb.kind === 'garrison') { stack.town = []; tab = 'map'; } act('take', d.take); }
   else if (d.labour) act('labour', 1); else if (d.rest) act('rest', d.rest); else if (d.hire) act('hire', d.hire); else if (d.dismiss) act('dismiss', d.dismiss);
   else if (d.march) { const [x, y, n] = d.march.split('|'); tab = 'map'; act('march', [+x, +y, n || null]); }
   else if (d.strike) act('strike'); else if (d.drop) act('drop'); else if (d.unsel) { sel = null; render(); }
   else if (d.choose) act('choose', d.choose); else if (d.done) act('done'); else if (d.ev) act('event', +d.ev);
   else if (d.explore) act('explore'); else if (d.svc) act('service', d.svc); else if (d.drill) act('drill'); else if (d.gear) act('gear', d.gear); else if (d.ungear) act('ungear', d.ungear);
   else if (d.letter) { const [id, i] = d.letter.split('|'); act('letter', [id, +i]); }
+  else if (d.delvehere) act('delvehere', 1);
+  else if (d.scene) { if (d.scene === 'set' || d.scene === 'next') { stack.town = []; tab = 'map'; } act('scene', d.scene); }
   else if (d.enc) act('enc', d.enc); else if (d.encleave) act('encleave', 1);
   else if (d.steward !== undefined) { const [pn, id] = d.steward.split('|'); act('steward', [pn, id || null]); }
   else if (d.hstrat) { const [pn, k] = d.hstrat.split('|'); act('holdstrat', [pn, k]); } else if (d.bstrat) { const [id, k] = d.bstrat.split('|'); act('bandstrat', [id, k]); }
