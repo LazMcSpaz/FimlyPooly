@@ -501,6 +501,7 @@ function townHub(v) {
     ${tile('drill', 'Drill yard', v.drillHall ? 'a good yard: double' : 'a month of drill', 'drill')}
     ${tile('chest', 'Smiths', 'arms, armour, kit', 'gear')}
     ${v.holds ? tile('build', 'Build', 'improve your town', 'build') : ''}
+    ${v.magic.hall ? tile('guilds', 'Mages\' hall', esc(v.magic.hall), 'mageshall') : ''}
   </div>`;
   return h;
 }
@@ -548,6 +549,7 @@ function campHub(v) {
     ${v.capSkills ? tile('captain', 'Captain', v.cap ? esc(v.cap.name) : '', 'captain') : ''}
     ${tile('bands', 'Bands', v.bands.length ? `${v.bands.length} in the field` : v.canSplit ? 'send one out' : 'not yet', 'bands')}
     ${tile('ledger', 'Ledger', `${money(daily)} a day`, 'ledger')}
+    ${tile('trove', 'Magic', v.magic.gone ? 'gone since the Silence' : `${v.magic.mages} mage${v.magic.mages === 1 ? '' : 's'}, ${v.magic.charms.length} charm${v.magic.charms.length === 1 ? '' : 's'}`, 'magic')}
     ${tile('star', 'Your name', v.rep && v.rep.title ? 'known as ' + esc(v.rep.axes.find(x => x.k === v.rep.title).name) : 'not known for anything yet', 'repute')}
   </div>`;
 }
@@ -570,6 +572,16 @@ SCREENS.repute = v => { const R = v.rep; const top = Math.max(10, ...R.axes.map(
   return { title: 'Your name', body: `<div class="pn"><p>${R.title ? `People across the island see ${esc(v.company)} as ${esc(R.label)}.` : `${esc(cap1(v.company))} is not known for any one kind of work yet. What you take on decides what people call you.`}</p></div>
     <div class="pn">${R.axes.map(a => `<div style="margin:6px 0"><div class="row"><b>${esc(cap1(a.name))}</b><span class="small dim">${a.v}</span></div><div style="height:8px;background:rgba(0,0,0,.25);border:1px solid var(--K)"><div style="height:100%;width:${Math.round(100 * a.v / top)}%;background:${a.k === R.title ? 'var(--gl)' : '#7d6d55'}"></div></div><div class="small dim">From ${esc(a.from)}. Brings: ${esc(a.brings)}.</div></div>`).join('')}</div>
     <p class="small dim">A name fades if you stop doing the work that earned it.</p>` }; };
+SCREENS.magic = v => { const M = v.magic;
+  return { title: 'Magic', body: M.gone ? `<div class="pn"><p>Magic left the island with the Silence. Mages are ordinary people now, the old wards are just stones, and any charm you find is a curiosity and nothing more.</p>${M.charms.length ? M.charms.map(c => `<div class="li"><div class="t" style="white-space:normal"><b>${esc(cap1(c.name))}</b><span>Dead since the Silence.</span></div></div>`).join('') : ''}</div>`
+    : `<div class="pn"><p>${M.mages ? `You have ${M.mages} mage${M.mages > 1 ? 's' : ''} among your swords. In a fight, each can cast one spell: fire on their thickest ranks, a ward over your line, or dread when they are already hurt. Each spell may wear the mage down.` : 'You have no mage. Mages-guild halls sometimes have one for hire, at a high wage. Without a mage or a charm, places guarded by old wards will go hard on your men.'}</p></div>
+    <div class="pn"><b>Charms</b>${M.charms.length ? M.charms.map(c => `<div class="li"><div class="t" style="white-space:normal"><b>${esc(cap1(c.name))}</b><span style="white-space:normal">It ${esc(c.what)}. Found: ${esc(c.from)}.</span></div></div>`).join('') : '<p class="dim">None yet. Charms turn up in delves and old ruins, and mages\' halls sell them.</p>'}</div>` }; };
+SCREENS.mageshall = v => { const M = v.magic; if (!M.hall) return null;
+  return { title: 'Mages\' hall', body: `<div class="pn"><p class="dim">${esc(cap1(M.hall))} keep a hall here. They sell what magic can do, for a price.</p>
+    ${svc(v, 'mheal', 'Healing', v.wounded ? `${money(M.prices.mheal)} · all ${v.wounded} wounded made whole in a night` : 'no one is wounded', !v.wounded || v.coin < M.prices.mheal, 'healer')}
+    ${svc(v, 'mscry', 'Scrying', `${money(M.prices.mscry)} · learn the true strength of every job on the board here`, !v.board.length || v.coin < M.prices.mscry, 'board')}
+    ${svc(v, 'mcharm', 'Buy a charm', `${money(M.prices.mcharm)} · a charm with a lasting use`, v.coin < M.prices.mcharm || M.charms.length >= 5, 'chest')}
+    <p class="dim small">Once a week each.</p></div>` }; };
 let pickBand = null;
 SCREENS.bands = v => { let h = '';
   h += v.bands.map(b => row('bands', esc(b.name), `${b.men.length + 1} swords · ${b.task === 'job' ? 'on a contract' : b.task === 'roam' ? 'looking for work' : b.task === 'home' ? 'marching home' : b.task === 'rest' ? 'resting' : 'deciding'} · ${esc(b.strat)}`, `<span class="dim">${money(b.earned)}</span>`, 'band', b.id)).join('');
@@ -762,7 +774,9 @@ function drawBattle(b) { const cv = document.getElementById('bfield'); if (!cv) 
     if (k === 'c') { x.fillStyle = '#ffd34a'; x.fillRect(Math.round(px * sx), Math.round(py * sy) - 2, 1, 1); x.fillRect(Math.round(px * sx) + 2, Math.round(py * sy) - 2, 1, 1); } };
   const frameAt = (i, f) => { const A0 = F.fr[Math.max(0, i)], A1 = F.fr[Math.min(F.fr.length - 1, i + 1)]; grass();
     for (let u = 0; u < F.units.length; u++) { const s0 = A0[u * 3 + 2], s1 = A1[u * 3 + 2]; if (!s0) continue; const px = s1 ? A0[u * 3] + (A1[u * 3] - A0[u * 3]) * f : A0[u * 3], py = s1 ? A0[u * 3 + 1] + (A1[u * 3 + 1] - A0[u * 3 + 1]) * f : A0[u * 3 + 1]; unit(F.units[u], px, py, s0); }
-    for (const e of F.ev) { if (e[0] !== i + 1) continue; const A = F.fr[Math.min(F.fr.length - 1, i + 1)]; const ax = A[e[1] * 3], ay = A[e[1] * 3 + 1], dx = A0[e[2] * 3], dy = A0[e[2] * 3 + 1];
+    for (const e of F.ev) { if (e[3] < 4 || (e[3] === 4 && (i + 1 < e[0] || i + 1 >= e[0] + 5)) || (e[3] === 5 && i + 1 > 8)) continue; if (e[3] === 4) { const cx = A0[e[1] * 3] * sx + 1.5, cy = A0[e[1] * 3 + 1] * sy + 1.5; x.fillStyle = 'rgba(255,150,40,.45)'; x.beginPath(); x.arc(cx, cy, 3.2 * sx, 0, 7); x.fill(); x.fillStyle = 'rgba(255,230,120,.7)'; x.beginPath(); x.arc(cx, cy, 1.6 * sx, 0, 7); x.fill(); }
+      if (e[3] === 5) { x.strokeStyle = 'rgba(150,200,255,.8)'; for (let u = 0; u < F.units.length; u++) { if (!A0[u * 3 + 2] || F.units[u] === 'f' || F.units[u] === 'b') continue; x.strokeRect(A0[u * 3] * sx - .5, A0[u * 3 + 1] * sy - .5, 4, 4); } } }
+    for (const e of F.ev) { if (e[0] !== i + 1 || e[3] >= 4) continue; const A = F.fr[Math.min(F.fr.length - 1, i + 1)]; const ax = A[e[1] * 3], ay = A[e[1] * 3 + 1], dx = A0[e[2] * 3], dy = A0[e[2] * 3 + 1];
       if (e[3] >= 2) { x.strokeStyle = 'rgba(255,240,200,.8)'; x.lineWidth = 1; x.beginPath(); x.moveTo(ax * sx + 1.5, ay * sy + 1.5); x.lineTo(dx * sx + 1.5, dy * sy + 1.5); x.stroke(); }
       x.fillStyle = e[3] === 1 || e[3] === 3 ? '#fff' : 'rgba(255,255,255,.7)'; x.fillRect(dx * sx, dy * sy, 3, 3); } };
   const addDead = upto => { for (const e of F.ev) if ((e[3] === 1 || e[3] === 3) && e[0] <= upto && !e.done) { e.done = 1; const A = F.fr[Math.max(0, e[0] - 1)]; dead.push({ x: A[e[2] * 3], y: A[e[2] * 3 + 1], s: F.units[e[2]] === 'f' || F.units[e[2]] === 'b' ? 1 : 0 }); } };
