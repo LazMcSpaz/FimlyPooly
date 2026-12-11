@@ -12,8 +12,8 @@ const G = {
   RF: cut(D + 'roduro_women_8_04.jpg', 4, 2),
   QM: cut(D + 'qotiro_men_8_03_cool.jpg', 4, 2), QF: cut(D + 'qotiro_women_8_02.jpg', 4, 2), QP: cut(D + 'qotiro_priestesses_4_02.jpg', 2, 2),
   HM: cut(D + 'horaro_men_8_03.jpg', 4, 2), HF: cut(D + 'horaro_women_8.jpg', 4, 2),
-  TM: cut(D + 'tadoro_men_8.jpg', 4, 2),
-  QMa: cut(D + 'qotiro_men_8_armor_cool.jpg', 4, 2), HMa: cut(D + 'horaro_men_8_armor_final.jpg', 4, 2) };
+  TM: cut(D + 'tadoro_men_8.jpg', 4, 2), TF: cut(D + 'tadoro_women_8.jpg', 4, 2),
+  QMa: cut(D + 'qotiro_men_8_armor_cool.jpg', 4, 2), HMa: cut(D + 'horaro_men_8_armor_final.jpg', 4, 2), TMa: cut(D + 'tadoro_men_8_armor.jpg', 4, 2) };
 const keys = Object.keys(G), COLS = 8; let row = 0; const idx = {};
 for (const k of keys) { idx[k] = [row, G[k].length]; row += Math.ceil(G[k].length / COLS); }
 const A = new P.Buf(COLS * S, row * S);
