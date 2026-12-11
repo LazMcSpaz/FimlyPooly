@@ -1192,7 +1192,7 @@
         if (tw === 'champion') { B0.E *= 1.3; B0.twist = `They have a champion with them, a big fighter in good mail who walks out ahead of their line.`; }
         if (tw === 'turncoat') { B0.ally = 0; B0.twist = `The levies who were meant to fight beside you turn and walk off the field. You are on your own.`; }
         B0.EH = B0.E * 2.5; B0.EH0 = B0.EH; B0.P0 = power() + B0.ally; B0.rounds = clamp(3 + (B0.E >= 18) + (B0.E >= 35) + (B0.E >= 70), 3, 6); }
-      standoff(G.battle); G.state = 'prebattle'; G.battle.opts = OPEN[ctx](G.battle).filter(o => !(c.road && o.k === 'trap')).map(o => ({ k: o.k, t: o.t, d: o.d }));
+      standoff(G.battle); if (!LEGACY) fieldInit(G.battle); G.state = 'prebattle'; G.battle.opts = OPEN[ctx](G.battle).filter(o => !(c.road && o.k === 'trap')).map(o => ({ k: o.k, t: o.t, d: o.d }));
     }
     function foeName(c) { if (c.foe) return c.foe; if (c.kind === 'beast') { const b = W.beasts.find(b => b.id === c.beast); return b ? (b.name || b.kind) : 'the beast'; }
       if (c.kind === 'menace' || c.kind === 'bounty') { const p = P(c.menace || c.target); return p ? A.full(p) + "'s band" : 'the band'; }
@@ -1322,7 +1322,89 @@
       relic: ['Into the keepers\' hall.', 'The guards come in force.', 'Fighting through the rooms.', 'At the door where it is kept.', 'They make a last stand.', 'One more door.'],
       ambush: ['They spring out of cover.', 'They come again.', 'A wild fight on the road.', 'They try to break you.', 'The last of them.', 'One more rush.'],
     };
-    function round() {
+    // ==== THE FIELD: every sword and every foe is one pixel that moves, meets the enemy and rolls its own fights
+    // Each round of a battle is played out tick by tick on a small field. Your men keep their own wounds: the pixel
+    // that falls is a real man. Orders change how your side moves (hold a line, charge, swing round a flank, loose arrows).
+    const FW = 64, FH = 29, TICKS = 24; let KF1 = +(globalThis.KF1 || 1.5), KF2 = +(globalThis.KF2 || .85), BIGF = +(globalThis.BIGF || .1), HARMF = +(globalThis.HARMF || .7);
+    const FORMOF = k => /^(archers|towers|pitch)$/.test(k) ? 'loose' : /^(flank|knives)$/.test(k) ? 'flank' : k === 'feint' ? 'feint'
+      : /^(charge|sally|van|storm|breach|gatecrash|ladders|dawn|store|barns|fire|eyes|finish|chargereserve|reserve|deeper|banner|leader|turn|torches|rams|collapse|smoke|burn)$/.test(k) ? 'charge'
+      : /^(hold|form|man|nets|close|shields|narrow|gate|bar|trees|flankpos|cover|rally|mine|starve|reserve0|quiet|night|bribe|townsfolk|headman|strongroom|letgo|flee|carry|grab|gap|parley)$/.test(k) ? 'wall' : 'adv';
+    const MANY = /pack|dogs|wolves|swarm|dead|risen|things|spawn|husks|brood|band|host|hounds|rats|crows|engines|warped|changed/i;
+    function fieldInit(B) {
+      const S = { units: [], wall: null, wallSide: 0, band: null, seg: 0, fr: [], ev: [] }; const U = S.units;
+      if (B.ctx === 'walls') { S.wall = 22; S.wallSide = 0; } if (B.ctx === 'siege') { S.wall = 42; S.wallSide = 1; } if (B.ctx === 'delve') S.band = [9, 19];
+      const yLo = S.band ? S.band[0] : 1, yHi = S.band ? S.band[1] : FH - 2, rows = Math.max(3, Math.floor((yHi - yLo) / 2) + 1);
+      const place = (list, x0, dir) => { const used = Math.min(list.length, rows), top = Math.round((yLo + yHi) / 2 - used + 1); list.forEach((u, i) => { const col = Math.floor(i / rows), row = i % rows; u.x = x0 - dir * col * 2; u.y = clamp(top + row * 2 + (col % 2), yLo, yHi); }); };
+      const tot = fighters().reduce((s, m) => s + manPow(m), 0) || 1, mul = power() / tot;
+      const front = [], back = [];
+      for (const m of fighters()) { const u = { s: 0, k: m.trait === 'archer' ? 'a' : 'm', id: m.id, hp: 1, mx: 1, at: manPow(m) * mul }; (u.k === 'a' ? back : front).push(u); }
+      const nAl = Math.round(clamp((B.ally || 0) / 1.2, 0, 40)), al = []; for (let i = 0; i < nAl; i++) al.push({ s: 0, k: 'l', hp: 1, mx: 1, at: (B.ally || 0) / Math.max(1, nAl), ally: true });
+      const ox = S.wall && !S.wallSide ? 20 : S.wall ? 34 : 25; place(front, ox, 1); place(al, ox - 2 * Math.ceil(front.length / rows) - 1, 1); place(back, ox - 2 * Math.ceil((front.length + al.length) / rows) - 3, 1);
+      const cp = capP(); const cap = cp ? [{ s: 0, k: 'c', hp: 1, mx: 1, at: 0, cap: true, x: Math.max(1, ox - 2 * Math.ceil((front.length + al.length + back.length) / rows) - 5), y: (yLo + yHi) >> 1 }] : [];
+      const beasty = B.beast, many = beasty && MANY.test(B.foe || '');
+      const nE = beasty ? (many ? Math.round(clamp(B.E / 1.3, 3, 24)) : 1) : Math.round(clamp(B.E / 1.1, 3, 70)); const hpE = B.EH0 / nE, atE = B.E / nE;
+      const foes = []; for (let i = 0; i < nE; i++) foes.push({ s: 1, k: beasty ? 'b' : 'f', hp: hpE, mx: hpE, at: atE, big: beasty && !many });
+      const ex = S.wall && S.wallSide ? 44 : S.wall ? 30 : 39; place(foes, ex, -1); if (foes.length === 1) foes[0].y = (yLo + yHi) >> 1;
+      U.push(...front, ...al, ...back, ...cap, ...foes); for (const u of U) { u.x = clamp(u.x, 1, FW - 2); u.y = clamp(u.y, yLo, yHi); }
+      S.fr = [snap(S)]; B.sim = S; return S; }
+    const snap = S => S.units.flatMap(u => [Math.round(u.x), Math.round(u.y), u.gone ? 0 : u.fl ? 3 : u.s === 0 && u.id && (G.men.find(m => m.id === u.id) || {}).wound === 1 ? 2 : 1]);
+    const ddu = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+    // bring the field into line with the fight's numbers after an order changes them (a trap, a flank attack, a fallen leader)
+    function fieldSync(B, S) { const foes = S.units.filter(u => u.s === 1 && !u.gone); let tot = foes.reduce((s, u) => s + u.hp, 0);
+      while (tot > Math.max(0, B.EH) + 1e-6 && foes.length) { const u = foes[Math.floor(r() * foes.length)]; const cut = Math.min(u.hp, tot - B.EH); u.hp -= cut; tot -= cut; if (u.hp <= 1e-6) { u.gone = true; foes.splice(foes.indexOf(u), 1); } }
+      const men = new Set(fighters().map(m => m.id)); for (const u of S.units) if (u.s === 0 && u.id && !men.has(u.id)) u.gone = true;
+      const al = S.units.filter(u => u.ally && !u.gone), want = Math.round(clamp((B.ally || 0) * (B.allyMul ?? 1) / 1.2, 0, 40)); for (let i = want; i < al.length; i++) al[i].gone = true; }
+    function fieldRound(B, out, inn, sc) {
+      const S = B.sim || fieldInit(B); S.seg++; fieldSync(B, S); if (S.seg > 1) S.fr0 = S.fr[S.fr.length - 1]; const U = S.units, form = FORMOF(B.order || 'hold');
+      const yLo = S.band ? S.band[0] : 1, yHi = S.band ? S.band[1] : FH - 2; const reach = S.wall ? 2.6 : 1.6;
+      const armour = (1 - .15 * G.gear.armour) * HARMF * (B.ctx === 'siege' ? .45 : 1), beastM = B.beast ? (MANY.test(B.foe || '') ? .8 : 1.25) : 1, K1 = sc / 1.1 * KF1, K2 = sc / 2.4 * KF2;
+      const fr = [snap(S)], ev = [], calls = []; let met = false; let dealt = 0, h = 0, died = 0, rout = null; const startFoe = U.filter(u => u.s === 1 && !u.gone).length, n0f = fighters().length;
+      const flankers = form === 'flank' ? new Set(U.filter(u => u.s === 0 && u.k === 'm' && !u.gone).sort((a, b) => a.y - b.y).filter((u, i, a) => i < a.length / 3)) : new Set();
+      const blocked = (u, nx) => S.wall && (S.wallSide === 0 ? (u.s === 1 ? nx < S.wall + .7 : nx > S.wall - .7) : (u.s === 0 ? nx > S.wall - .7 : nx < S.wall + .7));
+      const hitMan = (u, steps, ti, by) => { const m = G.men.find(x => x.id === u.id); if (!m) { u.gone = true; return; }
+        for (let k = 0; k < steps && !u.gone; k++) { if (m.wound === 0) { m.wound = 1; h++; calls.push([ti, `${m.name} is wounded.`]); } else if (r() < .45 - .1 * G.gear.surgeon) { G.men = G.men.filter(x => x !== m); B.dead.push(m.name); markFallen(B, m); died++; u.gone = true; ev.push([ti, by, U.indexOf(u), 1]); calls.push([ti, `${m.name} is killed.`]); } else { m.wound = 2; h++; u.gone = true; ev.push([ti, by, U.indexOf(u), 1]); calls.push([ti, `${m.name} goes down, badly hurt.`]); } } };
+      for (let t = 1; t <= TICKS; t++) {
+        const live = U.filter(u => !u.gone && !u.fl), ours = live.filter(u => u.s === 0 && !u.cap), theirs = live.filter(u => u.s === 1);
+        if (!ours.length || !theirs.length) { fr.push(snap(S)); continue; }
+        const loc = new Map(); for (const u of live) { let f = 0, e = 0; for (const o of live) { if (o.cap || Math.abs(o.x - u.x) > 4 || Math.abs(o.y - u.y) > 4) continue; if (o.s === u.s) f++; else e++; } loc.set(u, f / Math.max(1, e)); }
+        const press = new Map(); for (const o of ours) press.set(o, theirs.reduce((n, e) => n + (ddu(o, e) <= reach + .4 ? 1 : 0), 0));
+        for (const u of live) { if (u.gone || u.cap) continue; const foesOf = u.s === 0 ? theirs : ours; let tg = null, td = 1e9; for (const o of foesOf) { if (o.gone) continue; const d = ddu(u, o); if (d < td) { td = d; tg = o; } } if (!tg) continue;
+          // the many go round the few: a foe with no one in reach heads for whoever has the fewest on them
+          if (u.s === 1 && td > reach && (press.get(tg) || 0) >= 2) { let best = null, bs = 1e9; for (const o of ours) { if (o.gone) continue; const sc0 = (press.get(o) || 0) * 6 + ddu(u, o); if (sc0 < bs) { bs = sc0; best = o; } } if (best) { tg = best; td = ddu(u, best); } }
+          const mod = u.s === 0 ? out : inn;
+          if (td <= reach * (u.big || tg.big ? 1.6 : 1)) { // in contact: roll against the one in front of you
+            if (!met) { met = true; calls.push([t, B.beast ? `${cap1(B.foe)} is among you.` : S.wall ? 'They reach the wall.' : 'The lines meet.']); }
+            const capA = x => Math.min(x, 2.5); // a beast's size shows in its blows and its hide, not in landing every strike
+            if (r() < .22 * (u.big ? 1.5 : 1)) { const a = capA(u.at) * (u.s === 1 ? u.hp / u.mx * .6 + .4 : 1) * mod * clamp(loc.get(u) || 1, .33, 3), d0 = capA(tg.at) * (tg.s === 1 ? tg.hp / tg.mx * .6 + .4 : 1) * (tg.s === 0 ? out : inn);
+              if (r() < clamp(.9 * a / (a + d0 + 1e-9), .08, .85)) { const ti = t, ai = U.indexOf(u), di = U.indexOf(tg);
+                if (u.s === 0) { const dmg = u.at * K1 * (tg.big ? 1.7 : 1); tg.hp -= dmg; dealt += dmg; if (tg.hp <= 1e-6) { tg.gone = true; ev.push([ti, ai, di, 1]); } else ev.push([ti, ai, di, 0]); }
+                else if (tg.ally) { if (r() < Math.min(1, u.at * K2 * 2)) { tg.gone = true; B.ally = Math.max(0, (B.ally || 0) - tg.at); ev.push([ti, ai, di, 1]); } else ev.push([ti, ai, di, 0]); }
+                else { const p = u.at * (u.hp / u.mx * .6 + .4) * K2 * armour * beastM * (1 - .08 * G.gear.weapons) * 2; const p2 = u.big ? Math.min(p * BIGF, 2) : p; let steps = Math.floor(p2) + (r() < p2 - Math.floor(p2) ? 1 : 0); if (steps) hitMan(tg, steps, ti, ai); if (!tg.gone) ev.push([ti, ai, di, 0]); } } }
+            continue; }
+          // archers shoot from behind the line
+          if (u.k === 'a' && td < 19 && r() < (form === 'loose' ? .2 : .1)) { const a = u.at * out; if (r() < clamp(.55 * a / (a + tg.at * inn + 1e-9) + .1, .05, .6)) { const dmg = u.at * K1 * .8; tg.hp -= dmg; dealt += dmg; if (tg.hp <= 1e-6) { tg.gone = true; ev.push([t, U.indexOf(u), U.indexOf(tg), 3]); } else ev.push([t, U.indexOf(u), U.indexOf(tg), 2]); } continue; }
+          // move
+          let sp = u.s === 1 ? (u.k === 'b' ? .75 : .6) : form === 'charge' ? .85 : form === 'wall' ? (td < 5 ? 0 : .25) : form === 'loose' ? (td < 8 ? 0 : .25) : form === 'feint' ? (t <= 6 ? -.35 : .85) : .5;
+          if (u.k === 'a') sp = Math.min(sp, td < 11 ? 0 : .3); if (u.ally && form === 'wall') sp = td < 6 ? 0 : .2;
+          let dx = (tg.x - u.x) / (td || 1), dy = (tg.y - u.y) / (td || 1);
+          if (flankers.has(u) && t <= 10) { dx = .35; dy = (u.y < FH / 2 ? -1 : 1) * .9; sp = .8; } else if (flankers.has(u)) sp = .8;
+          const nx = clamp(u.x + dx * sp, 1, FW - 2), ny = clamp(u.y + dy * sp, yLo, yHi);
+          if (blocked(u, nx)) { u.y = clamp(u.y + dy * sp, yLo, yHi); continue; }
+          if (!live.some(o => o !== u && !o.gone && o.s === u.s && Math.abs(o.x - nx) < .9 && Math.abs(o.y - ny) < .9)) { u.x = nx; u.y = ny; }
+          else { const sy = clamp(u.y + (r() < .5 ? -1 : 1), yLo, yHi); if (!live.some(o => o !== u && !o.gone && o.s === u.s && Math.abs(o.x - u.x) < .9 && Math.abs(o.y - sy) < .9)) u.y = sy; } }
+        // halfway through, a side that is being cut to pieces may break and run
+        if (t === 16 && !rout && (B.round > 1 || B.P0 * 2.5 < B.E || B.E * 2.5 < B.P0)) { const fl = U.filter(u => u.s === 1 && !u.gone), left = fl.reduce((s, u) => s + u.hp, 0) / B.EH0;
+          const ourLeft = fighters().length / Math.max(1, n0f); if (fl.length && left < .5 && left < ourLeft * .7 && dealt > 0 && r() < .3 + (startFoe - fl.length) / Math.max(1, startFoe) * .3) { rout = 'them'; fl.forEach(u => u.fl = true); calls.push([t, 'Their line breaks. They run!']); }
+          else if (fighters().length && (died + h) >= Math.max(2, n0f * .35) && ourLeft < left * .8 && r() < .3) { rout = 'us'; B.routed = true; U.filter(u => u.s === 0 && !u.gone).forEach(u => u.fl = true); calls.push([t, 'Your line breaks. The men run!']); } }
+        for (const u of U) if (u.fl && !u.gone) { u.x += u.s === 1 ? 1 : -1; if (u.x < 0 || u.x > FW - 1) u.gone = true; }
+        fr.push(snap(S)); }
+      if (rout === 'them') { B.EH = 0; U.filter(u => u.s === 1).forEach(u => { u.gone = true; }); }
+      else B.EH = U.filter(u => u.s === 1 && !u.gone).reduce((s, u) => s + u.hp, 0);
+      if (!rout && r() < .05 && !B.beast && B.EH > 0) { B.EH *= .75; rout = 'leader'; fieldSync(B, S); calls.push([TICKS, 'Their leader goes down!']); }
+      const downF = startFoe - U.filter(u => u.s === 1 && !u.gone && !u.fl).length; if (downF > 0 && rout !== 'them') calls.push([TICKS, `${downF} of them down this round.`]); S.fr = fr; S.ev = ev; S.calls = calls; return { hit: dealt, h, died, rout, take: h + died * 2 }; }
+    function fieldView(B) { const S = B.sim; if (!S) return null; return { W: FW, H: FH, wall: S.wall, wallSide: S.wallSide, band: S.band, seg: S.seg, units: S.units.map(u => u.cap ? 'c' : u.k), fr: S.fr, ev: S.ev, calls: S.calls || [] }; }
+
+    function roundOld() { // the battle rules before the pixel field, kept so saves from before it replay the same
       const B = G.battle; B.round++;
       const sc = 3 / B.rounds; const P0 = power() + B.ally * (B.allyMul ?? 1);
       const out = B.mods.out * (B.round === 1 && has('archer') ? 1.15 : 1), inn = B.mods.inn;
@@ -1343,6 +1425,16 @@
       (B.rlog = B.rlog || []).push({ r: B.round, order: B.order || 'hold', lanes, hurt: h, died, ef: +(Math.max(0, B.EH / B.EH0)).toFixed(2), rout, P: Math.round(power() + B.ally) });
       const left = Math.max(0, B.EH / B.EH0);
       B.log.push(`${ROUNDLINE[B.ctx][Math.min(5, B.round - 1)]} You ${hit > take ? 'gave more than you took' : 'took more than you gave'}. ${h ? h + ' hurt. ' : ''}${died ? died + ' killed. ' : ''}${cap1(B.foe)}: ${left <= 0 ? 'broken' : left < .35 ? 'reeling' : left < .7 ? 'bloodied' : 'still strong'}.${rout === 'them' ? ' Their line breaks, and they run.' : rout === 'us' ? ' Your line breaks. The men turn and run.' : rout === 'leader' ? ' Their leader goes down, and their line wavers.' : ''}`);
+    }
+    function round() {
+      if (LEGACY) return roundOld();
+      const B = G.battle; B.round++;
+      const sc = 3 / B.rounds; const out = B.mods.out * (B.round === 1 && has('archer') ? 1.15 : 1), inn = B.mods.inn;
+      const n0 = fighters().length; const res = fieldRound(B, out, inn, sc); B.mods = { out: 1, inn: 1 };
+      const h = res.h, died = res.died, rout = res.rout; B.hurt += h;
+      (B.rlog = B.rlog || []).push({ r: B.round, order: B.order || 'hold', hurt: h, died, ef: +(Math.max(0, B.EH / B.EH0)).toFixed(2), rout, P: Math.round(power() + B.ally) });
+      const left = Math.max(0, B.EH / B.EH0), gave = res.hit / B.EH0, took = (h + died * 2) / Math.max(1, n0 * 2);
+      B.log.push(`${ROUNDLINE[B.ctx][Math.min(5, B.round - 1)]} You ${gave >= took ? 'gave more than you took' : 'took more than you gave'}. ${h ? h + ' hurt. ' : ''}${died ? died + ' killed. ' : ''}${cap1(B.foe)}: ${left <= 0 ? 'broken' : left < .35 ? 'reeling' : left < .7 ? 'bloodied' : 'still strong'}.${rout === 'them' ? ' Their line breaks, and they run.' : rout === 'us' ? ' Your line breaks. The men turn and run.' : rout === 'leader' ? ' Their leader goes down, and their line wavers.' : ''}`);
     }
     const lost = () => fighters().length === 0 || power() + G.battle.ally * (G.battle.allyMul ?? 1) < G.battle.P0 * .4;
     function stepBattle() {
@@ -1971,7 +2063,7 @@
         at: town ? { name: G.at, holder: town.holder || 'no one', size: town.size, people: town.people, walls: town.walls || 0, leader: hf && P(hf.leader) ? A.full(P(hf.leader)) : null, landmarks: (W.landmarks || []).filter(l => l.place === G.at && l.state !== 'ruined').map(l => l.name), ours: f.places.includes(G.at) } : null,
         board: G.at && G.state === 'camp' ? (G.boards[G.at] || []).map(c => ({ ...c, facs: jobFacs(c), risk: c.known || !c.Est ? (c.E ? risk(c.E, c.ally) : 'easy') : risk(c.Est, c.ally), told: c.Est ? Math.round(c.Est) : null, counted: c.known ? Math.round(c.E) : null, giverFeel: c.giver ? feeling(opinion(P(c.giver))) : null })) : [], job: G.job && { ...G.job, daysLeft: G.job.until - G.T, here: du(G.pos, G.job) <= 2.5 },
         pool: G.at && G.state === 'camp' ? (G.pools[G.at] || []).concat(G.vets.filter(v => G.T - v.metT <= 120)).map(m => ({ ...m, wage: wageDay(m), fee: signOn(m) })) : [], roster: G.men.map(m => ({ ...m, wage: wageDay(m) })), traits: TRAITS, peoples: PEOPLE_NAME,
-        battle: B && { ourN: fighters().length + (B.result ? 0 : 0), theirN: clamp(Math.round(B.E / Math.max(.5, power() / Math.max(1, fighters().length))), 1, 40), ef: +(Math.max(0, B.EH / B.EH0)).toFixed(2), bid0: B.n, twist: B.twist || null, rlog: B.rlog || [], order: B.order || null, ctxKind: B.ctx, P: Math.round(power() + B.ally), fallen: B.result ? (B.fallen || []) : [], bid: B.n, standoff: B.round === 0 && B.standoff || null, title: B.c.title, foe: B.foe, E: B.E, P0: B.P0, ctx: B.ctx, round: B.round, rounds: B.rounds, log: B.log, result: B.result, opts: B.opts, risk: risk(B.E, B.ally), now: Math.round(power() + (B.ally || 0) * (B.allyMul ?? 1)), enemyLeft: Math.max(0, B.EH / B.EH0) },
+        battle: B && { field: fieldView(B), ourN: fighters().length + (B.result ? 0 : 0), theirN: clamp(Math.round(B.E / Math.max(.5, power() / Math.max(1, fighters().length))), 1, 40), ef: +(Math.max(0, B.EH / B.EH0)).toFixed(2), bid0: B.n, twist: B.twist || null, rlog: B.rlog || [], order: B.order || null, ctxKind: B.ctx, P: Math.round(power() + B.ally), fallen: B.result ? (B.fallen || []) : [], bid: B.n, standoff: B.round === 0 && B.standoff || null, title: B.c.title, foe: B.foe, E: B.E, P0: B.P0, ctx: B.ctx, round: B.round, rounds: B.rounds, log: B.log, result: B.result, opts: B.opts, risk: risk(B.E, B.ally), now: Math.round(power() + (B.ally || 0) * (B.allyMul ?? 1)), enemyLeft: Math.max(0, B.EH / B.EH0) },
         letters: G.letters.map(L => ({ id: L.id, kind: L.kind, title: L.title, text: L.text, came: L.came, who: L.who && personView(P(L.who)), choices: L.choices.map(c => c.label) })), seasonLeft: SEASON_DAYS - G.day - 1,
         enc: G.state === 'encounter' && G.enc ? encView(G.enc) : null, scene: G.state === 'scene' ? sceneView() : null,
         fogVer: G.fogVer || 0, seenN: G.seenN || 0, mapsWorth: G.at ? mapsWorth() : 0, codex: codexView(),
@@ -2010,7 +2102,7 @@
     feed(`${A.full(cap)} raised ${cname} at ${G.at}: eight swords, ${money(pf.coin)}, and no renown yet.`, 'good');
     deed(`${A.full(cap)} raised a company of swords at ${G.at}, ${cname}.`, 3);
     applyTheme(); seenInit(); GRP(); reveal(G.pos, 7); if (G.at) G.kp[G.at] = 'seen';
-    return { act, view, plan, G, W, money };
+    return { act, view, plan, G, W, money, _t: opts.test ? { startBattle, choose, power, fighters } : undefined };
   }
   root.SellswordGame = Game;
   root.sellMoney = n => { n = Math.max(0, n); if (n > 0 && n < 1) return Math.round(n * 10) + ' bits'; const c = Math.round(n); return c.toLocaleString('en-US') + (c === 1 ? ' coin' : ' coins'); };

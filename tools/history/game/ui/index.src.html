@@ -67,7 +67,7 @@ button{overflow-wrap:break-word}
 .speaker{display:flex;gap:10px;align-items:flex-start;margin:8px 0 4px;padding:6px;background:rgba(90,64,36,.12);border:2px solid #b89a68}.speaker b{display:block;font-family:'Jersey 10';font-weight:400;font-size:21px;line-height:1}.speaker .say{margin:4px 0 0;font-style:italic}
 .fallen{text-align:center;padding:4px 0}.fallen .face{margin:6px auto;filter:grayscale(.55) brightness(.9);border-color:#2a1a0c}.fallen h2{margin:4px 0 0}.fallen .tag{display:inline-block;margin:4px 0;padding:2px 10px;background:#3a2414;color:#f3e3c0;font-family:'Jersey 10';font-size:20px;letter-spacing:1px}
 .crest{position:relative;display:inline-block;flex:none;vertical-align:middle}.crest .rel{position:absolute;right:-3px;bottom:-2px;width:9px;height:9px;border:2px solid #1a0f07}.rel-friend{background:#3f9a3a}.rel-friendly{background:#9ac04a}.rel-neutral{background:#7d6d55}.rel-wary{background:#d08a3a}.rel-enemy{background:#c0281c}.facline{display:flex;flex-direction:column;gap:4px;margin:6px 0}.facline span{display:flex;align-items:center;gap:6px}
-.bfield{display:block;width:100%;image-rendering:pixelated;border:3px solid #1a0f07;margin:6px 0;background:#4e5e34}.twist{margin:6px 0;padding:6px 8px;background:#5a1a12;color:#ffd9c8;border:3px solid #1a0f07;font-weight:bold}#fade{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;z-index:60}
+.bcall{min-height:1.3em;margin:0 0 4px;text-align:center;color:#7a1f12;font-weight:700;font-size:15px}.bfield{display:block;width:100%;image-rendering:pixelated;border:3px solid #1a0f07;margin:6px 0;background:#4e5e34}.twist{margin:6px 0;padding:6px 8px;background:#5a1a12;color:#ffd9c8;border:3px solid #1a0f07;font-weight:bold}#fade{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;z-index:60}
 </style>
 </head>
 <body>
@@ -717,7 +717,7 @@ SCREENS.goals = v => { const M = v.milestones;
 function newsPage(v) { return `<div class="pn feed"><div class="row"><h2 style="margin-bottom:4px">What the company has heard</h2><button class="small" data-anim="1">Animations ${FX.on ? 'on' : 'off'}</button></div>${pager('news', v.feed, fit(150, 62), f => `<p class="k-${f.kind}"><span class="when">${esc(f.when)}</span>${esc(f.text)}</p>`)}</div>`; }
 
 // ---- battles and offers
-const CTXNAME = { field: 'in the open', walls: 'on the walls', raid: 'a raid', beast: 'a beast hunt', delve: 'underground', relic: 'a break-in', ambush: 'an ambush', battle: 'a pitched battle' };
+const CTXNAME = { field: 'in the open', walls: 'on the walls', raid: 'a raid', beast: 'a beast hunt', delve: 'underground', relic: 'a break-in', ambush: 'an ambush', battle: 'a pitched battle', siege: 'a siege' };
 const SKLIST = ['scouting', 'cunning', 'lore', 'command', 'nerve', 'speech', 'fieldcraft', 'stewardship'];
 const skillLine = (sk, names) => sk ? SKLIST.map(k => `<span class="tag" title="${esc(names[k])}">${esc(names[k])} ${sk[k].toFixed(1)}</span>`).join(' ') : '';
 const skillGrid = (sk, names) => `<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px">${SKLIST.map(k => `<div class="li" style="min-height:40px;margin:0"><div class="t"><b style="font-size:15px">${esc(names[k])}</b></div><div class="v"><b>${sk[k].toFixed(1)}</b></div></div>`).join('')}</div>`;
@@ -744,45 +744,37 @@ let FADING = false;
 function fade(cb) { const f = document.getElementById('fade'); if (!f || FADING) { cb(); return; } FADING = true; f.style.transition = 'opacity .26s'; f.style.opacity = '1'; f.style.pointerEvents = 'auto';
   setTimeout(() => { try { cb(); } finally { setTimeout(() => { f.style.opacity = '0'; f.style.pointerEvents = 'none'; setTimeout(() => { FADING = false; }, 280); }, 60); } }, 270); }
 // ---- the battlefield: pixel soldiers acting out each round the game already rolled
-const BV = { seen: {}, raf: 0 };
-const FORM = o => /^(hold|shields|cover|rally|nets|flankpos|sally|parley)$/.test(o) ? 'wall' : /^(charge|chargereserve|reserve|van|storm|breach|gatecrash|banner|leader|ladders|rams|mine)$/.test(o) ? 'wedge' : /^(archers|pitch|smoke|fire|working)$/.test(o) ? 'shoot' : /^(gap|flank|knives|feint)$/.test(o) ? 'flank' : /^(night|quiet|dawn|trap|store|burn|turn)$/.test(o) ? 'loose' : 'wall';
-function drawBattle(b) { const cv = document.getElementById('bfield'); if (!cv) return; const x = cv.getContext('2d'); const W = cv.width, H = cv.height, NL = 7, ly = i => 9 + i * 11.4;
-  const rl = b.rlog || [], last = rl[rl.length - 1], key = b.bid0 + ':' + rl.length; const animate = last && !BV.seen[key]; BV.seen[key] = 1;
-  const prevEf = rl.length > 1 ? rl[rl.length - 2].ef : 1; const theirNow = Math.max(0, Math.round(b.theirN * b.ef)), theirBefore = Math.round(b.theirN * (animate ? prevEf : b.ef));
-  const oursNow = b.ourN, oursBefore = animate ? b.ourN + (last.died || 0) : b.ourN; const form = FORM((last && last.order) || 'hold');
-  const beast = b.ctxKind === 'beast'; const walls = b.ctxKind === 'walls';
-  function scene(t) { // t: 0..1 progress through the round
-    x.fillStyle = '#4e5e34'; x.fillRect(0, 0, W, H); for (let i = 0; i < 60; i++) { const px = (i * 37) % W, py = (i * 53) % H; x.fillStyle = i % 3 ? '#56683a' : '#46552e'; x.fillRect(px, py, 2, 1); }
-    if (walls) { x.fillStyle = '#7a7266'; x.fillRect(54, 4, 5, H - 8); x.fillStyle = '#5c564d'; for (let y = 4; y < H - 4; y += 6) x.fillRect(54, y, 5, 1); }
-    const clash = animate ? Math.max(0, Math.min(1, (t - .45) / .35)) : 1, adv = animate ? Math.min(1, t / .45) : 1, rout = animate && last.rout && t > .8 ? (t - .8) / .2 : (!animate && b.result === 'loss' ? 1 : 0);
-    const oursN = animate && clash < 1 ? oursBefore : oursNow, theirsN = animate && clash < .5 ? theirBefore : theirNow;
-    // which lanes lost a man this round
-    const lostL = animate ? last.lanes.map((l, i) => l.w ? -1 : i).filter(i => i >= 0) : [];
-    // ours
-    let n = 0; for (let k = 0; k < 6 && n < oursN; k++) for (let i = 0; i < NL && n < oursN; i++, n++) {
-      let bx = form === 'shoot' ? 34 - k * 7 : form === 'wedge' ? 66 - k * 7 - Math.abs(i - 3) * 4 + adv * 34 : form === 'loose' ? 58 - k * 8 + ((i * 7 + k * 3) % 5) * 2 + adv * 12 : 62 - k * 7 + adv * 8; let by = ly(i) + (form === 'loose' ? ((k * 5 + i) % 3) - 1 : 0);
-      if (form === 'flank' && i === NL - 1) { by = ly(i) - (1 - adv) * 14; bx = 40 + adv * 24 - k * 7; }
-      if (form === 'wall') bx = 68 - k * 6 + adv * 14;
-      if (rout && last && last.rout === 'us') bx -= rout * 70; if (rout && !last) bx -= rout * 70;
-      const down = animate && clash >= 1 && k === 0 && lostL.slice(0, last.died || 0).includes(i);
-      fig(bx, by, '#b8322a', '#e9c9a0', down, form === 'wall' ? '#9aa0a8' : null); }
-    // theirs
-    n = 0; if (beast) { const bx = 142 - adv * 14 + (rout && last && last.rout === 'them' ? rout * 70 : 0); const sz = 6 + Math.round(Math.min(10, theirsN / 2)); x.fillStyle = '#3b2a1c'; x.fillRect(bx - sz, H / 2 - sz / 2, sz * 2, sz); x.fillStyle = '#5a4026'; x.fillRect(bx - sz + 2, H / 2 - sz / 2 + 1, sz * 2 - 4, 2); x.fillStyle = '#e8d070'; x.fillRect(bx - sz + 1, H / 2 - 2, 2, 2); }
-    else for (let k = 0; k < 6 && n < theirsN; k++) for (let i = 0; i < NL && n < theirsN; i++, n++) {
-      let bx = 132 + k * 7 - adv * 20; const by = ly(i); if (rout && last && last.rout === 'them') bx += rout * 70;
-      const down = animate && clash >= .5 && k === 0 && last.lanes[i] && last.lanes[i].w === 1; fig(bx, by, '#3d4f73', '#d8c4a0', down, null); }
-    // arrows and clash sparks
-    if (animate && form === 'shoot' && t < .6) for (let i = 0; i < NL; i++) { const p = (t * 1.6 + i * .13) % 1, ax = 38 + p * 90, ay = ly(i) - Math.sin(p * Math.PI) * 14; x.fillStyle = '#e8e0c8'; x.fillRect(ax, ay, 3, 1); }
-    if (animate && clash > 0 && clash < 1) for (let i = 0; i < NL; i++) if ((i + Math.floor(t * 20)) % 2 === 0) { const l = last.lanes[i]; x.fillStyle = l.w ? '#ffe28a' : '#ff7a5a'; x.fillRect(96 + (l.w ? 8 : -2), ly(i) - 1, 2, 2); }
-    if (animate && last.rout && t > .8) { x.fillStyle = 'rgba(0,0,0,.45)'; x.fillRect(0, H - 13, W, 13); x.fillStyle = last.rout === 'them' ? '#ffe28a' : last.rout === 'us' ? '#ff9a7a' : '#ffffff'; x.font = '10px "Jersey 10", monospace'; x.fillText(last.rout === 'them' ? 'THEIR LINE BREAKS' : last.rout === 'us' ? 'YOUR LINE BREAKS' : 'THEIR LEADER FALLS', 6, H - 3); }
-  }
-  function fig(fx, fy, body, head, down, shield) { fx = Math.round(fx); fy = Math.round(fy); if (fx < -6 || fx > W + 6) return;
-    if (down) { x.fillStyle = '#1a120c'; x.fillRect(fx - 4, fy + 1, 9, 4); x.fillStyle = '#6a2018'; x.fillRect(fx - 3, fy + 2, 7, 2); x.fillStyle = head; x.fillRect(fx - 4, fy + 2, 2, 2); return; }
-    x.fillStyle = '#1a120c'; x.fillRect(fx - 2, fy - 5, 6, 11); x.fillStyle = head; x.fillRect(fx - 1, fy - 4, 4, 3); x.fillStyle = body; x.fillRect(fx - 1, fy - 1, 4, 4); x.fillStyle = '#2b1d12'; x.fillRect(fx - 1, fy + 3, 1, 2); x.fillRect(fx + 2, fy + 3, 1, 2);
-    if (shield) { x.fillStyle = shield; x.fillRect(fx + 3, fy - 2, 2, 5); } }
+const BV = { seen: {}, raf: 0, dead: {}, playing: false };
+const TICK_MS = 125, segMs = b => b && b.field && b.field.fr ? (b.field.fr.length - 1) * TICK_MS + 250 : 0;
+// The field: every sword and every foe is one pixel (a beast that fights alone is bigger). Plays the last round tick by tick.
+function drawBattle(b) { const cv = document.getElementById('bfield'); if (!cv) return; if (!b.field) { cv.style.display = 'none'; const t = document.getElementById('bcall'); if (t) t.style.display = 'none'; return; } const F = b.field; const x = cv.getContext('2d'); const W = cv.width, H = cv.height, sx = W / F.W, sy = H / F.H;
+  const key = b.bid0 + ':' + F.seg, animate = F.fr.length > 1 && !BV.seen[key] && FX.on; BV.seen[key] = 1;
+  const dead = BV.dead[b.bid0] = BV.dead[b.bid0] || [];
+  const COL = { m: '#d0402c', a: '#f0903a', l: '#b98a62', c: '#ffd34a', f: '#3f6fe0', b: '#8b2fa8' };
+  const ticker = document.getElementById('bcall');
+  const grass = () => { x.fillStyle = b.ctx === 'delve' ? '#2a231c' : b.ctx === 'walls' || b.ctx === 'siege' ? '#5a6338' : '#4e5e34'; x.fillRect(0, 0, W, H);
+    let sd = (b.bid0 * 9301 + 49297) % 233280; const rn = () => (sd = (sd * 9301 + 49297) % 233280) / 233280; for (let i = 0; i < 90; i++) { x.fillStyle = 'rgba(0,0,0,.13)'; x.fillRect(Math.floor(rn() * W), Math.floor(rn() * H), 2, 1); }
+    if (F.band) { x.fillStyle = '#120d09'; x.fillRect(0, 0, W, F.band[0] * sy - 1); x.fillRect(0, (F.band[1] + 1) * sy, W, H); x.fillStyle = '#3b3128'; x.fillRect(0, (F.band[0]) * sy - 2, W, 1); x.fillRect(0, (F.band[1] + 1) * sy + 1, W, 1); }
+    if (F.wall != null) { x.fillStyle = '#7a6a55'; x.fillRect(F.wall * sx - 1, 0, 3, H); x.fillStyle = '#4a3f33'; for (let yy = 0; yy < H; yy += 6) x.fillRect(F.wall * sx - 1, yy, 3, 1); }
+    for (const d of dead) { x.fillStyle = d.s ? 'rgba(20,30,70,.75)' : 'rgba(90,15,10,.85)'; x.fillRect(d.x * sx, d.y * sy + 1, 3, 2); } };
+  const unit = (k, px, py, st) => { if (!st) return; const big = k === 'b' && F.units.filter(u => u === 'b').length === 1; const sz = big ? 7 : 3;
+    x.fillStyle = st === 2 ? '#8a2a1e' : COL[k] || '#fff'; if (st === 3) x.globalAlpha = .55; x.fillRect(Math.round(px * sx - (sz - 3) / 2), Math.round(py * sy - (sz - 3) / 2), sz, sz); x.globalAlpha = 1;
+    if (k === 'c') { x.fillStyle = '#ffd34a'; x.fillRect(Math.round(px * sx), Math.round(py * sy) - 2, 1, 1); x.fillRect(Math.round(px * sx) + 2, Math.round(py * sy) - 2, 1, 1); } };
+  const frameAt = (i, f) => { const A0 = F.fr[Math.max(0, i)], A1 = F.fr[Math.min(F.fr.length - 1, i + 1)]; grass();
+    for (let u = 0; u < F.units.length; u++) { const s0 = A0[u * 3 + 2], s1 = A1[u * 3 + 2]; if (!s0) continue; const px = s1 ? A0[u * 3] + (A1[u * 3] - A0[u * 3]) * f : A0[u * 3], py = s1 ? A0[u * 3 + 1] + (A1[u * 3 + 1] - A0[u * 3 + 1]) * f : A0[u * 3 + 1]; unit(F.units[u], px, py, s0); }
+    for (const e of F.ev) { if (e[0] !== i + 1) continue; const A = F.fr[Math.min(F.fr.length - 1, i + 1)]; const ax = A[e[1] * 3], ay = A[e[1] * 3 + 1], dx = A0[e[2] * 3], dy = A0[e[2] * 3 + 1];
+      if (e[3] >= 2) { x.strokeStyle = 'rgba(255,240,200,.8)'; x.lineWidth = 1; x.beginPath(); x.moveTo(ax * sx + 1.5, ay * sy + 1.5); x.lineTo(dx * sx + 1.5, dy * sy + 1.5); x.stroke(); }
+      x.fillStyle = e[3] === 1 || e[3] === 3 ? '#fff' : 'rgba(255,255,255,.7)'; x.fillRect(dx * sx, dy * sy, 3, 3); } };
+  const addDead = upto => { for (const e of F.ev) if ((e[3] === 1 || e[3] === 3) && e[0] <= upto && !e.done) { e.done = 1; const A = F.fr[Math.max(0, e[0] - 1)]; dead.push({ x: A[e[2] * 3], y: A[e[2] * 3 + 1], s: F.units[e[2]] === 'f' || F.units[e[2]] === 'b' ? 1 : 0 }); } };
+  const calls = F.calls || [];
   cancelAnimationFrame(BV.raf);
-  if (!animate) { scene(1); return; }
-  const t0 = performance.now(), dur = 1700; const step = now => { const t = Math.min(1, (now - t0) / dur); scene(t); if (t < 1 && document.getElementById('bfield') === cv) BV.raf = requestAnimationFrame(step); }; BV.raf = requestAnimationFrame(step); }
+  if (!animate) { addDead(F.fr.length); frameAt(F.fr.length - 1, 0); if (ticker) ticker.textContent = calls.length ? calls[calls.length - 1][1] : ''; BV.playing = false; if (BV.after) { const f = BV.after; BV.after = null; setTimeout(f, 0); } return; }
+  BV.playing = true; const t0 = performance.now(), n = F.fr.length - 1; let lastI = -1;
+  BV.skipNow = false; const step = now => { if (document.getElementById('bfield') !== cv) { BV.playing = false; return; } const tt = BV.skipNow ? n + 1 : (now - t0) / TICK_MS, i = Math.min(n - 1, Math.floor(tt)), f = Math.min(1, tt - i);
+    if (i !== lastI) { lastI = i; addDead(i); const c = calls.filter(c => c[0] <= i + 1).pop(); if (ticker && c) ticker.textContent = c[1]; }
+    frameAt(i, tt >= n ? 1 : f); if (tt < n) BV.raf = requestAnimationFrame(step); else { addDead(n + 1); frameAt(n - 1, 1); BV.playing = false; if (BV.after) { const f = BV.after; BV.after = null; setTimeout(f, 350); } const opts = document.querySelector('#sheet .opts'); if (opts) opts.style.opacity = 1; } };
+  const opts = document.querySelector('#sheet .opts'); if (opts) opts.style.opacity = .55;
+  BV.raf = requestAnimationFrame(step); }
 function modal(v) {
   const m = $('#modal'), s = $('#sheet');
   if (v.event) { m.style.display = 'block'; s.innerHTML = `<h2>${esc(v.event.title)}</h2><p>${esc(v.event.text)}</p><div class="opts">${v.event.choices.map((c, i) => `<button ${i === 0 ? 'class="go"' : ''} data-ev="${i}">${esc(c.label)}</button>`).join('')}</div>`; return; }
@@ -797,23 +789,26 @@ function modal(v) {
   const head = `<h2>${esc(b.title)}</h2><p class="dim small" style="margin:0">${CTXNAME[b.ctx] || ''} · ${b.round ? `round ${b.round} of ${b.rounds}` : `up to ${b.rounds} rounds`} · odds <span class="risk r-${b.risk}">${b.risk}</span></p>`;
   if (v.state === 'result' && b.fallen && b.fallen.length && !(fallenAck.bid === b.bid && fallenAck.i >= b.fallen.length)) {
     if (fallenAck.bid !== b.bid) { fallenAck = { bid: b.bid, i: 0, faded: false }; }
-    if (!fallenAck.faded) { fallenAck.faded = true; const lastR = (b.rlog || []).length; setTimeout(() => fade(() => render()), lastR ? 1900 : 0); if (lastR) { s.innerHTML = `<canvas id="bfield" class="bfield" width="192" height="88"></canvas><p class="dim" style="text-align:center">The fighting ends.</p>`; drawBattle(b); } return; }
+    if (!fallenAck.faded) { fallenAck.faded = true; const lastR = (b.rlog || []).length; if (!lastR || !b.field) setTimeout(() => fade(() => render()), 0); else BV.after = () => fade(() => render()); if (lastR && b.field) { s.innerHTML = `<canvas id="bfield" class="bfield" width="192" height="87"></canvas><p class="bcall" id="bcall"></p><p class="dim" style="text-align:center">The fighting ends.</p>`; drawBattle(b); } return; }
     const m = b.fallen[fallenAck.i];
     const yrs = m.joined ? v.year - m.joined : 0;
     s.innerHTML = `<div class="fallen"><p class="dim small" style="margin:0">${b.fallen.length > 1 ? `${fallenAck.i + 1} of ${b.fallen.length}` : ''}</p>${face(m, 112, { armour: true, fac: '__company' })}<h2>${esc(m.name)}</h2><p class="tag">Fallen in battle</p>
       <p class="dim">${esc(v.peoples[m.people] || m.people)} sword, level ${m.lvl}${m.trait ? ', ' + esc(m.trait) : ''}. ${m.battles} fight${m.battles === 1 ? '' : 's'} with the company${yrs > 0 ? `, ${yrs} year${yrs > 1 ? 's' : ''} under your banner` : ''}.</p>
       <p style="font-style:italic">Fell during the job: ${esc(b.title)}.</p><button class="go" data-fallen="1" style="width:100%;margin-top:6px">${fallenAck.i + 1 < b.fallen.length ? 'Next' : 'Farewell'}</button></div>`; return; }
+  if (v.state === 'result' && b.field && (b.rlog || []).length && BV.shown !== b.bid0 + ':' + b.field.seg) { const k = b.bid0 + ':' + b.field.seg;
+    s.innerHTML = `${head}<canvas id="bfield" class="bfield" width="192" height="87"></canvas><p class="bcall" id="bcall"></p><p class="dim small" style="text-align:center">Tap the field to skip.</p>`; BV.after = () => { BV.shown = k; render(); }; drawBattle(b); return; }
   if (v.state === 'result') {
     const t = { win: 'Victory', yield: 'They gave way', partial: 'Half a victory', loss: 'Beaten', withdrew: 'You walked away' }[b.result] || 'Done';
-    s.innerHTML = `<canvas id="bfield" class="bfield" width="192" height="88"></canvas><div style="text-align:center">${ic(b.result === 'loss' ? 'skull' : b.result === 'withdrew' ? 'march' : 'star', 48)}<h2 class="${b.result === 'loss' ? 'bad' : b.result === 'win' || b.result === 'yield' ? 'good' : ''}">${t}</h2><p class="dim">${esc(b.title)}</p></div>${log}<button class="go" data-done="1" style="width:100%;margin-top:8px">Back to the march</button>`; drawBattle(b);
+    s.innerHTML = `<canvas id="bfield" class="bfield" width="192" height="87"></canvas><p class="bcall" id="bcall"></p><div style="text-align:center">${ic(b.result === 'loss' ? 'skull' : b.result === 'withdrew' ? 'march' : 'star', 48)}<h2 class="${b.result === 'loss' ? 'bad' : b.result === 'win' || b.result === 'yield' ? 'good' : ''}">${t}</h2><p class="dim">${esc(b.title)}</p></div>${log}<button class="go" data-done="1" style="width:100%;margin-top:8px">Back to the march</button>`; drawBattle(b);
   } else {
     const q = v.state === 'prebattle' ? 'How do you start it?' : 'What now?';
     const so = b.standoff ? `<div class="standoff"><p class="foe">${ic('skull', 24)} ${esc(b.standoff.foe)}</p><p class="ours">${ic('sword', 24)} ${esc(b.standoff.ours)}</p></div>` : '';
     const tw = b.twist && v.state === 'prebattle' ? `<p class="twist">${ic('skull', 20)} ${esc(b.twist)}</p>` : '';
-    s.innerHTML = `${head}<canvas id="bfield" class="bfield" width="192" height="88"></canvas>${tw}${so}${vs}${log}<p style="font-size:18px;margin:8px 0 2px"><b>${q}</b></p><div class="opts">${b.opts.map(o => `<button data-choose="${o.k}"><b>${esc(o.t)}</b><span>${esc(o.d)}</span></button>`).join('')}${v.state === 'turning' ? `<button data-choose="pull"><b>Pull back</b><span>Get the company out now; keep what you have.</span></button>` : ''}</div>`; drawBattle(b);
+    s.innerHTML = `${head}<canvas id="bfield" class="bfield" width="192" height="87"></canvas><p class="bcall" id="bcall"></p>${tw}${so}${vs}${log}<p style="font-size:18px;margin:8px 0 2px"><b>${q}</b></p><div class="opts">${b.opts.map(o => `<button data-choose="${o.k}"><b>${esc(o.t)}</b><span>${esc(o.d)}</span></button>`).join('')}${v.state === 'turning' ? `<button data-choose="pull"><b>Pull back</b><span>Get the company out now; keep what you have.</span></button>` : ''}</div>`; drawBattle(b);
   }
 }
 document.addEventListener('change', e => { const c = e.target.closest('[data-bandman]'); if (!c || !pickBand) return; const id = c.dataset.bandman; pickBand.men = c.checked ? [...new Set([...pickBand.men, id])] : pickBand.men.filter(x => x !== id); render(); });
+document.addEventListener('click', e => { if (e.target.id === 'bfield' && BV.playing) { BV.skipNow = true; return; } });
 document.addEventListener('click', e => {
   const t = e.target.closest('button'); if (!t || !g) return; const d = t.dataset;
   if (d.ev && g.view().event && g.view().event.kind === 'due') { act('event', 0); tab = 'house'; stack.house = [['letters']]; render(); return; }

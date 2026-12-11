@@ -10,5 +10,5 @@ s=s.replace('%%PORTRAITS%%','data:image/png;base64,'+base64.b64encode(open('/hom
 s=s.replace('%%PORTIDX%%',open('/home/claude/game/ui/port/portraits.json').read())
 assert '%%' not in s
 open('/home/claude/game/build/index.html','w').write(s.replace('/*TESTHOOK*/',''))
-open('/home/claude/game/build/index_t.html','w').write(s.replace('/*TESTHOOK*/',"window.__T = { get g() { return g; }, get A() { return A; }, render: () => render(), setTab: t => { tab = t; render(); }, stack, go: (s,p) => { stack[tab].push([s,p]); render(); } };"))
+open('/home/claude/game/build/index_t.html','w').write(s.replace('{ ...o, theme:', '{ ...o, test: 1, theme:').replace('/*TESTHOOK*/',"window.__T = { get g() { return g; }, get A() { return A; }, render: () => render(), setTab: t => { tab = t; render(); }, stack, go: (s,p) => { stack[tab].push([s,p]); render(); } };"))
 print(len(s))

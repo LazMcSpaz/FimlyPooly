@@ -1,3 +1,4 @@
+globalThis.KF1 = process.env.KF1; globalThis.KF2 = process.env.KF2; globalThis.BIGF = process.env.BIGF;
 // v2 bot: plays the day-based game with the browser bundle; REPLAY=1 replays its inputs on a fresh boot and compares
 const ENV = { ...process.env }; global.window = global; const vm = require('vm'), fs = require('fs');
 vm.runInThisContext(fs.readFileSync(__dirname + '/build/sim.bundle.js', 'utf8')); const Game = require('./game.js');
