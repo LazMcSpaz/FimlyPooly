@@ -66,6 +66,8 @@ button{overflow-wrap:break-word}
 .face{box-sizing:content-box;display:inline-block;flex:none;background-image:url(%%PORTRAITS%%);background-repeat:no-repeat;image-rendering:pixelated;border:3px solid #1a0f07;box-shadow:inset 0 0 0 1px #6b4a26;vertical-align:middle}.face.sil{background:#3a2a1a;display:inline-flex;align-items:center;justify-content:center}
 .speaker{display:flex;gap:10px;align-items:flex-start;margin:8px 0 4px;padding:6px;background:rgba(90,64,36,.12);border:2px solid #b89a68}.speaker b{display:block;font-family:'Jersey 10';font-weight:400;font-size:21px;line-height:1}.speaker .say{margin:4px 0 0;font-style:italic}
 .fallen{text-align:center;padding:4px 0}.fallen .face{margin:6px auto;filter:grayscale(.55) brightness(.9);border-color:#2a1a0c}.fallen h2{margin:4px 0 0}.fallen .tag{display:inline-block;margin:4px 0;padding:2px 10px;background:#3a2414;color:#f3e3c0;font-family:'Jersey 10';font-size:20px;letter-spacing:1px}
+.crest{position:relative;display:inline-block;flex:none;vertical-align:middle}.crest .rel{position:absolute;right:-3px;bottom:-2px;width:9px;height:9px;border:2px solid #1a0f07}.rel-friend{background:#3f9a3a}.rel-friendly{background:#9ac04a}.rel-neutral{background:#7d6d55}.rel-wary{background:#d08a3a}.rel-enemy{background:#c0281c}.facline{display:flex;flex-direction:column;gap:4px;margin:6px 0}.facline span{display:flex;align-items:center;gap:6px}
+.bfield{display:block;width:100%;image-rendering:pixelated;border:3px solid #1a0f07;margin:6px 0;background:#4e5e34}.twist{margin:6px 0;padding:6px 8px;background:#5a1a12;color:#ffd9c8;border:3px solid #1a0f07;font-weight:bold}#fade{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;z-index:60}
 </style>
 </head>
 <body>
@@ -182,7 +184,7 @@ details summary{cursor:pointer}
 #fx .season .log p{text-align:left;opacity:0;transition:opacity .4s}#fx .season .log p.in{opacity:1}
 </style>
 <div id="fx" aria-live="polite"></div>
-<div id="modal" role="dialog" aria-modal="true"><div class="pn" id="sheet"></div></div>
+<div id="modal" role="dialog" aria-modal="true"><div class="pn" id="sheet"></div></div><div id="fade"></div>
 
 <script src="sim.bundle.js"></script>
 <script src="worldmap.js"></script>
@@ -192,7 +194,7 @@ details summary{cursor:pointer}
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const money = window.sellMoney;
-const KEY = 'sellswords-gahturiyu-v3';
+const KEY = 'sellswords-gahturiyu-v4';
 const store = { get() { try { return JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { return null; } }, set(v) { try { localStorage.setItem(KEY, JSON.stringify(v)); } catch (e) {} }, clear() { try { localStorage.removeItem(KEY); } catch (e) {} } };
 const ICONS = %%ICONNAMES%%;
 const ic = (n, sz = 32, cls = '') => { const i = ICONS.indexOf(n); return i < 0 ? '' : `<i class="ic ${cls}" aria-hidden="true" style="width:${sz}px;height:${sz}px;background-size:${ICONS.length * sz}px ${sz}px;background-position:-${i * sz}px 0"></i>`; };
@@ -342,7 +344,10 @@ window.addEventListener('resize', () => { for (const k in shrink) delete shrink[
 // ---- map
 function mapState(v) {
   const marks = []; if (v.job) { const s = v.sites.find(s => Math.hypot(s.x - v.job.x, s.y - v.job.y) < .5); marks.push(v.job.kind === 'delve' && s ? s.name : v.job.place); }
-  return { land: window.ISLAND_LAND, roads: [], places: v.places.map(p => ({ name: p.name, x: p.x, y: p.y, tier: p.tier, people: p.people, coast: p.coast })), sites: v.sites, here: { x: v.pos.x, y: v.pos.y, name: v.at ? v.at.name : null }, dest: sel ? { x: sel.x, y: sel.y, name: sel.name } : v.dest, marks, season: v.season };
+  const FC = window.ISLAND_LAND.cell || .875, NCo = window.ISLAND_LAND.rows[0].length, NRo = window.ISLAND_LAND.rows.length, SEEN = g.G.seen;
+  const seenXY = q => { if (!SEEN) return true; const cx = Math.max(0, Math.min(NCo - 1, Math.round(q.x / FC))), cy = Math.max(0, Math.min(NRo - 1, Math.round(q.y / FC))); return !!SEEN[cy * NCo + cx]; };
+  const known = v.places.filter(p => p.known || p.ours || (v.at && v.at.name === p.name));
+  return { fog: SEEN ? { ver: v.fogVer, cols: NCo, rows: NRo, cell: FC, data: SEEN } : null, land: window.ISLAND_LAND, roads: [], places: known.map(p => ({ name: p.name, x: p.x, y: p.y, tier: p.tier, people: p.people, coast: p.coast })), sites: v.sites.filter(x => x.ours || x.small || x.group || x.band || seenXY(x)), here: { x: v.pos.x, y: v.pos.y, name: v.at ? v.at.name : null }, dest: sel ? { x: sel.x, y: sel.y, name: sel.name } : v.dest, marks, season: v.season };
 }
 function onMapTap(hit, pt) {
   const v = g.view(); if (v.state !== 'camp') return;
@@ -428,12 +433,13 @@ function drawer(v) {
     h += `<div class="pn"><div class="row"><h3>${esc(cap1(nm))}</h3><button data-unsel="1" class="small">Close</button></div>`;
     if (sel.place) { const f = v.factions.find(x => x.name === sel.place.holder); h += `<div class="meta"><span>${T(sel.place.holder)}</span><span>${fmt(sel.place.size)} people</span>${f ? `<span>trust ${f.trust}</span>${f.griev ? `<span class="bad">grudge ${f.griev}</span>` : ''}` : sel.place.ours ? '<span class="gold">yours</span>' : ''}</div>`; }
     if (sel.site && sel.site.band) { const b = v.bands.find(x => x.name === sel.site.name); if (b) h += `<p class="small">${b.men.length + 1} swords; ${b.task === 'job' ? 'on a contract: ' + esc(b.job) : b.task === 'roam' ? 'looking for work' : b.task === 'home' ? 'marching home' : 'resting'}.</p>`; }
-    else if (sel.site) h += `<p class="small">${sel.site.ours ? (sel.site.cleared ? 'You cleared it.' : v.siteHere && v.siteHere.name === sel.name ? 'You are standing at it.' : 'Your company found it. March there, then go in.') : sel.site.beast ? `A ${esc(sel.site.beast)} beast's lair.` : sel.site.menace ? `A villain's camp (${esc(sel.site.menace)}).` : ''}</p>`;
+    else if (sel.site) h += `${sel.site.about && !sel.site.cleared ? `<p class="small">${esc(sel.site.about)}</p>` : ''}<p class="small">${sel.site.ours ? (sel.site.cleared ? 'You cleared it.' : v.siteHere && v.siteHere.name === sel.name ? 'You are standing at it.' : 'Your company found it. March there, then go in.') : sel.site.beast ? `A ${esc(sel.site.beast)} beast's lair.` : sel.site.menace ? `A villain's camp (${esc(sel.site.menace)}).` : ''}</p>`;
     if (p.water) h += `<p class="dim small">Open water. You cannot march there.</p>`;
     else if (p.none) h += `<p class="dim small">No way over land from here.</p>`;
     else if (!p.miles) h += `<p class="dim small">You are here.</p>`;
     else h += `<div class="row"><span class="small">${p.miles} miles of ${esc(p.terrain)}: <b>${dd(p.days)}</b> at ${v.speed} miles a day, about ${money((v.wagesDay + v.upkeepDay) * p.days)} in pay.${p.threat >= 2 ? ' <span class="bad">Dangerous.</span>' : ''}</span><button class="go" data-march="${sel.x}|${sel.y}|${esc(sel.name || '')}">March</button></div>`;
     h += `</div>`; }
+  if (v.visitHere) h += `<div class="pn"><div class="row"><span class="small">You are at <b>${esc(v.visitHere.name)}</b>, ${esc(v.visitHere.what)}.</span><button class="go small" style="white-space:nowrap;flex:none" data-visit="1">Visit</button></div></div>`;
   if (v.siteHere && !v.job) h += `<div class="pn"><div class="row"><span class="small">You are at <b>${esc(v.siteHere.name)}</b>. Odds <span class="risk r-${v.siteHere.risk}">${v.siteHere.risk}</span></span><button class="go small" data-delvehere="1">Go in</button></div></div>`;
   if (v.job && !sel) { const j = v.job;
     h += `<div class="pn"><div class="row"><h3>${esc(j.title)}</h3>${j.own || j.self ? '' : `<span class="pay">${money(j.pay)}</span>`}</div><div class="meta"><span>${j.kind === 'escort' ? 'deliver to ' + esc(j.place) : 'at ' + esc(j.place)}</span><span class="risk r-${j.risk}">${j.risk}</span><span>${j.daysLeft > 0 ? dd(j.daysLeft) + ' left' : 'overdue'}</span></div>
@@ -449,7 +455,9 @@ function drawer(v) {
 
 // ---- TOWN
 function townHub(v) {
-  if (!v.at) { const t = v.places.slice().sort((a, b) => Math.hypot(a.x - v.pos.x, a.y - v.pos.y) - Math.hypot(b.x - v.pos.x, b.y - v.pos.y))[0];
+  if (!v.at) { const t = v.places.filter(p => p.known).slice().sort((a, b) => Math.hypot(a.x - v.pos.x, a.y - v.pos.y) - Math.hypot(b.x - v.pos.x, b.y - v.pos.y))[0];
+    const t2 = v.shut && v.places.filter(p => p.known && p.name !== v.shut.name).sort((a, b) => Math.hypot(a.x - v.pos.x, a.y - v.pos.y) - Math.hypot(b.x - v.pos.x, b.y - v.pos.y))[0];
+    if (v.shut) return `<div class="pn" style="text-align:center">${ic('town', 64)}<h2 style="margin:6px 0">The gates of ${esc(v.shut.name)} are shut</h2><p>${esc(cap1(v.shut.holder))} hold this town, and they will not let the company in. ${esc(v.shut.why)}</p><p class="dim small">No work, market, recruits or beds here until their anger cools. It cools a little each season, and faster if you send them a gift.</p><button data-envoy="1" ${v.coin < v.shut.envoy ? 'disabled' : ''}>Send an envoy with a gift (${money(v.shut.envoy)})</button>${t2 ? `<button class="go" data-march="${t2.x}|${t2.y}|${esc(t2.name)}">March to ${esc(t2.name)}</button>` : ''}</div>`;
     return `<div class="pn" style="text-align:center">${ic('rest', 64)}<h2 style="margin:6px 0">Camped in ${esc(v.terrain)}</h2><p>Work, recruits and markets are in the towns.</p>${t ? `<button class="go" data-march="${t.x}|${t.y}|${esc(t.name)}">March to ${esc(t.name)}, the nearest</button>` : ''}</div>`; }
   const a = v.at;
   let h = `<div class="pn"><div class="hubhead">${ic(a.ours ? 'land' : 'town', 48)}<div><h2>${esc(a.name)}</h2><div class="meta"><span>${T(a.holder)}${a.ours ? ' (yours)' : ''}</span>${a.leader ? `<span>${esc(a.leader)}</span>` : ''}<span>${fmt(a.size)} people</span>${a.walls ? `<span>walls ${a.walls}</span>` : ''}</div></div></div>${a.landmarks.length ? `<p class="dim small" style="margin:2px 0 0">${esc(a.landmarks.join(' · '))}</p>` : ''}</div>`;
@@ -468,11 +476,14 @@ function townHub(v) {
 const SCREENS = {};
 SCREENS.board = v => { if (!v.at) return null;
   const note = v.job ? `<p class="dim small">You hold a contract (${esc(v.job.title)}). Finish it or give it up to take another.</p>` : '';
-  const body = v.board.length ? pager('board', v.board, fit(170, 58), c => row(null, esc(c.title), `<span class="risk r-${c.risk}">${c.risk}</span> · ${c.self ? 'your venture' : c.own ? 'your people' : c.guild ? T(c.guild) : c.kind === 'debt' ? 'for ' + esc(c.lender) : T(c.employer)}${c.days && c.kind !== 'garrison' ? ' · ' + dd(c.days) : ''}`, c.self ? '<span class="gold">loot</span>' : c.own ? '<span class="gold">yours</span>' : `<span class="pay" style="font-size:20px">${money(c.pay)}</span>`, 'contract', c.id)) : `<p class="empty">No one here is hiring. Explore, or march somewhere busier.</p>`;
+  const body = v.board.length ? pager('board', v.board, fit(170, 58), c => row(c.facs && c.facs.emp ? crest(c.facs.emp, 24, c.facs.empRel) : null, esc(c.title) + (c.facs && c.facs.warn.length ? ' <span class="bad">!</span>' : ''), `<span class="risk r-${c.risk}">${c.risk}</span> · ${c.self ? 'your venture' : c.own ? 'your people' : c.guild ? T(c.guild) : c.kind === 'debt' ? 'for ' + esc(c.lender) : T(c.employer)}${c.days && c.kind !== 'garrison' ? ' · ' + dd(c.days) : ''}`, c.self ? '<span class="gold">loot</span>' : c.own ? '<span class="gold">yours</span>' : `<span class="pay" style="font-size:20px">${money(c.pay)}</span>`, 'contract', c.id)) : `<p class="empty">No one here is hiring. Explore, or march somewhere busier.</p>`;
   return { title: 'Notice board', body: `<div class="pn">${note}${body}</div>` }; };
 SCREENS.contract = (v, id) => { const c = v.board.find(x => String(x.id) === String(id)); if (!c) return null;
   return { title: 'Contract', body: `<div class="pn"><div class="row" style="flex-wrap:wrap"><h3>${esc(c.title)}</h3>${c.self ? '<span class="gold small">loot is yours</span>' : c.own ? '<span class="gold small">your land</span>' : `<span class="pay">${money(c.pay)}</span>`}</div>
     <div class="meta"><span>${c.self ? 'your own venture' : c.own ? 'your own people' : c.guild ? T(c.guild) : c.kind === 'debt' ? 'for ' + esc(c.lender) : T(c.employer)}</span><span>${c.days && c.kind !== 'garrison' ? 'about ' + dd(c.days) + ' away' : 'here'}</span><span class="risk r-${c.risk}">${c.risk}${c.kind === 'garrison' ? ' if they come' : c.kind === 'escort' ? ' if ambushed' : ''}</span>${c.ally ? `<span>${c.ally} of their levies with you</span>` : ''}</div>
+    ${c.facs && (c.facs.emp || c.facs.against) ? `<div class="facline">${c.facs.emp ? `<span>${crest(c.facs.emp, 26, c.facs.empRel)} For ${T(c.facs.emp)} <i class="dim">(${REL_TXT[c.facs.empRel] || ''})</i></span>` : ''}${c.facs.against ? `<span>${crest(c.facs.against, 26, c.facs.againstRel)} Against ${T(c.facs.against)} <i class="dim">(${REL_TXT[c.facs.againstRel] || ''})</i></span>` : ''}</div>` : ''}
+    ${c.told ? `<p class="small">${c.counted ? `Your scouts counted their strength at about <b>${c.counted}</b>.` : `They say the enemy's strength is about <b>${c.told}</b>. That is their word; it may not be true.`}</p>` : ''}
+    ${c.facs && c.facs.warn.length ? c.facs.warn.map(w => `<p class="bad small">${esc(w)}</p>`).join('') : ''}
     ${c.giverName ? `<p class="small dim">Offered by ${esc(c.giverName)}, who ${esc(c.giverFeel)}.</p>` : ''}
     <p>${esc(c.desc)}</p><button class="go" style="width:100%" data-take="${c.id}" ${v.job ? 'disabled' : ''}>${v.job ? 'You hold a contract already' : 'Take it'}</button></div>` }; };
 SCREENS.recruits = v => { if (!v.at) return null;
@@ -482,6 +493,7 @@ const svc = (v, k, t, d, off, icon) => `<div class="li">${ic(icon, 32)}<div clas
 SCREENS.tavern = v => { if (!v.at) return null;
   return { title: 'Tavern', body: `<div class="pn"><p class="dim">Smoke, song, and men who know things for the price of a cup.</p>
     ${svc(v, 'feast', 'Stand them a feast', `${money(v.prices.feast)} · heart +12`, !v.men || v.coin < v.prices.feast, 'feast')}
+    ${v.mapsWorth >= 20 ? `<div class="li">${ic('map', 32)}<div class="t" style="white-space:normal"><b>Sell your maps</b><span style="white-space:normal">Local map-makers pay for the country you have charted since your last sale.</span></div><div class="v"><button class="small" data-sellmaps="1">${money(v.mapsWorth)}</button></div></div>` : ''}
     ${svc(v, 'rumours', 'Buy drinks and listen', `${money(6)} · news of old works, relics, far-off beasts`, v.coin < 6, 'rumours')}
     <p class="dim small">Once a week each.</p></div>` }; };
 SCREENS.healer = v => { if (!v.at) return null;
@@ -552,6 +564,7 @@ function houseHub(v) { const c = v.cap;
     ${tile('houses', 'Great houses', `${v.powers.length} on the island`, 'houses')}
     ${v.minor.length ? tile('guilds', 'Guilds', `${v.minor.length} and others`, 'guilds') : ''}
     ${v.trove.length ? tile('trove', 'Treasury', `${v.trove.length} thing${v.trove.length > 1 ? 's' : ''} kept`, 'trove') : ''}
+    ${tile('houses', 'The book', `${v.codex.houses.length} houses, ${v.codex.people.length} people, ${v.codex.places.length} places`, 'book')}
     ${v.chron && v.chron.length ? tile('chronicle', 'Chronicle', `${v.chron.length} tale${v.chron.length > 1 ? 's' : ''}`, 'chron') : ''}
     ${tile('goals', 'Road ahead', `${Object.values(v.milestones).filter(Boolean).length} of 9 done`, 'goals')}
   </div>`; }
@@ -564,12 +577,42 @@ function hashId(s) { s = String(s || ''); let h = 2166136261; for (let i = 0; i 
 const FAC_COLS = ['#b8862c', '#3d5ca8', '#3f7a35', '#6c4a9e', '#b45a24', '#2a6d8e', '#8c8a2a', '#a44f72', '#5b3a24', '#7f9ac4', '#c9a45c', '#4b2f63', '#7a7a7a', '#2f4f2f', '#d0794a', '#283a6a'];
 let FCOL = {};
 function facColor(f) { if (!f) return '#2e2622'; if (f === '__company') return '#8e2b22'; const i = FCOL[f]; return FAC_COLS[(i == null ? hashId(f) : i) % FAC_COLS.length]; }
+// ---- crests: a small pixel shield for each house, drawn once in code and cached.
+// Field colour = the house's portrait backdrop colour; plus one of several field divisions and charges.
+const SHIELD = ['XXXXXXXXXXX','XXXXXXXXXXX','XXXXXXXXXXX','XXXXXXXXXXX','XXXXXXXXXXX','XXXXXXXXXXX','XXXXXXXXXXX','XXXXXXXXXXX','.XXXXXXXXX.','.XXXXXXXXX.','..XXXXXXX..','...XXXXX...','.....X.....'];
+const CHARGES = [
+  ['..#.#.#..','..#####..','..#####..','...###...','...###...','...###...','..#####..'], // tower
+  ['.........','#..#..#..','.##.##.##','.........','#..#..#..','.##.##.##','.........'], // waves
+  ['....#....','...###...','..#####..','.#######.','...###...','....#....','....#....'], // tree
+  ['....#....','....#....','#########','...###...','..##.##..','.#.....#.','.........'], // star
+  ['..####...','.##......','##.......','##.......','.##......','..####...','.........'], // moon
+  ['....#....','...###...','....#....','....#....','....#....','...###...','....#....'], // sword
+  ['.#.....#.','.##...##.','..#####..','..#.#.#..','..#####..','...###...','....#....'], // horned head
+  ['...###...','..#####..','.#######.','.#######.','..#####..','...###...','.........'], // roundel
+  ['#.......#','##.....##','.##...##.','..##.##..','...###...','....#....','.........'], // chevron
+  ['....#....','...#.#...','..#...#..','.#.....#.','..#...#..','...#.#...','....#....'], // lozenge
+  ['.#.#.#.#.','.#######.','..#####..','...###...','...###...','..#####..','.........'], // crown cup
+  ['#...#...#','.#..#..#.','..#.#.#..','...###...','..#.#.#..','.#..#..#.','#...#...#'], // sunburst
+];
+const CREST = {};
+function crestURL(f) { if (CREST[f]) return CREST[f]; const cv = document.createElement('canvas'); cv.width = 11; cv.height = 13; const x = cv.getContext('2d');
+  const h = hashId('crest|' + f), field = facColor(f), lum = parseInt(field.slice(1, 3), 16) * .3 + parseInt(field.slice(3, 5), 16) * .59 + parseInt(field.slice(5, 7), 16) * .11;
+  const metal = lum > 140 ? '#2b1d12' : (h >>> 3) % 2 ? '#efe2bf' : '#e0b84c', div = (h >>> 5) % 4, ch = CHARGES[(h >>> 8) % CHARGES.length];
+  for (let r = 0; r < 13; r++) for (let c = 0; c < 11; c++) { if (SHIELD[r][c] !== 'X') continue; let col = field;
+    if (div === 1 && c >= 6) col = metal; if (div === 2 && r < 4) col = metal; if (div === 3 && (r + c) % 4 === 0 && r < 3) col = metal;
+    x.fillStyle = col; x.fillRect(c, r, 1, 1); }
+  const onMetal = div === 1 || div === 2; for (let r = 0; r < 7; r++) for (let c = 0; c < 9; c++) if (ch[r][c] === '#') { const X = c + 1, Y = r + (div === 2 ? 4 : 3);
+    const under = (div === 1 && X >= 6) || (div === 2 && Y < 4); x.fillStyle = under ? field : metal; x.fillRect(X, Y, 1, 1); }
+  return CREST[f] = cv.toDataURL(); }
+const REL_TXT = { friend: 'friends', friendly: 'friendly', neutral: 'neutral', wary: 'wary', enemy: 'enemies' };
+function crest(f, px, rel) { if (!f) return ''; px = px || 22; const r = rel ? `<i class="rel rel-${rel}" title="${REL_TXT[rel]}"></i>` : '';
+  return `<span class="crest" style="width:${px}px;height:${Math.round(px * 13 / 11)}px"><img src="${crestURL(f)}" alt="" style="width:100%;height:100%;image-rendering:pixelated">${r}</span>`; }
 function face(p, px, opt) { px = px || 56; opt = opt || {}; const pre = p && PGROUP[p.people]; const key = pre && (pre + (/^f/i.test(p.sex || '') ? (opt.priest && PORT.groups.QP && pre === 'Q' ? 'P' : 'F') : 'M') + (opt.armour && PORT.groups[pre + 'Ma'] && !/^f/i.test(p.sex || '') ? 'a' : ''));
   const grp = key && PORT.groups[key]; const gs = (typeof g !== 'undefined' && g && g.G && g.G.seed) || ''; const box = `width:${px}px;height:${px}px`;
   if (!grp) return `<i class="face sil" style="${box}" aria-hidden="true">${ic('captain', Math.round(px * .6))}</i>`;
   const n = hashId(String(p.id || p.name) + '|' + gs) % grp[1]; const x = (n % PORT.cols) * px, y = (grp[0] + Math.floor(n / PORT.cols)) * px;
   return `<i class="face" style="${box};background-color:${facColor((p && p.fac) || opt.fac)};background-size:${PORT.cols * px}px ${PORT.rows * px}px;background-position:-${x}px -${y}px" aria-hidden="true"></i>`; }
-function person(p, extra) { if (!p) return ''; return `<div class="li" style="gap:8px">${face(p, 48)}<div class="t" style="white-space:normal"><b>${esc(p.name)}${p.role ? ` <span class="dim small">${esc(p.role)}</span>` : ''}</b><span style="white-space:normal">${esc(p.people)}, ${p.age} · ${esc(p.traits.join(', ') || 'hard to read')} · <span class="${p.opinion >= 3 ? 'good' : p.opinion <= -2 ? 'bad' : ''}">${esc(p.feeling)}</span></span></div><div class="v">${extra || ''}</div></div>`; }
+function person(p, extra) { if (!p) return ''; return `<div class="li" style="gap:8px">${face(p, 48)}<div class="t" style="white-space:normal"><b>${p.fac && p.fac !== '__company' ? crest(p.fac, 14) + ' ' : ''}${esc(p.name)}${p.role ? ` <span class="dim small">${esc(p.role)}</span>` : ''}</b><span style="white-space:normal">${esc(p.people)}, ${p.age} · ${esc(p.traits.join(', ') || 'hard to read')} · <span class="${p.opinion >= 3 ? 'good' : p.opinion <= -2 ? 'bad' : ''}">${esc(p.feeling)}</span></span></div><div class="v">${extra || ''}</div></div>`; }
 SCREENS.letters = v => ({ title: 'Letters', body: `<div class="pn">${v.letters.length ? v.letters.map(L => row('letter', esc(L.title), `came ${esc(L.came)}${L.who ? ' · ' + esc(L.who.name) : ''}`, null, 'letter', L.id)).join('') : '<p class="empty">No letters wait for an answer.</p>'}${v.letters.length ? `<p class="dim small">Answer before the season turns (${v.seasonLeft} days).</p>` : ''}</div>` });
 SCREENS.letter = (v, id) => { const L = v.letters.find(x => String(x.id) === String(id)); if (!L) return null;
   return { title: esc(L.title), body: `<div class="pn"><p class="dim small" style="margin:0">came ${esc(L.came)} · ${v.seasonLeft} days to answer</p>${L.who ? person(L.who) : ''}<p>${esc(L.text)}</p><div class="opts">${L.choices.map((c, i) => `<button ${i === 0 ? 'class="go"' : ''} data-letter="${L.id}|${i}">${esc(c)}</button>`).join('')}</div></div>` }; };
@@ -604,10 +647,10 @@ SCREENS.realm = v => { const R = v.realm; if (!R) return null; let h = '';
   if (v.feuds && v.feuds.length) h += `<button class="li" ${goBtn('feuds', '')}>${ic('skull', 24)}<div class="t"><b>Quarrels inside the houses</b><span>${v.feuds.length} feud${v.feuds.length > 1 ? 's' : ''}</span></div><span class="chev">›</span></button>`;
   return { title: 'Realm', body: h || '<div class="pn"><p class="empty">No realms to speak of.</p></div>' }; };
 SCREENS.feuds = v => (v.feuds && v.feuds.length ? { title: 'Quarrels', body: `<div class="pn feed">${pager('feuds', v.feuds, fit(130, 62), f => `<p><b>${esc(f.fac)}</b>: the ${esc(f.a)} and ${esc(f.b)} families, over ${esc(f.why)}.</p>`)}</div>` } : null);
-SCREENS.houses = v => ({ title: 'Great houses', body: `<div class="pn">${pager('houses', v.powers, fit(150, 58), pw => { const f = v.factions.find(x => x.name === pw.name) || {}; return row('houses', T(pw.name), `${esc(f.people || '')} · ${f.towns} town${f.towns === 1 ? '' : 's'}`, `trust ${f.trust}${f.griev ? ` <span class="bad">· ${f.griev}</span>` : ''}`, 'housed', pw.name); })}
+SCREENS.houses = v => ({ title: 'Great houses', body: `<div class="pn">${pager('houses', v.powers, fit(150, 58), pw => { const f = v.factions.find(x => x.name === pw.name) || {}; return row(crest(pw.name, 24, f.rel), T(pw.name), `${esc(f.people || '')} · ${f.towns} town${f.towns === 1 ? '' : 's'}`, `trust ${f.trust}${f.griev ? ` <span class="bad">· ${f.griev}</span>` : ''}`, 'housed', pw.name); })}
   <p class="dim small" style="margin:4px 0 0">Work, gifts and marriages win over the people you deal with, and their kin a little.</p></div>` });
 SCREENS.housed = (v, name) => { const pw = v.powers.find(x => x.name === name); if (!pw) return null; const f = v.factions.find(x => x.name === pw.name) || {};
-  return { title: T(pw.name), body: `<div class="pn"><div class="meta"><span>${esc(f.people || '')}</span><span>${f.towns} town${f.towns === 1 ? '' : 's'}</span><span>trust ${f.trust}</span>${f.griev ? `<span class="bad">grudge ${f.griev}</span>` : ''}</div>${person(pw.leader)}
+  return { title: T(pw.name), body: `<div class="pn"><div style="text-align:center;margin:2px 0 6px">${crest(pw.name, 56)}</div><div class="meta"><span>${esc(f.people || '')}</span><span>${f.towns} town${f.towns === 1 ? '' : 's'}</span><span>trust ${f.trust}</span>${f.griev ? `<span class="bad">grudge ${f.griev}</span>` : ''}</div>${person(pw.leader)}
     <div class="btnrow"><button ${goBtn('families', pw.name)}>${ic('family', 24)} Families (${pw.families.length})</button><button ${goBtn('hnews', pw.name)} ${pw.news.length ? '' : 'disabled'}>${ic('news', 24)} News</button></div>
     <h3 style="margin:8px 0 2px">Gifts</h3><p class="dim small" style="margin:0 0 4px">Soften grudges; a second within a year counts for less.</p>
     <div class="btnrow"><button class="small" data-gift="${esc(pw.name)}|small" ${v.coin < 1000 ? 'disabled' : ''}>${ic('purse', 24)} 1,000</button><button class="small" data-gift="${esc(pw.name)}|big" ${v.coin < 5000 ? 'disabled' : ''}>${ic('purse', 24)} 5,000</button></div></div>` }; };
@@ -617,6 +660,14 @@ SCREENS.hnews = (v, name) => { const pw = v.powers.find(x => x.name === name); i
   return { title: 'Lately', body: `<div class="pn feed">${pager('hn:' + name, pw.news, fit(130, 62), n => `<p>${esc(n)}</p>`)}</div>` }; };
 SCREENS.guilds = v => (v.minor.length ? { title: 'Guilds and others', body: `<div class="pn">${pager('guilds', v.minor, fit(130, 64), m => `<div class="li"><div class="t" style="white-space:normal"><b>${T(m.name)} <span class="dim small">${esc(m.kind)}</span></b><span>${m.head ? esc(m.head.name) + ' · ' : ''}${m.halls.length ? 'halls at ' + esc(m.halls.join(', ')) : ''}${m.rival ? ' · rivals of ' + esc(m.rival) : ''}${m.kind === "mages' circle" ? ' · at opinion 2, mages will join you' : m.kind === 'syndicate' ? ' · at opinion 2, knives will join you' : m.kind === 'sword company' ? ' · veterans may join you' : ''}</span></div><div class="v ${m.opinion >= 2 ? 'good' : m.opinion <= -2 ? 'bad' : ''}"><span class="dim small">on you</span><br>${m.opinion}</div></div>`)}</div>` } : null);
 SCREENS.trove = v => (v.trove.length ? { title: 'Treasury', body: `<div class="pn">${pager('trove', v.trove, fit(130, 64), t => arow('trove', esc(t.name), `about ${money(t.value)}${t.fac ? ' · forebears of ' + esc(t.fac) : ''}`, `<div style="display:flex;flex-direction:column;gap:2px"><button class="small" data-trove="${t.id}|sell">Sell</button>${t.fac ? `<button class="small" data-trove="${t.id}|give">Give</button>` : ''}</div>`))}</div>` } : null);
+SCREENS.book = v => ({ title: 'The book', body: `<div class="pn"><p class="dim small" style="margin:0 0 4px">What the company has learned about the island.</p>
+  ${row('houses', 'Houses', `${v.codex.houses.length} you have dealt with or heard of`, '', 'bookh')}${row('captain', 'People', `${v.codex.people.length} you have met`, '', 'bookp')}${row('map', 'Places', `${v.codex.places.length} you have found or heard of`, '', 'bookpl')}</div>` });
+SCREENS.bookh = v => ({ title: 'Houses', body: `<div class="pn">${v.codex.houses.length ? pager('bookh', v.codex.houses, fit(150, 58), h => row(crest(h.name, 24, h.rel), T(h.name), `${esc(h.people)}${h.towns.length ? ' · ' + h.towns.length + ' town' + (h.towns.length > 1 ? 's' : '') : ''}${h.gone ? ' · fallen' : ''}`, '', 'bookhouse', h.name)) : '<p class="empty">No houses yet.</p>'}</div>` });
+SCREENS.bookhouse = (v, name) => { const h = v.codex.houses.find(x => x.name === name); if (!h) return null;
+  return { title: T(h.name), body: `<div class="pn"><div style="text-align:center">${crest(h.name, 56, h.rel)}</div><p><b>${esc(cap1(h.name))}</b> are ${esc(h.people)} people${h.towns.length ? ` who hold ${esc(h.towns.join(', '))}` : ''}.${h.leader ? ` They are led by ${esc(h.leader)}.` : ''}</p>
+    <p>${h.foes.length ? `They are at odds with ${esc(h.foes.join(', '))}.` : 'They have no open quarrels that you know of.'} With you they are <b>${esc(REL_TXT[h.rel] || 'unknown')}</b>.</p>${h.notes.length ? `<h3>What you have learned</h3>${h.notes.map(n => `<p class="small">${esc(n)}</p>`).join('')}` : ''}</div>` }; };
+SCREENS.bookp = v => ({ title: 'People', body: `<div class="pn">${v.codex.people.length ? pager('bookp', v.codex.people, fit(150, 62), p => `<div class="li" style="gap:8px">${face(p, 44)}<div class="t" style="white-space:normal"><b>${p.fac && p.fac !== '__company' ? crest(p.fac, 14) + ' ' : ''}${esc(p.name)}</b><span>${esc(p.people || '')}${p.tag ? ' · ' + esc(p.tag) : ''}</span></div></div>`) : '<p class="empty">No one yet.</p>'}</div>` });
+SCREENS.bookpl = v => ({ title: 'Places', body: `<div class="pn">${v.codex.places.length ? pager('bookpl', v.codex.places, fit(150, 70), p => `<div class="li"><div class="t" style="white-space:normal"><b>${esc(cap1(p.name))}</b><span style="white-space:normal">${esc(p.notes.join(' '))}</span></div></div>`) : '<p class="empty">Nothing yet.</p>'}</div>` });
 SCREENS.chron = v => (v.chron && v.chron.length ? { title: 'Chronicle', body: `<div class="pn"><p class="dim small" style="margin:0 0 4px">What the company learned on its work.</p>${pager('chron', v.chron, fit(160, 58), (c) => row('chronicle', esc(c.title), `${esc(c.when)}${c.ok ? '' : ' · turned back'}`, null, 'tale', v.chron.indexOf(c)))}</div>` } : null);
 SCREENS.tale = (v, i) => { const c = v.chron && v.chron[+i]; if (!c) return null;
   const lines = (c.story || []).map(t => ({ t })).concat(c.lore && c.lore.length ? [{ t: 'What was known of the place', h: 1 }, ...c.lore.map(t => ({ t, k: 1 }))] : []);
@@ -643,15 +694,59 @@ function encSheet(v) { const e = v.enc; const st = e.stage;
     <div class="opts">${st.opts.map(o => `<button data-enc="${esc(o.k)}"><b>${esc(o.label)}</b><span>${o.fight ? `A fight: odds <span class="risk r-${o.risk}">${esc(o.risk)}</span>` : `${esc(o.skill)} check: about ${o.chance}% for ${esc(e.leader || 'your captain')}`}</span></button>`).join('')}
     <button data-encleave="1"><b>Turn back</b><span>Give it up for now. The contract stays yours.</span></button></div>
     <details style="margin-top:6px"><summary class="dim small">${esc(e.leader || 'Your captain')}'s skills</summary>${skillLine(e.skills, v.skillNames)}</details>`; }
-const SCENE_IC = { brief: 'letter', prep: 'purse', road: 'explore', eve: 'rest', debrief: 'coin' };
+const SCENE_IC = { brief: 'letter', prep: 'purse', road: 'explore', eve: 'rest', debrief: 'coin', sp: 'town', grp: 'rest', wild: 'explore' };
 function sceneSheet(v) { const S = v.scene; const p = S.prep;
   const marks = p && (p.edge || p.alert || p.food > 0) ? `<div class="meta">${p.edge ? `<span class="good">edge in the fight +${p.edge}</span>` : ''}${p.alert ? `<span class="bad">they expect you +${p.alert}</span>` : ''}${p.food > 0 ? `<span>extra food ${p.food}</span>` : ''}</div>` : '';
-  const kicker = { brief: 'The job', prep: 'Before you set out', road: 'On the road', eve: 'Before the fight', debrief: 'The return' }[S.kind] || '';
+  const kicker = { brief: 'The job', prep: 'Before you set out', road: 'On the road', eve: 'Before the fight', debrief: 'The return', sp: 'A small place', grp: 'Out in the wild', wild: 'In the wild' }[S.kind] || '';
   const res = S.result ? `<p class="${S.result.kind === 'good' ? 'good' : S.result.kind === 'bad' ? 'bad' : ''}" style="font-size:17px"><b>${esc(S.result.text)}</b></p>` : '';
   return `<div class="row" style="justify-content:flex-start;gap:8px">${ic(SCENE_IC[S.kind] || 'news', 32)}<div><p class="dim small" style="margin:0">${kicker}</p><h2 style="margin:0">${esc(S.title)}</h2></div></div>${marks}
-    ${S.speaker ? `<div class="speaker">${face(S.speaker, 72, { armour: S.speaker.sword })}<div><b>${esc(S.speaker.name)}</b><span class="dim small">${esc(S.speaker.tag || '')}</span>${S.say ? `<p class="say">“${esc(S.say)}”</p>` : ''}</div></div>` : S.who ? `<p class="dim small" style="margin:6px 0 0">From ${esc(S.who)}</p>` : ''}<p>${esc(S.text)}</p>${S.say && !S.speaker ? `<p><i>${esc(S.say)}</i></p>` : ''}
+    ${S.speaker ? `<div class="speaker">${face(S.speaker, 72, { armour: S.speaker.sword })}<div><b>${esc(S.speaker.name)}</b><span class="dim small">${esc(S.speaker.tag || '')}</span>${S.say ? `<p class="say">“${esc(S.say)}”</p>` : ''}</div></div>` : S.who ? `<p class="dim small" style="margin:6px 0 0">From ${esc(S.who)}</p>` : ''}${S.facs && (S.facs.emp || S.facs.against) ? `<div class="facline">${S.facs.emp ? `<span>${crest(S.facs.emp, 22, S.facs.empRel)} For ${T(S.facs.emp)} <i class="dim">(${REL_TXT[S.facs.empRel] || ''})</i></span>` : ''}${S.facs.against ? `<span>${crest(S.facs.against, 22, S.facs.againstRel)} Against ${T(S.facs.against)} <i class="dim">(${REL_TXT[S.facs.againstRel] || ''})</i></span>` : ''}</div>` : ''}${S.facs && S.facs.warn.length ? S.facs.warn.map(w => `<p class="bad small">${esc(w)}</p>`).join('') : ''}${S.est ? `<p class="small dim">${S.est.counted ? `Counted strength: about ${S.est.counted}.` : `Strength as they tell it: about ${S.est.told} (not confirmed).`}</p>` : ''}<p>${esc(S.text)}</p>${S.say && !S.speaker ? `<p><i>${esc(S.say)}</i></p>` : ''}
     ${S.lines.length ? `<div class="log">${S.lines.map(l => `<p>${esc(l)}</p>`).join('')}</div>` : ''}${res}
     <div class="opts">${S.opts.map((o, i) => `<button ${(i === 0 && S.kind !== 'prep') || o.k === 'set' || o.k === 'next' ? 'class="go"' : ''} data-scene="${esc(o.k)}" ${o.can === false ? 'disabled' : ''}><b>${esc(o.label)}</b>${o.sub ? `<span>${esc(o.sub)}</span>` : ''}</button>`).join('')}</div>`; }
+// ---- fades: a short fade to black and back, for moments that matter
+let FADING = false;
+function fade(cb) { const f = document.getElementById('fade'); if (!f || FADING) { cb(); return; } FADING = true; f.style.transition = 'opacity .26s'; f.style.opacity = '1'; f.style.pointerEvents = 'auto';
+  setTimeout(() => { try { cb(); } finally { setTimeout(() => { f.style.opacity = '0'; f.style.pointerEvents = 'none'; setTimeout(() => { FADING = false; }, 280); }, 60); } }, 270); }
+// ---- the battlefield: pixel soldiers acting out each round the game already rolled
+const BV = { seen: {}, raf: 0 };
+const FORM = o => /^(hold|shields|cover|rally|nets|flankpos|sally|parley)$/.test(o) ? 'wall' : /^(charge|chargereserve|reserve|van|storm|breach|gatecrash|banner|leader|ladders|rams|mine)$/.test(o) ? 'wedge' : /^(archers|pitch|smoke|fire|working)$/.test(o) ? 'shoot' : /^(gap|flank|knives|feint)$/.test(o) ? 'flank' : /^(night|quiet|dawn|trap|store|burn|turn)$/.test(o) ? 'loose' : 'wall';
+function drawBattle(b) { const cv = document.getElementById('bfield'); if (!cv) return; const x = cv.getContext('2d'); const W = cv.width, H = cv.height, NL = 7, ly = i => 9 + i * 11.4;
+  const rl = b.rlog || [], last = rl[rl.length - 1], key = b.bid0 + ':' + rl.length; const animate = last && !BV.seen[key]; BV.seen[key] = 1;
+  const prevEf = rl.length > 1 ? rl[rl.length - 2].ef : 1; const theirNow = Math.max(0, Math.round(b.theirN * b.ef)), theirBefore = Math.round(b.theirN * (animate ? prevEf : b.ef));
+  const oursNow = b.ourN, oursBefore = animate ? b.ourN + (last.died || 0) : b.ourN; const form = FORM((last && last.order) || 'hold');
+  const beast = b.ctxKind === 'beast'; const walls = b.ctxKind === 'walls';
+  function scene(t) { // t: 0..1 progress through the round
+    x.fillStyle = '#4e5e34'; x.fillRect(0, 0, W, H); for (let i = 0; i < 60; i++) { const px = (i * 37) % W, py = (i * 53) % H; x.fillStyle = i % 3 ? '#56683a' : '#46552e'; x.fillRect(px, py, 2, 1); }
+    if (walls) { x.fillStyle = '#7a7266'; x.fillRect(54, 4, 5, H - 8); x.fillStyle = '#5c564d'; for (let y = 4; y < H - 4; y += 6) x.fillRect(54, y, 5, 1); }
+    const clash = animate ? Math.max(0, Math.min(1, (t - .45) / .35)) : 1, adv = animate ? Math.min(1, t / .45) : 1, rout = animate && last.rout && t > .8 ? (t - .8) / .2 : (!animate && b.result === 'loss' ? 1 : 0);
+    const oursN = animate && clash < 1 ? oursBefore : oursNow, theirsN = animate && clash < .5 ? theirBefore : theirNow;
+    // which lanes lost a man this round
+    const lostL = animate ? last.lanes.map((l, i) => l.w ? -1 : i).filter(i => i >= 0) : [];
+    // ours
+    let n = 0; for (let k = 0; k < 6 && n < oursN; k++) for (let i = 0; i < NL && n < oursN; i++, n++) {
+      let bx = form === 'shoot' ? 34 - k * 7 : form === 'wedge' ? 66 - k * 7 - Math.abs(i - 3) * 4 + adv * 34 : form === 'loose' ? 58 - k * 8 + ((i * 7 + k * 3) % 5) * 2 + adv * 12 : 62 - k * 7 + adv * 8; let by = ly(i) + (form === 'loose' ? ((k * 5 + i) % 3) - 1 : 0);
+      if (form === 'flank' && i === NL - 1) { by = ly(i) - (1 - adv) * 14; bx = 40 + adv * 24 - k * 7; }
+      if (form === 'wall') bx = 68 - k * 6 + adv * 14;
+      if (rout && last && last.rout === 'us') bx -= rout * 70; if (rout && !last) bx -= rout * 70;
+      const down = animate && clash >= 1 && k === 0 && lostL.slice(0, last.died || 0).includes(i);
+      fig(bx, by, '#b8322a', '#e9c9a0', down, form === 'wall' ? '#9aa0a8' : null); }
+    // theirs
+    n = 0; if (beast) { const bx = 142 - adv * 14 + (rout && last && last.rout === 'them' ? rout * 70 : 0); const sz = 6 + Math.round(Math.min(10, theirsN / 2)); x.fillStyle = '#3b2a1c'; x.fillRect(bx - sz, H / 2 - sz / 2, sz * 2, sz); x.fillStyle = '#5a4026'; x.fillRect(bx - sz + 2, H / 2 - sz / 2 + 1, sz * 2 - 4, 2); x.fillStyle = '#e8d070'; x.fillRect(bx - sz + 1, H / 2 - 2, 2, 2); }
+    else for (let k = 0; k < 6 && n < theirsN; k++) for (let i = 0; i < NL && n < theirsN; i++, n++) {
+      let bx = 132 + k * 7 - adv * 20; const by = ly(i); if (rout && last && last.rout === 'them') bx += rout * 70;
+      const down = animate && clash >= .5 && k === 0 && last.lanes[i] && last.lanes[i].w === 1; fig(bx, by, '#3d4f73', '#d8c4a0', down, null); }
+    // arrows and clash sparks
+    if (animate && form === 'shoot' && t < .6) for (let i = 0; i < NL; i++) { const p = (t * 1.6 + i * .13) % 1, ax = 38 + p * 90, ay = ly(i) - Math.sin(p * Math.PI) * 14; x.fillStyle = '#e8e0c8'; x.fillRect(ax, ay, 3, 1); }
+    if (animate && clash > 0 && clash < 1) for (let i = 0; i < NL; i++) if ((i + Math.floor(t * 20)) % 2 === 0) { const l = last.lanes[i]; x.fillStyle = l.w ? '#ffe28a' : '#ff7a5a'; x.fillRect(96 + (l.w ? 8 : -2), ly(i) - 1, 2, 2); }
+    if (animate && last.rout && t > .8) { x.fillStyle = 'rgba(0,0,0,.45)'; x.fillRect(0, H - 13, W, 13); x.fillStyle = last.rout === 'them' ? '#ffe28a' : last.rout === 'us' ? '#ff9a7a' : '#ffffff'; x.font = '10px "Jersey 10", monospace'; x.fillText(last.rout === 'them' ? 'THEIR LINE BREAKS' : last.rout === 'us' ? 'YOUR LINE BREAKS' : 'THEIR LEADER FALLS', 6, H - 3); }
+  }
+  function fig(fx, fy, body, head, down, shield) { fx = Math.round(fx); fy = Math.round(fy); if (fx < -6 || fx > W + 6) return;
+    if (down) { x.fillStyle = '#1a120c'; x.fillRect(fx - 4, fy + 1, 9, 4); x.fillStyle = '#6a2018'; x.fillRect(fx - 3, fy + 2, 7, 2); x.fillStyle = head; x.fillRect(fx - 4, fy + 2, 2, 2); return; }
+    x.fillStyle = '#1a120c'; x.fillRect(fx - 2, fy - 5, 6, 11); x.fillStyle = head; x.fillRect(fx - 1, fy - 4, 4, 3); x.fillStyle = body; x.fillRect(fx - 1, fy - 1, 4, 4); x.fillStyle = '#2b1d12'; x.fillRect(fx - 1, fy + 3, 1, 2); x.fillRect(fx + 2, fy + 3, 1, 2);
+    if (shield) { x.fillStyle = shield; x.fillRect(fx + 3, fy - 2, 2, 5); } }
+  cancelAnimationFrame(BV.raf);
+  if (!animate) { scene(1); return; }
+  const t0 = performance.now(), dur = 1700; const step = now => { const t = Math.min(1, (now - t0) / dur); scene(t); if (t < 1 && document.getElementById('bfield') === cv) BV.raf = requestAnimationFrame(step); }; BV.raf = requestAnimationFrame(step); }
 function modal(v) {
   const m = $('#modal'), s = $('#sheet');
   if (v.event) { m.style.display = 'block'; s.innerHTML = `<h2>${esc(v.event.title)}</h2><p>${esc(v.event.text)}</p><div class="opts">${v.event.choices.map((c, i) => `<button ${i === 0 ? 'class="go"' : ''} data-ev="${i}">${esc(c.label)}</button>`).join('')}</div>`; return; }
@@ -665,18 +760,21 @@ function modal(v) {
   const log = b.log.length ? `<div class="log">${b.log.map(l => `<p>${esc(l)}</p>`).join('')}</div>` : '';
   const head = `<h2>${esc(b.title)}</h2><p class="dim small" style="margin:0">${CTXNAME[b.ctx] || ''} · ${b.round ? `round ${b.round} of ${b.rounds}` : `up to ${b.rounds} rounds`} · odds <span class="risk r-${b.risk}">${b.risk}</span></p>`;
   if (v.state === 'result' && b.fallen && b.fallen.length && !(fallenAck.bid === b.bid && fallenAck.i >= b.fallen.length)) {
-    if (fallenAck.bid !== b.bid) fallenAck = { bid: b.bid, i: 0 }; const m = b.fallen[fallenAck.i];
+    if (fallenAck.bid !== b.bid) { fallenAck = { bid: b.bid, i: 0, faded: false }; }
+    if (!fallenAck.faded) { fallenAck.faded = true; const lastR = (b.rlog || []).length; setTimeout(() => fade(() => render()), lastR ? 1900 : 0); if (lastR) { s.innerHTML = `<canvas id="bfield" class="bfield" width="192" height="88"></canvas><p class="dim" style="text-align:center">The fighting ends.</p>`; drawBattle(b); } return; }
+    const m = b.fallen[fallenAck.i];
     const yrs = m.joined ? v.year - m.joined : 0;
     s.innerHTML = `<div class="fallen"><p class="dim small" style="margin:0">${b.fallen.length > 1 ? `${fallenAck.i + 1} of ${b.fallen.length}` : ''}</p>${face(m, 112, { armour: true, fac: '__company' })}<h2>${esc(m.name)}</h2><p class="tag">Fallen in battle</p>
       <p class="dim">${esc(v.peoples[m.people] || m.people)} sword, level ${m.lvl}${m.trait ? ', ' + esc(m.trait) : ''}. ${m.battles} fight${m.battles === 1 ? '' : 's'} with the company${yrs > 0 ? `, ${yrs} year${yrs > 1 ? 's' : ''} under your banner` : ''}.</p>
       <p style="font-style:italic">Fell during the job: ${esc(b.title)}.</p><button class="go" data-fallen="1" style="width:100%;margin-top:6px">${fallenAck.i + 1 < b.fallen.length ? 'Next' : 'Farewell'}</button></div>`; return; }
   if (v.state === 'result') {
     const t = { win: 'Victory', yield: 'They gave way', partial: 'Half a victory', loss: 'Beaten', withdrew: 'You walked away' }[b.result] || 'Done';
-    s.innerHTML = `<div style="text-align:center">${ic(b.result === 'loss' ? 'skull' : b.result === 'withdrew' ? 'march' : 'star', 48)}<h2 class="${b.result === 'loss' ? 'bad' : b.result === 'win' || b.result === 'yield' ? 'good' : ''}">${t}</h2><p class="dim">${esc(b.title)}</p></div>${log}<button class="go" data-done="1" style="width:100%;margin-top:8px">Back to the march</button>`;
+    s.innerHTML = `<canvas id="bfield" class="bfield" width="192" height="88"></canvas><div style="text-align:center">${ic(b.result === 'loss' ? 'skull' : b.result === 'withdrew' ? 'march' : 'star', 48)}<h2 class="${b.result === 'loss' ? 'bad' : b.result === 'win' || b.result === 'yield' ? 'good' : ''}">${t}</h2><p class="dim">${esc(b.title)}</p></div>${log}<button class="go" data-done="1" style="width:100%;margin-top:8px">Back to the march</button>`; drawBattle(b);
   } else {
     const q = v.state === 'prebattle' ? 'How do you start it?' : 'What now?';
     const so = b.standoff ? `<div class="standoff"><p class="foe">${ic('skull', 24)} ${esc(b.standoff.foe)}</p><p class="ours">${ic('sword', 24)} ${esc(b.standoff.ours)}</p></div>` : '';
-    s.innerHTML = `${head}${so}${vs}${log}<p style="font-size:18px;margin:8px 0 2px"><b>${q}</b></p><div class="opts">${b.opts.map(o => `<button data-choose="${o.k}"><b>${esc(o.t)}</b><span>${esc(o.d)}</span></button>`).join('')}${v.state === 'turning' ? `<button data-choose="pull"><b>Pull back</b><span>Get the company out now; keep what you have.</span></button>` : ''}</div>`;
+    const tw = b.twist && v.state === 'prebattle' ? `<p class="twist">${ic('skull', 20)} ${esc(b.twist)}</p>` : '';
+    s.innerHTML = `${head}<canvas id="bfield" class="bfield" width="192" height="88"></canvas>${tw}${so}${vs}${log}<p style="font-size:18px;margin:8px 0 2px"><b>${q}</b></p><div class="opts">${b.opts.map(o => `<button data-choose="${o.k}"><b>${esc(o.t)}</b><span>${esc(o.d)}</span></button>`).join('')}${v.state === 'turning' ? `<button data-choose="pull"><b>Pull back</b><span>Get the company out now; keep what you have.</span></button>` : ''}</div>`; drawBattle(b);
   }
 }
 document.addEventListener('change', e => { const c = e.target.closest('[data-bandman]'); if (!c || !pickBand) return; const id = c.dataset.bandman; pickBand.men = c.checked ? [...new Set([...pickBand.men, id])] : pickBand.men.filter(x => x !== id); render(); });
@@ -684,7 +782,7 @@ document.addEventListener('click', e => {
   const t = e.target.closest('button'); if (!t || !g) return; const d = t.dataset;
   if (d.ev && g.view().event && g.view().event.kind === 'due') { act('event', 0); tab = 'house'; stack.house = [['letters']]; render(); return; }
   if (d.notice) { seenNotice = +d.notice; render(); return; }
-  if (d.fallen) { fallenAck.i++; render(); return; }
+  if (d.fallen) { fade(() => { fallenAck.i++; render(); }); return; }
   if (d.anim) { FX.on = !FX.on; try { localStorage.setItem('ss-anim', FX.on ? 'on' : 'off'); } catch (e) {} render(); return; }
   if (d.go) { const i = d.go.indexOf('|'); const scr = d.go.slice(0, i), param = d.go.slice(i + 1); if (scr === 'sendband') pickBand = null; stack[tab].push([scr, param]); render(); $('#view').scrollTop = 0; return; }
   if (d.back) { const st = stack[tab]; const top = st[st.length - 1]; if (top && top[0] === 'sendband' && pickBand) { pickBand = null; render(); return; } st.pop(); render(); return; }
@@ -697,7 +795,10 @@ document.addEventListener('click', e => {
   else if (d.explore) act('explore'); else if (d.svc) act('service', d.svc); else if (d.drill) act('drill'); else if (d.gear) act('gear', d.gear); else if (d.ungear) act('ungear', d.ungear);
   else if (d.letter) { const [id, i] = d.letter.split('|'); act('letter', [id, +i]); }
   else if (d.delvehere) act('delvehere', 1);
-  else if (d.scene) { if (d.scene === 'set' || d.scene === 'next') { stack.town = []; tab = 'map'; } act('scene', d.scene); }
+  else if (d.visit) act('visit', 1);
+  else if (d.sellmaps) act('sellmaps', 1);
+  else if (d.envoy) act('envoy', 1);
+  else if (d.scene) { const sk = g.view().scene && g.view().scene.kind; const go = () => { if (d.scene === 'set' || d.scene === 'next') { stack.town = []; tab = 'map'; } act('scene', d.scene); }; if ((d.scene === 'set' && sk === 'prep') || (d.scene === 'next' && sk === 'eve')) fade(go); else go(); }
   else if (d.enc) act('enc', d.enc); else if (d.encleave) act('encleave', 1);
   else if (d.steward !== undefined) { const [pn, id] = d.steward.split('|'); act('steward', [pn, id || null]); }
   else if (d.hstrat) { const [pn, k] = d.hstrat.split('|'); act('holdstrat', [pn, k]); } else if (d.bstrat) { const [id, k] = d.bstrat.split('|'); act('bandstrat', [id, k]); }
