@@ -86,14 +86,20 @@ button{overflow-wrap:break-word}
 .chips{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
 .chip{text-align:left;padding:4px 8px}.chip b{display:block}.chip span{font-size:14px;color:var(--ltdim)}
 .chip.on span{color:var(--ink)}
+.wdesc{background:rgba(0,0,0,.18);border:2px solid var(--K);padding:8px 10px;margin:6px 0;font-size:15px;line-height:1.35}.wdesc b{display:block;font-size:17px;margin-bottom:2px}.wdesc i{display:block;color:#6b4a2a;font-style:normal;font-size:14px;margin-bottom:4px}
 .how{color:var(--dim);font-size:15px;padding-left:18px;margin:8px 0 0}.how li{margin:4px 0}
 </style>
 <section id="start">
   <h1>Sellswords of Gahturiyu</h1>
   <p class="sub">Eight swords, a thin purse, an island that goes on without you.</p>
   <div id="cont"></div>
-  <div class="pn">
-    <div class="field"><label for="island">Island history</label><select id="island"></select></div>
+  <div class="pn" id="step1">
+    <div class="field"><label>Choose your island</label><div class="chips" id="worlds"></div></div>
+    <div class="wdesc" id="wdesc"></div>
+    <button class="go" id="wnext" style="width:100%;margin-top:6px">Next: your captain</button>
+  </div>
+  <div class="pn" id="step2" style="display:none">
+    <div class="row" style="margin-bottom:4px"><span class="small">Island: <b id="wname"></b></span><button class="small" id="wback" style="white-space:nowrap;flex:none">Change</button></div>
     <div class="field"><label>Your captain's people</label><div class="chips" id="peoples"></div></div>
     <div class="field"><label for="cname">Captain's name <span class="dim small">(blank for one of your people's names)</span></label><input id="cname" maxlength="24" autocomplete="off"></div>
     <div class="field"><label for="coname">Company</label><input id="coname" maxlength="32" value="the Red Lantern Company" autocomplete="off"></div>
@@ -214,7 +220,32 @@ let fallenAck = { bid: null, i: 0 }, seenNotice = 0, opts = { people: 'Roduro', 
 const stack = { map: [], town: [], camp: [], house: [], news: [] }, pg = {};
 
 // ---- start screen
-$('#island').innerHTML = window.SIM_SEEDS.map((s, i) => `<option value="${s.seed}">History ${i + 1}: ${s.towns} towns, ${s.peoples} peoples</option>`).join('');
+const WORLDS = [
+  { id: 'oldmountain', seed: 4, theme: 'standard', name: 'Under the Old Mountain', tag: 'A settled island',
+    d: 'The Realm of Ashfield fell thirty years ago, and now the Elders of Longcombe hold more towns than anyone. The Overgrowth has already swallowed two farming towns, and near Flintcairn a beast as big as a hill, the Old Mountain, sleeps. Two syndicates work the back streets. A good island to start on.' },
+  { id: 'oathlands', seed: 8, theme: 'standard', name: 'The Oath-Lands', tag: 'A settled island',
+    d: 'The Oath-Lands fell apart forty years ago, but the Elders of Oldcrossing still hold seven towns, the most on the island. Out in the Wild Lands magic runs loose, and the Quiet Order beg the lords for help holding it back. Great serpents, the Deepcoil and the Mother of Coils, lair in the deep places.' },
+  { id: 'twocrowns', seed: 24, theme: 'standard', name: 'The Broken Crowns', tag: 'A settled island',
+    d: 'Two realms once shared this island, the Elderdom of Greenfield and the Shield of Sheafham. Both have fallen, and the Houses of Greenfield now hold six towns. The house of Sheafham has split in two, and both halves claim the town. Outlaws like Kaʻe the Knife raid the farms, and the Pale Queen, a beast out of legend, lairs at Coldseam.' },
+  { id: 'silence', seed: 44, theme: 'standard', name: 'The Silent Years', tag: 'Magic is gone',
+    d: 'Eighty years ago a mage at Menehi tried to take magic away from their rivals and took it from everyone. Wards failed and old guardians stopped where they stood. The Houses of Ryestead are strongest now, and old murders are still coming to light.' },
+  { id: 'syndicates', seed: 18, theme: 'syndicate', env: { KNOBS: '{"crime":4,"secrecy":2.5,"ambition":1.8}' }, name: 'The Three Syndicates', tag: 'Crime runs the towns',
+    d: 'The houses still fly their banners, but three syndicates run the island underneath them. The Road Kin sell protection on the roads, the Second Book buys debts and collects them by any means, and the Cellar fences half of what is stolen. Expect smuggling, break-ins and knives in the back streets, and plenty of work for a company that asks no questions.' },
+  { id: 'lawless', seed: 27, theme: 'outlaws', env: { KNOBS: '{"villains":3,"crime":3,"ambition":1.8,"infighting":1.6,"peace":0.6}' }, name: 'The Lawless Roads', tag: 'Outlaws and villains',
+    d: 'Outlaw chiefs, cult leaders and slavers have more power here than most lords. The roads are dangerous, the houses fight each other instead of the bandits, and the Thorn Wyrm lairs at Wheatstead. There is a price on many of their heads, if you can survive collecting it.' },
+  { id: 'greentide', seed: 49, theme: 'overgrown', env: { KNOBS: '{"overgrowth":4,"defence":0.05,"beasts":1.8,"war":1.4,"harvests":1.4}' }, name: 'The Green Tide', tag: 'The Overgrowth has won',
+    d: 'The Overgrowth, a living forest that creeps over roads, fields and towns, has swallowed half the island. The last towns are crowded with people who lost everything, and the houses fight over what is left. Every town at the forest\'s edge needs swords on its walls.' },
+  { id: 'deadlands', seed: 38, theme: 'cataclysm', env: { CATACLYSM: 'risen', CATA_Y: '330', KNOBS: '{"sickness":1.4}' }, name: 'The Dead Lands', tag: 'After a cataclysm',
+    d: 'In 333 Rugeḍura the Hill King worked a great rite of the dead at Redpit, to raise a host that would never tire. The dead rose, and they are still rising. Redpit and Ryestead are lost, the Ash-Burners fight to hold the edge, and a cult called the Pale Congregation welcomes the dead.' },
+];
+const worldOf = o => WORLDS.find(w => w.id === o.world) || null;
+opts.world = WORLDS[0].id;
+function worldChips() { $('#worlds').innerHTML = WORLDS.map(w => `<button class="chip${opts.world === w.id ? ' on' : ''}" aria-pressed="${opts.world === w.id}" data-w="${w.id}"><b>${esc(w.name)}</b><span>${esc(w.tag)}</span></button>`).join('');
+  const w = WORLDS.find(x => x.id === opts.world); $('#wdesc').innerHTML = `<b>${esc(w.name)}</b><i>${esc(w.tag)}</i>${esc(w.d)}`; setTimeout(() => fixGlyphs($('#start')), 0); }
+worldChips();
+$('#worlds').onclick = e => { const b = e.target.closest('[data-w]'); if (b) { opts.world = b.dataset.w; worldChips(); } };
+$('#wnext').onclick = () => fade(() => { $('#step1').style.display = 'none'; $('#step2').style.display = 'block'; $('#wname').textContent = WORLDS.find(x => x.id === opts.world).name; });
+$('#wback').onclick = () => fade(() => { $('#step2').style.display = 'none'; $('#step1').style.display = 'block'; });
 function chips() { setTimeout(() => fixGlyphs($('#start')), 0);
   $('#peoples').innerHTML = PEOPLES.map(p => `<button class="chip${opts.people === p.k ? ' on' : ''}" aria-pressed="${opts.people === p.k}" data-p="${p.k}"><b>${p.t}</b><span>${p.d}</span></button>`).join('');
   $('#sexes').innerHTML = [['M', 'A man'], ['F', 'A woman']].map(([k, t]) => `<button class="chip${opts.sex === k ? ' on' : ''}" aria-pressed="${opts.sex === k}" data-s="${k}"><b>${t}</b></button>`).join('');
@@ -225,18 +256,18 @@ $('#sexes').onclick = e => { const b = e.target.closest('[data-s]'); if (b) { op
 saved = store.get();
 if (saved && saved.opts) { $('#cont').innerHTML = `<div class="pn"><div class="row"><div><b>${esc(saved.title || 'Your company')}</b><div class="dim small">${esc(saved.when || '')} · saved on this device</div></div><button class="go" id="resume">Continue</button></div></div>`; $('#begin').textContent = 'Raise a new company (replaces the saved one)'; }
 $('#cont').onclick = e => { if (e.target.id === 'resume') boot(saved.opts, saved.actions || []); };
-$('#begin').onclick = () => boot({ seed: +$('#island').value, people: opts.people, sex: opts.sex, name: $('#cname').value.trim() || undefined, company: normCo($('#coname').value) }, []);
+$('#begin').onclick = () => { const w = WORLDS.find(x => x.id === opts.world); boot({ seed: w.seed, world: w.id, people: opts.people, sex: opts.sex, name: $('#cname').value.trim() || undefined, company: normCo($('#coname').value) }, []); };
 function normCo(s) { s = (s || '').trim() || 'the Red Lantern Company'; if (!/^the /i.test(s)) s = 'the ' + s; return s.replace(/^The /, 'the '); }
 
 // ---- boot: run the island's first hundred years, then replay any saved choices
 function boot(o, actions) {
   $('#start').style.display = 'none'; $('#load').style.display = 'block';
-  A = window.bootSim(o.seed); const W = A.W; const total = 400 - W.year;
+  const wo = worldOf(o); A = window.bootSim(o.seed, wo && wo.env); const W = A.W; const total = 400 - W.year;
   const step = () => {
     const t0 = performance.now(); while (W.year < 400 && performance.now() - t0 < 40) A.tick();
     $('#loadBar').style.width = Math.round(100 * (1 - (400 - W.year) / total)) + '%'; $('#loadY').textContent = 'Year ' + W.year;
     if (W.year < 400) return setTimeout(step, 0);
-    g = window.SellswordGame(A, { ...o, render: A.line, land: window.ISLAND_LAND });
+    g = window.SellswordGame(A, { ...o, theme: wo ? wo.theme : 'standard', render: A.line, land: window.ISLAND_LAND });
     if (actions.length) { $('#loadT').textContent = 'Retracing your company’s steps…'; for (const [t, a] of actions) g.act(t, a); }
     saveMeta = o; { const nv = g.view().notice; seenNotice = nv ? nv.id : 0; } $('#load').style.display = 'none'; $('#app').style.display = 'flex';
     wm = WorldMap.create($('#map')); wm.onTap = onMapTap; render(); setTimeout(() => { const v = g.view(); wm.resize(); wm.centerOn(v.pos.x, v.pos.y, 10); }, 60);
@@ -523,6 +554,7 @@ function campHub(v) {
     ${v.capSkills ? tile('captain', 'Captain', v.cap ? esc(v.cap.name) : '', 'captain') : ''}
     ${tile('bands', 'Bands', v.bands.length ? `${v.bands.length} in the field` : v.canSplit ? 'send one out' : 'not yet', 'bands')}
     ${tile('ledger', 'Ledger', `${money(daily)} a day`, 'ledger')}
+    ${tile('star', 'Your name', v.rep && v.rep.title ? 'known as ' + esc(v.rep.axes.find(x => x.k === v.rep.title).name) : 'not known for anything yet', 'repute')}
   </div>`;
 }
 SCREENS.roster = v => ({ title: 'Swords', body: `<div class="pn">${v.roster.length ? pager('roster', v.roster, fit(130, 58), m => row(face(m, 40, { armour: true, fac: '__company' }), `${esc(m.name)}${traitTag(m)}`, `${esc(v.peoples[m.people])} · lvl ${m.lvl} · ${m.battles} fights${m.wound ? ' · ' + wound(m.wound) : ''}`, `<span class="dim">${money(m.wage)}/d</span>`, 'man', m.id)) : '<p class="empty">No one is left.</p>'}</div>` });
@@ -540,6 +572,10 @@ SCREENS.captain = v => { if (!v.capSkills) return null; const c = v.cap;
 SCREENS.ledger = v => { const daily = v.wagesDay + v.upkeepDay; const days = daily ? Math.floor(v.coin / daily) : 0;
   return { title: 'Ledger', body: `<div class="pn"><dl class="kv"><dt>Purse</dt><dd>${money(v.coin)}</dd><dt>Wages</dt><dd>${money(v.wagesDay)} a day</dd><dt>Upkeep</dt><dd>${money(v.upkeepDay)} a day</dd><dt>Lasts</dt><dd class="${days < 14 ? 'bad' : ''}">${daily ? dd(days) : '—'}</dd>${v.owed ? `<dt>Owed</dt><dd class="bad">${money(v.owed)}</dd>` : ''}<dt>Strength</dt><dd>${v.power.toFixed(0)}</dd><dt>Contracts</dt><dd>${v.deeds} done</dd></dl></div>
     <div class="pn"><h3>Traits</h3><p class="small">${Object.entries(v.traits).map(([k, t]) => `<b>${k}</b> ${esc(t)}`).join(' · ')}</p></div>` }; };
+SCREENS.repute = v => { const R = v.rep; const top = Math.max(10, ...R.axes.map(a => a.v));
+  return { title: 'Your name', body: `<div class="pn"><p>${R.title ? `People across the island see ${esc(v.company)} as ${esc(R.label)}.` : `${esc(cap1(v.company))} is not known for any one kind of work yet. What you take on decides what people call you.`}</p></div>
+    <div class="pn">${R.axes.map(a => `<div style="margin:6px 0"><div class="row"><b>${esc(cap1(a.name))}</b><span class="small dim">${a.v}</span></div><div style="height:8px;background:rgba(0,0,0,.25);border:1px solid var(--K)"><div style="height:100%;width:${Math.round(100 * a.v / top)}%;background:${a.k === R.title ? 'var(--gl)' : '#7d6d55'}"></div></div><div class="small dim">From ${esc(a.from)}. Brings: ${esc(a.brings)}.</div></div>`).join('')}</div>
+    <p class="small dim">A name fades if you stop doing the work that earned it.</p>` }; };
 let pickBand = null;
 SCREENS.bands = v => { let h = '';
   h += v.bands.map(b => row('bands', esc(b.name), `${b.men.length + 1} swords · ${b.task === 'job' ? 'on a contract' : b.task === 'roam' ? 'looking for work' : b.task === 'home' ? 'marching home' : b.task === 'rest' ? 'resting' : 'deciding'} · ${esc(b.strat)}`, `<span class="dim">${money(b.earned)}</span>`, 'band', b.id)).join('');

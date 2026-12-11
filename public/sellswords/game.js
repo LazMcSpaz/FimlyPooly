@@ -241,7 +241,7 @@
     }
     function seasonTick() {
       // grudges against the company cool slowly: a raid keeps a town's gates shut for about a year
-      for (const fn of Object.keys(W.factions)) { if (fn === FN) continue; const l = A.peek(fn, FN); if (l && l.griev > 0) A.L(fn, FN).griev = Math.max(0, l.griev - .5); }
+      for (const fn of Object.keys(W.factions)) { if (fn === FN) continue; const l = A.peek(fn, FN); if (l && l.griev > 0) A.L(fn, FN).griev = Math.max(0, l.griev - .5); } repSeason();
       liegeSeason(); realmSeason(); stirSeason(); guildSeason(); holdSeason(); holdMatters(); syncSim();
       A.tick();
       collectNews(); checkCaptain(); if (G.over) return;
@@ -616,7 +616,7 @@
       for (const st of G.sites.filter(x => !x.cleared && estDays(H, x) <= reach())) out.push(siteJob(st, H));
       leadJobs(H, add, payFor);
       // guild work, at towns with a hall
-      for (const gd of guilds().filter(x => x.halls.includes(here) && grep(x) > -3)) {
+      const rtG = LEGACY ? null : repTitle(); for (const gd of guilds().filter(x => (x.halls.includes(here) || (((THEME === 'syndicate' || rtG === 'outlaw') && x.kind === 'crime') || rtG === 'guild') && x.halls.some(h => W.places[h] && estDays(H, W.places[h]) <= reach())) && grep(x) > -3)) {
         if (gd.kind === 'magic') { const E = 8 + r() * 14; const spot = live().filter(p => p.name !== here && estDays(H, p) <= 5)[0] || H;
           add({ kind: 'working', guild: gd.name, enemy: r() < .5 ? 'beast' : 'men', E, place: spot.name, employer: null, gpay: Math.round(E * 14 * 14), pay: Math.round(E * 14 * 14),
             title: `Guard a working for ${gd.name.replace(/^the /, '')}`, desc: vpick('k' + here + G.T, [`${cap1(gd.name)} mean to open a working (a great rite of magic) near ${spot.name} and want swords to guard the circle. A working draws dangerous things, so something will come. They pay, and they remember who stood by them.`, `A working is a great rite of magic, and it draws trouble to it. ${cap1(gd.name)} are going to open one near ${spot.name}, and they want hired swords around the circle until it is done. Expect a fight before morning.`, `${cap1(gd.name)} need guards for a working, a great rite of magic, near ${spot.name}. If the circle is broken partway through, the people inside it can be hurt or killed. Something will come for it; your job is to stop it.`]) }); }
@@ -679,7 +679,11 @@
           title: `Guard a grain train to ${d.name}`, desc: vpick('t' + here + G.T, [`Carts from ${here} are going to ${d.name}, about ${days} days away at cart pace. Bandits are known on that road, and the carters will not go without guards. You are paid on arrival.`, `A grain train leaves ${here} for ${d.name}. The road takes about ${days} days at cart pace, and bandits have robbed carts on it before. Get the carts there and you are paid when they arrive.`, `${cap1(d.name)} is waiting on grain from ${here}. The carts need guards for the ${days} days on the road, because there are bandits on the way. The pay comes when the carts arrive.`], di) }); }
       if (hf) { const E = 5 + r() * 8 + (out.filter(c => c.kind !== 'escort').length < 3 ? 0 : 3); const kind = pick(['a Ridgehound pack', 'a band of deserters', 'reivers from the boats']);
         add({ kind: 'trouble', enemy: kind.startsWith('a R') ? 'beast' : 'men', E, place: here, employer: hf.name, pay: Math.round(E * 20 * 12), title: `Drive off ${kind}`, desc: troubleText(kind, here, hf.name === FN ? null : hf.name) }); }
-      const leadsFirst = out.filter(c => c.lead); return leadsFirst.concat(out.filter(c => !c.lead)).slice(0, 8);
+      themeJobs(H, add, payFor);
+      const rt = LEGACY ? null : repTitle(), tk = THEME_KINDS[THEME] || [];
+      if (rt === 'hero' && hf && hf.name !== FN && !out.some(c => c.plea)) { const E = 4 + r() * 6; add({ kind: 'trouble', plea: true, enemy: r() < .5 ? 'beast' : 'men', E, place: here, employer: hf.name, pay: Math.round(payFor(E, 1, 1) * .7), title: `Help the farms outside ${here}`, desc: vpick('pl' + here + G.T, [`Farmers from outside ${here} walked in to find you by name. Something has been taking their animals and lately it has started on the people. They have scraped together what they can, and ${hf.name} add a little. It is not much money.`, `A family from the farms near ${here} asks for the company by name: the people who help. Raiders have been at the outlying farms, and nobody else will go. The pay is small.`]) }); }
+      const wt = c => (c.lead ? 100 : 0) + (tk.includes(c.kind) ? 3 : 0) + (rt && jobAx(c) === rt ? 4 : 0) + (c.plea ? 2 : 0);
+      const seenT = new Set(); return out.map((c, i) => [c, i]).filter(([c]) => { if (LEGACY) return true; if (seenT.has(c.title)) return false; seenT.add(c.title); return true; }).sort((a, b) => wt(b[0]) - wt(a[0]) || a[1] - b[1]).map(x => x[0]).slice(0, 8);
     }
     function siteJob(st, H) { return { id: 'c' + G.T + '_s' + st.id, kind: 'delve', site: st.id, self: true, enemy: st.beasty ? 'beast' : 'men', E: st.E, x: st.x, y: st.y, place: st.town, pay: 0, days: estDays(H, st), risk: risk(st.E), until: G.T + 999, title: `Delve into ${st.name}`, desc: `${sitePlain(siteWork(st), st)} ${vpick('dv' + st.id + G.T, ['No one pays for this. Whatever you carry out is yours to keep.', 'There is no pay, only what you can carry out.', 'Nobody is hiring you for this; the gain is whatever is still down there.'])}` }; }
     const siteAt = q => G.sites.find(x => !x.cleared && du(q, x) <= 2.5);
@@ -743,7 +747,7 @@
         if (G.events.length && G.events[0].kind === 'heir') { d++; break; }
         if (d < days && !escort && G.T - (G.wildT || -99) > 6 && !placeAt(G.pos) && du(nearestTown(G.pos), G.pos) > 4 && r() < .06) { G.wildT = G.T; G.state = 'camp'; G.at = null; G.lastTrip.cut = d; G.resume = { x, y, name: o.name }; wildScene(); return true; }
         if (d < days && G.job && G.job.jobBeats && du(to, G.job) <= 3 && roadBeatDue(G.job)) { G.state = 'camp'; G.at = enterAt(G.pos); G.lastTrip.cut = d; G.resume = { x, y, name: o.name }; roadScene(G.job); return true; }
-        const odds = ((escort ? G.job.ambush : .012) + threatNear(G.pos) * .006) * (G.job && G.job.prep && G.job.prep.guide ? .6 : 1); const scout = G.gear.scouts ? 1 - .25 * G.gear.scouts : 1;
+        const odds = ((escort ? G.job.ambush : .012) * (THEME === 'outlaws' ? 1.8 : 1) + threatNear(G.pos) * .006) * (G.job && G.job.prep && G.job.prep.guide ? .6 : 1); const scout = G.gear.scouts ? 1 - .25 * G.gear.scouts : 1;
         if (d < days && r() < odds * scout) { G.state = 'camp'; G.at = enterAt(G.pos); G.lastTrip.cut = d; encounter(escort); return true; }
       }
       G.state = 'camp';
@@ -761,12 +765,13 @@
       startBattle({ kind: escort ? 'escort' : 'trouble', title: escort ? `Ambush on the road to ${G.job.place}` : 'Ambushed on the road', enemy: 'men', E, road: true, pay: 0, own: !escort }, 'bandits', 'ambush');
     }
     function arrive() {
+      if (G.at) repArrive(G.at);
       if (G.at) { const lt = G.lastTrip, dd = lt ? `${lt.days} day${lt.days === 1 ? '' : 's'}` : ''; const hf = facOf(G.at);
         feed(!lt ? `The company came to ${G.at}.` : vpick('arr' + G.T + G.at, [`The company came to ${G.at} (${dd}, ${lt.miles} miles).`, `After ${dd} on the road (${lt.miles} miles), the company came to ${G.at}${hf && hf.name !== FN ? `, a town of ${hf.name}` : ''}.`, `The company reached ${G.at}: ${lt.miles} miles in ${dd}.`])); }
       else if (!(G.shut && W.places[G.shut] && du(G.pos, W.places[G.shut]) < 1)) feed(`The company made camp in ${terrainName(G.pos)}${G.lastTrip ? ` after ${G.lastTrip.days} day${G.lastTrip.days === 1 ? '' : 's'} on the march` : ''}.`);
       const j = G.job; if (!j) return;
       if (j.kind === 'escort' || j.kind === 'smuggle') { if (G.at === j.place || (G.shut === j.place && W.places[j.place] && du(G.pos, W.places[j.place]) <= 2.5)) { if (j.kind === 'smuggle' && r() < j.caught) { A.L(j.holder, FN).griev += 2; warmFaction(j.holder, -2); feed(`Toll-keepers of ${j.holder} caught the crates at ${j.place}. ${cap1(j.holder)} will remember; ${j.guild} still pay half.`, 'bad'); guildPay(j, .5); }
-        else { const pay = j.kind === 'smuggle' ? guildPay(j, 1) : payOutQuiet(j); feed(`${j.title}: delivered. Paid ${money(pay)}.`, 'good'); } if (j.jobBeats) chronAdd(j.title, true, (j.story || []).concat([`The company reached ${j.place} with the ${j.kind === 'smuggle' ? 'goods' : 'carts'}.`]), []); G.job = null; } return; }
+        else { const pay = j.kind === 'smuggle' ? guildPay(j, 1) : payOutQuiet(j); feed(`${j.title}: delivered. Paid ${money(pay)}.`, 'good'); repJob(j, true); } if (j.jobBeats) chronAdd(j.title, true, (j.story || []).concat([`The company reached ${j.place} with the ${j.kind === 'smuggle' ? 'goods' : 'carts'}.`]), []); G.job = null; } return; }
       if (!stillThere(j)) { feed(`${j.title}: someone else got there first. No one owes you for it.`, 'company'); G.job = null; G.dest = null; return; }
       if (!j.own && !j.self && j.kind !== 'war' && G.lastTrip && G.lastTrip.days > 6) { const sw = guilds().find(x => x.kind === 'swords' && x.halls.some(h => W.places[h] && du(W.places[h], j) < 25) && (x.members || []).length > 3); if (sw && r() < .12) { feed(`${cap1(sw.name)} got to ${j.title.toLowerCase().replace(/^./, c => c)} before you and took the pay.`, 'bad'); G.job = null; G.dest = null; return; } }
       if (du(G.pos, j) <= 2.5 && j.kind !== 'garrison') { if (j.kind === 'debt' && r() < .4) { settleDebt(j, true); return; } engage(j); }
@@ -801,7 +806,7 @@
     function openBrief(c) {
       c.jobBeats = true; const g = jobGiver(c); const fam = FAMILY(c); const lore = encLore(c);
       const who = c.self ? 'your own venture' : c.own ? 'your own people' : g ? `${A.full(g)}` : c.guild ? cap1(c.guild) : c.kind === 'debt' && c.lender ? cap1(c.lender) : cap1(c.employer || 'the employer');
-      const say = c.self ? null : c.own ? 'Your people look to you to deal with it.' : briefSay(c, g);
+      const gr0 = c.self || c.own ? null : repGreet(c); const say = c.self ? null : c.own ? 'Your people look to you to deal with it.' : (gr0 ? gr0 + ' ' : '') + briefSay(c, g);
       const full = l => typeof l === 'string' && l.length > 40 && / [a-z]+ /.test(l); const dupe = l => c.desc.includes(l.slice(0, 30));
       // the first time a house or a person gives you work, say plainly who they are
       const met = G.met || (G.met = {}); const intro = [];
@@ -1103,14 +1108,74 @@
       if (S.kind === 'grp') { const g = GRP().find(x => x.id === S.grp); if (!g) return; const st = gst(g); st.last = G.T;
         if (k === 'attack') { G.scene = null; G.state = 'camp'; st.stance = 'foe';
           return startBattle({ id: 'c' + G.T + g.id, kind: 'trouble', grp: g.id, enemy: 'men', E: g.E, x: g.x, y: g.y, place: g.near, employer: g.nearFac && W.factions[g.nearFac] && !W.factions[g.nearFac].gone ? g.nearFac : null, pay: Math.round(150 + g.E * 40), title: `Attack ${g.name}`, desc: `${cap1(GRP_KINDS[g.kind].what)} in the wild.`, foe: g.name }, null); }
-        if (k === 'report') { if (st.reported || st.stance === 'foe') return; st.stance = 'foe'; st.reported = true; const f = W.factions[g.nearFac]; if (f && !f.gone) { const amt = Math.min(Math.round(80 + g.E * 15), Math.floor(f.coin * .05)); f.coin -= amt; pf$().coin += amt; A.L(g.nearFac, FN).trust += .3; return end(`${cap1(g.nearFac)} pay you ${money(amt)} for telling them where ${g.name} hide.`, 'good'); } return end('There is no one to report them to.'); }
-        if (k === 'pay' || k === 'deal' || k === 'feed' || k === 'parley') { if (st.stance === 'foe') return; st.stance = 'friend'; if (k === 'feed') fame(3); if (k === 'deal' && g.nearFac && W.factions[g.nearFac]) A.L(g.nearFac, FN).trust -= .2; note('pl', g.name, `You are on good terms with ${g.name}.`); return end(`${g.lead.name} agrees. From now on the company is welcome at ${lcThe(g.place)}.`, 'good'); }
+        if (k === 'report') { if (st.reported || st.stance === 'foe') return; st.stance = 'foe'; st.reported = true; repAdd('sword', 1, `reporting ${g.name}`); const f = W.factions[g.nearFac]; if (f && !f.gone) { const amt = Math.min(Math.round(80 + g.E * 15), Math.floor(f.coin * .05)); f.coin -= amt; pf$().coin += amt; A.L(g.nearFac, FN).trust += .3; return end(`${cap1(g.nearFac)} pay you ${money(amt)} for telling them where ${g.name} hide.`, 'good'); } return end('There is no one to report them to.'); }
+        if (k === 'pay' || k === 'deal' || k === 'feed' || k === 'parley') { if (st.stance === 'foe') return; st.stance = 'friend'; if (k === 'feed') repAdd('hero', 2, `feeding ${g.name}`); else if (k === 'deal' || k === 'pay') repAdd('outlaw', 1.5, `making friends with ${g.name}`); if (k === 'feed') fame(3); if (k === 'deal' && g.nearFac && W.factions[g.nearFac]) A.L(g.nearFac, FN).trust -= .2; note('pl', g.name, `You are on good terms with ${g.name}.`); return end(`${g.lead.name} agrees. From now on the company is welcome at ${lcThe(g.place)}.`, 'good'); }
         if (k === 'fence') { const val = G.trove.reduce((a, t) => a + t.value, 0); if (!G.trove.length) return end('You have nothing to sell them.'); pf$().coin += val; feed(`Sold ${G.trove.length} treasure${G.trove.length > 1 ? 's' : ''} to ${g.name} for ${money(val)}.`); G.trove = []; return end(`They pay ${money(val)} for everything you carry.`, 'good'); }
         if (k === 'recruit') { const n = 1 + (r() < .4 ? 1 : 0); const pe = W.places[g.near] && W.places[g.near].people || 'Roduro'; const got = []; for (let i = 0; i < n && G.men.length < 30; i++) { const m = newMan(pe, g.kind === 'deserters' ? 2 : 1); G.men.push(m); got.push(m.name); } return end(got.length ? `${got.join(' and ')} join${got.length > 1 ? '' : 's'} the company.` : 'No one wants to come.', 'good'); }
         if (k === 'listen') { st.stance = st.stance === 'unknown' ? 'friend' : st.stance; const t = W.facts.filter(x => x.y < W.year - 30 && R(x)).slice(-40); const line = t.length ? R(pick(t)) : ''; if (line) note('pl', g.name, line);
           const hidden = (W.works || []).find(w => w.town && W.places[w.town] && w.state !== 'inUse' && !G.sites.some(s => s.work === w.id) && du(W.places[w.town], g) < 25 * CELL); if (hidden && typeof siteFrom === 'function') { siteFrom(hidden); return end(`They tell old stories through the night. One is about ${hidden.name || 'an old work'} not far from here. You mark it on your map.`, 'good'); }
           return end(`They tell old stories through the night. ${line}`, 'good'); }
         return end('Done.'); } }
+
+    // ==== WORLDS AND THE COMPANY'S NAME
+    // The world chosen at the start tilts what the island throws at you; what the company does builds a name
+    // (raiders, outlaws, guild men, heroes, honest swords) that shapes the work offered and how people greet you.
+    const THEME = opts.theme || 'standard';
+    const LEGACY = !opts.world; // saves from before named worlds: the name is tracked but does not change the work offered (keeps old saves replaying the same)
+    const THEME_KINDS = { syndicate: ['smuggle', 'warehouse', 'debt', 'heist'], outlaws: ['menace', 'bounty', 'escort', 'trouble'], overgrown: ['trouble', 'beast', 'garrison'], cataclysm: ['trouble', 'beast', 'garrison'] };
+    const REP_AX = {
+      raider: { name: 'raiders', long: 'raiders: hard men who burn farms and take what they are paid to take', from: 'raids and plunder', brings: 'more raids offered; farmers shut their doors' },
+      outlaw: { name: 'outlaws', long: 'outlaws: the people the syndicates call when the toll-men must not see', from: 'smuggling, break-ins and syndicate work', brings: 'syndicates seek you out; the watch eyes you' },
+      guild: { name: 'guild men', long: 'guild men: the swords the guilds trust with their business', from: 'work for the guilds', brings: 'guilds in nearby towns offer you work' },
+      hero: { name: 'heroes', long: 'heroes: the ones who stand between ordinary people and whatever comes for them', from: 'beasts slain, bandits broken, people rescued and guarded', brings: 'villages ask you for help; people come out to greet you' },
+      sword: { name: 'honest swords', long: 'honest swords: a company that keeps its word and finishes what it is paid for', from: 'garrisons, wars, feuds and rulings', brings: 'houses trust you with soldiers\' work' },
+    };
+    const JOB_AX = { raid: 'raider', smuggle: 'outlaw', warehouse: 'outlaw', debt: 'outlaw', heist: 'outlaw', working: 'guild', beast: 'hero', menace: 'hero', bounty: 'hero', rescue: 'hero', trouble: 'hero', escort: 'hero', garrison: 'sword', war: 'sword', feud: 'sword', enforce: 'sword', rivalco: 'sword', relic: 'sword' };
+    const REP = () => G.rep || (G.rep = { raider: 0, outlaw: 0, guild: 0, hero: 0, sword: 0 });
+    const jobAx = c => c.kind === 'working' ? 'guild' : JOB_AX[c.kind] || null;
+    function repTitle() { const R = REP(), e = Object.entries(R).sort((a, b) => b[1] - a[1]); const cur = G.repT && R[G.repT] != null ? G.repT : null;
+      // a name, once earned, sticks until it fades or another clearly overtakes it
+      if (cur && R[cur] >= 4 && !e.some(([k, v]) => k !== cur && v > R[cur] * 1.25)) return cur;
+      return e[0][1] >= 6 && e[1][1] < e[0][1] * .8 ? e[0][0] : null; }
+    function repAdd(ax, n, why) { if (!REP_AX[ax]) return; const before = repTitle(); const R = REP(); R[ax] = Math.min(60, R[ax] + n); const after = repTitle(); G.repT = after;
+      const said = G.repSaid || (G.repSaid = {}); if (after && after !== before && !said[after]) { said[after] = 1; feed(`People across the island have started to call ${cname} ${REP_AX[after].name}${why ? `, after ${why}` : ''}.`, 'company'); } }
+    function repJob(c, ok) { if (!ok || c.self) return; const ax = jobAx(c); if (!ax) return; const what = `"${c.title}"`;
+      repAdd(ax, ax === 'raider' ? 3 : 2.5, what); if (c.guild && ax !== 'guild') repAdd('guild', 1.2, what); if (c.own && ax !== 'hero') repAdd('hero', 1, what); }
+    function repSeason() { const R = REP(); for (const k of Object.keys(R)) R[k] = +(R[k] * .93).toFixed(2); G.repT = repTitle(); }
+    function repGreet(c) { const t = repTitle(); if (!t || c.guild) return null; const k = 'rg' + c.id;
+      const L = { hero: ['I have heard of you. They say you stand between the farms and whatever comes at them.', 'People say you help those who cannot pay much. I hope that is true.'],
+        raider: ['I know what you are. Burned farms follow your company around. Still, I need hard people.', 'They say you would raid your own mother\'s farm for the right price. This needs that kind of nerve.'],
+        outlaw: ['You are the ones who run crates for the syndicates. Keep that quiet while you work for me.', 'I hear the toll-men know your faces. Try not to bring them to my door.'],
+        guild: ['The guilds speak well of you, and that counts for something with me.', 'You are the guilds\' swords, aren\'t you? Fine, as long as you are mine this month.'],
+        sword: ['They say you keep your word and finish what you are paid for. That is all I want.', 'People say you are straight dealers. I hope it is true.'] }[t];
+      const off = jobAx(c) && jobAx(c) !== t ? ' This is not the work you are known for, I know.' : '';
+      return vpick(k, L) + off; }
+    function repArrive(pn) { const t = repTitle(); if (!t || !pn) return; const seen = G.repSeen || (G.repSeen = {}); if (G.T - (seen[pn] ?? -999) < 120) return; seen[pn] = G.T;
+      const line = { hero: `People in ${pn} come out to see the company pass. Children run after the banner.`, raider: `Doors shut as the company comes into ${pn}. People here have heard about the raids.`,
+        outlaw: `The watch at ${pn} looks the company over twice and keeps a hand near their weapons.`, guild: `Guild men nod to you in the streets of ${pn}.`, sword: `Traders in ${pn} greet the company by name.` }[t];
+      feed(line, 'company'); if (t === 'hero' && !LEGACY) G.morale = clamp(G.morale + 2, 0, 100); }
+    function repView() { const R = REP(), t = repTitle(); return { title: t, label: t ? REP_AX[t].long : null, axes: Object.keys(REP_AX).map(k => ({ k, name: REP_AX[k].name, v: Math.round(R[k]), from: REP_AX[k].from, brings: REP_AX[k].brings })) }; }
+    // the theme's own work: towns at the edge of a spreading land must be held
+    function edgeTowns() { const lost = Object.values(W.places).filter(p => p.swallowed && isFinite(p.x)); if (!lost.length) return [];
+      const L = live(), set = new Set(); for (const q of lost) L.slice().sort((a, b) => du(a, q) - du(b, q)).slice(0, 2).forEach(p => set.add(p)); return L.filter(p => set.has(p)); }
+    function lostWhy(p) { const C = W.cata; if (C && (C.lost || []).includes(p.name)) return `${p.name} was lost to ${C.zone || C.name}.${C.creature ? ` ${cap1(C.creature)} walk where its streets were.` : ''}`;
+      return W.zone ? `${p.name} was swallowed by ${W.zone.zone}, ${W.zone.desc}.` : `${p.name} is gone.`; }
+    function themeJobs(H, add, payFor) { if (THEME !== 'overgrown' && THEME !== 'cataclysm') return; const C = W.cata && !W.cata.ended ? W.cata : null;
+      const zone = THEME === 'cataclysm' && C ? (C.zone || C.name) : (W.zone ? W.zone.zone : 'the wild'); const foe = THEME === 'cataclysm' && C && C.creature ? C.creature : `the things that come out of ${zone}`;
+      for (const t of edgeTowns().filter(p => estDays(H, p) <= reach()).slice(0, 2)) { const f = W.factions[t.holder]; if (!f || f.name === FN) continue; const E = 8 + r() * 9; const days = estDays(H, t);
+        add({ kind: 'trouble', enemy: 'beast', E, place: t.name, employer: f.name, pay: payFor(E, days, 1.15), title: `Hold ${t.name} against ${foe.replace(/^the things that come out of /, 'what comes out of ')}`,
+          desc: vpick('th' + t.name + G.T, [`${zone} is close to ${t.name} now. Every few nights ${foe} come at the fences, and each time a few more people do not get up in the morning. ${cap1(f.name)} will pay you to break the next attack before the town breaks.`,
+            `${cap1(t.name)} is the last town before ${zone}. The people there have already buried more neighbours than they can count, and they have nowhere else to go. ${cap1(f.name)} want swords on the walls when ${foe} come again.`]) }); } }
+    // set up the chosen world once, at the start
+    function applyTheme() { if (G.themeSet) return; G.themeSet = THEME;
+      if (THEME === 'outlaws') { const kinds = ['bandit', 'bandit', 'smuggler', 'slaver', 'cult', 'poisoner', 'bandit', 'smuggler']; const towns = live();
+        const pool = A.alive().filter(p => !p.died && !p.villainTier && !p.legend && !(p.offices || []).includes('leader') && W.factions[p.faction] && !W.factions[p.faction].gone && p.place && W.places[p.place] && towns.includes(W.places[p.place]) && A.age(p) >= 22 && A.age(p) <= 55);
+        const used = new Set(); for (let i = 0; i < kinds.length && pool.length; i++) { const p = pool.splice(Math.floor(r() * pool.length), 1)[0]; used.add(p.place);
+          const src = W.facts.length - 1 - Math.floor(r() * Math.min(200, W.facts.length)); const kind = kinds[i];
+          W.menaces.push({ id: p.id, kind, tier: i < 2 ? 2 : 1, y: W.year - Math.floor(r() * 6), src, origin: 'theme', wins: 2 + Math.floor(r() * 5), fac: p.faction, lord: null, home: p.place });
+          p.villainTier = i < 2 ? 2 : 1; p.menace = kind; p.retainers = Math.max(p.retainers || 0, kind === 'bandit' ? 8 : 4); if (kind === 'bandit') p.outlaw = true; } }
+      if (THEME === 'syndicate') for (const gd of guilds().filter(x => x.kind === 'crime')) { const hq = W.places[gd.halls[0]]; if (!hq) continue;
+        for (const t of live().filter(p => !gd.halls.includes(p.name)).sort((a, b) => du(a, hq) - du(b, hq)).slice(0, 2)) gd.halls.push(t.name); } }
 
     // ---- battle: rounds whose choices depend on where and what the fight is
     const CTX_OF = c => c.kind === 'war' ? 'battle' : c.kind === 'warehouse' || c.kind === 'rescue' ? 'relic' : c.kind === 'enforce' && c.town ? 'siege' : c.kind === 'debt' ? 'field' : c.kind === 'working' && c.enemy === 'beast' ? 'beast' : c.kind === 'beast' || (c.enemy === 'beast' && c.kind !== 'delve') ? 'beast' : c.kind === 'garrison' ? 'walls' : c.kind === 'raid' ? 'raid' : c.kind === 'delve' ? 'delve' : c.kind === 'relic' ? 'relic' : 'field';
@@ -1293,10 +1358,12 @@
       if (k === 'pull') { B.log.push('You pull the company back out of the fight.'); return finish(B.EH < B.EH0 * .5 ? 'partial' : 'withdrew'); }
       const m = MID.find(x => x.k === k && B.opts.some(o => o.k === k)); if (!m) return; B.order = k; B.log.push(`You chose: ${m.t}.`); m.go(B); stepBattle();
     }
+    const payF0 = res => ({ win: 1, yield: 1, partial: .5, loss: 0, withdrew: 0 })[res] || 0;
     function finish(res) {
       if (res === 'win' || res === 'yield') { if (!stillThere(G.battle.c)) { G.battle.log.push('Someone had already finished it before you; no one pays twice.'); res = 'withdrew'; G.battle.shame = 0; } }
       const B = G.battle, c = B.c, f = pf$(), cp = capP(); const emp = c.employer && W.factions[c.employer];
       B.result = res; G.state = 'result'; B.opts = null;
+      if (!c.encMid && !c.road && !['revenge', 'escort', 'smuggle'].includes(c.kind)) repJob(c, payF0(res) > 0);
       if (res === 'loss') for (const m of G.men.filter(x => x.wound >= 2)) if (r() < .3) { G.men = G.men.filter(x => x !== m); B.dead.push(m.name); markFallen(B, m); }
       for (const m of fighters()) { m.battles++; if (res !== 'withdrew' && res !== 'yield') { m.xp += 1 + (res === 'win' && B.E / Math.max(1, B.P0) > .8 ? 1 : 0); if (m.xp >= m.lvl * 3 && m.lvl < 5) { m.xp = 0; m.lvl++; B.log.push(`${m.name} has grown into a better soldier (level ${m.lvl}).`); } } }
       const payF = { win: 1, yield: 1, partial: .5, loss: 0, withdrew: 0 }[res];
@@ -1921,7 +1988,9 @@
         holds: town && f.places.includes(G.at) ? Object.entries(HOLD).map(([k, h]) => { const n = k === 'walls' ? Math.min(3, town.walls || 0) : (G.builds[G.at] || {})[k] || 0; return { k, name: h.name, n, max: h.max, cost: n < h.max ? holdCost(k, G.at, n) : null, eff: h.eff, up: h.up }; }) : null,
         trove: G.trove, drillHall: !!town && ((W.landmarks || []).some(l => l.place === G.at && ['arena', 'college'].includes(l.kind) && l.state !== 'ruined') || !!((G.builds[G.at] || {}).barracks && f.places.includes(G.at))),
         places: live().map(p => ({ name: p.name, x: p.x, y: p.y, holder: p.holder, size: p.size, people: p.people, coast: !!p.coast, tier: p.size >= 6000 ? 'great' : p.size >= 3000 ? 'large' : p.size >= 900 ? 'town' : 'village', ours: p.holder === FN, known: (G.kp || {})[p.name] || null })),
+        rep: repView(), theme: THEME,
         sites: [
+          ...Object.values(W.places).filter(p => p.swallowed && isFinite(p.x)).map(p => ({ name: `${p.name} (lost)`, x: p.x, y: p.y, type: 'barrow', hostile: true, lost: true, about: lostWhy(p) })),
           ...G.bands.map(b => { const q = bandPos(b); return { name: b.name, x: q.x, y: q.y, type: 'camp', hostile: false, band: true }; }),
           ...SP().filter(s0 => (G.spSeen || {})[s0.id]).map(s0 => ({ name: s0.label, x: s0.x, y: s0.y, type: SP_KINDS[s0.kind].type, hostile: false, small: true, about: `${cap1(SP_KINDS[s0.kind].what)} near ${s0.town}, kept by ${s0.keeper.name}.` })),
           ...GRP().filter(g0 => gst(g0).found && gst(g0).stance !== 'gone').map(g0 => ({ name: cap1(g0.name), x: g0.x, y: g0.y, type: 'camp', hostile: gst(g0).stance === 'foe', group: g0.kind, about: `${cap1(GRP_KINDS[g0.kind].what)}, led by ${g0.lead.name}. ${gst(g0).stance === 'friend' ? 'They count you as friends.' : gst(g0).stance === 'foe' ? 'They count you as enemies.' : ''}` })),
@@ -1940,7 +2009,7 @@
     board(); pool();
     feed(`${A.full(cap)} raised ${cname} at ${G.at}: eight swords, ${money(pf.coin)}, and no renown yet.`, 'good');
     deed(`${A.full(cap)} raised a company of swords at ${G.at}, ${cname}.`, 3);
-    seenInit(); GRP(); reveal(G.pos, 7); if (G.at) G.kp[G.at] = 'seen';
+    applyTheme(); seenInit(); GRP(); reveal(G.pos, 7); if (G.at) G.kp[G.at] = 'seen';
     return { act, view, plan, G, W, money };
   }
   root.SellswordGame = Game;

@@ -81,8 +81,9 @@
   HOOKS.economy.push(() => {
     if (W.season !== 2 && W.season !== 4) return;
     const t1 = active().filter(m => m.tier === 1).length;
-    if (t1 >= 6) return;
-    if (vr() > (t1 < 2 ? .5 : t1 < 4 ? .13 : .04) * (K.crime == null ? 1 : Math.sqrt(K.crime))) return;
+    const KV = K.villains == null ? 1 : K.villains;
+    if (t1 >= Math.round(6 * Math.max(KV, .3))) return;
+    if (vr() > (t1 < 2 * KV ? .5 : t1 < 4 * KV ? .13 : .04) * Math.min(KV, 2) ** (KV > 1 ? 1 : 0) * (K.crime == null ? 1 : Math.sqrt(K.crime))) return;
     if (!CANDS.length) standing();
     if (!CANDS.length) return;
     const seen = k => W.menaces.filter(m => m.kind === k && (!m.end || W.year - m.y < 25)).length;

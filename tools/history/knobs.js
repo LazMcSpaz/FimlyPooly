@@ -18,6 +18,7 @@ const SLIDERS = {
   peace:       { group: 'Peoples', label: 'Forgiveness', what: 'How often sides set out to make peace, and how often a wrong is forgiven or settled with a blood-price.' },
   ambition:    { group: 'Peoples', label: 'Grabbing power', what: 'How often people plot for the leading seat or plan an overthrow, and how often they seize it rather than wait.' },
   secrecy:     { group: 'Peoples', label: 'Secret dealings', what: 'How often people cover things up, spread blame or use secrets as leverage, and how often they kill in secret, forge or spy.' },
+  villains:    { group: 'Peoples', label: 'Villains', what: 'How many outlaw chiefs, cult leaders and other villains rise at once, and how quickly.' },
   crime:       { group: 'Peoples', label: 'Crime', what: 'How busy the syndicates are, how often outlaws take to the roads, and how often people steal.' },
   // the life of the towns
   trade:       { group: 'Towns', label: 'Trade', what: 'How often people venture in trade and strike bargains.' },

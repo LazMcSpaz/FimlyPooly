@@ -3,7 +3,8 @@ const ENV = { ...process.env }; global.window = global; const vm = require('vm')
 vm.runInThisContext(fs.readFileSync(__dirname + '/build/sim.bundle.js', 'utf8')); const Game = require('./game.js');
 const seed = +(process.argv[2] || 8), years = +(process.argv[3] || 20), style = process.argv[4] || 'fair';
 let a = seed * 13 + 7; const R = () => { a = (a * 1103515245 + 12345) % 2147483648; return a / 2147483648; };
-function boot() { const A = window.bootSim(seed); while (A.W.year < 400) A.tick(); return Game(A, { seed, people: ENV.PEOPLE || 'Horaro', render: A.line, land: window.ISLAND_LAND }); }
+const WENV = ENV.WENV ? JSON.parse(ENV.WENV) : undefined, THEME = ENV.THEME || undefined;
+function boot() { const A = window.bootSim(seed, WENV); while (A.W.year < 400) A.tick(); return Game(A, { seed, people: ENV.PEOPLE || 'Horaro', render: A.line, land: window.ISLAND_LAND, theme: THEME, world: ENV.WORLD || undefined }); }
 const g = boot(); const st = { jobs: {}, res: {}, dead: 0, ctx: {}, maxMen: 0, minCoin: 1e9, trips: 0, explore: 0, gear: 0, rounds: [], choices: {} };
 let guard = 0;
 const ALLF = []; let lastTop = null; const pullFeed = () => { const out = []; for (const e of g.G.feed) { if (e === lastTop) break; out.push(e.text); } lastTop = g.G.feed[0]; ALLF.push(...out); };
@@ -42,7 +43,7 @@ while (g.W.year < 400 + years && !g.G.over && guard++ < 20000) {
 const v = g.view();
 const avg = a => (a.reduce((s, x) => s + x, 0) / Math.max(1, a.length)).toFixed(1);
 console.log(`seed ${seed} ${style}: ${v.when} men ${v.men} coin ${Math.round(v.coin)} owed ${Math.round(v.owed)} renown ${v.renown} morale ${v.morale} power ${v.power.toFixed(1)} wages/day ${v.wagesDay} upkeep/day ${v.upkeepDay.toFixed(0)} land ${v.land.map(l => l.name)} over ${v.over} steps ${guard}`);
-console.log(' jobs', JSON.stringify(st.jobs), 'res', JSON.stringify(st.res), 'ctx', JSON.stringify(st.ctx), 'avgRounds', avg(st.rounds), 'dead', st.dead, 'maxMen', st.maxMen, 'minCoin', Math.round(st.minCoin), 'trips', st.trips, 'explore', st.explore, 'gear', v.gear.map(x => x.k + x.lvl).join(','), 'sites', v.sites.filter(s => s.ours).length);
+console.log(' jobs', JSON.stringify(st.jobs), 'res', JSON.stringify(st.res), 'ctx', JSON.stringify(st.ctx), 'avgRounds', avg(st.rounds), 'dead', st.dead, 'maxMen', st.maxMen, 'minCoin', Math.round(st.minCoin), 'trips', st.trips, 'explore', st.explore, 'gear', v.gear.map(x => x.k + x.lvl).join(','), 'sites', v.sites.filter(s => s.ours).length, 'rep', JSON.stringify(v.rep.axes.map(a=>a.k+a.v)), v.rep.title);
 console.log(' choices', JSON.stringify(st.choices));
 console.log(" UPK", JSON.stringify({ builds: g.G.builds, places: g.W.factions[g.view().company].places.map(p => [p, g.W.places[p].size]), gear: g.G.gear, stew: (g.G.stewMen||[]).length, kit: g.view().upkeepDay }));
 console.log(" enc", st.encSteps || 0, 'scenes', st.scenes || 0, 'shut', st.shuts || 0, JSON.stringify(st.sk || {}), 'chron', (v.chron || []).length, 'govern', JSON.stringify((v.govern || []).map(h => ({ n: h.name, mood: h.mood, st: h.steward, strat: h.strat, log: h.log.length }))));
