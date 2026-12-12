@@ -32,7 +32,9 @@
     const short = cname.replace(/^the /, '').replace(/ Company$/, '');
     const FN = cname;
     const when = () => `day ${Math.min(G.day, SEASON_DAYS - 1) + 1} of ${SEASON[W.season]}, ${W.year}`;
-    const feed = (text, kind) => { G.feedSeq = (G.feedSeq || 0) + 1; const base = String(text).replace(/[\d,]+/g, '#'), top = G.feed[0];
+    // family names stored as 'of the Saltpans' would read 'the of the Saltpans family'
+    const tidy = t => typeof t !== 'string' ? t : t.replace(/\b([Tt])he of the ([^\s,.]+) and of the ([^\s,.]+) families/g, '$1he $2 and $3 families').replace(/\b([Tt])he of the ([^,.]+?) (family|families)\b/g, '$1he $2 $3');
+    const feed = (text, kind) => { text = tidy(text); G.feedSeq = (G.feedSeq || 0) + 1; const base = String(text).replace(/[\d,]+/g, '#'), top = G.feed[0];
       if ((opts.rv || 1) >= 3 && top && top.base === base && top.kind === (kind || 'company')) { top.n = (top.n || 1) + 1; top.text = `${text} (${top.n} times)`; top.when = when(); return; }
       G.feed.unshift({ when: when(), text, kind: kind || 'company', base }); if (G.feed.length > 200) G.feed.length = 200; };
     const deed = (text, size) => { A.fact({ verb: 'companyDeed', text, fac: FN, actor: G.cap, place: G.at || nearestTown(G.pos).name, size: size || 3 }); };
@@ -611,7 +613,7 @@
         if (c.employer === FN) { c.own = true; c.pay = 0; c.title = c.title.replace(/^Slay /, 'Rid your land of ').replace(/^Break /, 'Put down ').replace(/^Bring in /, 'Hunt down '); }
         else if (c.employer) { if (!notHostile(c.employer)) return; if (W.factions[c.employer].coin < c.pay) return; }
         if (G.renown < (c.min || 0)) return;
-        const tp = W.places[c.place]; if (!tp) return; c.x = tp.x; c.y = tp.y; c.days = estDays(H, tp);
+        if (RV >= 3) { c.title = tidy(c.title); c.desc = tidy(c.desc); } const tp = W.places[c.place]; if (!tp) return; c.x = tp.x; c.y = tp.y; c.days = estDays(H, tp);
         c.id = 'c' + G.T + '_' + out.length;
         // what you are told is an estimate: the real strength can be quite different (employers sometimes play it down)
         if (c.E && !c.own) { const u = h01(c.id + c.title, 'true'); const f = u < .1 ? .55 + u * 2 : u < .72 ? .82 + (u - .1) * .6 : 1.2 + (u - .72) * 2.1; c.Est = c.E; c.E = Math.max(1, c.E * f); c.lied = f > 1.35 && h01(c.id, 'lie') < .5; }
@@ -831,7 +833,7 @@
     const tell = (c, t) => { if (c && t) (c.story = c.story || []).push(t); };
     const RESW = { win: 'won', yield: 'won when the other side gave in', partial: 'half-won', loss: 'lost', withdrew: 'walked away from' };
     function chronAdd(title, ok, story, lore) { (G.chron = G.chron || []).unshift({ when: when(), title, ok, story: (story || []).slice(0, 24), lore: (lore || []).filter(Boolean).slice(0, 8) }); if (G.chron.length > 40) G.chron.length = 40; }
-    function scene(s) { G.scene = Object.assign({ lines: [], result: null }, s); G.state = 'scene'; if (s.speaker) meetPerson(s.speaker); if (s.c && s.kind === 'brief') { const f = jobFacs(s.c); if (f.emp) note('f', f.emp); if (f.against) note('f', f.against); } }
+    function scene(s) { s.text = tidy(s.text); s.say = tidy(s.say); if (s.lines) s.lines = s.lines.map(tidy); if (s.opts) for (const o of s.opts) { o.label = tidy(o.label); o.sub = tidy(o.sub); } G.scene = Object.assign({ lines: [], result: null }, s); G.state = 'scene'; if (s.speaker) meetPerson(s.speaker); if (s.c && s.kind === 'brief') { const f = jobFacs(s.c); if (f.emp) note('f', f.emp); if (f.against) note('f', f.against); } }
     // who is talking: a real person from the world, one of your swords, or a named stranger met on the road
     function spk(p, tag) { return p ? { id: p.id, name: fullN(p), people: PEOPLE_NAME[p.people] || p.people, sex: p.sex, fac: p.faction === FN ? '__company' : p.faction, tag: tag || '' } : null; }
     function swordSpk(m) { return m ? { id: m.id, name: m.name, people: PEOPLE_NAME[m.people] || m.people, sex: 'm', sword: true, fac: '__company', tag: `one of your swords, level ${m.lvl}${m.trait ? ', ' + m.trait : ''}` } : null; }
@@ -852,7 +854,7 @@
       const site = c.kind === 'delve' ? G.sites.find(x => x.id === c.site) : null;
       const facts = intro.filter(Boolean).concat(site ? [] : lore.filter(l => full(l) && !dupe(l))).slice(0, intro.length ? 3 : 2);
       jp(c).lore = lore.filter(full).slice(2); c.hiredBy = c.self ? null : c.own ? 'your own people' : who;
-      scene({ kind: 'brief', c, title: c.title, who: g ? null : who, speaker: g && !c.self && !c.own ? spk(g, giverTag(g, c)) : null, text: `${c.desc}`, say, lines: facts,
+      scene({ kind: 'brief', c, title: c.title, who: g ? null : who, speaker: g && !c.self && !c.own ? spk(g, giverTag(g, c)) : null, text: `${c.desc}`, say: RV >= 3 && g && !c.self && !c.own ? withPast(say, c, g) : say, lines: facts,
         opts: [opt('go', 'Take it on', 'Accept and get ready to set out'),
           ...(c.self || c.own || !g ? [] : [opt('press', 'Press them for more', `Speech check, about ${chance('speech', 2 - Math.min(2, Math.floor((A.L(c.employer, FN).trust || 0) / 3)))}%: more facts and an edge in the fight if it works`)]),
           ...(c.lead && c.employer && W.factions[c.employer] ? [opt('sell', 'Sell them what you heard instead', `About ${money(sellPrice(c))}, and some goodwill. The job goes to someone else.`)] : []),
@@ -985,6 +987,12 @@
         if (k === 'dead' && h.place) { G.morale = clamp(G.morale + 2, 0, 100); return feed(`${gn} has paid for a stone at ${h.place} with the names of the company's dead on it: ${h.dead.join(', ')}.`, 'good'); }
         fame(2); return feed(`${gn} has been telling anyone who will listen that the company ${h.deed}. People in other towns are starting to ask for you.`, 'good'); }
       fame(-2); feed(useLeast('cb-bad', [`${gn} has been telling people the company takes the coin and leaves the job half done.`, `${gn} will not forget ${h.place ? `the work at ${h.place}` : 'the last job'}, and not in a good way. Other employers have heard.`]), 'bad'); }
+    // a giver who has dealt with the company before says so: the world remembers what you did for it, and to it
+    function withPast(say, c, g) { const h = (G.helped || []).find(x => x.gid === g.id); const raided = c.employer && G.raidedBy && G.raidedBy[c.employer] && G.T - G.raidedBy[c.employer] < 720;
+      const past = raided ? useLeast('past-r', [`You raided our lands not long ago. I have not forgotten it. But I need swords more than I need to be proud.`, `My people still talk about what your company did on our land. This is business, and only business.`])
+        : h && h.good ? useLeast('past-g', [`Last time you ${h.deed}. That is why I asked for you.`, `You did good work for me${h.place ? ` at ${h.place}` : ''}. I hope this goes the same way.`])
+        : h ? useLeast('past-b', [`Last time you left the job half done. I am giving you one more chance.`, `I have not forgotten ${h.place ? `${h.place}` : 'the last job'}. Do better this time.`]) : null;
+      if (!past) return say; const rest = String(say || '').split(/(?<=[.!?])\s+/).filter(x => !/I have heard of you|People say you|They say you|not from here|do not know you|don't know you|stranger|hope (that|it) is true/i.test(x)).join(' '); return `${past} ${rest}`.trim(); }
     // tales: what the company did, where, against whom; the world remembers and repeats them
     function tellTale(c, res, B) { if (!['win', 'yield'].includes(res)) return; (G.tales = G.tales || []).unshift({ T: G.T, y: W.year, x: c.x, y0: c.y, band: c.road || ['trouble', 'escort', 'beast', 'menace', 'bounty', 'smuggle'].includes(c.kind), place: placeOf(c) || nearTown(c), kind: c.kind, fam: FAMILY(c), res, foe: B.foe, emp: c.self || c.own ? null : c.employer || c.guild || null, dead: (B.dead || []).length, talked: !!B.talked, deed: deedOf(c, { foe: B.foe, talked: B.talked }) }); if (G.tales.length > 40) G.tales.length = 40; }
     // ==== OLD ENEMIES (new games): a band's leader who gets away remembers the company, comes back stronger, and is talked about
