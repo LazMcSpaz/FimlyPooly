@@ -917,7 +917,7 @@
     // what is on the men's minds the night before: the most specific thing wins
     function eveNotes(c, U = useLeast) { const N = [], men = G.men.filter(m => m.wound < 2 && !(m.trainT > G.T) && !m.atCamp), pl = placeOf(c), fam = FAMILY(c);
       const vets = men.filter(m => m.battles >= 3).sort((a, b) => b.battles - a.battles), hh = k => h01(c.id + ':' + G.T, k);
-      const lf = G.lastFallen; if (lf && !lf.eve && G.T - lf.T < 45 && men.length) { const fr = men.filter(m => (m.bond || 0) >= 0).sort((a, b) => h01(a.id, lf.name) - h01(b.id, lf.name))[0];
+      const lf = G.lastFallen; if (lf && !lf.eve && G.T - lf.T < 45 && men.length) { const fr = (G.lastFriend && G.lastFriend.dead === lf.name && men.find(m => m.id === G.lastFriend.id)) || men.filter(m => (m.bond || 0) >= 0).sort((a, b) => h01(a.id, lf.name) - h01(b.id, lf.name))[0];
         if (fr) N.push({ w: 5, key: 'dead', m: fr, text: U('ev-dead', [`Nobody sits in ${lf.name}'s old place by the fire.`, `${fr.name} has ${lf.name}'s whetstone, and keeps turning it over in his hands.`, `Someone has scratched ${lf.name}'s name on the cook-pot.`]),
           say: U('ev-dead-s', [`${lf.name} would have liked this one. A fight you can see coming.`, `I keep looking round for ${lf.name}. Then I remember.`, `If it goes wrong tomorrow, captain, put me next to ${lf.name}.`]) }); }
       const green = men.filter(m => !m.battles && m.joined >= W.year - 1 && !m.eveGreen && h01(m.id, 'gr') < .5); if (green.length) { const n = green[Math.floor(hh('gr') * green.length)], v = vets[0];
@@ -1084,6 +1084,34 @@
       const m = G.men.find(x => x.id === T.id); let hurt = ''; if (m && r() < .25) { m.wound = 1; hurt = ` ${m.name} is hurt and will need rest.`; }
       feed(`${T.name} lost to ${o.name} in ${['the first bout', 'the second bout', 'the final'][T.round]} of the tournament at ${T.town}.${hurt}${T.bet ? ` Your bet of ${money(T.bet)} is lost.` : ''}`, T.round >= 2 ? 'company' : 'bad'); if (T.round >= 1) fame(2 * T.round);
       G.tour = null; G.scene = null; G.state = 'camp'; }
+    // ==== THE MEN AMONG THEMSELVES (new games): men who fight side by side become friends; some just rub each other wrong
+    const pk = (a, b) => a < b ? a + '|' + b : b + '|' + a;
+    const chem = (a, b) => h01(pk(a, b), 'chem'); // how two men get on before anything happens: a few are natural rivals
+    const aff = (a, b) => ((G.pairs || {})[pk(a, b)] || 0);
+    function pairsAfterFight(B) { if (RV < 3) return; const P0 = G.pairs || (G.pairs = {}); const men = fighters();
+      const grp = {}; if (B.L) for (const m of B.L.men) grp[m.id] = m.g;
+      for (let i = 0; i < men.length; i++) for (let j = i + 1; j < men.length; j++) { const a = men[i], b = men[j], k = pk(a.id, b.id), c = chem(a.id, b.id), was = P0[k] || 0;
+        const d = c < .08 ? -1 : c < .7 ? 0 : (grp[a.id] && grp[a.id] === grp[b.id] ? .5 : .25) * (c > .85 ? 2 : 1); const nf = x => x.friendN || 0; P0[k] = clamp(was + d, -6, was < 4 && (nf(a) >= 2 || nf(b) >= 2) ? 3.5 : 8);
+        if (was < 4 && P0[k] >= 4 && !(G.friendSaid || {})[k]) { (G.friendSaid = G.friendSaid || {})[k] = 1; a.friendN = nf(a) + 1; b.friendN = nf(b) + 1; feed(useLeast('fr-new', [`${a.name} and ${b.name} have become fast friends. They share a fire and watch each other's backs.`, `${a.name} and ${b.name} have fought side by side long enough to trust each other with their lives.`, `${a.name} has started saving the best of his rations for ${b.name}, and ${b.name} pretends not to notice.`]), 'company'); } } }
+    const friendsOf = m => G.men.filter(x => x !== m && aff(m.id, x.id) >= 4).sort((x, y) => aff(m.id, y.id) - aff(m.id, x.id));
+    const rivalsOf = m => G.men.filter(x => x !== m && aff(m.id, x.id) <= -3);
+    // a death hits the dead man's friends hardest
+    function friendGrief(dead) { if (RV < 3) return; const fr = G.men.filter(x => aff(dead.id, x.id) >= 4); for (const f of fr) { bondAdd(f, -1); f.friendN = Math.max(0, (f.friendN || 1) - 1); f.grief = { name: dead.name, T: G.T }; }
+      if (fr.length) { G.lastFriend = { dead: dead.name, id: fr[0].id }; feed(fr.length === 1 ? `${fr[0].name} takes ${dead.name}'s death hard. They were close.` : `${fr.slice(0, -1).map(f => f.name).join(', ')} and ${fr[fr.length - 1].name} take ${dead.name}'s death hard. They were close.`, 'bad'); G.morale = clamp(G.morale - fr.length, 0, 100); } }
+    // two men who cannot stand each other: sooner or later it comes to blows, and you have to judge it
+    function quarrelDue() { if (RV < 3 || G.T - (G.lastQuarrel ?? -999) < 90) return null; const men = G.men.filter(m => m.wound < 2 && !m.atCamp && !(m.trainT > G.T));
+      for (let i = 0; i < men.length; i++) for (let j = i + 1; j < men.length; j++) if (aff(men[i].id, men[j].id) <= -3) return [men[i], men[j]]; return null; }
+    function quarrelScene(a, b) { G.lastQuarrel = G.T; G.lastTalk = G.T; const why = useLeast('qr-why', [`over a debt from a game of dice`, `over who took the last of the bread`, `over something ${a.name} said about ${b.name}'s home town`, `over a woman in the last town`, `over whose turn it was on watch`]);
+      const big = a.lvl >= b.lvl ? a : b, small = big === a ? b : a;
+      scene({ kind: 'talk', man: a.id, title: 'A quarrel in camp', text: `${a.name} and ${b.name} have never got on. Tonight it came to blows, ${why}. The others pulled them apart, and now everyone is watching to see what you do.`, speaker: swordSpk(a), say: useLeast('qr-say', [`He started it, captain. Ask anyone.`, `I am done sharing a fire with ${b.name.split(' ')[0]}. Him or me.`]),
+        opts: [opt('punish', 'Punish them both', 'The worst duties for a week, for each of them; nobody is happy, but it ends here', { t: 'They dig the latrines together for a week, in silence. For now the camp is quiet.', eff: { pair: [a.id, b.id, 3], bondOf2: [[a.id, -1], [b.id, -1]] } }),
+          opt('fight', 'Let them settle it with fists', 'Someone may get hurt; men often respect each other after', { t: `They go at it in a ring of shouting men. ${big.name} wins, but ${small.name} gets up every time he is knocked down. Afterwards they share a drink.`, eff: { pair: [a.id, b.id, 6], hurtOne: small.id, morale: 2 } }),
+          opt('split', 'Put them in different battle groups', 'They will not stand in the same line again', { t: 'You move them apart. They grumble, but they stop glaring at each other.', eff: { pair: [a.id, b.id, 2], split: [a.id, b.id] } }),
+          opt('side', `Take ${a.name.split(' ')[0]}'s side`, `${b.name.split(' ')[0]} will not forget it`, { t: `${b.name} walks off without a word.`, eff: { bondOf2: [[a.id, 2], [b.id, -3]], pair: [a.id, b.id, -1] } })] }); }
+    function pairEff(e) { if (e.pair) { const k = pk(e.pair[0], e.pair[1]); (G.pairs = G.pairs || {})[k] = clamp((G.pairs[k] || 0) + e.pair[2], -6, 8); }
+      if (e.bondOf2) for (const [id, n] of e.bondOf2) bondAdd(G.men.find(x => x.id === id), n);
+      if (e.hurtOne) { const m = G.men.find(x => x.id === e.hurtOne); if (m && !m.wound) m.wound = 1; }
+      if (e.split) { const [a, b] = e.split.map(id => G.men.find(x => x.id === id)); if (a && b && grpOf(a) === grpOf(b)) { const opts2 = ['left', 'centre', 'right'].filter(g => g !== grpOf(a)); b.grp = opts2[0]; } } }
     // ---- 4. the night before
     const VOICE = { steady: (n, k) => h01(k, 'vo') < .5 ? `${n} checks every strap twice, then sleeps like a stone.` : `${n} sits by the fire mending a strap, and says little.`, brute: (n, k) => h01(k, 'vo') < .5 ? `${n} sharpens an axe and says, loud enough for all, that tomorrow will be short.` : `${n} wrestles two of the younger swords by the fire and beats them both.`, scout: (n, k) => h01(k, 'vo') < .5 ? `${n} slips off before dark and comes back knowing the ground ahead.` : `${n} goes up the nearest rise at dusk and stays there until it is too dark to see.`, medic: (n, k) => h01(k, 'vo') < .5 ? `${n} lays out bandages and needles for tomorrow's wounded.` : `${n} goes round the camp looking at old cuts and makes two men change their wrappings.`, archer: n => `${n} waxes a bowstring by the fire and counts arrows twice.`, mage: n => `${n} sits apart, murmuring a ward over the camp.`, knife: n => `${n} says the best fights are the ones the other side never knew they were in.`, oath: n => `${n} tells an old company story, and the young ones laugh too loudly.` };
     const SAYS = { steady: 'Sleep. Tomorrow comes whether you worry or not.', brute: 'It will be short tomorrow. I will make sure of it.', scout: 'I walked the ground before dark. There is a dip on the left where we can come in unseen.', medic: 'I have the bandages ready. Try not to need them.', archer: 'Give me a clear line and I will thin them before you close.', mage: 'Something is listening out there. I will keep it off us.', knife: 'The best fights are the ones they never knew they were in.', oath: 'I have done this thirty times. The night before is the worst part.' };
@@ -1497,6 +1525,7 @@
       // a favour waiting in this town comes first
       const f = (G.favours || []).find(x => x.place === G.at && G.men.some(m => m.id === x.man)); if (f) return favourScene(f);
       if (G.T - (G.lastTalk ?? -99) < 5 || r() > .3) return;
+      if (RV >= 3) { const q = quarrelDue(); if (q && r() < .35) return quarrelScene(q[0], q[1]); }
       const men = G.men.filter(m => m.wound < 2 && !(m.trainT > G.T)); if (!men.length) return; const m = men.slice().sort((a, b) => (a.talks || 0) - (b.talks || 0) + (h01(a.id + G.T, 'o') - h01(b.id + G.T, 'o')) * 1.5)[0];
       const opts0 = []; const b = bioOf(m);
       if (!m.talks) opts0.push(['intro', 5]);
@@ -1525,7 +1554,7 @@
     function talkEff(S, e) { if (!e) return; const m = G.men.find(x => x.id === S.man); if (e.bond) bondAdd(m, e.bond); if (e.bondOf) bondAdd(G.men.find(x => x.id === e.bondOf[0]), e.bondOf[1]); if (e.bondAll) for (const x of G.men) bondAdd(x, e.bondAll);
       if (G.camp) { if (e.pop) G.camp.pop = Math.min(campCap(G.camp) + 6, G.camp.pop + e.pop); if (e.mood) G.camp.mood = clamp(G.camp.mood + e.mood, 0, 100); if (e.campraid) campRaid(e.campraid.E, e.campraid.foe, true); campGrow(); } if (e.family && m) m.family = 'camp'; if (e.promise && m) m.promise = e.promise; if (e.favour) (G.favours = G.favours || []).push(e.favour);
       if (e.recruit) { const n = newMan(e.recruit, 1); n.joined = W.year; n.talks = 1; if (e.home) n.homeFix = e.home; if (e.sib) n.kinFix = `a brother in the company, ${e.sib}`; G.men.push(n); feed(`${n.name} joins the company. ${introLine(n)}`, 'company'); syncSim(); }
-      wildEff({ morale: e.morale, coin: e.coin, wound: e.wound, days: e.days }); }
+      if (RV >= 3) pairEff(e); wildEff({ morale: e.morale, coin: e.coin, wound: e.wound, days: e.days }); }
 
     // ==== EACH SWORD'S OWN KIT, TRAINING, AND THE DEAD
     // In new games every man carries his own weapon, armour and one piece of kit, bought in towns or handed down;
@@ -1871,7 +1900,7 @@
       { ctx: 'men', k: 'letgo', t: 'Let them go and hold the field', d: 'They are breaking. Let them run and end it for part pay.', when: B => B.EH < B.EH0 * .5 && !['raid', 'relic'].includes(B.ctx), go: B => { B.end = 'partial'; B.log.push('You let them run.'); } },
     ];
     function hurt(B, n, kill) { if (B.L && B.L.capturing) { B.L.hurtN += n; if (kill) B.L.kill = true; return; } for (let i = 0; i < n; i++) { const pool = fighters(); if (!pool.length) return; const m = pick(pool); if (kill || (m.wound >= 1 && r() < .45 - .1 * G.gear.surgeon)) { G.men = G.men.filter(x => x !== m); B.dead.push(m.name); markFallen(B, m); } else { m.wound++; B.hurt++; } } }
-    function markFallen(B, m) { (B.fallen = B.fallen || []).push({ id: m.id, name: m.name, people: m.people, lvl: m.lvl, trait: m.trait || null, battles: m.battles, joined: m.joined, bond: m.bond || 0, bio: LEGACY ? null : introLine(m) }); mournStart(B, m); if (!LEGACY) { G.lastFallen = { T: G.T, name: m.name, battles: m.battles }; (G.camp0 = G.camp0 || []).push({ name: m.name, lvl: m.lvl, battles: m.battles, y: W.year, job: B.title || (B.c && B.c.title) || '', bio: introLine(m) }); } }
+    function markFallen(B, m) { if (RV >= 3) friendGrief(m); (B.fallen = B.fallen || []).push({ id: m.id, name: m.name, people: m.people, lvl: m.lvl, trait: m.trait || null, battles: m.battles, joined: m.joined, bond: m.bond || 0, bio: LEGACY ? null : introLine(m) }); mournStart(B, m); if (!LEGACY) { G.lastFallen = { T: G.T, name: m.name, battles: m.battles }; (G.camp0 = G.camp0 || []).push({ name: m.name, lvl: m.lvl, battles: m.battles, y: W.year, job: B.title || (B.c && B.c.title) || '', bio: introLine(m) }); } }
     function duel(B) { B.dueled = true; const odds = clamp(.4 + .08 * capLvl() + (power() / B.E - 1) * .2, .15, .85);
       if (r() < odds) { B.end = 'win'; B.log.push('You cut down their leader; the rest throw down their weapons or run.'); }
       else { set(B, .8, 1.3); B.log.push('Their leader beats you back.'); if (r() < .07) { B.capDied = true; B.log.push('The captain fell in the fighting.'); } } }
@@ -2236,7 +2265,7 @@
       if (res === 'win' || res === 'yield') { if (!stillThere(G.battle.c)) { G.battle.log.push('Someone had already finished it before you; no one pays twice.'); res = 'withdrew'; G.battle.shame = 0; } }
       const B = G.battle, c = B.c, f = pf$(), cp = capP(); const emp = c.employer && W.factions[c.employer];
       B.result = res; G.state = 'result'; B.opts = null;
-      if (RV >= 3) { nemAfter(B, c, res); takePris(B, c, res); }
+      if (RV >= 3) { nemAfter(B, c, res); takePris(B, c, res); pairsAfterFight(B); }
       if (!c.encMid && !c.road && !['revenge', 'escort', 'smuggle'].includes(c.kind)) repJob(c, payF0(res) > 0);
       if (res === 'loss') for (const m of G.men.filter(x => x.wound >= 2)) if (r() < .3) { G.men = G.men.filter(x => x !== m); B.dead.push(m.name); markFallen(B, m); }
       const upN = []; for (const m of fighters()) { m.battles++; if (res !== 'withdrew' && res !== 'yield') { m.xp += 1 + (res === 'win' && B.E / Math.max(1, B.P0) > .8 ? 1 : 0); if (m.xp >= m.lvl * 3 && m.lvl < 5) { m.xp = 0; m.lvl++; if (RV >= 3) upN.push(`${m.name} (level ${m.lvl})`); else B.log.push(`${m.name} has grown into a better soldier (level ${m.lvl}).`); } } } if (upN.length) B.log.push(upN.length === 1 ? `${upN[0].replace(' (', ' has grown into a better soldier (')}.` : `Grown into better soldiers: ${upN.join(', ')}.`);
@@ -2873,7 +2902,7 @@
         pos: G.pos, terrain: terrainName(G.pos), dest: G.dest, lastTrip: G.lastTrip,
         at: town ? { name: G.at, holder: town.holder || 'no one', size: town.size, people: town.people, walls: town.walls || 0, leader: hf && P(hf.leader) ? fullN(P(hf.leader)) : null, landmarks: (W.landmarks || []).filter(l => l.place === G.at && l.state !== 'ruined').map(l => l.name), ours: f.places.includes(G.at) } : null,
         board: G.at && G.state === 'camp' ? (G.boards[G.at] || []).map(c => ({ ...c, facs: jobFacs(c), risk: (c.known || charm('sight') || !c.Est ? (c.E ? risk(c.E * arcM(c), c.ally) : 'easy') : risk(c.Est * arcM(c), c.ally)), told: c.Est ? Math.round(c.Est) : null, counted: c.known ? Math.round(c.E) : null, giverFeel: c.giver ? feeling(opinion(P(c.giver))) : null })) : [], job: G.job && { ...G.job, daysLeft: G.job.until - G.T, here: du(G.pos, G.job) <= 2.5 },
-        pool: G.at && G.state === 'camp' ? (G.pools[G.at] || []).concat(G.vets.filter(v => G.T - v.metT <= 120)).map(m => ({ ...m, wage: wageDay(m), fee: signOn(m) })) : [], roster: G.men.map(m => ({ ...m, grp: RV >= 2 ? grpOf(m) : null, bio: LEGACY ? null : bioOf(m), loyal: LEGACY ? null : bondTxt(m.bond || 0), wage: wageDay(m) })), traits: TRAITS, peoples: PEOPLE_NAME,
+        pool: G.at && G.state === 'camp' ? (G.pools[G.at] || []).concat(G.vets.filter(v => G.T - v.metT <= 120)).map(m => ({ ...m, wage: wageDay(m), fee: signOn(m) })) : [], roster: G.men.map(m => ({ ...m, friends: RV >= 3 ? friendsOf(m).slice(0, 3).map(x => x.name) : null, rivals: RV >= 3 ? rivalsOf(m).map(x => x.name) : null, grp: RV >= 2 ? grpOf(m) : null, bio: LEGACY ? null : bioOf(m), loyal: LEGACY ? null : bondTxt(m.bond || 0), wage: wageDay(m) })), traits: TRAITS, peoples: PEOPLE_NAME,
         pris: prisView(), tour: RV >= 3 ? tourInfo() : null, battle: B && { live: G.state === 'live' ? liveView(B) : null, grps: G.state === 'prebattle' && RV >= 2 ? G.men.filter(m => m.wound < 2).map(m => ({ id: m.id, name: m.name, lvl: m.lvl, g: grpOf(m), archer: archerMan(m) })) : null, field: fieldView(B), ourN: fighters().length + (B.result ? 0 : 0), theirN: clamp(Math.round(B.E / Math.max(.5, power() / Math.max(1, fighters().length))), 1, 40), ef: +(Math.max(0, B.EH / B.EH0)).toFixed(2), bid0: B.n, twist: B.twist || null, rlog: B.rlog || [], order: B.order || null, ctxKind: B.ctx, P: Math.round(power() + B.ally), fallen: B.result ? (B.fallen || []) : [], bid: B.n, standoff: B.round === 0 && B.standoff || null, title: B.c.title, foe: B.foe, E: B.E, P0: B.P0, ctx: B.ctx, round: B.round, rounds: B.rounds, log: B.log, result: B.result, opts: B.opts, risk: risk(B.E, B.ally), now: Math.round(power() + (B.ally || 0) * (B.allyMul ?? 1)), enemyLeft: Math.max(0, B.EH / B.EH0) },
         letters: G.letters.map(L => ({ id: L.id, kind: L.kind, title: L.title, text: L.text, came: L.came, who: L.who && personView(P(L.who)), choices: L.choices.map(c => c.label) })), seasonLeft: SEASON_DAYS - G.day - 1,
         enc: G.state === 'encounter' && G.enc ? encView(G.enc) : null, scene: G.state === 'scene' ? sceneView() : null,
