@@ -880,7 +880,7 @@ function mournBox(v, m) { const q = v.kit && v.kit.mourn.find(x => String(x.id) 
     <p class="small" style="margin:6px 0 2px">How is he mourned?</p>${Object.entries(q.rites).map(([k, R]) => pickB('rite', k, R.t, `${esc(R.d)}${R.cost ? ' · ' + money(R.cost) : ''}${hs(R.heart)}`, R.cost > v.coin)).join('')}</div>`; }
 const TICK_MS = 125, segMs = b => b && b.field && b.field.fr ? (b.field.fr.length - 1) * TICK_MS + 250 : 0;
 // The field: every sword and every foe is one pixel (a beast that fights alone is bigger). Plays the last round tick by tick.
-function drawBattle(b) { const cv = document.getElementById('bfield'); if (!cv) return; if (!b.field) { cv.style.display = 'none'; const t = document.getElementById('bcall'); if (t) t.style.display = 'none'; return; } const F = b.field; const x = cv.getContext('2d'); const W = cv.width, H = cv.height, sx = W / F.W, sy = H / F.H;
+function drawBattle(b) { const cv = document.getElementById('bfield'); if (!cv) return; if (b.callsNext || b.callsDone) { const t = document.getElementById('bcall'); if (t) t.style.display = 'none'; cv.style.margin = '6px auto'; KV.still(cv, b.callsNext || b.callsDone, !!b.callsDone && !b.callsNext); return; } if (!b.field) { cv.style.display = 'none'; const t = document.getElementById('bcall'); if (t) t.style.display = 'none'; return; } const F = b.field; const x = cv.getContext('2d'); const W = cv.width, H = cv.height, sx = W / F.W, sy = H / F.H;
   const key = b.bid0 + ':' + F.seg, animate = F.fr.length > 1 && !BV.seen[key] && FX.on; BV.seen[key] = 1;
   const dead = BV.dead[b.bid0] = BV.dead[b.bid0] || [];
   const COL = { m: '#d0402c', a: '#f0903a', l: '#b98a62', c: '#ffd34a', f: '#3f6fe0', b: '#8b2fa8' };
@@ -1108,7 +1108,13 @@ function ticker(now) { if (!tq.length) return; const cur = ticker.cur, hold = (c
       if (pullArm && now - pullArm < 4000) { pullArm = 0; const ts = S.t; B.pullOut(S); for (; logI < S.log.length; logI++) tq.push(S.log[logI]); t.disabled = true; t.textContent = 'Pulling out'; act('bpull', ts); }
       else { pullArm = now; t.textContent = 'Tap again to pull out'; setTimeout(() => { if (pullArm && performance.now() - pullArm >= 3900) { pullArm = 0; const b2 = $('pull'); if (b2 && !S.pull) b2.textContent = 'Pull out'; } }, 4000); } } }, true);
   window.addEventListener('resize', () => { if (S && $('field')) { kCap = 99; size(); if (S.call) fitCall(); } });
-  return { show(v) { const c = v.battle.calls; if (!document.getElementById('kfield') || bid !== v.battle.bid || cfg !== c.cfg && JSON.stringify(cfg) !== JSON.stringify(c.cfg)) open(v); else if (!raf) raf = requestAnimationFrame(frame); },
+  function still(el, c, toEnd) { if (!el || !g || !g.CALLS || !c) return; B = g.CALLS; AW = B.W * CELL; AH = B.H * CELL; cfg = c.cfg || c; cv = el; ctx = cv.getContext('2d');
+    S = B.makeFight(Object.assign({}, cfg, { quiet: true })); if (toEnd) { const ans = c.ans || [], pT = c.pullT; let i = 0, guard = 0;
+      while (!(S.end && S.t >= S.endT) && guard++ < 6000) { if (S.call && i < ans.length) { B.answer(S, ans[i++]); continue; } if (pT != null && S.t >= pT && !S.pull && !S.end) B.pullOut(S); if (S.call) break; B.step(S); } S.call = null; }
+    prev = S.units.map(u => [u.x, u.y]); arrows = []; sparks = []; hl = null; S.fx = [];
+    const w = (el.parentNode ? el.parentNode.clientWidth : 360) - 4, dpr = window.devicePixelRatio || 1; K = Math.max(1, Math.min(Math.floor(w * dpr / AW), Math.floor(230 * dpr / AH)));
+    cv.width = AW * K; cv.height = AH * K; cv.style.width = (AW * K / dpr) + 'px'; cv.style.height = (AH * K / dpr) + 'px'; ctx.imageSmoothingEnabled = false; makeBg(); draw(1, 0); S = null; bid = null; }
+  return { still, show(v) { const c = v.battle.calls; if (!document.getElementById('kfield') || bid !== v.battle.bid || cfg !== c.cfg && JSON.stringify(cfg) !== JSON.stringify(c.cfg)) open(v); else if (!raf) raf = requestAnimationFrame(frame); },
     // after the fight: what each call changed, worked out a little at a time so the page stays live
     verdicts(b) { const el = document.getElementById('kverd'); if (!el || !b.callsDone) return;
       const jk = b.bid + '|' + (b.callsDone.cfg.seed | 0) + '|' + b.callsDone.ans.join(','); if (JOB && JOB.key === jk) { paintJob(); return; }
@@ -1146,13 +1152,13 @@ function modal(v) {
   const head = `<h2>${esc(b.title)}</h2><p class="dim small" style="margin:0">${CTXNAME[b.ctx] || ''} · ${b.callsNext || b.calls || b.callsDone ? 'captain\'s calls' : b.round ? `round ${b.round} of ${b.rounds}` : `up to ${b.rounds} rounds`} · odds <span class="risk r-${b.risk}">${b.risk}</span></p>`;
   if (v.state === 'result' && b.fallen && b.fallen.length && !(fallenAck.bid === b.bid && fallenAck.i >= b.fallen.length)) {
     if (fallenAck.bid !== b.bid) { fallenAck = { bid: b.bid, i: 0, faded: false }; }
-    if (!fallenAck.faded) { fallenAck.faded = true; const lastR = (b.rlog || []).length; if (!lastR || !b.field) setTimeout(() => fade(() => render()), 0); else BV.after = () => fade(() => render()); if (lastR && b.field) { s.innerHTML = `<canvas id="bfield" class="bfield" width="192" height="87"></canvas><p class="bcall" id="bcall"></p><p class="dim" style="text-align:center">The fighting ends.</p>`; drawBattle(b); } return; }
+    if (!fallenAck.faded) { fallenAck.faded = true; const lastR = b.callsDone ? 0 : (b.rlog || []).length; if (!lastR || !b.field) setTimeout(() => fade(() => render()), 0); else BV.after = () => fade(() => render()); if (lastR && b.field) { s.innerHTML = `<canvas id="bfield" class="bfield" width="192" height="87"></canvas><p class="bcall" id="bcall"></p><p class="dim" style="text-align:center">The fighting ends.</p>`; drawBattle(b); } return; }
     const m = b.fallen[fallenAck.i];
     const yrs = m.joined ? v.year - m.joined : 0;
     s.innerHTML = `<div class="fallen"><p class="dim small" style="margin:0">${b.fallen.length > 1 ? `${fallenAck.i + 1} of ${b.fallen.length}` : ''}</p>${face(m, 112, { armour: true, fac: '__company' })}<h2>${esc(m.name)}</h2><p class="tag">Fallen in battle</p>
       <p class="dim">${esc(v.peoples[m.people] || m.people)} sword, level ${m.lvl}${m.trait ? ', ' + esc(m.trait) : ''}. ${m.battles} fight${m.battles === 1 ? '' : 's'} with the company${yrs > 0 ? `, ${yrs} year${yrs > 1 ? 's' : ''} under your banner` : ''}.</p>
       ${m.bio ? `<p class="small">${esc(m.bio)}</p>` : ''}${m.bond >= 3 ? `<p class="small"><b>He was ${m.bond >= 5 ? 'devoted to you' : 'loyal to you'}.</b></p>` : ''}<p style="font-style:italic">Fell during the job: ${esc(b.title)}.</p>${mournBox(v, m)}<button class="go" data-fallen="1" style="width:100%;margin-top:6px">${fallenAck.i + 1 < b.fallen.length ? 'Next' : 'Farewell'}</button></div>`; return; }
-  if (v.state === 'result' && b.field && (b.rlog || []).length && BV.shown !== b.bid0 + ':' + b.field.seg) { const k = b.bid0 + ':' + b.field.seg;
+  if (v.state === 'result' && b.field && !b.callsDone && (b.rlog || []).length && BV.shown !== b.bid0 + ':' + b.field.seg) { const k = b.bid0 + ':' + b.field.seg;
     s.innerHTML = `${head}<canvas id="bfield" class="bfield" width="192" height="87"></canvas><p class="bcall" id="bcall"></p><p class="dim small" style="text-align:center">Tap the field to skip.</p>`; BV.after = () => { BV.shown = k; render(); }; drawBattle(b); return; }
   if (v.state === 'result') {
     const t = { win: 'Victory', yield: 'They gave way', partial: 'Half a victory', loss: 'Beaten', withdrew: 'You walked away' }[b.result] || 'Done';
