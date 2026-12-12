@@ -42,6 +42,10 @@
     const placeAt = q => { const t = live().filter(p => du(p, q) <= 2.2).sort((a, b) => du(a, q) - du(b, q))[0]; return t ? t.name : null; };
     function shuffle(a) { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
     const h01 = (s, k) => { let h = 2166136261; for (const ch of String(s) + k) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); } return ((h >>> 0) % 10000) / 10000; };
+    // a person is never named after one of the island's peoples (a Ṭaḍoro called "Roḍuro" reads as a mistake); new games only
+    const PEOPLE_WORDS = ['roduro', 'qotiro', 'horaro', 'tadoro'], nfold = s => String(s).normalize('NFD').replace(/[\u0300-\u036f\u02bb']/g, '').toLowerCase();
+    const fixNm = s => (opts.rv || 1) < 3 ? s : String(s).split(/(\s+)/).map(w => PEOPLE_WORDS.includes(nfold(w)) ? w.slice(0, -2) + ['wo', 'ne', 'ki', 'ra'][Math.floor(h01(w, 'nm') * 4)] : w).join('');
+    const newN = p => fixNm(A.newName(p)), fullN = c => fixNm(A.full(c));
 
     // ---- people: opinions of the company live on the sim's own people; families are the sim's houses
     const opinion = p => p && p.rep ? (p.rep[FN] || 0) : 0;
@@ -71,7 +75,7 @@
       if (emp && relTo(emp) === 'enemy') warn.push(`${cap1(emp)} hold a grudge against the company, even as they hire you.`);
       return { emp, empRel: relTo(emp), against, againstRel: relTo(against), warn }; }
     function personView(p) { if (!p) return null; const hf = W.factions[p.faction];
-      return { id: p.id, name: A.full(p), age: A.age(p), people: PEOPLE_NAME[p.people] || p.people, sex: p.sex, fac: p.faction === FN ? '__company' : p.faction, house: p.house, role: hf && hf.leader === p.id ? 'head of ' + p.faction.replace(/^the /, 'the ') : (hf && hf.heir === p.id ? 'heir' : (hf && (hf.council || []).includes(p.id) ? 'on the council' : (p.role === 'head' ? 'head of the family' : ''))),
+      return { id: p.id, name: fullN(p), age: A.age(p), people: PEOPLE_NAME[p.people] || p.people, sex: p.sex, fac: p.faction === FN ? '__company' : p.faction, house: p.house, role: hf && hf.leader === p.id ? 'head of ' + p.faction.replace(/^the /, 'the ') : (hf && hf.heir === p.id ? 'heir' : (hf && (hf.council || []).includes(p.id) ? 'on the council' : (p.role === 'head' ? 'head of the family' : ''))),
         traits: temperament(p), opinion: +opinion(p).toFixed(1), feeling: feeling(opinion(p)), married: !!p.spouse, menace: !!p.menace }; }
     function familiesOf(f) { const ms = A.alive().filter(q => q.faction === f.name && !q.captive); const by = {};
       for (const q of ms) (by[q.house || '—'] = by[q.house || '—'] || []).push(q);
@@ -95,7 +99,7 @@
     const ch = (cx, cy) => LAND.rows[cy] ? LAND.rows[cy][cx] || 'w' : 'w';
     const costAt = (cx, cy) => { const c = ch(cx, cy); const b = COST[c.toLowerCase()] ?? 2; return /[A-Z]/.test(c) ? b + .6 : b; };
     const isLand = q => { const [cx, cy] = cellOf(q); return isFinite(costAt(cx, cy)); };
-    const RV = opts.rv || 1; // rules version saved with the game (2 = from Dec 12, 2026)
+    const RV = opts.rv || 1; // rules version saved with the game (2 = live battles, Dec 12, 2026; 3 = night writing pass, Dec 12, 2026)
     // towns swallowed by a cataclysm before the map was drawn have no spot on it: give each one, near a living town and on land
     if (RV >= 2) for (const p of Object.values(W.places).filter(p => p.swallowed && !isFinite(p.x))) { const towns = live().sort((a, b) => a.name < b.name ? -1 : 1); if (!towns.length) break;
       const pref = towns.filter(t => (t.hab || []).some(h => (p.hab || []).includes(h))); const pool = pref.length ? pref : towns;
@@ -151,7 +155,7 @@
 
     function newMan(people, lvl) {
       const tr = r() < .45 ? PEOPLE_TRAIT[people] : r() < .5 ? 'archer' : null;
-      return { id: 'm' + G.nid++, name: A.newName(people), people, lvl, xp: 0, wound: 0, trait: tr, joined: W.year, battles: 0 };
+      return { id: 'm' + G.nid++, name: newN(people), people, lvl, xp: 0, wound: 0, trait: tr, joined: W.year, battles: 0 };
     }
     for (let i = 0; i < 8; i++) G.men.push(newMan(r() < .6 ? opts.people : pick(Object.keys(A.PEOPLES)), r() < .3 ? 2 : 1));
     const fighters = () => G.men.filter(m => m.wound < 2 && !(m.trainT > G.T) && (!m.atCamp || G.campDefNow));
@@ -180,7 +184,7 @@
 
     const syncSim = () => {
       const c0 = capP(); if (c0 && !c0.died) { const fam = [c0, P(c0.spouse), ...c0.children.map(P)].filter(q => q && !q.died && !q.captive);
-        for (const q of fam) if (q.faction !== FN && !q.menace) { if (q !== c0) feed(`${A.full(q)} came home to the house from ${q.faction}.`, 'ours'); q.faction = FN; }
+        for (const q of fam) if (q.faction !== FN && !q.menace) { if (q !== c0) feed(`${fullN(q)} came home to the house from ${q.faction}.`, 'ours'); q.faction = FN; }
         if (pf$().leader !== c0.id) { pf$().leader = c0.id; if (!c0.offices.includes('leader')) c0.offices.push('leader'); }
         c0.place = G.at || nearestTown(G.pos).name; c0.retainers = fighters().length; }
       if (!pf$().places.length) pf$().size = G.men.length + 1;
@@ -208,7 +212,7 @@
       while (d > 0 && !G.over) {
         if (G.letters.length && crosses(d) && G.day >= SEASON_DAYS - 1) { lettersDue(); return; }
         const step = Math.min(d, SEASON_DAYS - G.day - (G.letters.length ? 1 : 0)); if (step <= 0) { lettersDue(); return; }
-        payDays(step); heal(step, o.rest);
+        payDays(step); heal(step, o.rest); if (RV >= 3) prisDays(step);
         if (G.morale < 25 && G.gear.banner < 3) for (const m of G.men.filter(m => m.trait !== 'steady' && (LEGACY || (m.bond || 0) < 3) && r() < .08 * step / 30 * (!LEGACY && (m.bond || 0) <= -2 ? 2 : 1))) quit(m, 'deserted; the company has lost heart');
         G.day += step; G.T += step; d -= step; bandsStep(); if (!LEGACY) trainStep(); tlPush({ days: step });
         if (G.away && G.away.length) { const back = G.away.filter(a => a.back <= G.T); if (back.length) { G.away = G.away.filter(a => a.back > G.T); let lost = 0; for (const a of back) { if (r() < .12) { lost++; continue; } if (r() < .3) a.m.wound = 1; a.m.xp += 2; G.men.push(a.m); } feed(`${back.length - lost} of the swords you lent your liege came back${lost ? `; ${lost} did not` : ''}.`, lost ? 'bad' : 'company'); } }
@@ -221,7 +225,7 @@
       const dues = Math.round(A.taxYear(f) / 4 * .28); const paid = Math.min(dues, Math.max(0, f.coin)); f.coin -= paid; lg.coin += paid; if (paid < dues) { A.L(lg.name, FN).trust -= .5; feed(`You could not pay ${lg.name} their full dues this season.`, 'bad'); }
       if (!G.letters.some(L => L.kind === 'call') && r() < .3) { const foe = Object.entries(W.links).filter(([k, l]) => l.griev >= 3 && k.startsWith(lg.name + '|')).map(([k]) => k.split('|')[1]).find(n => W.factions[n] && !W.factions[n].gone && n !== FN);
         const n = Math.max(3, Math.round(G.men.length * .4)); const scut = Math.round(A.taxYear(f) * .2);
-        letter({ kind: 'call', who: lg.leader, title: `${P(lg.leader) ? A.full(P(lg.leader)) : cap1(lg.name)} calls on your swords`, text: `${cap1(lg.name)}, in whose name you hold ${f.places.join(', ')}, call on you for ${n} swords for a season${foe ? ` against ${foe}` : ' to guard their lands'}. Send them, pay ${money(scut)} in their place, or refuse and answer for it.`,
+        letter({ kind: 'call', who: lg.leader, title: `${P(lg.leader) ? fullN(P(lg.leader)) : cap1(lg.name)} calls on your swords`, text: `${cap1(lg.name)}, in whose name you hold ${f.places.join(', ')}, call on you for ${n} swords for a season${foe ? ` against ${foe}` : ' to guard their lands'}. Send them, pay ${money(scut)} in their place, or refuse and answer for it.`,
           choices: [...(foe ? [{ label: `Lead the whole company to the host (half wages; a pitched battle)`, host: foe, liege: lg.name }] : []), { label: `Send ${n} swords for the season`, send: n, liege: lg.name }, { label: `Pay ${money(scut)} instead`, scutage: scut, liege: lg.name }, { label: 'Refuse (two refusals in two years and they take your land)', refuse: lg.name }] }); }
       if (G.host && G.T > G.host.until) { feed(`You never came to ${G.host.liege}'s host against ${G.host.foe}. They count it as a refusal.`, 'bad'); const lq = G.host.liege; G.host = null; resolveEvent({}, { refuse: lq }); } }
     function famHeads(f) { return familiesOf(f).filter(fm => fm.head && fm.n >= 2); }
@@ -233,14 +237,14 @@
         if (f) { const fs = famHeads(f); const a = fs[0], b = fs[1]; const why = pick(['the seat', 'the heir', 'a broken betrothal', 'a death at a feast', 'the council seats']);
           const pa = P(a.head.id), pb = P(b.head.id); if (pa && pb) { (pa.bonds = pa.bonds || []).push({ kind: 'rival', id: pb.id }); (pb.bonds = pb.bonds || []).push({ kind: 'rival', id: pa.id });
             G.feuds.push({ fac: f.name, a: a.house, b: b.house, why, since: G.T }); feed(vpick('fd' + f.name + G.T, [`In ${f.name}, the ${a.house} and ${b.house} families have fallen out over ${whyPlain(why)}. A quarrel inside a house can turn to bloodshed, and either family may hire swords.`, `The ${a.house} and ${b.house} families of ${f.name} have fallen out over ${whyPlain(why)}. They share one house and one council, and now they will not sit at the same table.`]), 'news'); } } }
-      for (const cid of [...(W.captives || [])]) { const v = P(cid); if (!v || v.died || !v.captive) { W.captives = W.captives.filter(x => x !== cid); continue; } if (v.captive.fam && (W.year - (v.captive.y || W.year) >= 2 || !G.feuds.some(fd => fd.fac === v.faction)) && r() < .5) { const f0 = W.factions[v.faction]; const paid = Math.min(v.captive.ransom || 0, Math.max(0, f0 ? f0.coin : 0)); v.captive = null; W.captives = W.captives.filter(x => x !== cid); feed(paid ? `${A.full(v)} came home after ${f0 ? f0.name : 'their family'} paid a ransom of ${money(paid)}.` : `${A.full(v)} came home; the family that held them let them go without a ransom.`, 'news'); } }
+      for (const cid of [...(W.captives || [])]) { const v = P(cid); if (!v || v.died || !v.captive) { W.captives = W.captives.filter(x => x !== cid); continue; } if (v.captive.fam && (W.year - (v.captive.y || W.year) >= 2 || !G.feuds.some(fd => fd.fac === v.faction)) && r() < .5) { const f0 = W.factions[v.faction]; const paid = Math.min(v.captive.ransom || 0, Math.max(0, f0 ? f0.coin : 0)); v.captive = null; W.captives = W.captives.filter(x => x !== cid); feed(paid ? `${fullN(v)} came home after ${f0 ? f0.name : 'their family'} paid a ransom of ${money(paid)}.` : `${fullN(v)} came home; the family that held them let them go without a ransom.`, 'news'); } }
       // a family in a feud seizes one of the other family's people
       for (const fd of G.feuds) { if (r() > .2) continue; const f = W.factions[fd.fac]; const vics = A.alive().filter(q => q.faction === f.name && q.house === fd.b && !q.captive && q.id !== f.leader); const v = pick(vics); if (!v) continue;
-        v.captive = { by: f.name, fam: fd.a, ransom: Math.round(A.taxYear(f) * .15), y: W.year }; (W.captives = W.captives || []).push(v.id); feed(`In ${f.name}, the ${fd.a} family have seized ${A.full(v)} in their quarrel with the ${fd.b} family, and are holding them for a ransom of ${money(v.captive.ransom)}. The ${fd.b} family want them back.`, 'news'); }
+        v.captive = { by: f.name, fam: fd.a, ransom: Math.round(A.taxYear(f) * .15), y: W.year }; (W.captives = W.captives || []).push(v.id); feed(`In ${f.name}, the ${fd.a} family have seized ${fullN(v)} in their quarrel with the ${fd.b} family, and are holding them for a ransom of ${money(v.captive.ransom)}. The ${fd.b} family want them back.`, 'news'); }
       // houses at odds take hostages from each other
       if (r() < .25) { const pr = Object.entries(W.links).filter(([k, l]) => l.griev >= 5).map(([k]) => k.split('|')).filter(([x, y]) => W.factions[x] && W.factions[y] && !W.factions[x].gone && !W.factions[y].gone && !W.factions[x].player && !W.factions[y].player && W.factions[x].places.length);
         const two = pick(pr); if (two) { const [x, y] = two; const v = pick(A.alive().filter(q => q.faction === y && !q.captive && q.id !== W.factions[y].leader && A.age(q) >= 12));
-          if (v) { v.captive = { by: x, ransom: Math.round(A.taxYear(W.factions[y]) * .2), y: W.year }; (W.captives = W.captives || []).push(v.id); feed(`${cap1(x)} took ${A.full(v)} of ${y} hostage. The two houses have a long grudge between them, and ${y} will want ${fname(v)} back.`, 'news'); } } }
+          if (v) { v.captive = { by: x, ransom: Math.round(A.taxYear(W.factions[y]) * .2), y: W.year }; (W.captives = W.captives || []).push(v.id); feed(`${cap1(x)} took ${fullN(v)} of ${y} hostage. The two houses have a long grudge between them, and ${y} will want ${fname(v)} back.`, 'news'); } } }
       // a dispute goes to an arbiter, and the loser refuses the ruling
       if (r() < .2) { const pr = Object.entries(W.links).filter(([k, l]) => l.griev >= 3).map(([k]) => k.split('|')).filter(([x, y]) => W.factions[x] && W.factions[y] && !W.factions[x].gone && !W.factions[y].gone && !W.factions[x].player && !W.factions[y].player && W.factions[y].places.length);
         const two = pick(pr); if (two) { const [cl, lo] = two; const lf = W.factions[lo]; const town = lf.places.length > 1 && r() < .4; const place = town ? lf.places[lf.places.length - 1] : null;
@@ -251,7 +255,7 @@
       // grudges against the company cool slowly: a raid keeps a town's gates shut for about a year
       for (const fn of Object.keys(W.factions)) { if (fn === FN) continue; const l = A.peek(fn, FN); if (l && l.griev > 0) A.L(fn, FN).griev = Math.max(0, l.griev - .5); } repSeason();
       if (!LEGACY) for (const wd of wounds().filter(w => !w.ended && w.threat)) { const edge = live().filter(t => woundDist(wd, t) < NEAR_W); if (edge.length && r() < .5) { const t = pick(edge); const n = 1 + Math.floor(r() * 9); feed(`News from ${t.name}: ${wd.threat} came at the town in the night. ${n === 1 ? 'One person was' : n + ' people were'} killed before ${wd.order ? wd.order + ' and the watch' : 'the watch'} drove ${wd.P.many ? 'them' : 'it'} back.`); } }
-      liegeSeason(); realmSeason(); stirSeason(); guildSeason(); holdSeason(); holdMatters(); if (!LEGACY) campSeason(); syncSim();
+      liegeSeason(); realmSeason(); stirSeason(); guildSeason(); holdSeason(); holdMatters(); if (!LEGACY) campSeason(); if (RV >= 3) { nemSeason(); callbackSeason(); } syncSim();
       A.tick();
       collectNews(); checkCaptain(); if (G.over) return;
       maybeEvents();
@@ -274,10 +278,10 @@
     function checkCaptain(again) {
       const c = capP(); if (c && !c.died && !again) return;
       if (G.events.some(e => e.kind === 'heir')) return;
-      if (!again) feed(`${c ? A.full(c) : 'The captain'} is dead.`, 'bad');
+      if (!again) feed(`${c ? fullN(c) : 'The captain'} is dead.`, 'bad');
       const adult = p => p && !p.died && A.age(p) >= A.PEOPLES[p.people].adult;
       const kids = c ? c.children.map(P).filter(k => adult(k) && !k.captive && !k.menace) : [];
-      const choices = kids.map(k => ({ label: `${A.full(k)}, ${A.age(k)}, ${k.sex === 'F' ? 'daughter' : 'son'}`, heir: k.id }));
+      const choices = kids.map(k => ({ label: `${fullN(k)}, ${A.age(k)}, ${k.sex === 'F' ? 'daughter' : 'son'}`, heir: k.id }));
       const lt = [...G.men].sort((a, b) => b.lvl - a.lvl || b.battles - a.battles)[0];
       if (lt) choices.push({ label: `${lt.name}, the company's best sword (level ${lt.lvl})`, lt: lt.id });
       for (const b of G.bands || []) choices.push({ label: `${b.capt.name}, captain of the band out in the field (level ${b.capt.lvl}); the band comes home`, bandlt: b.id });
@@ -297,7 +301,7 @@
       G.cap = n.id; f.leader = n.id; n.offices.push('leader'); n.role = 'head';
       G.renown = Math.round(G.renown * (ch.heir ? .8 : .6)); G.generation = (G.generation || 1) + (ch.heir ? 1 : 0);
       if (ch.heir) G.milestones.heir = G.milestones.heir || when();
-      feed(`${A.full(n)} takes command of ${cname}.`, 'good'); deed(`${A.full(n)} took command of ${cname}.`, 3);
+      feed(`${fullN(n)} takes command of ${cname}.`, 'good'); deed(`${fullN(n)} took command of ${cname}.`, 3);
     }
 
     // ---- offers that come to the company: marriage, land, revenge
@@ -309,12 +313,12 @@
           for (const q of A.alive().filter(q => q.faction === fac.name && !q.spouse && q.sex !== c.sex && !q.offices.includes('leader') && !q.captive && !q.menace && !q.outlaw && A.age(q) >= A.PEOPLES[q.people].adult && A.age(q) < A.PEOPLES[q.people].life * .4)) cands.push({ q, fac });
         if (cands.length) { cands.sort((x, y) => opinion(y.q) - opinion(x.q)); const { q, fac } = cands[Math.floor(r() * Math.min(3, cands.length))];
           const head = familiesOf(fac).find(h => h.house === q.house); const hp = head && head.head && head.head.id !== q.id ? P(head.head.id) : P(fac.leader); const dowry = 1000 + G.renown * 30;
-          letter({ kind: 'marry', who: hp && hp.id, title: `A letter from ${hp ? A.full(hp) : fac.name}`, text: `${hp ? A.full(hp) : cap1(fac.name)}${hp && hp.id === fac.leader ? `, head of ${fac.name},` : `, of ${fac.name},`} offers ${A.full(q)} (${PEOPLE_NAME[q.people]}, ${A.age(q)}; ${temperament(q).join(', ') || 'little known of them'}) in marriage to the captain, with a dowry of ${money(dowry)}. It would bind your house to the ${q.house} family${hp && hp.house !== q.house ? '' : ''}.`,
+          letter({ kind: 'marry', who: hp && hp.id, title: `A letter from ${hp ? fullN(hp) : fac.name}`, text: `${hp ? fullN(hp) : cap1(fac.name)}${hp && hp.id === fac.leader ? `, head of ${fac.name},` : `, of ${fac.name},`} offers ${fullN(q)} (${PEOPLE_NAME[q.people]}, ${A.age(q)}; ${temperament(q).join(', ') || 'little known of them'}) in marriage to the captain, with a dowry of ${money(dowry)}. It would bind your house to the ${q.house} family${hp && hp.house !== q.house ? '' : ''}.`,
             choices: [{ label: 'Accept', marry: q.id, fac: fac.name, dowry }, { label: 'Decline politely', no: true, cool: hp && hp.id }] }); }
       }
       if (!f.places.length && !queued('land') && G.renown >= 30) {
         const pats = Object.values(W.factions).filter(x => !x.gone && x.name !== FN && x.places.length >= 2 && (A.peek(x.name, FN).trust ?? 3) >= 6);
-        if (pats.length && r() < .3) { const pat = pick(pats); const srt = [...pat.places].filter(x => x !== pat.places[0] && W.places[x] && isFinite(W.places[x].x)).sort((a, b) => W.places[a].size - W.places[b].size); const pn = (G.renown >= 80 && srt.length > 1 ? srt[1] : srt[0]); if (pn) letter({ kind: 'land', who: pat.leader, title: `A letter from ${P(pat.leader) ? A.full(P(pat.leader)) : pat.name}`, text: `${cap1(pat.name)} have watched your company's work. They offer you ${pn} (about ${W.places[pn].size.toLocaleString('en-US')} people) to hold in their name. You would get its farms and taxes; they could call on your swords.`,
+        if (pats.length && r() < .3) { const pat = pick(pats); const srt = [...pat.places].filter(x => x !== pat.places[0] && W.places[x] && isFinite(W.places[x].x)).sort((a, b) => W.places[a].size - W.places[b].size); const pn = (G.renown >= 80 && srt.length > 1 ? srt[1] : srt[0]); if (pn) letter({ kind: 'land', who: pat.leader, title: `A letter from ${P(pat.leader) ? fullN(P(pat.leader)) : pat.name}`, text: `${cap1(pat.name)} have watched your company's work. They offer you ${pn} (about ${W.places[pn].size.toLocaleString('en-US')} people) to hold in their name. You would get its farms and taxes; they could call on your swords.`,
             choices: [{ label: `Take ${pn}`, land: pn, from: pat.name }, { label: 'Stay free (no land, no liege)', no: true }] }); }
       }
       if (!queued('revenge') && G.state === 'camp') { const foes = Object.values(W.factions).filter(x => !x.gone && x.name !== FN && x.places.length && (A.peek(x.name, FN).griev || 0) >= 6);
@@ -323,7 +327,7 @@
       for (const sw of guilds().filter(x => x.kind === 'swords' && (x.members || []).length > 4)) {
         if (!queued('poach') && G.men.length > 6 && r() < .06) { const m = [...G.men].sort((a, b) => b.lvl - a.lvl)[0]; if (m && m.lvl >= 2) { const bribe = Math.round(wageDay(m) * 30);
           G.events.push({ kind: 'poach', title: `${cap1(sw.name)} want ${m.name}`, text: `${cap1(sw.name)} have offered ${m.name} (level ${m.lvl}) better pay to leave you. Match it with a purse of ${money(bribe)}, or let them go.`, choices: [{ label: `Pay ${m.name} ${money(bribe)} to stay`, keep: m.id, bribe }, { label: `Let ${m.name} go`, lose: m.id, to: sw.name }] }); } }
-        if (!queued('duel') && G.renown >= 20 && r() < .04) { const champ = sw.head && P(sw.head) ? A.full(P(sw.head)) : `the captain of ${sw.name}`;
+        if (!queued('duel') && G.renown >= 20 && r() < .04) { const champ = sw.head && P(sw.head) ? fullN(P(sw.head)) : `the captain of ${sw.name}`;
           G.events.push({ kind: 'duel', title: 'A challenge', text: `${champ} of ${sw.name} says your company is all name and no steel, and challenges your captain to fight it out before witnesses. If you refuse, the story goes round the taverns.`, choices: [{ label: 'Accept the challenge (win or lose renown)', duel: sw.name }, { label: 'Refuse (renown falls a little)', noduel: sw.name }] }); }
       }
       if (G.owed > 0 && G.men.length) feed(`The company is owed ${money(G.owed)} in back pay. The men have families to send money to. Take paying work soon, or some will start to leave.`, 'bad');
@@ -340,7 +344,7 @@
         if (G.state !== 'camp') { feed('You could not raise the coin, but they find you busy and slink off for now.', 'bad'); return; } feed('You could not raise the coin. They attack.', 'bad'); return startBattle({ kind: 'revenge', title: `Revenge of ${ch.pay.replace(/^the /, '')}`, enemy: 'men', E: ch.E, place: G.at, foeFac: ch.pay, pay: 0 }, `the men of ${ch.pay}`); }
       if (ch.run) { G.morale = clamp(G.morale - 10, 0, 100); fame(-3); for (const m of G.men.filter(() => r() < .15)) if (m.wound < 2) m.wound++; feed(`The company slipped away from the men of ${ch.run} in the dark, leaving some kit behind.`, 'bad'); return; }
       if (ch.hold) { const { pn, kind, o } = ch.hold; if (pf$().places.includes(pn)) runMatter(pn, { title: ev.title || kind, opts: [o] }, o, capP()); return; }
-      if (ch.marshal) { G.realmRank = 'marshal'; fame(10); feed(`You took the marshal's staff of ${ch.marshal}.`, 'good'); deed(`${A.full(capP())} of ${cname} became Marshal of ${ch.marshal}.`, 5); return; }
+      if (ch.marshal) { G.realmRank = 'marshal'; fame(10); feed(`You took the marshal's staff of ${ch.marshal}.`, 'good'); deed(`${fullN(capP())} of ${cname} became Marshal of ${ch.marshal}.`, 5); return; }
       if (ch.host) { G.host = { foe: ch.host, liege: ch.liege, until: G.T + 91 }; if (G.at) delete G.boards[G.at]; feed(`You will march to ${ch.liege}'s host against ${ch.host}. The muster is on the job board. It pays half wages, and your liege will remember that you came.`, 'company'); return; }
       if (ch.send) { const n = Math.min(ch.send, Math.max(0, G.men.length - 2)); const away = [...G.men].filter(m => m.wound === 0).sort((a, b) => a.lvl - b.lvl).slice(0, n); G.men = G.men.filter(m => !away.includes(m)); G.away = (G.away || []).concat(away.map(m => ({ m, back: G.T + SEASON_DAYS }))); A.L(ch.liege, FN).trust += 1; warm(P(W.factions[ch.liege].leader), 2); feed(`${n} swords marched off to serve ${ch.liege} for a season.`, 'company'); return; }
       if (ch.scutage) { if (f.coin >= ch.scutage) { f.coin -= ch.scutage; W.factions[ch.liege].coin += ch.scutage; feed(`You paid ${ch.liege} ${money(ch.scutage)} instead of swords.`); } else { A.L(ch.liege, FN).trust -= 1.5; feed(`You could not raise the coin; ${ch.liege} take it as a refusal.`, 'bad'); } return; }
@@ -349,18 +353,18 @@
       if (ch.keep) { if (f.coin >= ch.bribe) { f.coin -= ch.bribe; feed(`You paid to keep ${(G.men.find(m => m.id === ch.keep) || {}).name || 'your sword'}.`); } else { const m = G.men.find(x => x.id === ch.keep); if (m) quit(m, 'left for better pay; you could not match it'); } return; }
       if (ch.lose) { const m = G.men.find(x => x.id === ch.lose); if (m) quit(m, `went over to ${ch.to}`); return; }
       if (ch.duel) { const sw = guilds().find(x => x.name === ch.duel); const odds = clamp(.35 + .07 * capLvl() + (has('brute') ? .05 : 0), .2, .8);
-        if (r() < odds) { fame(8); if (sw) gwarm(sw, -2); feed(`Your captain beat the champion of ${ch.duel} before half the town. The story goes round in your favour.`, 'good'); deed(`${A.full(capP())} of ${cname} beat the champion of ${ch.duel} in a fight before witnesses.`, 3); }
+        if (r() < odds) { fame(8); if (sw) gwarm(sw, -2); feed(`Your captain beat the champion of ${ch.duel} before half the town. The story goes round in your favour.`, 'good'); deed(`${fullN(capP())} of ${cname} beat the champion of ${ch.duel} in a fight before witnesses.`, 3); }
         else { fame(-4); G.morale = clamp(G.morale - 8, 0, 100); feed(`Your captain lost to the champion of ${ch.duel}, and took a beating. People will talk about it for a while.`, 'bad'); if (r() < .04) A.kill(capP(), 'duel'); }
         return; }
       if (ch.noduel) { fame(-3); feed(`You refused ${ch.noduel}'s challenge. In the taverns they say your captain was afraid.`, 'company'); return; }
       if (ch.marry) { const q = P(ch.marry); if (!q || q.died || q.spouse || !c || c.spouse || q.sex === c.sex || q.faction !== ch.fac) { feed('The match fell through before the wedding.', 'bad'); return; }
         c.spouse = q.id; q.spouse = c.id; q.faction = FN; q.place = c.place; A.L(ch.fac, FN).trust += 1.5; A.L(FN, ch.fac).trust += 1.5; for (const x of A.alive().filter(x => x.faction === ch.fac && x.house === q.house)) warm(x, 3);
         const from = W.factions[ch.fac]; const d = Math.min(ch.dowry, Math.max(0, from.coin)); from.coin -= d; f.coin += d; fame(5);
-        feed(`${A.full(c)} married ${A.full(q)} of ${ch.fac}. The dowry: ${money(d)}.`, 'good'); deed(`${A.full(c)} of ${cname} married ${A.full(q)} of ${ch.fac}.`, 4);
+        feed(`${fullN(c)} married ${fullN(q)} of ${ch.fac}. The dowry: ${money(d)}.`, 'good'); deed(`${fullN(c)} of ${cname} married ${fullN(q)} of ${ch.fac}.`, 4);
         G.milestones.married = G.milestones.married || when(); }
       if (ch.land) { const from = W.factions[ch.from]; if (!from || !from.places.includes(ch.land) || f.places.length) { feed('The grant came to nothing; the town changed hands first.', 'bad'); return; }
         A.giveLand(from, f, ch.land, 'grant'); f.grain = Math.max(f.grain, W.places[ch.land].size * 3); f.liege = from.name; fame(10); A.L(from.name, FN).trust += 1;
-        feed(`${cap1(from.name)} granted ${ch.land} to ${A.full(c)} and ${cname}. You hold land now; its taxes come to you each season.`, 'good'); deed(`${cap1(from.name)} granted ${ch.land} to ${A.full(c)} of ${cname}, to hold in their name.`, 5);
+        feed(`${cap1(from.name)} granted ${ch.land} to ${fullN(c)} and ${cname}. You hold land now; its taxes come to you each season.`, 'good'); deed(`${cap1(from.name)} granted ${ch.land} to ${fullN(c)} of ${cname}, to hold in their name.`, 5);
         G.milestones.land = G.milestones.land || when(); }
     }
 
@@ -393,13 +397,13 @@
       const pe = PEOPLE_NAME[f.people] || f.people; const pl = (f.places || []).filter(pn => W.places[pn]); const extra = pl.length - 3;
       const land = pl.length ? `hold ${pl.length === 1 ? 'the town of ' : ''}${andList(pl.slice(0, 3))}${extra > 0 ? ` and ${NUMW[Math.min(12, extra)]} other town${extra > 1 ? 's' : ''}` : ''}` : 'hold no land of their own';
       const foes = foesOf(fn).slice(0, 2); const lead = P(f.leader);
-      return `${cap1(fn)} are a ${pe} house. They ${land}${lead && !lead.died ? `, and ${A.full(lead)} leads them` : ''}. ${foes.length ? `They are at odds with ${andList(foes)}.` : 'They have no open quarrel with anyone just now.'}`; }
+      return `${cap1(fn)} are a ${pe} house. They ${land}${lead && !lead.died ? `, and ${fullN(lead)} leads them` : ''}. ${foes.length ? `They are at odds with ${andList(foes)}.` : 'They have no open quarrel with anyone just now.'}`; }
     const TRAIT_PH = { 'keeps their word': 'keeps their word', 'slippery with promises': 'is slippery with promises', merciful: 'is merciful', hard: 'is hard on people', 'family first': 'puts family first', 'wary of outsiders': 'is wary of outsiders', 'open to strangers': 'is open with strangers', devout: 'is devout', 'a stickler for law': 'is a stickler for the law', 'fair-minded': 'is fair-minded', 'mild-tempered': 'is mild-tempered', 'quick to anger': 'is quick to anger', cold: 'is cold', wary: 'is cautious', sharp: 'has a sharp tongue' };
     // who the person giving the job is
     function personIntro(p) { if (!p) return ''; const f = W.factions[p.faction]; const fn = p.faction;
       const role = f && f.leader === p.id ? `the head of ${fn}` : f && f.heir === p.id ? `the heir of ${fn}` : f && (f.council || []).includes(p.id) ? `head of the ${p.house} family and sits on the council of ${fn}` : p.role === 'head' && p.house ? `head of the ${p.house} family of ${fn}` : `one of ${fn}`;
       const tr = [...new Set(temperament(p))].map(t => TRAIT_PH[t] || (/^(is|keeps|puts) /.test(t) ? t : 'is ' + t));
-      return `${A.full(p)} is ${role}.${tr.length ? ` People say ${fname(p)} ${andList(tr)}.` : ''}`; }
+      return `${fullN(p)} is ${role}.${tr.length ? ` People say ${fname(p)} ${andList(tr)}.` : ''}`; }
 
     // ---- voices: how a speaker's people, standing and temper shape what they say
     // Roduro: slow and measured, think in land and long memory. Qotiro: short, loud, honour first.
@@ -418,7 +422,7 @@
       stealth: (u) => [`It belongs to ${u}, and it has been in the wrong hands for too long. Do this quietly.`, `Get in, get it done, get out. If you are caught, you do not know me.`, `Do it quietly. If it is done well, no one has to be hurt.`, `Quietly, please. If my name comes up, I never met you, and I will say so to anyone who asks.`],
       feud: () => [`My family has been wronged, and the house will not settle it for us. Break their hired swords.`, `They insulted my family in front of the whole house. Break their swords and they will think again.`, `I would rather the rest of the house never hears of this. Break their hired swords quietly, and it ends there.`, `This is about whose word the house listens to. Take away their swords and they lose that argument.`],
       enforce: (u, x) => [`The arbiter ruled for us. A ruling that no one enforces is worth nothing.`, `They defied the ruling. Make them obey it.`, `We went to the arbiter so that no one would have to fight. ${cap1(x)} have left us no other way.`, `Everyone knows the ruling went our way. If ${x} get away with ignoring it, no ruling means anything any more.`],
-      road: () => [[`Get the carts there whole. That is all I am paying for.`, `People there are counting on this grain. Get it to them.`], `Get them there. Don't lose a single cart.`, `The carts matter more than speed. Look after them, please.`, `What is in those carts is already promised to buyers. Get it there and I keep my good name.`],
+      road: () => [[`Get the carts there whole. That is all I am paying for.`, `People there are counting on what is in those carts. Get it to them.`], `Get them there. Don't lose a single cart.`, `The carts matter more than speed. Look after them, please.`, `What is in those carts is already promised to buyers. Get it there and I keep my good name.`],
       camp: () => [`We have no walls and no lord to call on. Keep watch tonight, and stop whatever comes before it reaches the tents.`, `They come at night. Stand with us and stop them.`, `We have nowhere else to go. Please keep watch with us.`, `We can't pay much. But we will remember who helped us when no one else would, and we will tell people.`],
       rivalco: (u, x) => [`${x} sell their swords to people who wish us harm. Break them.`, `${x} fight for our enemies. Beat them and they stop.`, `If ${x} lose a fight, they will lose their buyers. We only need them to lose.`, `A sword company that loses is a company nobody hires. Make them lose.`],
       men: () => [[`They think no one will come for them. Show them they are wrong.`, `This has gone on long enough. My people should not have to live with it.`], `They think we are weak. Prove them wrong.`, `We would like it to stop. We are paying you so that it does.`, `People are watching to see what we do about this. Do it well.`],
@@ -445,7 +449,7 @@
     const SAYKEY = c => c.kind === 'raid' ? 'raid' : c.kind === 'war' ? 'war' : c.kind === 'beast' || c.kind === 'hunt' ? 'beast' : ['menace', 'bounty', 'manhunt'].includes(c.kind) ? 'outlaw' : c.kind === 'rescue' ? 'rescue' : ['relic', 'heist'].includes(c.kind) ? 'stealth' : c.kind === 'feud' ? 'feud' : c.kind === 'enforce' ? 'enforce' : c.kind === 'escort' ? 'road' : c.kind === 'camp' ? 'camp' : c.kind === 'rivalco' ? 'rivalco' : c.enemy === 'beast' ? 'beast' : 'men';
     function briefSay(c, g) { const fam = FAMILY(c);
       if (!g) { const gs = GUILD_SAY[c.kind]; if (gs) return vpick(c.id, gs(c)); const ef = c.employer && W.factions[c.employer]; if (!ef || !SAY[SAYKEY(c)]) return null; const a = SAY[SAYKEY(c)]('our house', c.target || 'them')[PE4(ef.people)]; return Array.isArray(a) ? vpick(c.id, a) : a; }
-      const v = voiceOf(g); const k = SAYKEY(c); const x = c.kind === 'feud' ? `the ${c.rivalHouse} family` : c.kind === 'rivalco' ? cap1(c.guildRival) : ['menace', 'bounty'].includes(c.kind) && P(c.menace || c.target) ? A.full(P(c.menace || c.target)) : c.target || c.foeFac || 'them';
+      const v = voiceOf(g); const k = SAYKEY(c); const x = c.kind === 'feud' ? `the ${c.rivalHouse} family` : c.kind === 'rivalco' ? cap1(c.guildRival) : ['menace', 'bounty'].includes(c.kind) && P(c.menace || c.target) ? fullN(P(c.menace || c.target)) : c.target || c.foeFac || 'them';
       let s = SAY[k](US[v.rank], x)[v.i]; const cap = c.kind === 'rescue' && P(c.captive); const rel = cap && relOf(cap, g);
       if (rel) s = `${cap1(fname(cap))} is my ${rel}. ` + (Array.isArray(s) ? vpick(g.id + c.id, s) : s);
       if (Array.isArray(s)) s = vpick(g.id + c.id, s);
@@ -489,13 +493,13 @@
       return vpick(key, [joinS(`${Nm} has made its lair near ${b.lair}`, cause || toll, pay),
         joinS(def.text ? `${Nm} is ${def.text}` : `${Nm} has its lair near ${b.lair}`, def.text ? `It lairs near ${b.lair}, and the farms there live in fear` : '', cause, pay),
         joinS(`The farms around ${b.lair} live in fear of ${nm}`, cause || toll, pay)]); }
-    function menaceText(p, m, what, emp, own, key) { const nm = A.full(p); const n = p.retainers || 0; const fol = n ? `${n} follower${n === 1 ? '' : 's'}` : 'a few followers';
+    function menaceText(p, m, what, emp, own, key) { const nm = fullN(p); const n = p.retainers || 0; const fol = n ? `${n} follower${n === 1 ? '' : 's'}` : 'a few followers';
       const f = recentFact(x => x.actor === p.id && (x.size || 0) >= 2 && x.vis !== 'hidden', 6); const cause = f ? withWhen(R(f), f.y, f.s) : '';
       const pay = own ? 'It is your own land, so no one will pay you, but your people need it stopped.' : vpick(key + 'p', [`${cap1(emp)} want it ended.`, `${cap1(emp)} will pay to see them stopped.`, `${cap1(emp)} have put up the coin to have it finished.`]);
       return vpick(key, [joinS(`${nm} ${what} around ${m.home}, with ${fol}`, cause, pay),
         joinS(`People around ${m.home} are afraid of ${nm}, who ${what}`, cause ? cause : `${cap1(fname(p))} has ${fol}`, pay),
         cause ? joinS(cause, `${nm} and ${fol} are still at it around ${m.home}`, pay) : joinS(`${nm} ${what} around ${m.home}, and nobody there has been able to stop it. They have ${fol}`, pay)]); }
-    function bountyText(p, emp, own, key) { const nm = A.full(p); const f = recentFact(x => x.actor === p.id && (x.size || 0) >= 1 && x.vis !== 'hidden', 10);
+    function bountyText(p, emp, own, key) { const nm = fullN(p); const f = recentFact(x => x.actor === p.id && (x.size || 0) >= 1 && x.vis !== 'hidden', 10);
       const why = f ? `The last thing anyone heard of ${fname(p)} was this: ${withWhen(R(f), f.y, f.s)}` : '';
       const pay = own ? 'It is your own land, so no one will pay you.' : `${cap1(emp)} have put a price on ${fname(p)}'s head.`;
       return vpick(key, [joinS(`${nm} is an outlaw hiding near ${p.place}`, why, pay), joinS(`An outlaw, ${nm}, has gone to ground near ${p.place}`, why, pay)]); }
@@ -513,7 +517,7 @@
       const menace = (W.menaces || []).find(m => !m.end && m.lair === w.id && P(m.id) && !P(m.id).died);
       const later = (w.layers || []).slice(1).filter(l => !/^finished by/.test(l.t) && !(menace && l.t.includes(P(menace.id).name))); const keep = later.length ? [later.find(l => /sealed|broke into|robbed|taken over|left/.test(l.t)) || later[later.length - 1]] : [];
       for (const l0 of keep) { const l = { y: l0.y, t: l0.t.replace(/^after (.+?) died no one/, 'after $1 died, no one') }; out.push(/^(sealed|left|taken|finished|kept|abandoned|begun|built|burned|flooded|opened|robbed|emptied|walled|dug|given|lost|claimed|turned|broken|used|made)\b/.test(l.t) ? `In ${l.y} it was ${l.t}.` : `In ${l.y}, ${l.t}.`); }
-      if (menace) out.push(`Now ${A.full(P(menace.id))} keeps a band there.`); else if (st) out.push(`Now ${lc(st.who)}.`);
+      if (menace) out.push(`Now ${fullN(P(menace.id))} keeps a band there.`); else if (st) out.push(`Now ${lc(st.who)}.`);
       return out.join(' '); }
     const siteWork = st => st && (W.works || []).find(x => x.id === st.work);
     const relOf = (p, q) => { if (!p || !q) return ''; if (q.spouse === p.id) return p.sex === 'F' ? 'wife' : 'husband'; if ((q.children || []).includes(p.id)) return p.sex === 'F' ? 'daughter' : 'son'; if ((p.children || []).includes(q.id)) return p.sex === 'F' ? 'mother' : 'father'; if ((q.parents || []).some(x => (P(x) && (P(x).children || []).includes(p.id))) && p.id !== q.id) return p.sex === 'F' ? 'sister' : 'brother'; return ''; };
@@ -527,17 +531,17 @@
           if (def.feed) return { say: `Some farmers here have taken to ${def.feed} it, and it leaves their land alone while they do.`, use: 'If it can be fed, it can be baited, and a baited beast comes where you want it.' };
           if (hab) return { say: `It always comes down out of the ${hab} and goes back the same way before it gets light.`, use: 'You could be waiting on that path when it goes back, tired and full.' }; } }
       if (['menace', 'bounty'].includes(c.kind)) { const p = P(c.menace || c.target); if (p) { const sp = p.spouse && P(p.spouse);
-          if (sp && !sp.died && sp.place && W.places[sp.place]) return { say: `${cap1(fname(p))}'s ${p.sex === 'F' ? 'husband' : 'wife'}, ${A.full(sp)}, lives at ${sp.place}, and ${fname(p)} goes there more often than is safe.`, use: 'You could choose where to meet them, instead of letting them choose.' };
+          if (sp && !sp.died && sp.place && W.places[sp.place]) return { say: `${cap1(fname(p))}'s ${p.sex === 'F' ? 'husband' : 'wife'}, ${fullN(sp)}, lives at ${sp.place}, and ${fname(p)} goes there more often than is safe.`, use: 'You could choose where to meet them, instead of letting them choose.' };
           const tu = tempUse(p, fname(p)); if (tu) return tu;
           const lost = recentFact(x => x.actor === p.id && /Fail|Repulsed|Escaped|Fought/.test(x.verb), 8); if (lost) return { say: `${withWhen(R(lost), lost.y, lost.s)} They are not as hard to beat as people think.`, use: 'They have been beaten before, and their followers know it.' }; } }
       if (c.kind === 'feud') { const rh = P(c.rivalHead); const f = W.factions[c.employer]; const theirs = f && familiesOf(f).find(x => x.house === c.rivalHouse);
         if (rh) { const tu = tempUse(rh, fname(rh)); if (tu) return tu; }
         if (theirs) return { say: `The ${c.rivalHouse} family are only ${theirs.n} grown people. The swords in that yard are hired, not family, and hired swords leave when the fight looks bad.`, use: 'Make it look bad for them early, and some will walk away.' }; }
       if (c.kind === 'escort' || c.kind === 'smuggle') { const d = W.places[c.place]; const m = d && (W.menaces || []).filter(m => !m.end && m.home && W.places[m.home] && P(m.id) && !P(m.id).died).sort((x, y) => du(W.places[x.home], d) - du(W.places[y.home], d))[0];
-        if (m && du(W.places[m.home], d) < 14) return { say: `If anyone comes at you on that road, it will be ${A.full(P(m.id))}'s band. They work the country around ${m.home}.`, use: 'You will know which stretch of road to watch, and when to close up the carts.' }; }
+        if (m && du(W.places[m.home], d) < 14) return { say: `If anyone comes at you on that road, it will be ${fullN(P(m.id))}'s band. They work the country around ${m.home}.`, use: 'You will know which stretch of road to watch, and when to close up the carts.' }; }
       const tfac = tf || (c.foeFac && W.factions[c.foeFac]) || (c.kind === 'relic' && W.factions[c.target]);
       if (tfac) { const fd = fam(tfac.name); if (fd) return { say: `The ${fd.a} and ${fd.b} families of ${tfac.name} are quarrelling over ${whyPlain(fd.why)}. Neither family will hurry to help the other.`, use: 'Strike where the one family stands, and the other may stay home.' };
-        const ld = P(tfac.leader); if (ld && !ld.died) { const tu = tempUse(ld, `${A.full(ld)}, who leads ${tfac.name},`); if (tu) return tu; }
+        const ld = P(tfac.leader); if (ld && !ld.died) { const tu = tempUse(ld, `${fullN(ld)}, who leads ${tfac.name},`); if (tu) return tu; }
         const hurt = recentFact(x => (x.tfac === tfac.name || x.harmFaction === tfac.name) && (x.size || 0) >= 3 && x.vis !== 'hidden', 3); if (hurt) return { say: `${withWhen(R(hurt), hurt.y, hurt.s)} They have not made good those losses yet.`, use: 'They have fewer men and less heart than they had.' };
         const pl = W.places[c.place]; if (pl && !pl.walls && ['raid', 'enforce', 'relic', 'rescue', 'garrison'].includes(c.kind)) return { say: `${cap1(c.place)} has no proper walls. They rely on their levies turning out in time.`, use: 'Move fast, and you can be done before the levies gather.' }; }
       if (c.kind === 'escort' || c.kind === 'smuggle') { const d = W.places[c.place]; if (d && /plains|forest|hills|bog|rocky|mountains|snow/.test(terrainName(d))) return { say: `Most of the road to ${c.place} runs through ${terrainName(d)}. If anyone comes at you, it will be where the carts cannot spread out.`, use: 'You will know where to close up the carts and keep the swords near them.' }; }
@@ -549,21 +553,41 @@
       return null; }
 
 
-    function rescueText(v, holder, kin, seat) { const nm = A.full(v); const lead = P(kin.leader); const rel = lead && lead.id !== v.id ? relOf(v, lead) : '';
-      const nmR = rel ? `${nm}, the ${rel} of ${A.full(lead)},` : nm; const fn = cap1(fname(v)); const ran = v.captive.ransom ? money(v.captive.ransom) : null; const key = 'q' + v.id + G.T;
+    function rescueText(v, holder, kin, seat) { const nm = fullN(v); const lead = P(kin.leader); const rel = lead && lead.id !== v.id ? relOf(v, lead) : '';
+      const nmR = rel ? `${nm}, the ${rel} of ${fullN(lead)},` : nm; const fn = cap1(fname(v)); const ran = v.captive.ransom ? money(v.captive.ransom) : null; const key = 'q' + v.id + G.T;
       const f = recentFact(x => x.target === v.id && /capture|kidnap|hostage|seiz/i.test(x.verb), 6); const cause = f ? withWhen(R(f), f.y, f.s) : '';
       if (v.captive.fam) return vpick(key, [`The ${v.captive.fam} family of ${holder.name} are holding ${nmR} at ${seat}, and asking ${ran || 'a ransom'}. The ${v.house} family would rather pay you to bring ${fn} home quietly than pay their own kin a ransom.`,
         `${nmR.replace(/,$/, '')} is a prisoner of their own house. The ${v.captive.fam} family of ${holder.name} took ${fn} in a family quarrel and keep them at ${seat}. The ${v.house} family want ${fn} back without paying ${ran || 'anything'}, and without the whole house hearing of it.`]);
-      const nmK = `${nm} of ${kin.name}${rel ? `, the ${rel} of ${A.full(lead)},` : ''}`;
+      const nmK = `${nm} of ${kin.name}${rel ? `, the ${rel} of ${fullN(lead)},` : ''}`;
       return vpick(key, [joinS(`${nmK} is held by ${holder.name} at ${seat}${ran ? `, for a ransom of ${ran}` : ''}`, cause, `${cap1(kin.name)} would rather pay you to bring ${fn} home than pay it`),
         joinS(`${cap1(holder.name)} have held ${nmR} at ${seat}${v.captive.y ? ` since ${v.captive.y}` : ''}`, cause, `${cap1(kin.name)} want ${fn} home, and would rather pay swords than ${ran ? `pay a ransom of ${ran}` : 'beg for it'}`)]); }
     function troubleText(kind, here, emp) { const key = 'tr' + here + G.T;
       const T = { 'a Ridgehound pack': [`A Ridgehound pack has been killing stock on the farms around ${here}, and the herders are afraid it will start on people next.`, `Herders near ${here} have stopped taking their herds out to graze, because a Ridgehound pack is hunting the hills.`],
         'a band of deserters': [`A band of deserters is living off the farms around ${here}, taking food and whatever else they want.`, `Deserters from some lord's levy have turned to robbery near ${here}, and the farmers there cannot fight them off.`],
+        'cattle thieves': [`Someone is taking cattle from the farms around ${here} at night, a few head at a time. The trail always leads into the hills.`, `Cattle thieves have taken half the herds around ${here}. Without them, some families there will not get through the winter.`],
+        'the men who have chained off the road': [`Armed men have put a chain across the road outside ${here} and make every traveller pay to pass. Those who will not pay are beaten.`, `A gang has closed the road outside ${here} with a chain and charges a toll. Traders have started going the long way round, and ${here} is going short.`],
+        'a gang that has taken over the mill': [`A gang has taken over the mill at ${here}. They grind grain only for people who pay them twice.`, `The miller at ${here} was thrown out of his own mill by armed men, who now sell the flour back to the town.`],
+        'a pack of wolves': [`Wolves have come down from the high ground near ${here}. Two shepherds have been found dead this month.`, `A pack of wolves is taking sheep from the folds around ${here}, and last week they went for a boy who was out after dark.`],
+        'grave-robbers': [`Grave-robbers have been digging up the burial ground at ${here}. Families are sitting up at night with their dead.`, `Someone has been opening fresh graves near ${here} and taking what was buried with the dead. The town wants them caught.`],
         'reivers from the boats': [`Reivers from the boats have been landing near ${here} to rob the farms along the shore.`, `Boats have been landing raiders on the shore near ${here}. They take what they can carry and are gone before the levy turns out.`] };
       const pay = emp ? vpick(key + 'p', [`${cap1(emp)} will pay to have them driven off.`, `${cap1(emp)} want them gone, and will pay for it.`]) : 'It is your own land, so no one will pay you, but your people need them gone.';
       return `${vpick(key, T[kind] || [`${cap1(kind)} has been troubling the farms around ${here}.`])} ${pay}`; }
 
+    // people who ask a company known for doing right (new games): different troubles, said plainly
+    const PLEAS = [{ t: h => `Help the farms outside ${h}`, foe: 'a pack of wolves', enemy: 'beast', d: (h, f) => `Farmers from outside ${h} walked in to find you by name. A wolf pack has been taking their animals, and lately it has started on the people. They have scraped together what they can, and ${f} add a little.` },
+      { t: h => `Protect the shepherds above ${h}`, foe: 'a Ridgehound pack', enemy: 'beast', d: (h, f) => `Shepherds from the hills above ${h} have lost three men to a Ridgehound pack this season. They came down to ask for the company, because they heard you help people who cannot pay much.` },
+      { t: h => `Stand with the villagers near ${h}`, foe: 'the raiders', enemy: 'men', d: (h, f) => `A village a few miles from ${h} has been raided twice. The headwoman walked here herself to ask for you. ${cap1(f)} have promised a little coin.` },
+      { t: h => `Clear the road for the market at ${h}`, foe: 'the robbers on the market road', enemy: 'men', d: (h, f) => `Nobody from the hamlets around ${h} will walk to market any more, because robbers wait for them on the road. The stallholders have put together a purse for the company.` }];
+    // what a guarded convoy carries (new games): the job reads differently, and dearer loads draw bigger bands
+    const CARGO = [{ t: 'a grain train', why: (a, b) => `${cap1(b)} is waiting on grain from ${a}.` },
+      { t: 'the salt carts', why: (a, b) => `Salt from ${a} is going to ${b}, where they need it to put meat by for the winter.` },
+      { t: 'a wool train', why: (a, b) => `The season's wool from ${a} is going to the weavers in ${b}.` },
+      { t: 'a family moving house', why: (a, b) => `A merchant family from ${a} is moving everything they own to ${b}, and they are afraid of losing it on the road.` },
+      { t: "the pilgrims' carts", why: (a, b) => `A party of pilgrims from ${a} is going to the shrines at ${b}, with their old and sick in carts. They have no weapons and very little money.` },
+      { t: 'a strongbox of tax coin', rich: true, why: (a, b) => `This season's taxes from ${a} have to reach ${b}. Everyone on the road will know what is in the box.` },
+      { t: 'a bride and her wedding chest', rich: true, why: (a, b) => `A bride from ${a} is going to her husband's family in ${b}, with her dowry. Her family wants her there safe, and the chest with her.` }];
+    function cargoJob(a, d, days, di) { const k = Math.floor(h01(a + d.name + G.T, 'cg' + di) * CARGO.length), C = CARGO[k];
+      return { title: `Guard ${C.t} to ${d.name}`, cargo: C.t, ...(C.rich ? { rich: true } : {}), desc: `${C.why(a, d.name)} The road takes about ${days} days at cart pace, and there have been robberies on it. You are paid when you arrive.` }; }
     // ---- the board: contracts drawn from the live world
     function risk(E, ally) { const q = E / Math.max(1, power() + (ally || 0)); return q < .6 ? 'easy' : q < 1 ? 'fair' : q < 1.6 ? 'hard' : 'deadly'; }
     // a house that holds a grudge against the company (grievance 3 or more) shuts its town's gates to you
@@ -589,7 +613,7 @@
         c.id = 'c' + G.T + '_' + out.length;
         // what you are told is an estimate: the real strength can be quite different (employers sometimes play it down)
         if (c.E && !c.own) { const u = h01(c.id + c.title, 'true'); const f = u < .1 ? .55 + u * 2 : u < .72 ? .82 + (u - .1) * .6 : 1.2 + (u - .72) * 2.1; c.Est = c.E; c.E = Math.max(1, c.E * f); c.lied = f > 1.35 && h01(c.id, 'lie') < .5; }
-        if (c.risk == null || c.Est) c.risk = c.Est ? risk(c.Est, c.ally) : c.E ? risk(c.E, c.ally) : 'easy'; if (c.risk === 'easy' && c.pay) c.pay = Math.round(c.pay * .7); c.until = G.T + c.days * 2 + 30; if (!c.own && c.employer) { const gv = c.giverId ? P(c.giverId) : giverOf(W.factions[c.employer]); if (gv) { c.giver = gv.id; c.giverName = A.full(gv); } } out.push(c); };
+        if (c.risk == null || c.Est) c.risk = c.Est ? risk(c.Est, c.ally) : c.E ? risk(c.E, c.ally) : 'easy'; if (c.risk === 'easy' && c.pay) c.pay = Math.round(c.pay * .7); c.until = G.T + c.days * 2 + 30; if (!c.own && c.employer) { const gv = c.giverId ? P(c.giverId) : giverOf(W.factions[c.employer]); if (gv) { c.giver = gv.id; c.giverName = fullN(gv); } } out.push(c); };
       const payFor = (E, days, k) => Math.round(E * 20 * (days + 10) * k); // a sword's danger pay is about twice a wage
       for (const b of W.beasts.filter(b => !b.dead && b.lair && W.places[b.lair] && (near(b.lair) || G.known['b' + b.id]))) {
         const emp = facOf(b.lair); if (!emp) continue; const E = b.tier === 'legend' ? 160 + b.str * 4 : b.tier === 'great' ? b.str * 6 : b.str * 3; const nm = b.name || b.kind; const days = estDays(H, W.places[b.lair]);
@@ -599,10 +623,10 @@
         const p = P(m.id); if (!p || p.died || p.captive || !m.home || !W.places[m.home] || !near(m.home) || m.kind === 'reeve') continue;
         const emp = facOf(m.home); if (!emp || (emp.name === p.faction && m.kind !== 'bandit')) continue; const E = 4 + (p.retainers || 0) * 1.2 + (m.tier || 1) * 6; const days = estDays(H, W.places[m.home]);
         const what = { bandit: 'robs the roads', smuggler: 'runs goods past the tolls and knifes anyone who talks', cult: 'gathers a cult in the hills', necro: 'digs up the dead for workings', beasts: 'keeps beasts and sets them on the farms' }[m.kind] || 'preys on the farms';
-        add({ kind: 'menace', menace: m.id, enemy: 'men', E, place: m.home, employer: emp.name, pay: payFor(E, days, 1.3), min: (m.tier || 1) >= 3 ? 15 : 0, title: `Break ${A.full(p)}`, desc: menaceText(p, m, what, emp.name, emp.name === FN, 'm' + m.id + '|' + G.T) }); }
+        add({ kind: 'menace', menace: m.id, enemy: 'men', E, place: m.home, employer: emp.name, pay: payFor(E, days, 1.3), min: (m.tier || 1) >= 3 ? 15 : 0, title: `Break ${fullN(p)}`, desc: menaceText(p, m, what, emp.name, emp.name === FN, 'm' + m.id + '|' + G.T) }); }
       for (const p of A.alive().filter(p => p.outlaw && !(W.menaces || []).some(m => m.id === p.id && !m.end) && p.place && W.places[p.place] && near(p.place))) {
         const emp = facOf(p.place); if (!emp || emp.name === p.faction) continue; const E = 3 + (p.retainers || 0);
-        add({ kind: 'bounty', target: p.id, enemy: 'men', E, place: p.place, employer: emp.name, pay: payFor(E, estDays(H, W.places[p.place]), 1) + 300, title: `Bring in ${A.full(p)}`, desc: bountyText(p, emp.name, emp.name === FN, 'o' + p.id + '|' + G.T) }); }
+        add({ kind: 'bounty', target: p.id, enemy: 'men', E, place: p.place, employer: emp.name, pay: payFor(E, estDays(H, W.places[p.place]), 1) + 300, title: `Bring in ${fullN(p)}`, desc: bountyText(p, emp.name, emp.name === FN, 'o' + p.id + '|' + G.T) }); }
       const grudges = Object.entries(W.links).filter(([k, l]) => l.griev >= 4).map(([k, l]) => { const [a, b] = k.split('|'); return { a, b, g: l.griev }; })
         .filter(x => W.factions[x.a] && W.factions[x.b] && !W.factions[x.a].gone && !W.factions[x.b].gone && x.a !== FN && x.b !== FN && W.factions[x.b].places.length).sort((x, y) => y.g - x.g);
       for (const g of grudges) { const tf = W.factions[g.b]; const tp = tf.places.filter(near).sort((x, y) => du(H, W.places[x]) - du(H, W.places[y]))[0]; if (!tp) continue;
@@ -652,7 +676,7 @@
         if (!holder || holder.gone || !kin || kin.gone || kin.player || !holder.places.length || holder.name === FN) continue; if (v.captive.fam && v.captive.fam === v.house) continue; const seat = holder.places.find(near); if (!seat) continue;
         const E = 8 + A.strength(holder) * .01;
         add({ kind: 'rescue', captive: v.id, target: holder.name, employer: kin.name, enemy: 'men', E, place: seat, pay: Math.round(payFor(E, estDays(H, W.places[seat]), 1.2) + (v.captive.ransom || 0) * .08),
-          title: `Free ${A.full(v)}`, desc: rescueText(v, holder, kin, seat) }); break; }
+          title: `Free ${fullN(v)}`, desc: rescueText(v, holder, kin, seat) }); break; }
       // rulings defied: the side that won at the arbiter hires swords to make it so
       for (const d of (W.defiances || []).filter(d => d.open && W.factions[d.claimant] && !W.factions[d.claimant].gone && W.factions[d.loser] && !W.factions[d.loser].gone && d.claimant !== FN && d.loser !== FN)) {
         const lf = W.factions[d.loser]; const place = d.place && W.places[d.place] && W.places[d.place].holder === d.loser ? d.place : lf.places[0]; if (!place || !near(place)) continue;
@@ -668,7 +692,7 @@
           title: `Break ${sw.name.replace(/^the /, '')}`, desc: joinS(vpick('s' + at + G.T, [`${cap1(sw.name)} are a sword company that sells its swords to ${foe[0]}, and ${hirer} want them broken`, `${cap1(hirer)} are tired of meeting ${sw.name} on the other side of every fight. That company works for ${foe[0]}, and ${hirer} will pay to see it broken`]), causeLine(hirer, foe[0], 4), `It will be a fight between two sword companies, at their hall in ${at}`) }); break; }
       // the Ṭaḍoro exchange houses: debts long overdue
       for (const l of (W.loans || []).filter(l => l.open && l.due < W.year - 1 && W.factions[l.to] && !W.factions[l.to].gone && W.factions[l.to].places.length && W.factions[l.to].name !== FN).slice(0, 3)) {
-        const debtor = W.factions[l.to]; const seat = debtor.places.filter(near)[0]; if (!seat) continue; const lender = P(l.from) ? A.full(P(l.from)) : W.factions[l.from] ? l.from : 'a Ṭaḍoro exchange house';
+        const debtor = W.factions[l.to]; const seat = debtor.places.filter(near)[0]; if (!seat) continue; const lender = P(l.from) ? fullN(P(l.from)) : W.factions[l.from] ? l.from : 'a Ṭaḍoro exchange house';
         const E = 6 + A.strength(debtor) * .008; const cut = Math.round(Math.min(l.amount, debtor.coin) * .15); if (cut < 300) continue;
         add({ kind: 'debt', loan: l.id, enemy: 'men', E, place: seat, employer: null, gpay: cut, pay: cut, debtor: debtor.name, lender,
           title: `Collect ${debtor.name.replace(/^the /, '')}'s debt`, desc: vpick('d' + l.id + G.T, [`${cap1(debtor.name)} owe ${lender} ${money(l.amount)}, and the debt is years overdue. Go to ${seat} and make them pay; your cut is 15% of what you collect. They may pay to be rid of you, or set their guards on you.`, `${cap1(lender)} lent ${debtor.name} ${money(l.amount)} and ${/^the /.test(lender) ? 'have' : 'has'} not seen it back in years. Collect it at ${seat} and keep 15%. ${cap1(debtor.name)} will not enjoy being made to pay, and they may fight rather than hand it over.`]) }); break; }
@@ -685,13 +709,13 @@
       const dests = shuffle(live().filter(p => p.name !== here && estDays(H, p) <= 8 && estDays(H, p) >= 2)).slice(0, 2);
       for (const [di, d] of dests.entries()) { const E = 4 + r() * 8; const days = daysFor(du(H, d) / CELL * MILES_PER_CELL * 1.3, true);
         add({ kind: 'escort', enemy: 'men', E, place: d.name, employer: hf && hf.coin > 12000 && hf.name !== FN ? hf.name : d.holder, pay: Math.round(250 + days * Math.min(Math.max(4, G.men.length), 12) * 20 + E * 15), ambush: .04,
-          title: `Guard a grain train to ${d.name}`, desc: vpick('t' + here + G.T, [`Carts from ${here} are going to ${d.name}, about ${days} days away at cart pace. Bandits are known on that road, and the carters will not go without guards. You are paid on arrival.`, `A grain train leaves ${here} for ${d.name}. The road takes about ${days} days at cart pace, and bandits have robbed carts on it before. Get the carts there and you are paid when they arrive.`, `${cap1(d.name)} is waiting on grain from ${here}. The carts need guards for the ${days} days on the road, because there are bandits on the way. The pay comes when the carts arrive.`], di) }); }
-      if (hf) { const E = 5 + r() * 8 + (out.filter(c => c.kind !== 'escort').length < 3 ? 0 : 3); const kind = pick(['a Ridgehound pack', 'a band of deserters', 'reivers from the boats']);
-        add({ kind: 'trouble', enemy: kind.startsWith('a R') ? 'beast' : 'men', E, place: here, employer: hf.name, pay: Math.round(E * 20 * 12), title: `Drive off ${kind}`, desc: troubleText(kind, here, hf.name === FN ? null : hf.name) }); }
-      woundJobs(H, add, payFor, hf, here);
+          ...(RV >= 3 ? cargoJob(here, d, days, di) : {}), ...(RV >= 3 && cargoJob(here, d, days, di).rich ? { E: E * 1.3 } : {}), title: RV >= 3 ? cargoJob(here, d, days, di).title : `Guard a grain train to ${d.name}`, desc: RV >= 3 ? cargoJob(here, d, days, di).desc : vpick('t' + here + G.T, [`Carts from ${here} are going to ${d.name}, about ${days} days away at cart pace. Bandits are known on that road, and the carters will not go without guards. You are paid on arrival.`, `A grain train leaves ${here} for ${d.name}. The road takes about ${days} days at cart pace, and bandits have robbed carts on it before. Get the carts there and you are paid when they arrive.`, `${cap1(d.name)} is waiting on grain from ${here}. The carts need guards for the ${days} days on the road, because there are bandits on the way. The pay comes when the carts arrive.`], di) }); }
+      if (hf) { const E = 5 + r() * 8 + (out.filter(c => c.kind !== 'escort').length < 3 ? 0 : 3); const kind = RV >= 3 ? pick(['a Ridgehound pack', 'a band of deserters', 'reivers from the boats', 'cattle thieves', 'the men who have chained off the road', 'a gang that has taken over the mill', 'a pack of wolves', 'grave-robbers']) : pick(['a Ridgehound pack', 'a band of deserters', 'reivers from the boats']);
+        add({ kind: 'trouble', enemy: /^a (R|pack)/.test(kind) ? 'beast' : 'men', E, place: here, employer: hf.name, pay: Math.round(E * 20 * 12), title: `Drive off ${kind}`, desc: troubleText(kind, here, hf.name === FN ? null : hf.name) }); }
+      woundJobs(H, add, payFor, hf, here); nemJobs(H, add, here, hf);
       if (!LEGACY && magicOn()) for (const c of out) { const st = c.kind === 'delve' && G.sites.find(x => x.id === c.site); if (!c.arcane && (c.kind === 'working' || (st && /guardians/.test(st.who || '')) || (c.wound && WOUND[c.wound] && WOUND[c.wound].arcane))) { c.arcane = true; c.desc = (c.desc || '') + ARCANE_TXT; } }
       const rt = LEGACY ? null : repTitle(), tk = THEME_KINDS[THEME] || [];
-      if (rt === 'hero' && hf && hf.name !== FN && !out.some(c => c.plea)) { const E = 4 + r() * 6; add({ kind: 'trouble', plea: true, enemy: r() < .5 ? 'beast' : 'men', E, place: here, employer: hf.name, pay: Math.round(payFor(E, 1, 1) * .7), title: `Help the farms outside ${here}`, desc: vpick('pl' + here + G.T, [`Farmers from outside ${here} walked in to find you by name. Something has been taking their animals and lately it has started on the people. They have scraped together what they can, and ${hf.name} add a little. It is not much money.`, `A family from the farms near ${here} asks for the company by name: the people who help. Raiders have been at the outlying farms, and nobody else will go. The pay is small.`]) }); }
+      if (rt === 'hero' && hf && hf.name !== FN && !out.some(c => c.plea) && (RV < 3 || h01(here, 'pl' + Math.floor(G.T / 30)) < .55)) { const E = 4 + r() * 6; const PL = RV >= 3 ? PLEAS[Math.floor(h01(here + G.T, 'plk') * PLEAS.length)] : null; add({ kind: 'trouble', plea: true, enemy: r() < .5 ? 'beast' : 'men', E, place: here, employer: hf.name, pay: Math.round(payFor(E, 1, 1) * .7), title: PL ? PL.t(here) : `Help the farms outside ${here}`, ...(PL ? { foe: PL.foe, enemy: PL.enemy } : {}), desc: PL ? PL.d(here, hf.name) + ' The pay is small.' : vpick('pl' + here + G.T, [`Farmers from outside ${here} walked in to find you by name. Something has been taking their animals and lately it has started on the people. They have scraped together what they can, and ${hf.name} add a little. It is not much money.`, `A family from the farms near ${here} asks for the company by name: the people who help. Raiders have been at the outlying farms, and nobody else will go. The pay is small.`]) }); }
       const wt = c => (c.lead ? 100 : 0) + (tk.includes(c.kind) ? 3 : 0) + (rt && jobAx(c) === rt ? 4 : 0) + (c.plea ? 2 : 0) + (c.wound ? 3 : 0);
       const seenT = new Set(); return out.map((c, i) => [c, i]).filter(([c]) => { if (LEGACY) return true; if (seenT.has(c.title)) return false; seenT.add(c.title); return true; }).sort((a, b) => wt(b[0]) - wt(a[0]) || a[1] - b[1]).map(x => x[0]).slice(0, 8);
     }
@@ -712,15 +736,15 @@
         const named = p && !p.died && l.heard.includes(p.name.split(' ')[0]); // only name a culprit the rumour itself named
         const facNamed = l.actorFac && l.heard.includes(l.actorFac.replace(/^the /, ''));
         const key = named ? 'p' + p.id : l.victim + '|' + l.place; if (seen[key]) continue; seen[key] = 1;
-        const who = named ? A.full(p) : facNamed ? `the men of ${l.actorFac}` : 'whoever did it';
-        const vic = cap1(l.victim); const base = { lead: l.id, employer: l.victim, place: m && named && m.home && W.places[m.home] ? m.home : l.place, heard: l.heard, foe: named ? `${A.full(p)} and their followers` : facNamed ? `men of ${l.actorFac}` : 'the culprits' };
+        const who = named ? fullN(p) : facNamed ? `the men of ${l.actorFac}` : 'whoever did it';
+        const vic = cap1(l.victim); const base = { lead: l.id, employer: l.victim, place: m && named && m.home && W.places[m.home] ? m.home : l.place, heard: l.heard, foe: named ? `${fullN(p)} and their followers` : facNamed ? `men of ${l.actorFac}` : 'the culprits' };
         const intro = vpick('l' + l.id, [`In a tavern you heard this: ${l.heard}`, `The talk in the taverns: ${l.heard}`, `People are saying this: ${l.heard}`]);
         const cap = Math.floor(W.factions[l.victim].coin * .8);
         if (m && named && !p.captive) { const E = 4 + (p.retainers || 0) * 1.2 + (m.tier || 1) * 6;
           add({ ...base, kind: 'menace', menace: m.id, enemy: 'men', E, pay: Math.min(payFor(E, days, 1.5), cap), title: `Hunt down ${who}`, desc: `${intro} ${vic} have not had justice for it, and will pay you to bring ${who} to account.` }); }
         else { const E = 6 + (l.actorFac ? Math.min(30, A.strength(W.factions[l.actorFac]) * .006) : 4);
           add({ ...base, kind: 'trouble', enemy: 'men', E, pay: Math.min(payFor(E, days, 1.3), cap), title: `Settle the wrong done at ${l.place}`, desc: `${intro} ${vic} want it answered, and will pay you to track down ${who} near ${l.place} and make them pay for it.` }); } } }
-    function stillThere(c) { if (c.kind === 'beast') { const b = W.beasts.find(b => b.id === c.beast); return b && !b.dead; }
+    function stillThere(c) { if (c.nem) { const n = (G.nems || []).find(x => x.id === c.nem); if (!n || n.dead || n.gone) return false; } if (c.kind === 'beast') { const b = W.beasts.find(b => b.id === c.beast); return b && !b.dead; }
       if (c.kind === 'menace') { const m = (W.menaces || []).find(m => m.id === c.menace); const p = P(c.menace); return m && !m.end && p && !p.died && !p.captive; }
       if (c.kind === 'bounty') { const p = P(c.target); return p && !p.died && p.outlaw; }
       if (c.kind === 'relic') { const o = (W.objects || []).find(o => o.id === c.relic); return o && o.holderFac === c.target; }
@@ -757,6 +781,7 @@
         if (G.events.length && G.events[0].kind === 'heir') { d++; break; }
         if (d < days && !escort && G.T - (G.wildT || -99) > 6 && !placeAt(G.pos) && du(nearestTown(G.pos), G.pos) > 4 && r() < .06) { G.wildT = G.T; G.state = 'camp'; G.at = null; G.lastTrip.cut = d; G.resume = { x, y, name: o.name }; wildScene(); return true; }
         if (d < days && G.job && G.job.jobBeats && du(to, G.job) <= 3 && roadBeatDue(G.job)) { G.state = 'camp'; G.at = enterAt(G.pos); G.lastTrip.cut = d; G.resume = { x, y, name: o.name }; roadScene(G.job); return true; }
+        const nmb = d < days && !escort ? nemPick() : null; if (nmb) { G.state = 'camp'; G.at = enterAt(G.pos); G.lastTrip.cut = d; nemAmbush(nmb); return true; }
         const odds = ((escort ? G.job.ambush : .012) * (THEME === 'outlaws' ? 1.8 : 1) + threatNear(G.pos) * .006) * (charm('luck') ? .5 : 1) * (G.job && G.job.prep && G.job.prep.guide ? .6 : 1); const scout = G.gear.scouts ? 1 - .25 * G.gear.scouts : 1;
         if (d < days && r() < odds * scout) { G.state = 'camp'; G.at = enterAt(G.pos); G.lastTrip.cut = d; encounter(escort); return true; }
       }
@@ -775,7 +800,7 @@
       startBattle({ kind: escort ? 'escort' : 'trouble', title: escort ? `Ambush on the road to ${G.job.place}` : 'Ambushed on the road', enemy: 'men', E, road: true, pay: 0, own: !escort }, 'bandits', 'ambush');
     }
     function arrive() {
-      if (G.at) { repArrive(G.at); woundArrive(G.at); }
+      if (G.at) { repArrive(G.at); woundArrive(G.at); if (RV >= 3) { const ts = G.taleSeen || (G.taleSeen = {}); if (G.T - (ts[G.at] ?? -999) > 150) { const tl = talesAbout(G.at); if (tl) { ts[G.at] = G.T; feed(tl, 'company'); } } } }
       if (G.at) { const lt = G.lastTrip, dd = lt ? `${lt.days} day${lt.days === 1 ? '' : 's'}` : ''; const hf = facOf(G.at);
         feed(!lt ? `The company came to ${G.at}.` : vpick('arr' + G.T + G.at, [`The company came to ${G.at} (${dd}, ${lt.miles} miles).`, `After ${dd} on the road (${lt.miles} miles), the company came to ${G.at}${hf && hf.name !== FN ? `, a town of ${hf.name}` : ''}.`, `The company reached ${G.at}: ${lt.miles} miles in ${dd}.`])); }
       else if (!(G.shut && W.places[G.shut] && du(G.pos, W.places[G.shut]) < 1)) feed(`The company made camp in ${terrainName(G.pos)}${G.lastTrip ? ` after ${G.lastTrip.days} day${G.lastTrip.days === 1 ? '' : 's'} on the march` : ''}.`);
@@ -806,16 +831,16 @@
     function chronAdd(title, ok, story, lore) { (G.chron = G.chron || []).unshift({ when: when(), title, ok, story: (story || []).slice(0, 24), lore: (lore || []).filter(Boolean).slice(0, 8) }); if (G.chron.length > 40) G.chron.length = 40; }
     function scene(s) { G.scene = Object.assign({ lines: [], result: null }, s); G.state = 'scene'; if (s.speaker) meetPerson(s.speaker); if (s.c && s.kind === 'brief') { const f = jobFacs(s.c); if (f.emp) note('f', f.emp); if (f.against) note('f', f.against); } }
     // who is talking: a real person from the world, one of your swords, or a named stranger met on the road
-    function spk(p, tag) { return p ? { id: p.id, name: A.full(p), people: PEOPLE_NAME[p.people] || p.people, sex: p.sex, fac: p.faction === FN ? '__company' : p.faction, tag: tag || '' } : null; }
+    function spk(p, tag) { return p ? { id: p.id, name: fullN(p), people: PEOPLE_NAME[p.people] || p.people, sex: p.sex, fac: p.faction === FN ? '__company' : p.faction, tag: tag || '' } : null; }
     function swordSpk(m) { return m ? { id: m.id, name: m.name, people: PEOPLE_NAME[m.people] || m.people, sex: 'm', sword: true, fac: '__company', tag: `one of your swords, level ${m.lvl}${m.trait ? ', ' + m.trait : ''}` } : null; }
-    function stranger(role, sex) { const t = nearestTown(G.pos); const pe = (t && t.people) || (capP() && capP().people) || 'Roduro'; const name = A.newName(pe); return { id: 'x' + name + role, name, people: PEOPLE_NAME[pe] || pe, sex, fac: t && t.holder, tag: `a ${role} from near ${t ? t.name : 'here'}` }; }
+    function stranger(role, sex) { const t = nearestTown(G.pos); const pe = (t && t.people) || (capP() && capP().people) || 'Roduro'; const name = newN(pe); return { id: 'x' + name + role, name, people: PEOPLE_NAME[pe] || pe, sex, fac: t && t.holder, tag: `a ${role} from near ${t ? t.name : 'here'}` }; }
     function giverTag(g, c) { const v = personView(g); return v && v.role ? `${v.role}` : `of ${g.faction || c.employer}`; }
     function sceneLine(t, kind) { G.scene.result = { text: t, kind: kind || '' }; }
 
     // ---- 1. briefing
     function openBrief(c) {
       c.jobBeats = true; const g = jobGiver(c); const fam = FAMILY(c); const lore = encLore(c);
-      const who = c.self ? 'your own venture' : c.own ? 'your own people' : g ? `${A.full(g)}` : c.guild ? cap1(c.guild) : c.kind === 'debt' && c.lender ? cap1(c.lender) : cap1(c.employer || 'the employer');
+      const who = c.self ? 'your own venture' : c.own ? 'your own people' : g ? `${fullN(g)}` : c.guild ? cap1(c.guild) : c.kind === 'debt' && c.lender ? cap1(c.lender) : cap1(c.employer || 'the employer');
       const wq = W.places[c.place] || G.pos; const wsay = c.self || c.own || !g ? null : (() => { const ws = woundSay(g, wq, c.id); return ws && (c.wound || woundDist(ws.wd, wq) < NEAR_W || h01(c.id, 'wq') < .3) ? ws.text : null; })(); const gr0 = c.self || c.own ? null : (wsay || repGreet(c)); const say = c.self ? null : c.own ? 'Your people look to you to deal with it.' : (gr0 ? gr0 + ' ' : '') + briefSay(c, g);
       const full = l => typeof l === 'string' && l.length > 40 && / [a-z]+ /.test(l); const dupe = l => c.desc.includes(l.slice(0, 30));
       // the first time a house or a person gives you work, say plainly who they are
@@ -881,24 +906,199 @@
       scene({ kind: 'road', c, title: s.title, text: s.text, say, speaker: sp, opts: s.opts.concat([]) });
     }
 
+    // ==== NIGHT TALK AND THE COMPANY'S OWN NEWS (new games)
+    // Lines are picked so the least-used one that fits wins; every line names who and where in full.
+    function useLeast(key, arr) { if (!arr.length) return null; const U = G.lineUse || (G.lineUse = {}); let best = 0, bn = 1e9;
+      arr.forEach((x, i) => { const n = (U[key + ':' + i] || 0) + h01(key + i, 'u' + G.T) * .5; if (n < bn) { bn = n; best = i; } }); U[key + ':' + best] = (U[key + ':' + best] || 0) + 1; return arr[best]; }
+    const first = m => m.name.split(' ')[0];
+    const placeOf = c => c.kind === 'delve' ? c.title.replace(/^Delve into /, '') : c.place;
+    // what is on the men's minds the night before: the most specific thing wins
+    function eveNotes(c, U = useLeast) { const N = [], men = G.men.filter(m => m.wound < 2 && !(m.trainT > G.T) && !m.atCamp), pl = placeOf(c), fam = FAMILY(c);
+      const vets = men.filter(m => m.battles >= 3).sort((a, b) => b.battles - a.battles), hh = k => h01(c.id + ':' + G.T, k);
+      const lf = G.lastFallen; if (lf && !lf.eve && G.T - lf.T < 45 && men.length) { const fr = men.filter(m => (m.bond || 0) >= 0).sort((a, b) => h01(a.id, lf.name) - h01(b.id, lf.name))[0];
+        if (fr) N.push({ w: 5, key: 'dead', m: fr, text: U('ev-dead', [`Nobody sits in ${lf.name}'s old place by the fire.`, `${fr.name} has ${lf.name}'s whetstone, and keeps turning it over in his hands.`, `Someone has scratched ${lf.name}'s name on the cook-pot.`]),
+          say: U('ev-dead-s', [`${lf.name} would have liked this one. A fight you can see coming.`, `I keep looking round for ${lf.name}. Then I remember.`, `If it goes wrong tomorrow, captain, put me next to ${lf.name}.`]) }); }
+      const green = men.filter(m => !m.battles && m.joined >= W.year - 1 && !m.eveGreen && h01(m.id, 'gr') < .5); if (green.length) { const n = green[Math.floor(hh('gr') * green.length)], v = vets[0];
+        N.push(v && v !== n ? { w: 4, key: 'green', who: n, m: v, text: `${n.name} has never been in a real fight. He keeps asking ${v.name} what it is like.`, say: U('ev-green-v', [`Stand ${first(n)} next to me tomorrow, captain. I will keep him alive.`, `I told ${first(n)} the truth: you don't remember most of it afterwards.`, `He will be fine. They all shake the first time.`]) }
+          : { w: 4, key: 'green', who: n, m: n, text: `${n.name} has never been in a real fight. He cannot sit still.`, say: U('ev-green', ['What do I do if my hands shake, captain?', 'Do you ever stop being afraid before a fight?', 'I will not let you down tomorrow. I keep saying it, so I will believe it.']) }); }
+      const hurt = men.find(m => m.wound === 1); if (hurt && G.T - (G.eveHurt ?? -999) > 60) N.push({ w: 3, key: 'hurt', m: hurt, text: `${hurt.name} is still bandaged from the last fight, and will not hear of staying behind.`, say: U('ev-hurt', ['It is a scratch. I am not missing this one.', 'Leave me with the baggage and I will follow on my own.', 'I can still hold a shield, captain. That is all you need from me.']) });
+      if (pl) { const local = men.find(m => { const b = bioOf(m); return !(G.eveHome || {})[m.id + '|' + pl] && (b.home === pl || (b.home && W.places[b.home] && W.places[pl] && du(W.places[b.home], W.places[pl]) < 4)); }); if (local) { const b = bioOf(local);
+        N.push({ w: 4, key: 'home', m: local, text: b.home === pl ? `${local.name} was born in ${pl}.` : `${local.name} grew up in ${b.home}, a short walk from ${pl}.`, say: b.home === pl ? U('ev-home', [`I know every lane in ${pl}, captain. Ask me anything.`, `I never thought I would come back to ${pl} with a sword.`]) : U('ev-near', [`My people are in ${b.home}. I would rather they did not hear about tomorrow from someone else.`, `If this goes well, the folk in ${b.home} will hear about it. If it goes badly, they will hear about that too.`]) }); } }
+      if (G.owed > 0 && G.T - (G.eveOwed ?? -999) > 60) N.push({ w: 2, key: 'owed', text: U('ev-owed', ['The men talk quietly about the pay they are owed. They stop when you come near.', 'Someone asks, not quite to you, whether dead men get their back pay.']) });
+      const beast = c.beast && W.beasts.find(x => x.id === c.beast);
+      N.push({ w: 1, text: fam === 'beast' ? U('ev-beast', [`Somewhere ahead, ${beast ? beast.name || beast.kind : foeName(c)} is hunting too. Nobody sleeps much.`, 'Every noise in the dark brings a man to his feet.', 'The horses will not settle. They can smell something the men cannot.'])
+        : fam === 'war' ? U('ev-war', ["Across the valley, the other host's fires go on and on. Someone tries to count them and gives up.", 'Drums carry from the far camp until late.', 'Riders come and go between the lords\' tents all night.'])
+        : c.kind === 'delve' ? U('ev-delve', [`The way into ${pl} is a black opening in the hillside. The men sit with their backs to it.`, `${pl} is very quiet. Nobody likes how quiet.`])
+        : c.kind === 'garrison' || c.kind === 'walls' ? U('ev-walls', [`Lamps burn along the walls of ${pl} all night.`, `The town of ${pl} goes to bed early and locks its doors.`])
+        : U('ev-men', [...(['trouble', 'raid', 'menace', 'bounty', 'rivalco'].includes(c.kind) ? ['From the rise you can see the glow of the enemy\'s fires.'] : []), 'A dog barks somewhere ahead, then stops.', 'Nobody lights a fire bigger than it needs to be.', 'The sentries are changed every hour tonight.']) });
+      const sea = W.season; if (sea === 4) N.push({ w: 1, text: 'It is bitterly cold. The men sleep in pairs under their cloaks.' }); else if (sea === 2) N.push({ w: 1, text: 'It is too warm to sleep, and the midges are bad.' });
+      return N; }
+    const TRAIT_SAY = { steady: ['Sleep. Tomorrow comes whether you worry or not.', 'Check your straps, eat something, and sleep. That is all there is to do tonight.', 'I have seen worse odds than these, captain.'],
+      brute: ['It will be short tomorrow. I will make sure of it.', 'Put me at the front. I am wasted anywhere else.', 'They are only men. Men fall over.'],
+      scout: ['I walked the ground before dark. There is a dip on the left where we can come in unseen.', 'Their sentries are lazy. Two of them were asleep at dusk.', 'The ground is soft on the right. Keep the line off it.'],
+      medic: ['I have the bandages ready. Try not to need them.', 'Drink water tonight, not ale. I will be the one sewing you up.', 'If a man goes down, shout for me. Do not try to carry him yourselves.'],
+      archer: ['Give me a clear line and I will thin them before you close.', 'Twenty arrows each. Most of them will find someone.', 'Keep the shields low on the left, so we can shoot over them.'],
+      mage: ['Something is listening out there. I will keep it off us.', 'The working is ready. It will cost me, but it is ready.', 'Do not look straight at the light when I call it down.'],
+      knife: ['The best fights are the ones they never knew they were in.', 'I could be in their camp and out again before the moon sets. Say the word.', 'Watch the man with the good boots. He will be the one giving orders.'],
+      oath: ['I have done this thirty times. The night before is always the worst part.', 'Thirty fights, and I never ran once. Nobody runs tomorrow.', 'Get some sleep, captain. We need you sharp more than we need you worried.'],
+      none: ['We are ready, captain. Say the word.', 'Whatever happens tomorrow, it was good to ride with this lot.', 'I will be glad when it is done.'] };
+    function eveScene(c) { const N = eveNotes(c).sort((a, b) => b.w - a.w || h01(String(a.text), 'e') - h01(String(b.text), 'e')); const top = N[0], amb = N.find(n => n.w === 1 && n !== top);
+      const men = G.men.filter(m => m.wound < 2 && !(m.trainT > G.T) && !m.atCamp); let m = top && top.m, say = top && top.say;
+      if (!m && men.length) { m = men.slice().sort((a, b) => (a.heard || 0) - (b.heard || 0) || h01(a.id, c.id) - h01(b.id, c.id))[0]; say = useLeast('tr-' + (m.trait || 'none'), TRAIT_SAY[m.trait] || TRAIT_SAY.none); }
+      if (m) m.heard = (m.heard || 0) + 1; const pl = placeOf(c);
+      if (top && top.key === 'dead' && G.lastFallen) G.lastFallen.eve = true; if (top && top.key === 'green') top.who.eveGreen = true; if (top && top.key === 'hurt') G.eveHurt = G.T; if (top && top.key === 'owed') G.eveOwed = G.T; if (top && top.key === 'home') (G.eveHome = G.eveHome || {})[top.m.id + '|' + pl] = 1;
+      const where = du(G.pos, c) <= .5 ? `You make camp right beside ${pl}.` : `You make camp within a morning's march of ${pl}.`;
+      const mood = G.morale >= 70 ? '' : G.morale >= 40 ? ' The men are quiet tonight.' : ' The men are sullen, and some of them keep looking at the road home.';
+      return { speaker: m ? swordSpk(m) : null, say, text: `${where}${mood} ${top ? top.text : ''}${amb && top.w > 1 ? ' ' + amb.text : ''}`.replace(/\s+/g, ' ').trim() }; }
+    // is tonight worth a scene? the hard jobs, and the nights when something is on someone's mind
+    function eveWorth(c) { if (['hard', 'deadly'].includes(c.risk) || ['war', 'beast', 'menace'].includes(FAMILY(c)) || c.kind === 'menace') return true; return eveNotes(c, (k, a) => a[0]).some(n => n.w >= 3) || h01(c.id, 'eve') < .3; }
+    // the company's arrival: the town reacts to who you are
+    const ARRIVE = { hero: pn => [`People in ${pn} come out to see the company pass. Children run after the banner.`, `A woman in ${pn} presses a loaf on the first of your men she reaches, and will not take a coin for it.`, `An old soldier in ${pn} salutes the banner from his doorstep.`, `The innkeeper in ${pn} has kept the long table free, in case the company came this way.`],
+      raider: pn => [`Doors shut as the company comes into ${pn}. People here have heard about the raids.`, `In ${pn}, mothers call their children indoors when they see the banner.`, `The market in ${pn} packs up early when the company arrives. Nobody says why.`, `The price of bread in ${pn} goes up the moment you arrive. Nobody will meet your eye.`],
+      outlaw: pn => [`The watch at ${pn} looks the company over twice and keeps a hand near their weapons.`, `A man in ${pn} asks, very quietly, whether the company buys goods without asking where they came from.`, `The reeve of ${pn} counts your men as they come in, and writes the number down.`],
+      guild: pn => [`Guild men nod to you in the streets of ${pn}.`, `A clerk in ${pn} runs up with a list of work the guild halls have posted.`, `In ${pn} the guild masters' servants step aside for the company.`],
+      sword: pn => [`Traders in ${pn} greet the company by name.`, `The gate-wardens at ${pn} wave the company through without a word. They know you.`, `In ${pn} a merchant asks whether the company is for hire, before you are even through the gate.`] };
+    // the return, new games: what the giver does, and what the taverns already say
+    function deedOf(c, d) { const fam = FAMILY(c), foe = d.foe || foeName(c), pl = placeOf(c);
+      if (d.talked) return `made ${foe} give in without a fight${pl ? ` at ${pl}` : ''}`;
+      if (fam === 'beast') return `killed ${foe}${pl ? ` near ${pl}` : ''}`; if (fam === 'war') return `stood in the line at ${pl}`; if (c.kind === 'delve') return `went down into ${pl} and came back out`;
+      if (c.kind === 'raid') return `raided ${pl}`; if (fam === 'stealth') return `got in and out of ${pl} with what they came for`; return `broke ${foe}${pl ? ` at ${pl}` : ''}`; }
+    function debrief2(d, c, g, good, quote) { const gn = g ? fullN(g) : null, dead = d.dead || []; if (g && !c.self && !c.own) (G.helped = G.helped || []).unshift({ gid: g.id, T: G.T, good, band: !!(c.road || ['trouble', 'escort', 'beast', 'menace', 'bounty'].includes(c.kind)), deed: deedOf(c, d), place: placeOf(c) || G.at, dead: dead.slice(0, 3) }); if ((G.helped || []).length > 20) G.helped.length = 20;
+      const deadL = dead.length ? `You give the names of the dead: ${dead.length > 1 ? dead.slice(0, -1).join(', ') + ' and ' + dead[dead.length - 1] : dead[0]}.` : '';
+      const line = c.self ? useLeast('db-self', ['Back at camp, you count what you carried out.', 'Back at camp, the men tip out their packs and count what they carried out.'])
+        : c.own ? useLeast('db-own', ['Your own people turn out to cheer the company home.', 'Your own people are at the gate when the company comes home.'])
+        : gn ? (good ? (d.talked ? `${gn} is surprised it ended without a fight, and pays what was promised.` : useLeast('db-good', [`${gn} hears your report and pays what was promised.`, `${gn} counts the coin out in front of you, all of it.`, `${gn} has the money ready before you have finished telling it.`])) + (deadL ? ' ' + deadL : '')
+          : useLeast('db-half', [`${gn} hears your report and pays part of what was promised.`, `${gn} pays for what was done, and not a bit more.`]) + (deadL ? ' ' + deadL : ''))
+        : `Word reaches ${c.guild || c.employer || 'the people who wanted it done'} that the job is done.`;
+      { const ch = G.chron && G.chron[0]; if (ch && ch.title === c.title && ch.story) { ch.story.push(line); if (quote) ch.story.push(`${gn} said: “${quote}”`); } }
+      const town = G.at || nearTown(c); const tav = good ? useLeast('db-tav', [`In the taverns${town ? ` of ${town}` : ''} they are already telling how the company ${deedOf(c, d)}.`, `By evening a fiddler${town ? ` in ${town}` : ''} is singing about how the company ${deedOf(c, d)}.`, `People${town ? ` in ${town}` : ''} who were not there are already telling how the company ${deedOf(c, d)}.`])
+        : `In the taverns they say the company only half finished the job${c.employer && !c.own && !c.self ? ` ${c.employer} paid for` : ''}.`;
+      scene({ kind: 'debrief', c, title: good ? 'Back with the news' : 'Half the job', speaker: quote ? spk(g, giverTag(g, c)) : null, say: quote, text: line, lines: [tav], opts: [opt('ok', 'On to the next', '')] }); }
+    const nearTown = q => { const L = live(); let b = null, bd = 1e9; for (const p of L) { const d = du(p, q); if (d < bd) { bd = d; b = p; } } return b ? b.name : null; };
+    // people the company worked for come back into the story: thanks, news of what changed, or a grudge for a job half done
+    function callbackSeason() { if (RV < 3) return; const L = (G.helped || []).filter(h => !h.cb && G.T - h.T > 40 && G.T - h.T < 400); if (!L.length || r() > .45) return; const h = L[Math.floor(r() * L.length)]; h.cb = true; const g = P(h.gid); if (!g || g.died) return; const gn = fullN(g);
+      if (h.good) { const k = useLeast('cb-good', h.band ? ['gift', 'news', 'dead', 'word'] : ['gift', 'dead']); if (k === 'dead' && !h.dead.length) return feed(`${gn} sent a cask of ale to the company, with thanks for ${h.place ? `the work at ${h.place}` : 'the last job'}.`, 'good');
+        if (k === 'gift') { G.morale = clamp(G.morale + 3, 0, 100); return feed(`${gn} sent a cask of ale and a side of bacon to the company, with thanks for ${h.place ? `the work at ${h.place}` : 'the last job'}.`, 'good'); }
+        if (k === 'news' && h.place) return feed(`A letter from ${gn}: things have been quiet around ${h.place} since the company ${h.deed}. Families are back on the outlying farms.`, 'good');
+        if (k === 'dead' && h.place) { G.morale = clamp(G.morale + 2, 0, 100); return feed(`${gn} has paid for a stone at ${h.place} with the names of the company's dead on it: ${h.dead.join(', ')}.`, 'good'); }
+        fame(2); return feed(`${gn} has been telling anyone who will listen that the company ${h.deed}. People in other towns are starting to ask for you.`, 'good'); }
+      fame(-2); feed(useLeast('cb-bad', [`${gn} has been telling people the company takes the coin and leaves the job half done.`, `${gn} will not forget ${h.place ? `the work at ${h.place}` : 'the last job'}, and not in a good way. Other employers have heard.`]), 'bad'); }
+    // tales: what the company did, where, against whom; the world remembers and repeats them
+    function tellTale(c, res, B) { if (!['win', 'yield'].includes(res)) return; (G.tales = G.tales || []).unshift({ T: G.T, y: W.year, x: c.x, y0: c.y, band: c.road || ['trouble', 'escort', 'beast', 'menace', 'bounty', 'smuggle'].includes(c.kind), place: placeOf(c) || nearTown(c), kind: c.kind, fam: FAMILY(c), res, foe: B.foe, emp: c.self || c.own ? null : c.employer || c.guild || null, dead: (B.dead || []).length, talked: !!B.talked, deed: deedOf(c, { foe: B.foe, talked: B.talked }) }); if (G.tales.length > 40) G.tales.length = 40; }
+    // ==== OLD ENEMIES (new games): a band's leader who gets away remembers the company, comes back stronger, and is talked about
+    const EPITHETS = ['the Scarred', 'One-Ear', 'the Lame', 'Twice-Beaten', 'the Burned', 'Half-Hand'];
+    const nemL = () => (G.nems || (G.nems = [])).filter(n => !n.dead && !n.gone);
+    const nemName = n => n.name + (n.ep ? ' ' + n.ep : '');
+    const nemPro = n => n.sex === 'f' ? { he: 'she', him: 'her', his: 'her' } : { he: 'he', him: 'him', his: 'his' };
+    // after a fight against men: did their leader get away, and will they hold it against you?
+    function nemAfter(B, c, res) { if (RV < 3 || B.beast || !B.c) return; const n0 = c.nem && (G.nems || []).find(n => n.id === c.nem);
+      if (n0) return n0.dead || n0.gone ? null : nemSettle(n0, B, c, res);
+      if (B.talked || !(c.road || ['trouble', 'escort', 'smuggle'].includes(c.kind)) || W.factions[B.foe] || /guards of|host of|\bhall\b|levy|garrison/i.test(B.foe || '') || nemL().length >= 2) return;
+      const odds = res === 'win' ? .22 : res === 'partial' ? .5 : res === 'loss' ? .45 : 0; if (r() >= odds) return;
+      const at = nearTown(c.x != null ? c : G.pos) || G.at, pe = (at && W.places[at] && W.places[at].people) || 'Roduro', sex = r() < .25 ? 'f' : 'm';
+      const n = { id: 'n' + G.T + (G.nems || []).length, name: cap1(newN(pe)), sex, band: ({ 'a gang that has taken over the mill': 'the gang at the mill', 'the men who have chained off the road': 'the toll-men on the road', 'cattle thieves': 'the cattle thieves', 'grave-robbers': 'the grave-robbers' })[B.foe] || B.foe || 'bandits', first: at, x: c.x || G.pos.x, y: c.y || G.pos.y, T0: G.T, last: G.T, E: Math.max(4, B.E * (res === 'loss' ? 1.1 : .7)), grudge: res === 'loss' ? 1 : 2, met: [{ T: G.T, place: at, res }], won: res === 'loss' ? 1 : 0 };
+      (G.nems = G.nems || []).push(n); const P2 = nemPro(n);
+      const line = res === 'loss' ? `${n.name}, who led ${n.band}${at ? ` near ${at}` : ''}, beat the company and knows it. People will hear ${P2.his} side of the story first.`
+        : `${n.name}, who led ${n.band}${at ? ` near ${at}` : ''}, got away from the fight with a few of ${P2.his} men. People like that do not forget.`;
+      B.log.push(line); feed(line, 'bad'); }
+    function nemSettle(n, B, c, res) { const P2 = nemPro(n), at = nearTown(c) || G.at; n.met.push({ T: G.T, place: at, res }); n.last = G.T;
+      if (res === 'win' && r() < .55 || res === 'yield') { n.dead = true; n.endT = G.T; const how = res === 'yield' ? 'gave up to the company' : 'was killed'; const l = `${nemName(n)} ${how}${at ? ` near ${at}` : ''}. It is over, after ${n.met.length} fights.`;
+        B.log.push(l); feed(l, 'good'); fame(6 + 3 * n.met.length); G.morale = clamp(G.morale + 6, 0, 100); chronAdd(`The end of ${nemName(n)}`, true, n.met.map(m => `${m.place ? `Near ${m.place}` : 'On the road'}, ${m.res === 'loss' ? `${nemName(n)} beat the company` : m.res === 'win' ? 'the company won' : 'neither side won'}.`)); return; }
+      if (res === 'win' || res === 'partial') { n.grudge++; n.E = Math.max(4, n.E * .6); const had = !!n.ep; if (!n.ep) n.ep = EPITHETS[Math.floor(h01(n.id, 'ep') * EPITHETS.length)]; const l = had ? `${nemName(n)} got away again. That makes ${n.met.length} fights between ${P2.him} and the company.` : `${n.name} got away again, hurt this time. People have started calling ${P2.him} ${n.name} ${n.ep}.`; B.log.push(l); feed(l, 'bad'); return; }
+      if (res === 'loss') { n.won++; n.E *= 1.15; const l = `${nemName(n)} has beaten the company${n.won > 1 ? ' ' : ''}${n.won > 1 ? 'again, ' + n.won + ' times now' : ''}. More men will want to ride with ${P2.him}.`; B.log.push(l); feed(l, 'bad'); } }
+    // each season old enemies gather men and move; travellers carry the news
+    function nemSeason() { if (RV < 3) return; for (const n of nemL()) { if (G.T - n.last > 900) { n.gone = true; feed(`Nobody has seen ${nemName(n)} for a long time. Some say ${nemPro(n).he} went over the sea; some say ${nemPro(n).he} is dead.`, 'company'); continue; }
+      n.E *= 1.12; const towns = live(); if (!towns.length) continue; const t = towns.slice().sort((a, b) => du(a, n) - du(b, n))[Math.floor(h01(n.id, 'mv' + G.T) * Math.min(5, towns.length))]; n.x = t.x + (h01(n.id, 'x' + G.T) - .5) * 4; n.y = t.y + (h01(n.id, 'y' + G.T) - .5) * 4; n.near = t.name;
+      if (h01(n.id, 'say' + G.T) < .6) feed(useLeast('nem-rum', [`Travellers say ${nemName(n)} has been seen near ${t.name} with more men than before.`, `Near ${t.name}, ${nemName(n)} has been robbing carts and asking about the company.`, `A carter in ${t.name} swears ${nemName(n)} stopped him on the road and asked where the company was heading.`, `${nemName(n)} is near ${t.name}, people say, and still talks about the fight${n.first ? ` at ${n.first}` : ''}.`]), 'bad'); } }
+    // the board: a town near an old enemy will pay to be rid of them
+    function nemJobs(H, add, here, hf) { if (RV < 3 || !hf) return; for (const n of nemL()) { if (du(H, n) > 14 || n.T0 === G.T) continue; const P2 = nemPro(n); const E = n.E;
+      add({ kind: 'trouble', nem: n.id, enemy: 'men', foe: `${nemName(n)}'s band`, E, place: n.near && W.places[n.near] ? n.near : here, employer: hf.name, pay: Math.round(E * 20 * 14 + 300 * n.met.length), title: `Hunt down ${nemName(n)}`,
+        desc: `${nemName(n)} led ${n.band} against the company${n.first ? ` near ${n.first}` : ''} and got away. Now ${P2.he} has a band camped near ${n.near || here} and robs whoever comes along the road. ${hf.name === FN ? 'It is your own land; no one will pay, but your people want it ended.' : `${cap1(hf.name)} will pay to see ${P2.him} finished.`}` }); } }
+    // on the road: an old enemy may come looking for the company
+    function nemPick() { if (RV < 3 || G.job) return null; const n = nemL().find(n => du(n, G.pos) < 10 && G.T - n.last > 40); if (!n || r() > .025 * (G.gear.scouts ? 1 - .25 * G.gear.scouts : 1)) return null; return n; }
+    function nemAmbush(n) { n.last = G.T; const P2 = nemPro(n);
+      feed(`${nemName(n)} and ${P2.his} band were waiting for the company in ${terrainName(G.pos)}.`, 'bad');
+      startBattle({ kind: 'trouble', nem: n.id, title: `${nemName(n)} on the road`, enemy: 'men', E: n.E, road: true, pay: 0, own: true, foe: `${nemName(n)}'s band` }, `${nemName(n)}'s band`, 'ambush');
+      nemTaunt(n); return true; }
+    function nemTaunt(n) { const B = G.battle; if (!B) return; const last = n.met[n.met.length - 1]; const P2 = nemPro(n);
+      const say = n.won && last.res === 'loss' ? useLeast('nem-t1', [`Back for another beating?`, `I hoped it would be you. My men like easy work.`]) : useLeast('nem-t2', [`You remember ${last.place || 'the last time'}? I think about it every day.`, `I lost good men because of you. Today you pay for them.`, `Everyone told me to go far away from you. I did not listen.`]);
+      B.standoff = { foe: `${nemName(n)} rides out in front of ${P2.his} men. "${say}"`, ours: `The men know who this is. They close up without being told.` }; }
+    // what towns say about the company: tales of what it did, told less exactly the further they travel
+    function talesAbout(pn) { const p = W.places[pn]; if (!p || !(G.tales || []).length) return null; const near = G.tales.filter(t => G.T - t.T < 540 && t.res !== 'loss' && isFinite(t.x)).map(t => ({ t, d: du(p, { x: t.x, y: t.y0 }) })).filter(o => o.d < 26).sort((a, b) => a.d - b.d || b.t.T - a.t.T)[0]; if (!near) return null; const t = near.t;
+      if (near.d < 5) return useLeast('tale-n', [`In ${pn} people still talk about how the company ${t.deed}.`, `A man in ${pn} lost a cousin to ${t.foe}. He buys your men a drink for what the company did.`].slice(0, t.band && !t.talked ? 2 : 1));
+      if (near.d < 14) return t.band && !t.talked ? useLeast('tale-m', [`The story of how the company ${t.deed} has reached ${pn}. Here they say there were twice as many of ${t.fam === 'beast' ? 'the beasts' : 'the enemy'}.`, `In ${pn} they have heard how the company ${t.deed}. In this telling, your captain fought ${t.fam === 'beast' ? 'the beast' : 'their leader'} alone.`]) : `The story of how the company ${t.deed} has reached ${pn}.`;
+      return `Even in ${pn} people have heard that a sellsword company ${t.deed}, though nobody here can say which company.`; }
+    // ==== PRISONERS (new games): men taken after a fight can be ransomed, handed to a town's justice, taken on, sold, or let go
+    const prisL = () => G.pris || (G.pris = []);
+    const facOwner = (B, c) => { const n = c.target || c.foeFac || (c.kind === 'raid' ? (W.places[c.place] || {}).holder : null); return n && W.factions[n] && !W.factions[n].gone ? n : null; };
+    function takePris(B, c, res) { if (RV < 3 || B.beast || !['win', 'yield'].includes(res) || c.kind === 'delve') return;
+      const n = Math.round(clamp(B.E, 2, 40) * (res === 'yield' ? .45 : .12 + r() * .2)); if (n < 1) return;
+      const owner = facOwner(B, c), nem = c.nem && (G.nems || []).find(x => x.id === c.nem);
+      const p = { id: 'p' + G.T + '_' + prisL().length, n, from: B.foe || 'bandits', owner, T: G.T, place: nearTown(c) || G.at, lead: nem && nem.dead && res === 'yield' ? nemName(nem) : null };
+      prisL().push(p); B.log.push(`You take ${n} prisoner${n > 1 ? 's' : ''} from ${p.from}${p.lead ? `, ${p.lead} among them` : ''}.`); }
+    // they eat, and they try to slip away
+    function prisDays(d) { if (RV < 3) return; const L = prisL(); if (!L.length) return; for (const p of L) { const eat = p.n * .1 * d; pf$().coin = Math.max(0, pf$().coin - eat);
+      if (r() < .004 * d * (G.men.length < p.n ? 3 : 1)) { const k = Math.max(1, Math.round(p.n * (.2 + r() * .3))); p.n -= k; feed(`${k} of the prisoners from ${p.from} slipped away in the night.`, 'bad'); } }
+      G.pris = L.filter(p => p.n > 0); }
+    // what can be done with them here
+    function prisOpts(p) { const here = G.at && W.places[G.at], hold = here && here.holder, O = [];
+      if (p.owner && hold === p.owner && !shutTo(G.at)) O.push({ k: 'ransom', t: `Ransom them to ${p.owner}`, d: `${money(p.n * 60)}. ${cap1(p.owner)} want their own people back, and will remember who sent them home.` });
+      if (!p.owner && here && hold && hold !== FN) O.push({ k: 'justice', t: `Hand them to the justice of ${G.at}`, d: `${money(p.n * 18)} in bounty. Good for your name as people who stand for order.` });
+      O.push({ k: 'recruit', t: 'Offer them a place in the company', d: `Some will take it (level 1 swords). They fought you not long ago, and it will take a while before they trust you.` });
+      if (G.at) O.push({ k: 'sell', t: 'Sell them to the galley-masters', d: `${money(p.n * 45)}. Nobody asks where they go. Outlaws will think better of you; decent people will not.` });
+      O.push({ k: 'free', t: 'Let them go', d: 'They swear they will not fight you again. Some of them may even mean it.' }); return O; }
+    function prisAct(arg) { const [id, how] = String(arg).split('|'); const p = prisL().find(x => x.id === id); if (!p || G.state !== 'camp') return; const o = prisOpts(p).find(x => x.k === how); if (!o) return; const f = pf$();
+      if (how === 'ransom') { f.coin += p.n * 60; W.factions[p.owner].coin = Math.max(0, W.factions[p.owner].coin - p.n * 60); const L = A.L(p.owner, FN); L.griev = Math.max(0, (L.griev || 0) - 1); repAdd('sword', 2); feed(`You sent ${p.n} of their people home to ${p.owner}, for ${money(p.n * 60)}. ${cap1(p.owner)} take it as fair dealing.`, 'good'); }
+      if (how === 'justice') { f.coin += p.n * 18; repAdd('hero', 2); fame(2); feed(`You handed ${p.n} prisoners from ${p.from} to the justice of ${G.at}, and took the bounty of ${money(p.n * 18)}.`, 'good'); }
+      if (how === 'recruit') { const k = Math.min(p.n, Math.max(0, 30 - G.men.length), Math.max(1, Math.round(p.n * (.3 + r() * .3)))); const pe = (W.places[p.place] || {}).people || (capP() || {}).people || 'Roduro'; const got = [];
+        for (let i = 0; i < k; i++) { const m = newMan(pe, 1); m.bond = -2; m.joined = W.year; m.pastFoe = p.from; G.men.push(m); got.push(m.name); }
+        feed(k ? `${k} of the prisoners from ${p.from} took your offer: ${got.join(', ')}. The rest you let go.` : `None of the prisoners from ${p.from} would take your offer. You let them go.`, 'company'); }
+      if (how === 'sell') { f.coin += p.n * 45; repAdd('outlaw', 3); repAdd('hero', -3); G.morale = clamp(G.morale - 3, 0, 100); feed(`You sold ${p.n} prisoners from ${p.from} to the galley-masters for ${money(p.n * 45)}. Some of the men will not look at you for a day or two.`, 'bad'); }
+      if (how === 'free') { repAdd('hero', 1); feed(`You let ${p.n} prisoners from ${p.from} go, with a warning.`, 'company'); }
+      G.pris = prisL().filter(x => x !== p); }
+    function prisView() { if (RV < 3) return null; return prisL().map(p => ({ id: p.id, n: p.n, from: p.from, owner: p.owner, lead: p.lead, days: G.T - p.T, opts: G.state === 'camp' ? prisOpts(p) : [] })); }
+    // ==== TOURNAMENTS (new games): big towns hold a tournament each season; your champion fights three bouts
+    // Each opponent has a way of fighting, described plainly; the right answer to it improves the odds.
+    const TSTYLE = { heavy: { d: 'swings hard and often. He is strong, but he is breathing hard already', best: 'guard' }, quick: { d: 'is fast on his feet and never stays where you expect him', best: 'press' }, careful: { d: 'waits behind his shield and lets the other man make the mistakes', best: 'feint' } };
+    const TMOVE = { press: { t: 'Press him hard', d: 'Crowd him and give him no room to move.' }, guard: { t: 'Stand and guard', d: 'Let him come, take the blows on the shield, wait for him to tire.' }, feint: { t: 'Feint and draw him out', d: 'Show an opening and punish him when he goes for it.' } };
+    const tourTown = pn => { const p = W.places[pn]; return RV >= 3 && p && (p.size || 0) >= 1200 && !shutTo(pn) && h01(pn, 'tour' + (W.year + ':' + W.season)) < .55; };
+    function tourInfo() { const pn = G.at; if (G.state !== 'camp' || !pn || !tourTown(pn)) return null; const done = (G.tourDone || {})[pn] === (W.year + ':' + W.season); const sz = W.places[pn].size;
+      return { town: pn, fee: 30, prize: Math.round(200 + sz / 12), done, champs: [...(capP() ? [{ id: 'cap', name: fullN(capP()), lvl: (capP().lvl || 3), cap: true }] : []), ...G.men.filter(m => !m.wound && !(m.trainT > G.T) && !m.atCamp).map(m => ({ id: m.id, name: m.name, lvl: m.lvl, trait: m.trait }))] }; }
+    const champPow = id => { if (id === 'cap') { const sk = skillsOf(capP()) || {}; return 1.4 + .25 * ((sk.command || 1) + (sk.fieldcraft || 1)) / 2; } const m = G.men.find(x => x.id === id); return m ? manPow(m) * (1 + .08 * m.lvl) * (m.trait === 'brute' ? 1.1 : 1) : 0; };
+    function tourOpp(i) { const T = G.tour, pe = pick(Object.keys(A.PEOPLES)), st = pick(Object.keys(TSTYLE)); const what = { heavy: 'a big man with a long axe', quick: 'a lean spearman', careful: 'a knight in good mail with a round shield' }[st];
+      return { name: cap1(newN(pe)), people: PEOPLE_NAME[pe] || pe, st, what, pow: Math.max((1 + .3 * i) * (W.places[T.town].size > 3000 ? 1.15 : 1), champPow(T.id) * (.75 + .15 * i)) }; }
+    function tourStart(arg) { const [id, bet0] = String(arg).split('|'); const I = tourInfo(); if (!I || I.done || !I.champs.some(c => c.id === id)) return; const bet = clamp(Math.floor(+bet0 || 0), 0, Math.min(500, I.prize)); const f = pf$(); if (f.coin < I.fee + bet) return;
+      f.coin -= I.fee + bet; (G.tourDone = G.tourDone || {})[I.town] = (W.year + ':' + W.season); G.tour = { town: I.town, id, bet, prize: I.prize, round: 0, name: (I.champs.find(c => c.id === id) || {}).name };
+      G.tour.opp = tourOpp(0); tourScene(); }
+    function tourScene(line) { const T = G.tour, o = T.opp, R = ['the first bout', 'the second bout', 'the final'][T.round];
+      scene({ kind: 'tour', title: `Tournament at ${T.town}`, text: `${R === 'the final' ? 'The final.' : `This is ${R}.`} ${T.name} faces ${o.name}, ${o.what}. ${o.name} ${TSTYLE[o.st].d}.`, lines: line ? [line] : [], opts: Object.keys(TMOVE).map(k => opt(k, TMOVE[k].t, TMOVE[k].d)) }); }
+    function tourAct(k) { const T = G.tour; if (!T || !TMOVE[k]) return; const o = T.opp, p = champPow(T.id), fit = TSTYLE[o.st].best === k ? .22 : -.08;
+      const odds = clamp(p / (p + o.pow) + fit, .08, .92); const won = r() < odds; const f = pf$();
+      if (won) { T.round++; if (T.round >= 3) { f.coin += T.prize + T.bet * 3; fame(8); G.morale = clamp(G.morale + 6, 0, 100); const m = G.men.find(x => x.id === T.id); if (m) { m.xp += 3; bondAdd(m, 2); }
+          const l = `${T.name} won the tournament at ${T.town}. Prize: ${money(T.prize)}${T.bet ? `, and ${money(T.bet * 3)} from your bet` : ''}.`; feed(l, 'good'); (G.tales = G.tales || []).unshift({ T: G.T, x: W.places[T.town].x, y0: W.places[T.town].y, place: T.town, kind: 'tour', fam: 'tour', res: 'win', deed: `won the tournament at ${T.town}` });
+          G.tour = null; G.scene = null; G.state = 'camp'; return; }
+        const beat = o; T.opp = tourOpp(T.round); return tourScene(`${T.name} beat ${beat.name}. ${useLeast('tour-w', ['The crowd roars.', 'Coins change hands all round the ring.', 'Your men are shouting themselves hoarse.'])}`); }
+      const m = G.men.find(x => x.id === T.id); let hurt = ''; if (m && r() < .25) { m.wound = 1; hurt = ` ${m.name} is hurt and will need rest.`; }
+      feed(`${T.name} lost to ${o.name} in ${['the first bout', 'the second bout', 'the final'][T.round]} of the tournament at ${T.town}.${hurt}${T.bet ? ` Your bet of ${money(T.bet)} is lost.` : ''}`, T.round >= 2 ? 'company' : 'bad'); if (T.round >= 1) fame(2 * T.round);
+      G.tour = null; G.scene = null; G.state = 'camp'; }
     // ---- 4. the night before
     const VOICE = { steady: (n, k) => h01(k, 'vo') < .5 ? `${n} checks every strap twice, then sleeps like a stone.` : `${n} sits by the fire mending a strap, and says little.`, brute: (n, k) => h01(k, 'vo') < .5 ? `${n} sharpens an axe and says, loud enough for all, that tomorrow will be short.` : `${n} wrestles two of the younger swords by the fire and beats them both.`, scout: (n, k) => h01(k, 'vo') < .5 ? `${n} slips off before dark and comes back knowing the ground ahead.` : `${n} goes up the nearest rise at dusk and stays there until it is too dark to see.`, medic: (n, k) => h01(k, 'vo') < .5 ? `${n} lays out bandages and needles for tomorrow's wounded.` : `${n} goes round the camp looking at old cuts and makes two men change their wrappings.`, archer: n => `${n} waxes a bowstring by the fire and counts arrows twice.`, mage: n => `${n} sits apart, murmuring a ward over the camp.`, knife: n => `${n} says the best fights are the ones the other side never knew they were in.`, oath: n => `${n} tells an old company story, and the young ones laugh too loudly.` };
     const SAYS = { steady: 'Sleep. Tomorrow comes whether you worry or not.', brute: 'It will be short tomorrow. I will make sure of it.', scout: 'I walked the ground before dark. There is a dip on the left where we can come in unseen.', medic: 'I have the bandages ready. Try not to need them.', archer: 'Give me a clear line and I will thin them before you close.', mage: 'Something is listening out there. I will keep it off us.', knife: 'The best fights are the ones they never knew they were in.', oath: 'I have done this thirty times. The night before is the worst part.' };
     function openEve(c) { const fam = FAMILY(c); const men = G.men.filter(m => !m.wound); const tr = men.filter(x => x.trait && VOICE[x.trait]); const h = String(c.id).split('').reduce((a, ch) => (a * 31 + ch.charCodeAt(0)) >>> 0, 7); const m = tr.length ? tr[h % tr.length] : [...men].sort((a, b) => b.lvl - a.lvl)[0];
       const mood = G.morale >= 70 ? 'The men are in good heart.' : G.morale >= 40 ? 'The men are quiet.' : 'The men are sullen, and some watch the road home.';
       const p = jp(c);
-      scene({ kind: 'eve', c, title: 'The night before', speaker: m ? swordSpk(m) : null, say: m ? (SWORD_SAY[m.trait] ? [].concat(SWORD_SAY[m.trait][PE4(m.people)]).find((x, i, a) => i === Math.floor(h01(m.id + '|' + c.id, 'sw') * a.length)) : SAYS[m.trait] || ['We are ready, captain. Say the word.', 'Ready, captain. Say the word.', 'We are ready when you are, captain.', 'We are ready, captain. Say the word and we go.'][PE4(m.people)]) : null, text: `${du(G.pos, c) <= .5 ? `You make camp right beside ${c.kind === 'delve' ? c.title.replace(/^Delve into /, '') : c.place}.` : `You make camp within a morning of ${c.kind === 'delve' ? c.title.replace(/^Delve into /, '') : c.place}.`} ${mood} ${m ? (m.trait && VOICE[m.trait] ? VOICE[m.trait](m.name, m.id + '|' + c.id) : `${m.name} keeps the first watch, staring into the dark.`) : ''}`,
+      const E2 = RV >= 3 ? eveScene(c) : null; scene({ kind: 'eve', c, title: 'The night before', speaker: E2 ? E2.speaker :  m ? swordSpk(m) : null, say: E2 ? E2.say : m ? (SWORD_SAY[m.trait] ? [].concat(SWORD_SAY[m.trait][PE4(m.people)]).find((x, i, a) => i === Math.floor(h01(m.id + '|' + c.id, 'sw') * a.length)) : SAYS[m.trait] || ['We are ready, captain. Say the word.', 'Ready, captain. Say the word.', 'We are ready when you are, captain.', 'We are ready, captain. Say the word and we go.'][PE4(m.people)]) : null, text: E2 ? E2.text : `${du(G.pos, c) <= .5 ? `You make camp right beside ${c.kind === 'delve' ? c.title.replace(/^Delve into /, '') : c.place}.` : `You make camp within a morning of ${c.kind === 'delve' ? c.title.replace(/^Delve into /, '') : c.place}.`} ${mood} ${m ? (m.trait && VOICE[m.trait] ? VOICE[m.trait](m.name, m.id + '|' + c.id) : `${m.name} keeps the first watch, staring into the dark.`) : ''}`,
         lines: p.lore.length ? [p.lore[0]] : [],
         opts: [opt('dawn', 'Go in at first light', 'Rested men and a little more heart; no risk', { eff: { morale: 2 }, t: 'You sleep, and wake before first light.' }),
           opt('night', 'Go in by night', `Fieldcraft check, about ${chance('fieldcraft', 2 + (fam === 'beast' ? 1 : 0))}%: an edge if it works; if not, they expect you`, { skill: 'fieldcraft', diff: 2 + (fam === 'beast' ? 1 : 0), win: { edge: 1 }, lose: { alert: 1 }, okT: 'You come on them unready.', badT: 'A dog barks, or something wakes. They know.' }),
           opt('wait', 'Wait a day and watch', 'Costs a day; the wounded mend, but they will expect you', { eff: { days: 1, morale: 3, heal: 1, alert: 1 }, t: 'You watch for a day. The wounded rest, but you were seen: they will expect you.' })] });
     }
     // ---- 5. the standoff (set on the battle when it is the job's last fight)
-    function standoff(B) { const c = B.c; if (!c || c !== G.job || !c.jobBeats) return; if (G.enc && G.enc.i < G.enc.stages.length - 1) return;
+    function standoff(B) { const c = B.c; if (RV >= 3 && c && c.nem) { const n = (G.nems || []).find(x => x.id === c.nem); if (n) { nemTaunt(n); return; } } if (!c || c !== G.job || !c.jobBeats) return; if (G.enc && G.enc.i < G.enc.stages.length - 1) return;
       const cp = capP(); const capN = cp ? cp.name.split(' ')[0] : 'Your captain';
       let foe;
       if (c.kind === 'beast') { const b = W.beasts.find(x => x.id === c.beast); foe = b ? `${cap1(b.name || b.kind)} comes out of the dark towards you.` : 'Something huge comes out of the dark.'; }
-      else if ((c.kind === 'menace' || c.kind === 'bounty' || c.kind === 'manhunt') && P(c.menace || c.target)) { const p = P(c.menace || c.target); foe = `${A.full(p)} steps out in front of the band. "${pick(['Sellswords. Someone paid you to die here.', 'You came a long way to bleed.', `Whoever hired you, I will visit them next.`, 'Turn round now and I will let you keep your boots.'])}"`; }
+      else if ((c.kind === 'menace' || c.kind === 'bounty' || c.kind === 'manhunt') && P(c.menace || c.target)) { const p = P(c.menace || c.target); foe = `${fullN(p)} steps out in front of the band. "${pick(['Sellswords. Someone paid you to die here.', 'You came a long way to bleed.', `Whoever hired you, I will visit them next.`, 'Turn round now and I will let you keep your boots.'])}"`; }
       else if (c.kind === 'rivalco') foe = `${cap1(c.guildRival)} form up across the field, shields locked. Their captain spits and raises a hand.`;
       else if (c.kind === 'war') foe = `The host of ${c.target} fills the far side of the field, banners and spears without end.`;
       else foe = `Ahead of you, ready to fight: ${foeName(c)}.`;
@@ -908,11 +1108,12 @@
     function openDebrief(d) { const c = d.c; const g = jobGiver(c); const good = d.res === 'win' || d.res === 'yield';
       const where = null;
       const line = c.self ? 'Back at camp, you count what you carried out.' : c.own ? 'Your own people turn out to cheer the company home.'
-        : g ? (good ? `${A.full(g)} hears your report${where ? ` at ${where}` : ''} and pays what was promised.` : `${A.full(g)} hears your report and pays part of what was promised.`)
+        : g ? (good ? `${fullN(g)} hears your report${where ? ` at ${where}` : ''} and pays what was promised.` : `${fullN(g)} hears your report and pays part of what was promised.`)
         : `Word reaches ${c.guild || c.employer || 'the people who wanted it done'} that the job is done.`;
       if (good && !c.self && !c.own && c.employer && W.factions[c.employer]) { A.L(c.employer, FN).trust += .3; if (g) warmHouse(g, 1); }
-      const gv = g ? voiceOf(g) : null; const quote = c.self || c.own || !g ? null : (good ? pick(THANKS[gv.i]) : HALF[gv.i]).replace('my house', US[gv.rank]);
-      { const ch = G.chron && G.chron[0]; if (ch && ch.title === c.title && ch.story) { ch.story.push(line); if (quote) ch.story.push(`${A.full(g)} said: “${quote}”`); } }
+      const gv = g ? voiceOf(g) : null; const quote = c.self || c.own || !g ? null : (good ? (RV >= 3 ? useLeast('thx' + gv.i, THANKS[gv.i]) : pick(THANKS[gv.i])) : HALF[gv.i]).replace('my house', US[gv.rank]);
+      if (RV >= 3) return debrief2(d, c, g, good, quote);
+      { const ch = G.chron && G.chron[0]; if (ch && ch.title === c.title && ch.story) { ch.story.push(line); if (quote) ch.story.push(`${fullN(g)} said: “${quote}”`); } }
       scene({ kind: 'debrief', c, title: good ? 'Back with the news' : 'Half the job', speaker: quote ? spk(g, giverTag(g, c)) : null, say: quote, text: line, lines: [good ? `In the taverns people are already telling the story: ${cname} ${pick(['did what was asked', 'got the job done', 'came back with the proof'])}${c.employer && W.factions[c.employer] && !c.own ? ` for ${c.employer}` : ''}.` : c.self || c.own || (!c.employer && !c.guild) ? 'In the taverns they say the company only managed half of it.' : `In the taverns they say the company did half of what ${c.employer || c.guild} paid for.`], opts: [opt('ok', 'On to the next', '')] });
     }
 
@@ -926,10 +1127,10 @@
     function gone(c) { if (stillThere(c)) return false; feed(`${c.title}: someone else got there first. No one owes you for it.`, 'company'); if (G.job === c) { G.job = null; G.dest = null; } G.scene = null; G.state = 'camp'; return true; }
     function engage(c) { // the moment of contact: night-before scene first, then the encounter or the fight
       if (gone(c)) return;
-      if (c.jobBeats && !c.eveDone && !['escort', 'smuggle', 'garrison'].includes(c.kind)) { c.eveDone = true; openEve(c); return; }
+      if (c.jobBeats && !c.eveDone && !['escort', 'smuggle', 'garrison'].includes(c.kind)) { c.eveDone = true; if (RV < 3 || eveWorth(c)) { openEve(c); return; } }
       if (!startEnc(c)) startBattle(c, foeName(c)); }
     const lateFor = o => { const d = o.days || (o.eff && o.eff.days) || 0; return d > 0 && G.letters.length > 0 && crosses(d); };
-    function sceneAct(k) { const S = G.scene; if (!S || G.state !== 'scene') return; if (['sp', 'grp', 'wild', 'talk'].includes(S.kind)) return xSceneAct(S, k); const c = S.c;
+    function sceneAct(k) { const S = G.scene; if (!S || G.state !== 'scene') return; if (S.kind === 'tour') return tourAct(k); if (['sp', 'grp', 'wild', 'talk'].includes(S.kind)) return xSceneAct(S, k); const c = S.c;
       if (S.result && k === 'next') { G.scene.result = null; return sceneNext(S); }
       const o = (S.opts || []).find(x => x.k === k); if (!o || lateFor(o)) return;
       if (o.cost) { if (pf$().coin < o.cost) { sceneLine("You can't afford it.", 'bad'); return; } pf$().coin -= o.cost; }
@@ -1001,7 +1202,7 @@
           for (let tries = 0; tries < 30 && !q; tries++) { const a = XR() * 6.283, d = (2.5 + XR() * 5) * CELL; const c = { x: t.x + Math.cos(a) * d, y: t.y + Math.sin(a) * d };
             if (isLand(c) && live().every(p => du(p, c) > 1.8) && _sp.every(s => du(s, c) > 1.6)) q = c; }
           if (!q) continue; const terr = terrainName(q); const pool = Object.keys(SP_KINDS).filter(k2 => k2 !== 'charcoal' || /forest/.test(terr)).filter(k2 => k2 !== 'quarry' || /hills|rocky|mountain/.test(terr) || XR() < .3);
-          const kind = xpick(pool); const pe = t.people || 'Roduro'; const name = cap1(A.newName(pe)); const sex = XR() < .5 ? 'F' : 'M';
+          const kind = xpick(pool); const pe = t.people || 'Roduro'; const name = cap1(newN(pe)); const sex = XR() < .5 ? 'F' : 'M';
           const state = xpick(['busy', 'busy', 'quiet', 'quiet', 'troubled', 'abandoned']);
           const label = kind === 'shrine' ? `the shrine near ${t.name}` : kind === 'tower' ? `the old tower above ${t.name}` : kind === 'hermit' ? `${name.split(' ')[0]}'s hut` : kind === 'tomb' ? `the ${name.split(' ').slice(-2).join(' ')} tomb` : `${name.split(' ')[0]}'s ${kind === 'farm' ? 'farm' : kind === 'charcoal' ? 'charcoal camp' : kind}`;
           _sp.push({ id: 'sp' + (id++), kind, town: t.name, x: q.x, y: q.y, keeper: { id: 'k' + id + name, name, people: PEOPLE_NAME[pe] || pe, sex, fac: t.holder }, state, label: cap1(label) }); } }
@@ -1023,7 +1224,7 @@
         for (let tries = 0; tries < 60 && !q; tries++) { const t = xpick(towns), a = XR() * 6.283, d = (7 + XR() * 9) * CELL; const c = { x: t.x + Math.cos(a) * d, y: t.y + Math.sin(a) * d };
           if (isLand(c) && towns.every(p => du(p, c) > 5) && _grp.every(g => du(g, c) > 8)) q = c; }
         if (!q) continue; const kind = kinds[i % kinds.length]; const near = towns.slice().sort((a, b) => du(a, q) - du(b, q))[0]; const pe = near.people || 'Roduro';
-        const lead = cap1(A.newName(pe)); const PL = ['Ash Hollow', 'the Split Oak', 'Grey Ford', 'the Old Quarry', 'Crow Hill', 'the Sunken Road', 'Thorn Dell', 'the Burnt Mill', 'Cold Spring', 'Fox Gully'].filter(n => !_grp.some(g => g.place === cap1(n))); const place = cap1(xpick(PL));
+        const lead = cap1(newN(pe)); const PL = ['Ash Hollow', 'the Split Oak', 'Grey Ford', 'the Old Quarry', 'Crow Hill', 'the Sunken Road', 'Thorn Dell', 'the Burnt Mill', 'Cold Spring', 'Fox Gully'].filter(n => !_grp.some(g => g.place === cap1(n))); const place = cap1(xpick(PL));
         _grp.push({ id: 'g' + i, kind, x: q.x, y: q.y, near: near.name, nearFac: near.holder, name: `the ${GRP_KINDS[kind].men} at ${lcThe(place)}`, place, E: kind === 'refugees' ? 3 : 6 + XR() * 10, lead: { id: 'gl' + i + lead, name: lead, people: PEOPLE_NAME[pe] || pe, sex: XR() < .5 ? 'F' : 'M', fac: null } }); }
       return _grp; }
     const gst = g => (G.grp = G.grp || {})[g.id] = (G.grp[g.id] || { found: false, clues: 0, stance: 'unknown', last: -999 });
@@ -1038,7 +1239,7 @@
     function codexView() { const C = G.codex || { f: {}, p: {}, pl: {} };
       const houses = Object.keys(C.f).filter(n => W.factions[n]).map(n => { const f = W.factions[n], ld = P(f.leader);
         const foes = Object.keys(W.factions).filter(o => o !== n && o !== FN && !W.factions[o].gone && ((A.peek(n, o).griev || 0) >= 3 || (A.peek(o, n).griev || 0) >= 3));
-        return { name: n, gone: !!f.gone, people: PEOPLE_NAME[f.people] || f.people || '', towns: (f.places || []).filter(p => W.places[p]), leader: ld && !ld.died ? A.full(ld) : null, foes, rel: relTo(n), notes: C.f[n].notes }; });
+        return { name: n, gone: !!f.gone, people: PEOPLE_NAME[f.people] || f.people || '', towns: (f.places || []).filter(p => W.places[p]), leader: ld && !ld.died ? fullN(ld) : null, foes, rel: relTo(n), notes: C.f[n].notes }; });
       const people = Object.entries(C.p).map(([id, e]) => ({ id, ...e })).reverse().slice(0, 60);
       const places = Object.entries(C.pl).map(([n, e]) => ({ name: n, notes: e.notes })).reverse().slice(0, 60);
       return { houses, people, places }; }
@@ -1054,7 +1255,7 @@
       opts.push(opt('leave', 'Go on your way', ''));
       scene({ kind: 'sp', sp: s.id, title: s.label, text: `${cap1(K.what)} near ${s.town}. ${stateLine}`, speaker: { ...s.keeper, tag: `the ${K.keep}` }, say: s.state === 'troubled' ? 'You look like you can handle yourselves. We could use that.' : s.state === 'abandoned' ? 'There is nothing left for me here. I am going to my sister in town.' : pick(['Come in off the road. Not many come out this way.', 'Sellswords? Well, you are welcome if you pay.', 'You will want water for the horses. The well is round the back.']), opts }); }
     function talkSP(s) { const out = []; const t = W.places[s.town]; const f = t && W.factions[t.holder];
-      if (f) { const ld = P(f.leader); out.push(`${s.town} belongs to ${f.name}${ld && !ld.died ? `, led by ${A.full(ld)}` : ''}.`); const foes = Object.keys(W.factions).filter(o => o !== f.name && o !== FN && !W.factions[o].gone && (A.peek(f.name, o).griev || 0) >= 3);
+      if (f) { const ld = P(f.leader); out.push(`${s.town} belongs to ${f.name}${ld && !ld.died ? `, led by ${fullN(ld)}` : ''}.`); const foes = Object.keys(W.factions).filter(o => o !== f.name && o !== FN && !W.factions[o].gone && (A.peek(f.name, o).griev || 0) >= 3);
         if (foes.length) out.push(`They have quarrelled with ${foes.slice(0, 2).join(' and ')}.`); note('f', f.name, out.join(' ')); }
       const fact = (W.facts || []).filter(x => x.place === s.town && x.y >= W.year - 15 && R(x)).slice(-6); if (fact.length) { const x = pick(fact), line = R(x); out.push(`The ${SP_KINDS[s.kind].keep} also tells you about something that happened: ${line}`); if (f) note('f', f.name, line); }
       const near = GRP().filter(g => !gst(g).found && du(g, s) < 16 * CELL); if (near.length && r() < .6) { const g = pick(near); clue(g, `A ${SP_KINDS[s.kind].keep} near ${s.town} spoke of ${GRP_KINDS[g.kind].what} out ${dirFrom(s, g)} of there.`); out.push(`They have heard of ${GRP_KINDS[g.kind].what} somewhere ${dirFrom(s, g)} of here.`); }
@@ -1090,7 +1291,7 @@
     };
     function wildScene() { const t = terrainName(G.pos); const fam = /forest/.test(t) ? 'forest' : /hills|rocky|mountain/.test(t) ? 'hills' : /bog/.test(t) ? 'bog' : 'plains';
       const pool = WILD[fam].concat(WILD.any); const s = woundWild() || pick(pool)(); const near = nearestTown(G.pos);
-      const speaker = s.who ? (() => { const pe = (near && near.people) || 'Roduro'; const nm = cap1(A.newName(pe)); return { id: 'w' + nm, name: nm, people: PEOPLE_NAME[pe] || pe, sex: s.who[1], fac: near && near.holder, tag: `a ${s.who[0]}` }; })() : null;
+      const speaker = s.who ? (() => { const pe = (near && near.people) || 'Roduro'; const nm = cap1(newN(pe)); return { id: 'w' + nm, name: nm, people: PEOPLE_NAME[pe] || pe, sex: s.who[1], fac: near && near.holder, tag: `a ${s.who[0]}` }; })() : null;
       if (speaker) meetPerson(speaker);
       scene({ kind: 'wild', title: s.title, text: s.text, say: s.say || null, speaker, opts: s.opts }); }
     function wildEff(e) { if (!e) return; if (e.morale) G.morale = clamp(G.morale + e.morale, 0, 100); if (e.coin) pf$().coin = Math.max(0, pf$().coin + e.coin);
@@ -1194,12 +1395,12 @@
       feed(`${cap1(foe)} fell on ${c.name}. ${lost} settler${lost > 1 ? 's were' : ' was'} killed or carried off.`, 'bad'); }
     // arriving at the camp: what has been waiting for you
     function campEvent() { const c = G.camp; c.lastT = G.T; const e = c.ev.shift(); if (!e) return false;
-      const spk0 = { id: 'settler' + G.T, name: cap1(A.newName((capP() || {}).people || 'Roduro')), people: '', sex: 'f', tag: 'a settler' };
+      const spk0 = { id: 'settler' + G.T, name: cap1(newN((capP() || {}).people || 'Roduro')), people: '', sex: 'f', tag: 'a settler' };
       if (e.k === 'raid') { scene({ kind: 'talk', title: `Raiders near ${c.name}`, text: `Your lookouts point to the treeline. ${cap1(e.foe)} are there, about ${Math.round(e.E)} strong by their count.`, say: null, speaker: null,
         opts: [opt('fight', 'Man the walls and fight', 'A battle at the camp', { t: 'The company takes its place.', eff: { campfight: e } }), ].concat(pf$().coin >= Math.round(e.E * 40) ? [opt('pay', `Pay them to go (${Math.round(e.E * 40)} bits)`, '', { t: 'They take the coin and go. They may come back.', eff: { coin: -Math.round(e.E * 40), cost: Math.round(e.E * 40) } })] : []).concat([opt('walls', 'Leave it to the settlers', '', { t: 'You watch from the hill.', eff: { campraid: e } })]) }); return true; }
       if (e.k === 'settlers') { const n = 3 + Math.floor(r() * 6); scene({ kind: 'talk', title: 'Newcomers at the gate', text: `${n} people have come to ${c.name} with all they own: a family from the edge, two brothers looking for work, an old woman with a goat.`, say: 'We heard there was a place here. We can work. We only want somewhere safe to sleep.', speaker: spk0,
         opts: [opt('yes', 'Let them in', `+${n} settlers`, { t: 'They find a corner to make their own.', eff: { pop: n, mood: 2 } }), opt('no', 'There is no room', '', { t: 'They walk on down the road.', eff: { mood: -2 } })] }); return true; }
-      if (e.k === 'dispute') { const a = cap1(A.newName((capP() || {}).people || 'Roduro')), b = cap1(A.newName((capP() || {}).people || 'Roduro')); scene({ kind: 'talk', title: 'A dispute to judge', text: `${a} and ${b} both claim the same strip of field by the stream. Half the camp has taken a side.`, say: 'You are the captain. You decide.', speaker: spk0,
+      if (e.k === 'dispute') { const a = cap1(newN((capP() || {}).people || 'Roduro')), b = cap1(newN((capP() || {}).people || 'Roduro')); scene({ kind: 'talk', title: 'A dispute to judge', text: `${a} and ${b} both claim the same strip of field by the stream. Half the camp has taken a side.`, say: 'You are the captain. You decide.', speaker: spk0,
         opts: [opt('a', `Give it to ${a}`, '', { t: `${a} is pleased. ${b} sulks for a week.`, eff: { mood: 1 } }), opt('b', `Give it to ${b}`, '', { t: `${b} is pleased. ${a} sulks for a week.`, eff: { mood: 1 } }), opt('split', 'Split it between them', 'Fair, and nobody is happy', { t: 'Neither of them likes it, but the camp thinks it fair.', eff: { mood: 3 } })] }); return true; }
       if (e.k === 'wedding') { const m = G.men.filter(x => !x.family && (x.bond || 0) >= 0).sort((p, q) => (q.bond || 0) - (p.bond || 0))[0]; if (!m) return campEvent(); scene({ kind: 'talk', man: m.id, title: 'A wedding', text: `${m.name} has been courting a settler at ${c.name}. He wants to marry her, and he wants your blessing.`, say: 'I know a sword is no husband, captain. But she does not seem to mind.', speaker: swordSpk(m),
         opts: [opt('bless', 'Give your blessing, and pay for the feast', '60 bits', { t: 'The whole camp turns out. Somebody finds a fiddle.', eff: { bond: 2, morale: 3, coin: -60, cost: 60, family: 1, mood: 3 } }), opt('no', 'Tell him to wait', '', { t: 'He takes it badly.', eff: { bond: -2 } })] }); return true; }
@@ -1277,7 +1478,7 @@
       const t = kind === 'kin' && b.home && W.places[b.home] && !W.places[b.home].swallowed ? W.places[b.home] : pick(towns); if (!t) return null;
       if (kind === 'debt') { const crime = guilds().find(x => x.kind === 'crime' && x.halls.includes(t.name)); const who = crime ? crime.name : 'a moneylender'; const amt = Math.round((150 + r() * 450) / 10) * 10;
         return { kind, place: t.name, who, amt, say: `I need to tell you something, captain. I owe ${amt} bits to ${who}. They have started asking my family for it. If we pass through ${t.name}, could you help me settle it? I will pay you back, somehow.` }; }
-      if (kind === 'revenge') { const mn = (W.menaces || []).filter(x => !x.end && W.places[x.home] && P(x.id) && !P(x.id).died); const foe = mn.length ? A.full(P(pick(mn).id)) : null; if (!foe) return null; const at = mn.find(x => A.full(P(x.id)) === foe).home;
+      if (kind === 'revenge') { const mn = (W.menaces || []).filter(x => !x.end && W.places[x.home] && P(x.id) && !P(x.id).died); const foe = mn.length ? fullN(P(pick(mn).id)) : null; if (!foe) return null; const at = mn.find(x => fullN(P(x.id)) === foe).home;
         return { kind, place: at, who: foe, say: `The men who burned my village rode for ${foe}. I have heard ${foe} has been seen near ${at}. I am not asking you to start a war, captain. I am asking for one night, and my sword.` }; }
       return { kind: 'kin', place: t.name, who: m.name.split(' ')[0] + '\'s brother', say: `My ${/younger/.test(b.kin) ? 'little ' : /twin/.test(b.kin) ? 'twin ' : ''}brother in ${t.name} wants to join the company. I said I would ask. He is tougher than I am, honestly.` }; }
     function talkScene(m, topic, x) { const T0 = topic === 'favour' ? null : TOPICS[topic](m, x); if (topic !== 'favour' && !T0) return; G.lastTalk = G.T; m.talks = (m.talks || 0) + 1;
@@ -1308,7 +1509,7 @@
         opts: [opt('pay', `Pay the debt (${f.amt} bits)`, '', { t: `You count out the coin. ${first} does not say much, but he will not forget it.`, eff: { bond: 3, coin: -f.amt, cost: f.amt } }),
           opt('lean', 'Lean on them until they forget it', 'Cunning check', { skill: 'cunning', diff: 2.2, win: { bond: 3 }, lose: { wound: 1, bond: 1 }, okT: `By the end of the night ${f.who} have decided the debt was a misunderstanding.`, badT: `It turns into a brawl in the street. You win, barely, and one of your men takes a knife in the arm. The debt is not mentioned again.` }),
           opt('drop', 'This is between him and them', '', { t: `${first} pays what he can from his wages, and does not look at you for a week.`, eff: { bond: -2 } })] });
-      if (f.kind === 'revenge' && !A.alive().some(q => A.full(q) === f.who)) { feed(`Word reaches ${first} that ${f.who} is already dead. He does not know what to feel.`, 'company'); return; }
+      if (f.kind === 'revenge' && !A.alive().some(q => fullN(q) === f.who)) { feed(`Word reaches ${first} that ${f.who} is already dead. He does not know what to feel.`, 'company'); return; }
       if (f.kind === 'revenge') return scene({ kind: 'talk', man: m.id, title: `${first}'s reckoning`, text: `Near ${f.place}, your scouts find the camp of ${f.who}. ${first} stands very still when he hears.`, say: 'This is the one, captain. I am sure of it.', speaker: swordSpk(m),
         opts: [opt('strike', 'Strike the camp tonight', 'Command check: a hard fight', { skill: 'command', diff: 2.6, win: { bond: 4, morale: 3, coin: 60 }, lose: { wound: 2, bond: 2 }, okT: `You hit the camp before dawn. When it is over, ${first} sits alone for a long time. Then he thanks you.`, badT: `They were ready. You get out with two men hurt. ${first} thanks you anyway, for trying.` }),
           opt('later', 'Not now. Another day', '', { t: `${first} says nothing. He looks at the hills for a long time.`, eff: { bond: -2 } })] });
@@ -1339,7 +1540,7 @@
       if (how === 'store') { const i = (G.stores || []).findIndex(x => x.id === val && x.t === slot); if (i < 0) return; const it = G.stores.splice(i, 1)[0]; toStores(cur, m.name); set(it); feed(`${m.name} now carries ${itemName(it)}${it.from ? `, that once belonged to ${it.from}` : ''}.`, 'company'); return; }
       if (how === 'sell') { if (!G.at) return; const i = (G.stores || []).findIndex(x => x.id === val); if (i < 0) return; const it = G.stores.splice(i, 1)[0]; const c = Math.round(itemPrice(it) * .4); pf$().coin += c; feed(`Sold ${itemName(it)} from the stores (${money(c)}).`, 'company'); return; }
       if (how === 'buy') { const sh = G.at && shopAt(G.at); if (!sh) return; const it = slot === 'k' ? { t: 'k', v: val } : { t: slot, v: +val }; if (slot === 'k' ? !sh.kits.includes(val) || gr.k === val : !(it.v >= 1 && it.v <= sh.top && it.v > gr[slot])) return;
-        const price = itemPrice(it); if (pf$().coin < price) return; pf$().coin -= price; toStores(cur, m.name); set(it); feed(`You bought ${itemName(it)} for ${m.name} in ${G.at} (${money(price)}).`, 'company'); if (m.promise === 'kit' && slot === 'w') { delete m.promise; bondAdd(m, 1); feed(`${m.name} remembers that you promised him a better blade, and kept your word.`, 'company'); } } }
+        const price = itemPrice(it); if (pf$().coin < price) return; pf$().coin -= price; toStores(cur, m.name); set(it); if (RV >= 3) { const L = G.buyLine, bit = `${itemName(it)} for ${first(m)}`; if (L && L.T === G.T && L.at === G.at && G.feed[0] === L.e) { L.items.push(bit); L.cost += price; L.e.text = `Bought in ${G.at}: ${L.items.join('; ')} (${money(L.cost)}).`; } else { feed(`Bought in ${G.at}: ${bit} (${money(price)}).`, 'company'); G.buyLine = { T: G.T, at: G.at, items: [bit], cost: price, e: G.feed[0] }; } } else feed(`You bought ${itemName(it)} for ${m.name} in ${G.at} (${money(price)}).`, 'company'); if (m.promise === 'kit' && slot === 'w') { delete m.promise; bondAdd(m, 1); feed(`${m.name} remembers that you promised him a better blade, and kept your word.`, 'company'); } } }
     function train(id) { if (LEGACY || G.state !== 'camp' || (!G.at && !(atCamp() && bld('yard')))) return; const m = G.men.find(x => x.id === id); if (!m || m.lvl >= 5 || m.wound || m.trainT > G.T) return; const c = trainCost(m); if (pf$().coin < c) return;
       pf$().coin -= c; m.trainT = G.T + 21; feed(`${m.name} stays behind in ${G.at || G.camp.name} to train with the arms-masters for three weeks (${money(c)}). He will catch up with the company.`, 'company'); }
     function trainCost(m) { return Math.round((200 * m.lvl + 100 * m.lvl * m.lvl) * (bld('yard') ? 2 / 3 : 1)); }
@@ -1408,7 +1609,7 @@
       bitter: ['{House} took our taxes for walls they never built. Then {threat} came, and where were they?', '^The lords knew {name} was coming and did nothing. Ask {house} what they spent the money on.', '^When {name} came, {house} saved their own and shut the gate on the rest of us.'],
       haunted: ['^I was there when {name} began. I do not sleep near open windows any more.', 'I saw {lost} go. Some nights I still hear it.', 'Ask me about anything else. Not {name}.'],
       profit: ['The price of {short} has tripled. Bless {threat}, I suppose.', 'Half my rivals were in {lost}. I am sorry for them. I am not sorry for my ledgers.', 'Everyone needs {short} now, and I have a cellar full of it. Hard times are good to some.'],
-      scavenger: ['There are whole houses out in {lost} with the silver still on the table. Somebody ought to fetch it.', 'People who go into {lost} come back rich or not at all. I like those odds better than farming.', 'The dead do not need their coin. The living do.'],
+      scavenger: ['There are whole houses out in {lost} with the plate still on the table. Somebody ought to fetch it.', 'People who go into {lost} come back rich or not at all. I like those odds better than farming.', 'The dead do not need their coin. The living do.'],
       climber: ['^Five years ago I swept floors. Then {name} took the ones above me, and now I give the orders.', 'Every grave makes a gap, and somebody fills it. This time it was me.', '{Name} was a disaster. It was also the best thing that ever happened to me, and I will not pretend otherwise.'],
       landgrab: ['There are good fields near {lost} with no one on them. Someone will hold them when this ends.', '^When {name} is over, the land will go to whoever already stands on it. I mean to be standing.', '^Empty land does not stay empty. I am buying up the deeds while they are cheap.'],
       judgment: ['{Lost} earned what it got. Ask anyone what went on there.', 'The gods sent {name}. We stopped listening, and this is what it costs.', 'You call it a disaster. I call it a judgment, and it is not finished.'],
@@ -1518,7 +1719,7 @@
     function repArrive(pn) { const t = repTitle(); if (!t || !pn) return; const seen = G.repSeen || (G.repSeen = {}); if (G.T - (seen[pn] ?? -999) < 120) return; seen[pn] = G.T;
       const line = { hero: `People in ${pn} come out to see the company pass. Children run after the banner.`, raider: `Doors shut as the company comes into ${pn}. People here have heard about the raids.`,
         outlaw: `The watch at ${pn} looks the company over twice and keeps a hand near their weapons.`, guild: `Guild men nod to you in the streets of ${pn}.`, sword: `Traders in ${pn} greet the company by name.` }[t];
-      feed(line, 'company'); if (t === 'hero' && !LEGACY) G.morale = clamp(G.morale + 2, 0, 100); }
+      feed(RV >= 3 ? useLeast('arr-' + t, ARRIVE[t](pn)) : line, 'company'); if (t === 'hero' && !LEGACY) G.morale = clamp(G.morale + 2, 0, 100); }
     function repView() { const R = REP(), t = repTitle(); return { title: t, label: t ? REP_AX[t].long : null, axes: Object.keys(REP_AX).map(k => ({ k, name: REP_AX[k].name, v: Math.round(R[k]), from: REP_AX[k].from, brings: REP_AX[k].brings })) }; }
     // the theme's own work: towns at the edge of a spreading land must be held
     function edgeTowns() { const lost = Object.values(W.places).filter(p => p.swallowed && isFinite(p.x)); if (!lost.length) return [];
@@ -1556,7 +1757,7 @@
       standoff(G.battle); if (!LEGACY) fieldInit(G.battle); G.state = 'prebattle'; G.battle.opts = OPEN[ctx](G.battle).filter(o => !(c.road && o.k === 'trap')).map(o => ({ k: o.k, t: o.t, d: o.d }));
     }
     function foeName(c) { if (c.foe) return c.foe; if (c.kind === 'beast') { const b = W.beasts.find(b => b.id === c.beast); return b ? (b.name || b.kind) : 'the beast'; }
-      if (c.kind === 'menace' || c.kind === 'bounty') { const p = P(c.menace || c.target); return p ? A.full(p) + "'s band" : 'the band'; }
+      if (c.kind === 'menace' || c.kind === 'bounty') { const p = P(c.menace || c.target); return p ? fullN(p) + "'s band" : 'the band'; }
       if (c.kind === 'delve') { const st = G.sites.find(x => x.id === c.site); return st && st.beasty ? 'the beasts that den there' : 'those holding it'; }
       if (c.kind === 'war') return `the host of ${c.target}`;
       if (c.kind === 'feud') return `the ${c.rivalHouse} family's hired swords`; if (c.kind === 'rescue') return `the gaolers of ${c.target}`; if (c.kind === 'enforce') return c.town ? `the garrison of ${c.place}` : `the guards of ${c.target}`; if (c.kind === 'rivalco') return c.guildRival;
@@ -2028,6 +2229,7 @@
       if (res === 'win' || res === 'yield') { if (!stillThere(G.battle.c)) { G.battle.log.push('Someone had already finished it before you; no one pays twice.'); res = 'withdrew'; G.battle.shame = 0; } }
       const B = G.battle, c = B.c, f = pf$(), cp = capP(); const emp = c.employer && W.factions[c.employer];
       B.result = res; G.state = 'result'; B.opts = null;
+      if (RV >= 3) { nemAfter(B, c, res); takePris(B, c, res); }
       if (!c.encMid && !c.road && !['revenge', 'escort', 'smuggle'].includes(c.kind)) repJob(c, payF0(res) > 0);
       if (res === 'loss') for (const m of G.men.filter(x => x.wound >= 2)) if (r() < .3) { G.men = G.men.filter(x => x !== m); B.dead.push(m.name); markFallen(B, m); }
       for (const m of fighters()) { m.battles++; if (res !== 'withdrew' && res !== 'yield') { m.xp += 1 + (res === 'win' && B.E / Math.max(1, B.P0) > .8 ? 1 : 0); if (m.xp >= m.lvl * 3 && m.lvl < 5) { m.xp = 0; m.lvl++; B.log.push(`${m.name} has grown into a better soldier (level ${m.lvl}).`); } } }
@@ -2052,7 +2254,8 @@
         else if (c.kind === 'raid' && B.keepLoot) consequences(c, 'partial');
         else if (c.kind === 'delve' && B.keepLoot) lootSite(G.sites.find(x => x.id === c.site), true);
         if (res === 'partial' && (c.kind === 'menace' || c.kind === 'bounty')) B.log.push('Your quarry got away. You are paid for the men you broke, not for the job.');
-        if (c.jobBeats && !c.encMid) G.debrief = { c, res };
+        if (c.jobBeats && !c.encMid) G.debrief = { c, res, dead: (B.dead || []).slice(), talked: !!B.talked, foe: B.foe };
+        if (RV >= 3 && !c.encMid) tellTale(c, res, B);
         if (G.job === c) { G.job = null; G.dest = null; }
       } else if (res === 'loss') { G.morale = clamp(G.morale - 12, 0, 100); fame(-3); B.log.push('The company breaks and falls back. No pay.'); if (emp && !c.own) A.L(emp.name, FN).trust -= .5; if (c.kind === 'menace') { const m = W.menaces.find(m => m.id === c.menace); if (m) m.wins = (m.wins || 0) + 1; } if (G.job === c) { G.job = null; G.dest = null; } }
       else { fame(-(B.shame || 2)); if (emp && !c.own) A.L(emp.name, FN).trust -= .3; if (G.job === c) { G.job = null; G.dest = null; } }
@@ -2071,12 +2274,12 @@
       const msg = `${cap1(c.debtor)} paid ${money(paid)} of what they owed ${c.lender}${quiet ? ' rather than fight' : ''}. Your cut: ${money(cut)}.`; if (G.battle) G.battle.log.push(msg); else feed(msg, 'good'); G.job = null; G.dest = null; }
     function payOutQuiet(c) { const emp = W.factions[c.employer]; const f = pf$(); let pay = c.pay; if (emp) { pay = Math.min(pay, Math.max(0, emp.coin)); emp.coin -= pay; A.L(emp.name, FN).trust += .4; warmHouse(P(c.giver) || P(emp.leader), 1); } f.coin += pay; if (r() < .5) fame(1); G.deeds++; G.morale = clamp(G.morale + 3, 0, 100); return pay; }
     function consequences(c, res) { if (c.grp && (res === 'win' || res === 'yield')) { const g = GRP().find(x => x.id === c.grp); if (g) { gst(g).stance = 'gone'; fame(3); note('pl', g.name, `The company broke ${g.name}.`); } }
-      const cp = capP(), B = G.battle; const cn = A.full(cp) + ' of ' + cname;
+      const cp = capP(), B = G.battle; const cn = fullN(cp) + ' of ' + cname;
       if (c.kind === 'beast') { const b = W.beasts.find(b => b.id === c.beast); if (b && !b.dead) { if (A.EXT.slainBeast) A.EXT.slainBeast(b, cp); else b.dead = W.year; }
         deed(`${cn} slew ${b ? (b.name || b.kind) : 'a beast'} near ${c.place}${c.own ? '' : ', paid by ' + c.employer}.`, b && b.tier !== 'lesser' ? 5 : 3); if (b && b.tier !== 'lesser') G.milestones.greatBeast = G.milestones.greatBeast || when(); }
       if (c.kind === 'menace' || c.kind === 'bounty') { const p = P(c.menace || c.target); const m = c.menace && W.menaces.find(m => m.id === c.menace);
-        if (p && !p.died) { if (res === 'yield') { if (m && A.EXT.menaceEnd) A.EXT.menaceEnd(m, 'caught', p, false); p.outlaw = false; if (c.employer && W.factions[c.employer]) { p.captive = { forId: null, by: c.employer, holder: null, since: W.year * 4 + W.season, ransom: Math.round(7 * 300) }; if (W.captives && !W.captives.includes(p.id)) W.captives.push(p.id); } deed(`${cn} took ${A.full(p)} alive near ${c.place}${c.own ? '' : ' and handed them to ' + c.employer}.`, 4); }
-          else { A.kill(p, cp.id); if (m && A.EXT.menaceEnd) A.EXT.menaceEnd(m, 'killed', p, false); deed(`${cn} broke the band of ${A.full(p)} near ${c.place} and killed them${c.own ? '' : ', paid by ' + c.employer}.`, 4); } } }
+        if (p && !p.died) { if (res === 'yield') { if (m && A.EXT.menaceEnd) A.EXT.menaceEnd(m, 'caught', p, false); p.outlaw = false; if (c.employer && W.factions[c.employer]) { p.captive = { forId: null, by: c.employer, holder: null, since: W.year * 4 + W.season, ransom: Math.round(7 * 300) }; if (W.captives && !W.captives.includes(p.id)) W.captives.push(p.id); } deed(`${cn} took ${fullN(p)} alive near ${c.place}${c.own ? '' : ' and handed them to ' + c.employer}.`, 4); }
+          else { A.kill(p, cp.id); if (m && A.EXT.menaceEnd) A.EXT.menaceEnd(m, 'killed', p, false); deed(`${cn} broke the band of ${fullN(p)} near ${c.place} and killed them${c.own ? '' : ', paid by ' + c.employer}.`, 4); } } }
       if (c.kind === 'raid') { const t = W.factions[c.target]; const loot = Math.min(Math.round(c.loot * B.loot), Math.max(0, t.coin)); t.coin -= loot; pf$().coin += loot; B.log.push(`Plunder: ${money(loot)}.`);
         (G.raided = G.raided || {})[c.place] = G.T; (G.raidedBy = G.raidedBy || {})[c.target] = G.T; A.L(c.target, FN).griev += 3 + B.griev; warmFaction(c.target, -2.5); A.L(c.target, c.employer).griev += 1.5; deed(`${cname}, hired by ${c.employer}, raided the farms of ${c.place} (${c.target}).`, 4); }
       if (c.kind === 'relic') { const o = W.objects.find(o => o.id === c.relic); const e = W.factions[c.employer];
@@ -2087,7 +2290,7 @@
         if (c.realmWar) G.realmWins = (G.realmWins || 0) + 1; if (B.glory) fame(B.glory * 3); deed(`${cname} stood in the battle line of ${c.employer} against ${c.target} near ${c.place}, and the day was won.`, 4); G.milestones.battle = G.milestones.battle || when(); }
       if (c.kind === 'debt') settleDebt(c, false);
       if (c.kind === 'feud') { const rh = P(c.rivalHead); warmHouse(rh, -4); warmHouse(P(c.giverId), 2.5); if (rh) rh.renown = Math.max(0, (rh.renown || 0) - 1); const gh = P(c.giverId); if (gh) gh.renown = (gh.renown || 0) + 1; B.log.push(`The ${c.rivalHouse} family will know whose swords did it.`); deed(`${cname} broke the hired swords of the ${c.rivalHouse} family at ${c.place}, in the pay of the ${c.house} family.`, 3); }
-      if (c.kind === 'rescue') { const v = P(c.captive); if (v && v.captive) { const fam = v.captive.fam; v.captive = null; if (W.captives) W.captives = W.captives.filter(id => id !== v.id); const home = W.factions[v.faction]; if (home && home.places[0]) v.place = home.places[0]; if (fam) { const fh = familiesOf(home).find(x => x.house === fam); if (fh && fh.head) warmHouse(P(fh.head.id), -3); } else A.L(c.target, FN).griev += 2; warmHouse(v, 4); B.log.push(`${A.full(v)} walks free.`); deed(`${cname} freed ${A.full(v)} from ${c.target} at ${c.place}.`, 4); } }
+      if (c.kind === 'rescue') { const v = P(c.captive); if (v && v.captive) { const fam = v.captive.fam; v.captive = null; if (W.captives) W.captives = W.captives.filter(id => id !== v.id); const home = W.factions[v.faction]; if (home && home.places[0]) v.place = home.places[0]; if (fam) { const fh = familiesOf(home).find(x => x.house === fam); if (fh && fh.head) warmHouse(P(fh.head.id), -3); } else A.L(c.target, FN).griev += 2; warmHouse(v, 4); B.log.push(`${fullN(v)} walks free.`); deed(`${cname} freed ${fullN(v)} from ${c.target} at ${c.place}.`, 4); } }
       if (c.kind === 'enforce') { const d = (W.defiances || []).find(x => x.id === c.ruling); const lf = W.factions[c.target], cf = W.factions[c.employer];
         if (d && lf && cf) { d.open = false; if (c.town && W.places[c.place].holder === lf.name) { A.giveLand(lf, cf, c.place, 'enforced'); B.log.push(`${c.place} is ${cf.name}'s now, as the arbiter said.`); deed(`${cname} took ${c.place} from ${lf.name} for ${cf.name}, as an arbiter had ruled.`, 5); }
           else { const amt = Math.min(c.amount || 0, Math.max(0, lf.coin)); lf.coin -= amt; cf.coin += amt; B.log.push(`${cap1(lf.name)} handed over ${money(amt)} to ${cf.name}.`); deed(`${cname} made ${lf.name} pay what an arbiter had ruled they owed ${cf.name}.`, 4); }
@@ -2133,7 +2336,7 @@
         const fd = (G.feuds || []).filter(x => !told['feud' + x.fac + x.a]);
         if (fd.length) opts.push({ w: 1, go: () => { const x = pick(fd); told['feud' + x.fac + x.a] = 1; feed(`They say the ${x.a} and ${x.b} families of ${x.fac} are at each other's throats over ${x.why}. A quarrel like that can need swords.`, 'news'); } });
       }
-      if (!field && !LEGACY && wounds().length) opts.push({ w: 2.5, go: () => { const q = townsfolk(G.at, G.T); const ws = q && woundSay(q, W.places[G.at], G.T); if (!ws) { feed('The talk is of the weather and the price of bread.'); return; } meetPerson(spk(q)); feed(`${A.full(q)} talks about ${ws.wd.name}: "${ws.text}"`); } });
+      if (!field && !LEGACY && wounds().length) opts.push({ w: 2.5, go: () => { const q = townsfolk(G.at, G.T); const ws = q && woundSay(q, W.places[G.at], G.T); if (!ws) { feed('The talk is of the weather and the price of bread.'); return; } meetPerson(spk(q)); feed(`${fullN(q)} talks about ${ws.wd.name}: "${ws.text}"`); } });
       if (field) { opts.push({ w: 2, go: () => { const c = Math.round(80 + r() * 300 * (1 + .3 * G.gear.scouts)); pf$().coin += c; feed(vpick('pot' + G.T, [`In a burned farmstead, a buried pot: ${money(c)}.`, `Under the floor of an empty farmhouse, someone had hidden ${money(c)} and never come back for it.`, `In the ashes of a burned farm, your scouts dug up a pot of coins: ${money(c)}.`]), 'good'); } });
         opts.push({ w: 1.5, go: () => { const pe = pick(Object.keys(A.PEOPLES)); const m = newMan(pe, 3 + (r() < .3 ? 1 : 0)); m.metT = G.T; m.vet = true; G.vets.push(m); feed(`In the hills you met ${m.name}, a ${PEOPLE_NAME[pe]} sword of some years, looking for a company. (They will wait a few months on any town's hiring list.)`, 'good'); } });
         opts.push({ w: G.gear.scouts ? .6 : 1.5, go: () => { const E = 3 + r() * 8 + power() * .2 * r(); startBattle({ kind: 'trouble', title: 'Ambushed in the hills', enemy: 'men', E, road: true, pay: 0, own: true }, 'hill bandits', 'ambush'); feed('Bandits fell on your scouting party.', 'bad'); } }); }
@@ -2176,7 +2379,7 @@
       if (k === 'walls') b.walls = Math.min(h.max, W.places[pn].walls || 0); if ((b[k] || 0) >= h.max) return;
       const cost = holdCost(k, pn, b[k] || 0); if (f.coin < cost) return; f.coin -= cost; b[k] = (b[k] || 0) + 1; if (k === 'walls') W.places[pn].walls = b[k];
       const what = k === 'walls' ? (b[k] > 1 ? 'stronger walls' : 'walls') : 'a ' + h.name.toLowerCase();
-      feed(`You built ${what} at ${pn} (${money(cost)}).`, 'good'); deed(`${A.full(capP())} of ${cname} built ${what} at ${pn}.`, 3); }
+      feed(`You built ${what} at ${pn} (${money(cost)}).`, 'good'); deed(`${fullN(capP())} of ${cname} built ${what} at ${pn}.`, 3); }
     function garrison(c) { // thirty days on the walls; maybe an attack
       G.job = c; const atk = r() < c.attack ? 3 + Math.floor(r() * 25) : null;
       G.state = 'march'; if (atk) { advance(atk); G.state = G.over ? 'over' : 'camp'; if (G.over) return; feed(`Raiders of ${c.foeFac} come against ${c.place} while you hold the walls.`, 'bad'); c.restDays = 30 - atk; startBattle(c, foeName(c), 'walls'); return; }
@@ -2196,7 +2399,7 @@
     function raise(name) { const r = fallen().find(x => x.name === name); const bk = backers(); if (!r || G.ownRealm || !pf$().places.length || G.renown < 400 || bk.length < 3 || pf$().coin < RAISE_COST) return;
       pf$().coin -= RAISE_COST; r.restored = W.year; if (pf$().liege) { feed(`You raised a realm, so you no longer owe a liege. ${cap1(pf$().liege)} will not forget it.`, 'company'); A.L(pf$().liege, FN).griev += 3; pf$().liege = null; G.host = null; } r.restoredBy = FN; G.ownRealm = { name: r.name, title: r.title, since: W.year, vassals: bk.slice(0, 3) }; G.realm = null; fame(25);
       for (const v of G.ownRealm.vassals) warm(P(W.factions[v].leader), 1);
-      feed(`${A.full(capP())} raised ${r.name} again, and took the title of ${r.title}. ${G.ownRealm.vassals.join(', ')} swore to the restored realm.`, 'good'); deed(`${A.full(capP())} of ${cname} raised ${r.name} again, as ${r.title}; ${G.ownRealm.vassals.join(', ')} swore to it.`, 6); G.milestones.realm = G.milestones.realm || when(); }
+      feed(`${fullN(capP())} raised ${r.name} again, and took the title of ${r.title}. ${G.ownRealm.vassals.join(', ')} swore to the restored realm.`, 'good'); deed(`${fullN(capP())} of ${cname} raised ${r.name} again, as ${r.title}; ${G.ownRealm.vassals.join(', ')} swore to it.`, 6); G.milestones.realm = G.milestones.realm || when(); }
     function realmSeason() {
       if (G.realm) { const r = standing().find(x => x.name === G.realm); if (!r) { feed(`${G.realm} is no more; your oath to it ends with it.`, 'company'); G.realm = null; G.realmRank = null; return; }
         if (G.realmRank === 'sworn sword' && (G.realmWins || 0) >= 3 && G.renown >= 80 && !G.letters.some(L => L.kind === 'marshal')) letter({ kind: 'marshal', who: W.factions[r.overlord].leader, title: `The ${r.title} of ${r.name} writes`, text: `Your company has won three fields for ${r.name}. The ${r.title} offers you the title of Marshal of the realm: first call on its wars and a better share of their pay, and the realm's enemies will name you among its lords.`, choices: [{ label: 'Accept the marshal\'s staff', marshal: r.name }, { label: 'Decline; stay a sworn sword', no: true }] }); }
@@ -2285,8 +2488,8 @@
       if (rival && r() < .35) S.push(stage('Another company', `Men of ${rival.name} are already inside, after the same thing.`, [
         chk('talk', 'Talk terms: split what is found (less loot; a fight if they refuse)', 'speech', 2.5, `${cap1(rival.name)} agree to split it and leave you the deep rooms.`, 'They want it all. Swords come out.', { loot: -.3 }, { fightNext: .5 }),
         fgt('drive', 'Drive them out', .6, 'field', rival.name, `${cap1(rival.name)} are driven off.`, { griev: rival.name })]));
-      const foe = menace ? `${A.full(P(menace.id)) || 'the outlaw'}'s band` : st.beasty ? 'the beasts that den there' : 'those holding it';
-      S.push(stage('The heart of it', menace ? `${A.full(P(menace.id))} keeps a band here: this is their lair.` : st.beasty ? 'Something lives in the deepest room: gnawed bones lie around the door.' : `${st.who.replace(/ hold it| use it as a hideout| meet there by night| are still at their posts/, '')} are waiting in the last hall.`, [
+      const foe = menace ? `${fullN(P(menace.id)) || 'the outlaw'}'s band` : st.beasty ? 'the beasts that den there' : 'those holding it';
+      S.push(stage('The heart of it', menace ? `${fullN(P(menace.id))} keeps a band here: this is their lair.` : st.beasty ? 'Something lives in the deepest room: gnawed bones lie around the door.' : `${st.who.replace(/ hold it| use it as a hideout| meet there by night| are still at their posts/, '')} are waiting in the last hall.`, [
         fgt('fight', 'Fight for it', menace ? 1.3 : 1, 'delve', foe, 'The place is yours.', {}),
         ...(st.beasty ? [] : [chk('quiet', 'Take what you came for while they sleep (less loot; a hard fight if they wake)', 'cunning', 3, 'You are in and out with the best of it before anyone wakes.', 'A pot falls. Every one of them is awake.', { quietWin: true, loot: -.2 }, { alert: 1, fightNext: 1 })])]));
       return { kind: 'delve', title: `Delve into ${st.name}`, lore, stages: S, place: w.town, prize: 'what is down there' }; }
@@ -2309,21 +2512,21 @@
       return { kind: 'hunt', title: c.title, lore, stages: S, place: b.lair, prize: 'its head' }; }
 
     function buildManhunt(c) { const pid = c.menace || c.target; const p = P(pid); if (!p) return null; const m = (W.menaces || []).find(x => x.id === pid);
-      const deeds = factsBy(f => f.actor === p.id && (f.size || 0) >= 2); const lore = [`${A.full(p)}, ${A.age(p)} years old, of ${p.faction || 'no house now'}.`, ...(m ? [`${m.origin === 'exiled' ? 'Driven out' : m.origin === 'tax' ? 'Turned hard collecting taxes as a reeve' : 'Gone outlaw'} ${yrsAgo(m.y)}; ${m.wins || 0} times they have got away with it.`] : []), ...deeds.slice(-3).map(x => x.t)];
+      const deeds = factsBy(f => f.actor === p.id && (f.size || 0) >= 2); const lore = [`${fullN(p)}, ${A.age(p)} years old, of ${p.faction || 'no house now'}.`, ...(m ? [`${m.origin === 'exiled' ? 'Driven out' : m.origin === 'tax' ? 'Turned hard collecting taxes as a reeve' : 'Gone outlaw'} ${yrsAgo(m.y)}; ${m.wins || 0} times they have got away with it.`] : []), ...deeds.slice(-3).map(x => x.t)];
       const S = []; const home = (m && m.home) || p.place;
-      S.push(stage('Picking up the trail', `${A.full(p)} was last seen around ${home}.`, [
+      S.push(stage('Picking up the trail', `${fullN(p)} was last seen around ${home}.`, [
         chk('ask', 'Ask in the taverns and the market (two days lost if no one talks)', 'speech', 2, 'A carter saw them two days ago and says which way.', 'Nobody will say they saw anything.', { edge: 1 }, { days: 2 }),
         chk('buy', `Pay an informer (${money(150)}; he may warn them)`, 'cunning', 1.5, 'The informer earns his coin.', 'The informer takes the coin and warns them.', { edge: 1, coin: -150 }, { coin: -150, alert: 1 }),
         chk('track', 'Find their camp from the signs on the roads (two days lost if not)', 'scouting', 2.5, 'Cold fires and a trodden path lead to them.', 'The signs lead nowhere.', { edge: 1 }, { days: 2 })]));
-      if (p.retainers > 6 || (m && m.tier >= 2)) S.push(stage('Their followers', `${A.full(p)} does not travel alone: ${p.retainers || 'a dozen'} followers, some of them sworn.`, [
+      if (p.retainers > 6 || (m && m.tier >= 2)) S.push(stage('Their followers', `${fullN(p)} does not travel alone: ${p.retainers || 'a dozen'} followers, some of them sworn.`, [
         chk('split', 'Buy off or frighten off the weaker ones (fewer to fight; risk: they are warned)', 'speech', 2.5, 'Half of them slip away in the night, paid or scared.', 'They stay loyal, and now they know you are coming.', { thin: .3 }, { alert: 1 }),
         chk('cut', 'Cut off their water and supplies first (takes a day; fewer fit to fight)', 'fieldcraft', 2, 'Their men go hungry and will fight worse.', 'They had stores laid by.', { thin: .2, days: 1 }, { days: 1 })]));
       S.push(stage('Cornering them', 'You have them in a fold of the hills with one way out.', [
         chk('ambush', 'Wait for them at the way out (risk: they come out ready)', 'cunning', 2, 'They walk into it.', 'They smell it and come out fighting.', { edge: 1 }, { alert: 1 }),
         chk('rush', 'Go in at once, before they can scatter (risk: a harder fight)', 'command', 2, 'Your line closes before they can run.', 'Some slip through.', { edge: 1 }, { thin: -.1 })]));
-      S.push(stage('The taking', `${A.full(p)} stands with what is left of their band.`, [fgt('take', 'Take them', 1, 'field', `${A.full(p)}'s band`, `${A.full(p)} is taken.`, {}),
-        chk('yield', 'Call on them to yield, alive (a hard fight if they refuse)', 'nerve', 3, `${A.full(p)} throws down their blade.`, 'They laugh, and come on.', { quietWin: true, yieldWin: true }, { fightNext: 1 })]));
-      return { kind: 'manhunt', title: c.title, lore, stages: S, place: home, prize: A.full(p) }; }
+      S.push(stage('The taking', `${fullN(p)} stands with what is left of their band.`, [fgt('take', 'Take them', 1, 'field', `${fullN(p)}'s band`, `${fullN(p)} is taken.`, {}),
+        chk('yield', 'Call on them to yield, alive (a hard fight if they refuse)', 'nerve', 3, `${fullN(p)} throws down their blade.`, 'They laugh, and come on.', { quietWin: true, yieldWin: true }, { fightNext: 1 })]));
+      return { kind: 'manhunt', title: c.title, lore, stages: S, place: home, prize: fullN(p) }; }
 
     function buildRaid(c) { const tf = W.factions[c.target]; const pl = W.places[c.place]; if (!tf || !pl) return null;
       const lms = (W.landmarks || []).filter(l => l.place === c.place && l.state !== 'ruined'); const laws = (W.changes || []).filter(x => x.fac === tf.name).slice(-1);
@@ -2345,18 +2548,18 @@
       return { kind: 'raid', title: c.title, lore, stages: S, place: c.place, prize: 'the spoil' }; }
 
     function buildRescue(c) { const v = P(c.captive); if (!v || !v.captive) return null; const holder = W.factions[c.target];
-      const lore = [`${A.full(v)}, ${A.age(v)}, of ${v.faction}${v.house ? ', the ' + v.house + ' family' : ''}.`, v.captive.fam ? `Seized by the ${v.captive.fam} family in their quarrel with the ${v.house}.` : `Held by ${c.target}${v.captive.y ? ' since ' + v.captive.y : ''}.`, ...placeLore(c.place), ...factsBy(f => f.target === v.id).slice(-2).map(x => x.t)];
+      const lore = [`${fullN(v)}, ${A.age(v)}, of ${v.faction}${v.house ? ', the ' + v.house + ' family' : ''}.`, v.captive.fam ? `Seized by the ${v.captive.fam} family in their quarrel with the ${v.house}.` : `Held by ${c.target}${v.captive.y ? ' since ' + v.captive.y : ''}.`, ...placeLore(c.place), ...factsBy(f => f.target === v.id).slice(-2).map(x => x.t)];
       const S = [];
-      S.push(stage('Where they keep them', `${cap1(c.target)} hold ${A.full(v)} somewhere in ${c.place}.`, [
+      S.push(stage('Where they keep them', `${cap1(c.target)} hold ${fullN(v)} somewhere in ${c.place}.`, [
         chk('ask', 'Find a servant who will talk (risk: they are warned)', 'speech', 2, 'A kitchen girl knows the room, and the hour the guard eats.', 'The servant goes straight to the steward.', { edge: 1 }, { alert: 1 }),
         chk('watch', 'Watch the house and count the guards (two nights lost if it fails)', 'scouting', 2, 'You know the guard and where the prisoner sleeps.', 'You learn little, and lose two nights.', { edge: 1 }, { days: 2 })]));
       S.push(stage('Getting in', holder && W.places[c.place] && W.places[c.place].walls ? 'Walls, a gate, a yard, then the house.' : 'A yard and a house with barred windows.', [
         chk('sneak', 'Over the back wall at the dead of night (risk: they hear you)', 'cunning', 2.5, 'You are inside without a sound.', 'A dog. Then shouting.', { quiet: 1 }, { alert: 1 }),
         chk('bluff', 'Walk in by the front, posing as guards of the house (risk: a fight at the gate)', 'speech', 3, 'The gate-man waves you through.', 'The gate-man knows every guard by name.', { quiet: 1 }, { alert: 1, fightNext: .6 })]));
-      S.push(stage('The cell', `${A.full(v)} is behind a locked door, with one guard asleep in the passage.`, [
+      S.push(stage('The cell', `${fullN(v)} is behind a locked door, with one guard asleep in the passage.`, [
         chk('lock', 'Work the lock (risk: noise and a fight)', 'fieldcraft', 2, 'The lock gives.', 'The lock will not give; you break the door, loudly.', { quietWin: true }, { alert: 1, fightNext: 1 }),
         fgt('force', 'Take the guard and the keys by force', .5, 'relic', 'the gaolers', 'The guard is down and the door open.', { quietWin: true })]));
-      return { kind: 'rescue', title: c.title, lore, stages: S, place: c.place, prize: A.full(v) }; }
+      return { kind: 'rescue', title: c.title, lore, stages: S, place: c.place, prize: fullN(v) }; }
 
     function buildHeist(c) { const o = c.relic != null ? (W.objects || []).find(x => x.id === c.relic) : null; const nm = o ? o.name : 'the goods';
       const lore = o ? [`${cap1(o.name)}, a relic of the ${o.people || 'old'} folk, made by ${o.origin}.`, ...(o.lastMove ? [`It was ${o.lastMove.how} in ${o.lastMove.y}.`] : []), ...factsBy(f => f.obj === o.id).slice(-3).map(x => x.t), ...placeLore(c.place)] : [`${cap1(c.rival || c.target || 'they')} keep their stores at ${c.place}.`];
@@ -2382,7 +2585,7 @@
       const fams = familiesOf(f); const mine = fams.find(x => x.house === c.house), theirs = fams.find(x => x.house === c.rivalHouse);
       const lore = [`${cap1(f.name)}: the ${c.house} family${mine ? ` (${mine.n} of them${mine.leads ? ', who lead the house' : ''})` : ''} and the ${c.rivalHouse} family${theirs ? ` (${theirs.n}${theirs.council ? ', ' + theirs.council + ' on the council' : ''})` : ''}.`, fd ? `They fell out over ${fd.why}.` : '', ...(rh ? factsBy(f2 => f2.actor === rh.id && (f2.size || 0) >= 3 && f2.fac === f.name).slice(-2).map(x => x.t) : []), ...placeLore(c.place)];
       const S = [];
-      S.push(stage('Hearing both sides', `${hp ? A.full(hp) : 'Your employer'} tells it one way. The ${c.rivalHouse} family would tell it another.`, [
+      S.push(stage('Hearing both sides', `${hp ? fullN(hp) : 'Your employer'} tells it one way. The ${c.rivalHouse} family would tell it another.`, [
         chk('listen', `Hear the ${c.rivalHouse} side too, quietly`, 'speech', 2, `You learn what the ${c.rivalHouse} family fear, and where their swords drink.`, 'They will not talk to a hired blade.', { edge: 1, lore: `The ${c.rivalHouse} family's side of it: it began as a matter of pride, and became one of blood.` }, {}),
         chk('read', 'Find out who in the house would stay out of it (risk: they are warned)', 'cunning', 2, 'You know who would stay out of it.', 'You misjudge it; a cousin warns them.', { thin: .2 }, { alert: 1 })]));
       S.push(stage('Their hired swords', `The ${c.rivalHouse} family keep hired swords in ${c.place}, in a yard by the river.`, [
@@ -2414,7 +2617,7 @@
     function encView(e) { const st = e.stages[e.i]; const L = encLeader(); const sk = skillsOf(L);
       return { title: e.title, kind: e.kind, lore: e.lore, step: e.i + 1, steps: e.stages.length, log: e.log.slice(-6), edge: e.edge, alert: e.alert, days: e.days, food: e.food, last: e.last,
         stage: st ? { t: st.t, text: st.text, opts: st.opts.map(o => o.fight ? { k: o.k, label: o.label, fight: true, risk: risk(e.c.E * o.fight.mult * (1 + .25 * e.alert) * (1 - .1 * e.edge) * (1 - e.thin)) } : { k: o.k, label: o.label, skill: SKN[o.skill], chance: Math.round(odds(sk[o.skill] + helpFrom(G.men, o.skill), o.diff) * 100) }) } : null,
-        leader: L ? A.full(L) : null, skills: sk }; }
+        leader: L ? fullN(L) : null, skills: sk }; }
     function applyEff(e, eff, men, who) { if (!eff) return; if (eff.edge) e.edge += eff.edge; if (eff.alert) e.alert += eff.alert; if (eff.loot) e.loot = Math.max(.2, e.loot + eff.loot); if (eff.thin) e.thin = clamp(e.thin + eff.thin, -.2, .5); if (eff.days) e.days += eff.days;
       if (eff.coin) { if (eff.coin > 0 && men === G.men && e.coinOnce) { e.log.push('(Picked over already.)'); } else { pf$().coin = Math.max(0, pf$().coin + eff.coin); if (eff.coin > 0) { e.log.push(`(${money(eff.coin)} found.)`); if (men === G.men) { G.encCoin = G.encCoin || {}; G.encCoin[e.c.id] = 1; e.coinOnce = true; } } } }
       if (eff.morale) { if (men === G.men) G.morale = clamp(G.morale + eff.morale, 0, 100); }
@@ -2464,9 +2667,9 @@
     const HSTRATS = { thrifty: 'Thrifty: spend little; the town grumbles a little', builder: 'Builder: put spare coin into works, a building a year if the purse allows', stern: 'Stern: strict justice and full taxes; the town fears more than it loves', generous: 'Generous: alms, feasts and soft judgements; the town warms, the purse thins' };
     const holdOf = pn => { const h = (G.holds = G.holds || {})[pn] = (G.holds || {})[pn] || { mood: 55, steward: null, strat: 'thrifty', log: [], built: -9 }; return h; };
     function stewardP(h) { if (!h.steward) return null; const p = P(h.steward); if (p) return p.died || p.captive ? null : p; return (G.stewMen || []).find(m => m.id === h.steward) || null; }
-    function stewardName(h) { const s = stewardP(h); return s ? (s.vals ? A.full(s) : s.name) : null; }
-    function stewardCands(pn) { const c = capP(); const out = []; const sp = c && P(c.spouse); if (sp && !sp.died && !sp.captive) out.push({ id: sp.id, name: A.full(sp), who: sp.sex === 'F' ? 'your wife' : 'your husband' });
-      for (const k of (c ? c.children : []).map(P)) if (k && !k.died && !k.captive && A.age(k) >= A.PEOPLES[k.people].adult) out.push({ id: k.id, name: A.full(k), who: k.sex === 'F' ? 'your daughter' : 'your son' });
+    function stewardName(h) { const s = stewardP(h); return s ? (s.vals ? fullN(s) : s.name) : null; }
+    function stewardCands(pn) { const c = capP(); const out = []; const sp = c && P(c.spouse); if (sp && !sp.died && !sp.captive) out.push({ id: sp.id, name: fullN(sp), who: sp.sex === 'F' ? 'your wife' : 'your husband' });
+      for (const k of (c ? c.children : []).map(P)) if (k && !k.died && !k.captive && A.age(k) >= A.PEOPLES[k.people].adult) out.push({ id: k.id, name: fullN(k), who: k.sex === 'F' ? 'your daughter' : 'your son' });
       for (const m of G.men.filter(m => m.lvl >= 2)) out.push({ id: m.id, name: m.name, who: `a level ${m.lvl} sword (stays home to govern, still paid)` });
       for (const m of (G.stewMen || [])) out.push({ id: m.id, name: m.name, who: 'governing now' });
       return out.map(o => ({ ...o, skills: skillsOf(P(o.id) || G.men.find(m => m.id === o.id) || (G.stewMen || []).find(m => m.id === o.id)) })); }
@@ -2492,7 +2695,7 @@
       if (o.coin && f.coin + o.coin < 0) { const alt = m.opts.find(x => !x.coin || x.coin > 0); txt = 'There was no coin for it. '; if (alt) o = alt; else { h.mood = clamp(h.mood - 3, 0, 100); holdLog(pn, `${m.title}: there was no coin for it, and nothing was done. (Mood ${Math.round(h.mood)}.)`, 'bad'); return; } }
       if (o.skill) { const sk = skillsOf(who)[o.skill]; ok = r() < odds(sk, o.diff); useSkill(who, o.skill, ok); h.mood = clamp(h.mood + (ok ? o.okMood || 0 : o.badMood || 0), 0, 100); if (!ok && o.badCoin) f.coin = Math.max(0, f.coin + o.badCoin); if (!ok && o.wound) { const pool = G.men.filter(x => x.wound < 2); if (pool.length && G.at === pn) pick(pool).wound++; } }
       if (o.mood) h.mood = clamp(h.mood + o.mood, 0, 100); if (o.coin) f.coin = Math.max(0, f.coin + o.coin);
-      const by = who ? (who.vals ? A.full(who) : who.name) : 'No one';
+      const by = who ? (who.vals ? fullN(who) : who.name) : 'No one';
       holdLog(pn, `${m.title}: ${txt}${by} chose to ${lc(o.label.replace(/ \(.*\)$/, ''))}${o.skill ? (ok ? ', and it went well' : ', and it went badly') : ''}. (Mood ${Math.round(h.mood)}.)`, ok ? 'ours' : 'bad'); }
     function holdMatters() { const f = pf$();
       for (const pn of f.places) { const h = holdOf(pn); const away = G.at !== pn; const who = away ? stewardP(h) : capP();
@@ -2542,7 +2745,7 @@
       if (b.men.length < 3) { bandReport(b, 'Too few left to go on; the band comes home.', 'bad'); recall(b.id); return; }
       if (b.men.filter(m => m.wound < 2).length < 3) { if (b.lastTask !== 'rest') bandReport(b, `Too many hurt; resting at ${t.name}.`); b.task = 'rest'; b.lastTask = 'rest'; b.until = G.T + 14; return; }
       b.lastTask = null;
-      const bp = bandPow(b); const list = (G.boards[t.name] = G.boards[t.name] || genBoard(t.name)).filter(c => !c.own && !c.self && c.kind !== 'war' && c.kind !== 'garrison' && c.E <= bp * b.caution * 1.1);
+      const bp = bandPow(b); const list = (G.boards[t.name] = G.boards[t.name] || genBoard(t.name)).filter(c => !c.own && !c.self && !c.nem && c.kind !== 'war' && c.kind !== 'garrison' && c.E <= bp * b.caution * 1.1);
       const pick = list.sort((x, y) => y.pay / (y.days + 4) - x.pay / (x.days + 4))[0];
       if (pick) { G.boards[t.name] = G.boards[t.name].filter(c => c !== pick); const days = pick.kind === 'escort' ? daysFor(du(here, pick) / CELL * MILES_PER_CELL * 1.3, true) : Math.max(1, estDays(here, pick));
         b.task = 'job'; b.job = pick; b.leg = { from: here, to: { x: pick.x, y: pick.y }, t0: G.T, t1: G.T + days }; b.until = G.T + days + (pick.kind === 'escort' ? 0 : 1); bandReport(b, `Took work from ${pick.guild || pick.employer || 'a town'}: ${pick.title} (${money(pick.pay)}).`); return; }
@@ -2636,6 +2839,8 @@
         case 'crecall': crecall(arg); return;
         case 'train': train(arg); return;
         case 'mourn': mourn(arg); return;
+        case 'pris': prisAct(arg); return;
+        case 'tourney': if (G.state === 'camp') tourStart(arg); return;
         case 'dismiss': { const m = G.men.find(x => x.id === arg); if (m && G.state === 'camp') { G.men = G.men.filter(x => x !== m); feed(`${m.name} was paid off and let go.`); syncSim(); } return; }
         case 'gear': if (G.state === 'camp' && G.at && (LEGACY || (arg !== 'armour' && arg !== 'weapons'))) buyGear(arg); return;
         case 'ungear': if (G.state === 'camp') dropGear(arg); return;
@@ -2655,14 +2860,14 @@
       return {
         when: when(), year: W.year, season: SEASON[W.season].toLowerCase(), day: Math.min(G.day, SEASON_DAYS - 1) + 1, T: G.T, coin: f.coin, men: G.men.length, fit: fighters().length, morale: Math.round(G.morale), renown: G.renown, power: power(),
         wagesDay: Math.round(wagesDay()), upkeepDay: Math.round(upkeepDay()), state: G.state, over: G.over, owed: G.owed, speed: speed(G.job && G.job.kind === 'escort'),
-        company: cname, cap: c && { id: c.id, fac: '__company', name: A.full(c), age: A.age(c), people: PEOPLE_NAME[c.people], sex: c.sex, lvl: capLvl(), spouse: c.spouse && P(c.spouse) ? { name: A.full(P(c.spouse)), age: A.age(P(c.spouse)), died: !!P(c.spouse).died } : null },
-        kids: kids.map(k => ({ name: A.full(k), age: A.age(k), sex: k.sex, adult: A.age(k) >= A.PEOPLES[k.people].adult })), generation: G.generation || 1,
+        company: cname, cap: c && { id: c.id, fac: '__company', name: fullN(c), age: A.age(c), people: PEOPLE_NAME[c.people], sex: c.sex, lvl: capLvl(), spouse: c.spouse && P(c.spouse) ? { name: fullN(P(c.spouse)), age: A.age(P(c.spouse)), died: !!P(c.spouse).died } : null },
+        kids: kids.map(k => ({ name: fullN(k), age: A.age(k), sex: k.sex, adult: A.age(k) >= A.PEOPLES[k.people].adult })), generation: G.generation || 1,
         land: f.places.map(pn => ({ name: pn, size: W.places[pn].size })), liege: f.liege || null,
         pos: G.pos, terrain: terrainName(G.pos), dest: G.dest, lastTrip: G.lastTrip,
-        at: town ? { name: G.at, holder: town.holder || 'no one', size: town.size, people: town.people, walls: town.walls || 0, leader: hf && P(hf.leader) ? A.full(P(hf.leader)) : null, landmarks: (W.landmarks || []).filter(l => l.place === G.at && l.state !== 'ruined').map(l => l.name), ours: f.places.includes(G.at) } : null,
+        at: town ? { name: G.at, holder: town.holder || 'no one', size: town.size, people: town.people, walls: town.walls || 0, leader: hf && P(hf.leader) ? fullN(P(hf.leader)) : null, landmarks: (W.landmarks || []).filter(l => l.place === G.at && l.state !== 'ruined').map(l => l.name), ours: f.places.includes(G.at) } : null,
         board: G.at && G.state === 'camp' ? (G.boards[G.at] || []).map(c => ({ ...c, facs: jobFacs(c), risk: (c.known || charm('sight') || !c.Est ? (c.E ? risk(c.E * arcM(c), c.ally) : 'easy') : risk(c.Est * arcM(c), c.ally)), told: c.Est ? Math.round(c.Est) : null, counted: c.known ? Math.round(c.E) : null, giverFeel: c.giver ? feeling(opinion(P(c.giver))) : null })) : [], job: G.job && { ...G.job, daysLeft: G.job.until - G.T, here: du(G.pos, G.job) <= 2.5 },
         pool: G.at && G.state === 'camp' ? (G.pools[G.at] || []).concat(G.vets.filter(v => G.T - v.metT <= 120)).map(m => ({ ...m, wage: wageDay(m), fee: signOn(m) })) : [], roster: G.men.map(m => ({ ...m, grp: RV >= 2 ? grpOf(m) : null, bio: LEGACY ? null : bioOf(m), loyal: LEGACY ? null : bondTxt(m.bond || 0), wage: wageDay(m) })), traits: TRAITS, peoples: PEOPLE_NAME,
-        battle: B && { live: G.state === 'live' ? liveView(B) : null, grps: G.state === 'prebattle' && RV >= 2 ? G.men.filter(m => m.wound < 2).map(m => ({ id: m.id, name: m.name, lvl: m.lvl, g: grpOf(m), archer: archerMan(m) })) : null, field: fieldView(B), ourN: fighters().length + (B.result ? 0 : 0), theirN: clamp(Math.round(B.E / Math.max(.5, power() / Math.max(1, fighters().length))), 1, 40), ef: +(Math.max(0, B.EH / B.EH0)).toFixed(2), bid0: B.n, twist: B.twist || null, rlog: B.rlog || [], order: B.order || null, ctxKind: B.ctx, P: Math.round(power() + B.ally), fallen: B.result ? (B.fallen || []) : [], bid: B.n, standoff: B.round === 0 && B.standoff || null, title: B.c.title, foe: B.foe, E: B.E, P0: B.P0, ctx: B.ctx, round: B.round, rounds: B.rounds, log: B.log, result: B.result, opts: B.opts, risk: risk(B.E, B.ally), now: Math.round(power() + (B.ally || 0) * (B.allyMul ?? 1)), enemyLeft: Math.max(0, B.EH / B.EH0) },
+        pris: prisView(), tour: RV >= 3 ? tourInfo() : null, battle: B && { live: G.state === 'live' ? liveView(B) : null, grps: G.state === 'prebattle' && RV >= 2 ? G.men.filter(m => m.wound < 2).map(m => ({ id: m.id, name: m.name, lvl: m.lvl, g: grpOf(m), archer: archerMan(m) })) : null, field: fieldView(B), ourN: fighters().length + (B.result ? 0 : 0), theirN: clamp(Math.round(B.E / Math.max(.5, power() / Math.max(1, fighters().length))), 1, 40), ef: +(Math.max(0, B.EH / B.EH0)).toFixed(2), bid0: B.n, twist: B.twist || null, rlog: B.rlog || [], order: B.order || null, ctxKind: B.ctx, P: Math.round(power() + B.ally), fallen: B.result ? (B.fallen || []) : [], bid: B.n, standoff: B.round === 0 && B.standoff || null, title: B.c.title, foe: B.foe, E: B.E, P0: B.P0, ctx: B.ctx, round: B.round, rounds: B.rounds, log: B.log, result: B.result, opts: B.opts, risk: risk(B.E, B.ally), now: Math.round(power() + (B.ally || 0) * (B.allyMul ?? 1)), enemyLeft: Math.max(0, B.EH / B.EH0) },
         letters: G.letters.map(L => ({ id: L.id, kind: L.kind, title: L.title, text: L.text, came: L.came, who: L.who && personView(P(L.who)), choices: L.choices.map(c => c.label) })), seasonLeft: SEASON_DAYS - G.day - 1,
         enc: G.state === 'encounter' && G.enc ? encView(G.enc) : null, scene: G.state === 'scene' ? sceneView() : null,
         fogVer: G.fogVer || 0, seenN: G.seenN || 0, mapsWorth: G.at ? mapsWorth() : 0, codex: codexView(),
@@ -2691,7 +2896,7 @@
           ...(G.camp && !G.camp.real ? [{ name: G.camp.name, x: G.camp.x, y: G.camp.y, type: (G.camp.tier || 0) >= 1 ? 'homestead' : 'camp', ours: true, mine: true, about: `Your ${TIERN[G.camp.tier || 0]}: ${G.camp.pop} people.` }] : []),
           ...G.sites.map(s => ({ name: s.name, x: s.x, y: s.y, type: s.beasty ? 'den' : 'delve', cleared: !!s.cleared, hostile: !s.cleared, ours: true, about: sitePlain(siteWork(s), s) })),
           ...W.beasts.filter(b => !b.dead && b.lair && W.places[b.lair]).map(b => { const t = W.places[b.lair], a = h01(b.id, 'b') * 6.28; return { name: (b.name || b.kind), x: t.x + Math.cos(a) * 1.8, y: t.y + Math.sin(a) * 1.8, type: 'den', hostile: true, beast: b.tier, lair: b.lair }; }),
-          ...(W.menaces || []).filter(m => !m.end && P(m.id) && !P(m.id).died && m.home && W.places[m.home]).map(m => { const t = W.places[m.home], a = h01(m.id, 'm') * 6.28; return { name: A.full(P(m.id)) + "'s band", x: t.x + Math.cos(a) * 1.6, y: t.y + Math.sin(a) * 1.6, type: 'camp', hostile: true, menace: m.kind, home: m.home }; }),
+          ...(W.menaces || []).filter(m => !m.end && P(m.id) && !P(m.id).died && m.home && W.places[m.home]).map(m => { const t = W.places[m.home], a = h01(m.id, 'm') * 6.28; return { name: fullN(P(m.id)) + "'s band", x: t.x + Math.cos(a) * 1.6, y: t.y + Math.sin(a) * 1.6, type: 'camp', hostile: true, menace: m.kind, home: m.home }; }),
         ],
         factions: Object.values(W.factions).filter(x => !x.gone && x.name !== FN).map(x => ({ name: x.name, rel: relTo(x.name), people: PEOPLE_NAME[x.people] || x.people, towns: x.places.length, trust: +(A.peek(x.name, FN).trust ?? 3).toFixed(1), griev: +(A.peek(x.name, FN).griev || 0).toFixed(1) })),
       };
@@ -2702,8 +2907,8 @@
     }
 
     board(); pool();
-    feed(`${A.full(cap)} raised ${cname} at ${G.at}: eight swords, ${money(pf.coin)}, and no renown yet.`, 'good');
-    deed(`${A.full(cap)} raised a company of swords at ${G.at}, ${cname}.`, 3);
+    feed(`${fullN(cap)} raised ${cname} at ${G.at}: eight swords, ${money(pf.coin)}, and no renown yet.`, 'good');
+    deed(`${fullN(cap)} raised a company of swords at ${G.at}, ${cname}.`, 3);
     applyTheme(); seenInit(); GRP(); reveal(G.pos, 7); if (G.at) G.kp[G.at] = 'seen';
     return { act, view, plan, G, W, money, _t: opts.test ? { startBattle, choose, power, fighters, woundSay, wounds, stanceOf } : undefined };
   }

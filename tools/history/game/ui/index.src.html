@@ -257,7 +257,7 @@ $('#sexes').onclick = e => { const b = e.target.closest('[data-s]'); if (b) { op
 saved = store.get();
 if (saved && saved.opts) { $('#cont').innerHTML = `<div class="pn"><div class="row"><div><b>${esc(saved.title || 'Your company')}</b><div class="dim small">${esc(saved.when || '')} · saved on this device</div></div><button class="go" id="resume">Continue</button></div></div>`; $('#begin').textContent = 'Raise a new company (replaces the saved one)'; }
 $('#cont').onclick = e => { if (e.target.id === 'resume') boot(saved.opts, saved.actions || []); };
-$('#begin').onclick = () => { const w = WORLDS.find(x => x.id === opts.world); boot({ seed: w.seed, world: w.id, rv: 2, capPick: { ...opts.capPick }, people: opts.people, sex: opts.sex, name: $('#cname').value.trim() || undefined, company: normCo($('#coname').value) }, []); };
+$('#begin').onclick = () => { const w = WORLDS.find(x => x.id === opts.world); boot({ seed: w.seed, world: w.id, rv: 3, capPick: { ...opts.capPick }, people: opts.people, sex: opts.sex, name: $('#cname').value.trim() || undefined, company: normCo($('#coname').value) }, []); };
 function normCo(s) { s = (s || '').trim() || 'the Red Lantern Company'; if (!/^the /i.test(s)) s = 'the ' + s; return s.replace(/^The /, 'the '); }
 
 // ---- boot: run the island's first hundred years, then replay any saved choices
@@ -512,6 +512,7 @@ function townHub(v) {
     ${tile('chest', 'Smiths', 'arms, armour, kit', 'gear')}
     ${v.holds ? tile('build', 'Build', 'improve your town', 'build') : ''}
     ${v.campv && v.campv.heldBuild ? tile('build', 'Your buildings', 'hall, yard, shrine and more', 'seat') : ''}
+    ${v.tour ? tile('sword', 'Tournament', v.tour.done ? 'already fought this season' : `prize ${money(v.tour.prize)}`, 'tour', null, null, v.tour.done) : ''}
     ${v.magic.hall ? tile('guilds', 'Mages\' hall', esc(v.magic.hall), 'mageshall') : ''}
   </div>`;
   return h;
@@ -561,9 +562,18 @@ function campHub(v) {
     ${tile('bands', 'Bands', v.bands.length ? `${v.bands.length} in the field` : v.canSplit ? 'send one out' : 'not yet', 'bands')}
     ${tile('ledger', 'Ledger', `${money(daily)} a day`, 'ledger')}
     ${tile('trove', 'Magic', v.magic.gone ? 'gone since the Silence' : `${v.magic.mages} mage${v.magic.mages === 1 ? '' : 's'}, ${v.magic.charms.length} charm${v.magic.charms.length === 1 ? '' : 's'}`, 'magic')}
+    ${v.pris ? tile('recruit', 'Prisoners', v.pris.length ? `${v.pris.reduce((s, p) => s + p.n, 0)} held` : 'none held', 'pris', null, v.pris.length || null) : ''}
     ${tile('star', 'Your name', v.rep && v.rep.title ? 'known as ' + esc(v.rep.axes.find(x => x.k === v.rep.title).name) : 'not known for anything yet', 'repute')}
   </div>`;
 }
+let tourSel = null, tourBet = 0;
+SCREENS.tour = v => { const T = v.tour; if (!T) return { title: 'Tournament', body: '<div class="pn"><p>There is no tournament here this season.</p></div>' }; if (!T.champs.some(c => c.id === tourSel)) tourSel = (T.champs[0] || {}).id;
+  return { title: `Tournament at ${esc(T.town)}`, body: `<div class="pn"><p>${esc(T.town)} holds a tournament this season. Each company puts up one champion, who fights three bouts: two to reach the final, then the final. The entry fee is ${money(T.fee)}; the winner takes ${money(T.prize)}. You can also bet on your own champion and win three times the stake.</p>
+    <p class="small dim">Before each bout you are told how the other fighter fights. Pick the answer that suits it.</p>
+    <p style="margin:8px 0 2px"><b>Your champion</b></p>${T.champs.map(c => `<button class="small ${tourSel === c.id ? 'go' : ''}" data-tsel="${c.id}" style="width:100%;text-align:left;margin:2px 0">${esc(c.name)} <span class="dim">${c.cap ? 'your captain' : `level ${c.lvl}${c.trait ? ' · ' + esc(c.trait) : ''}`}</span></button>`).join('')}
+    <p style="margin:8px 0 2px"><b>Your bet</b></p><div class="row" style="gap:3px">${[0, 50, 200].map(b => `<button class="small ${tourBet === b ? 'go' : ''}" data-tbet="${b}" style="flex:1">${b ? money(b) : 'No bet'}</button>`).join('')}</div>
+    <button style="width:100%;margin-top:10px" data-tgo="1" ${T.done || v.coin < T.fee + tourBet ? 'disabled' : ''}>${T.done ? 'Your company has already fought here this season' : `Enter (${money(T.fee + tourBet)})`}</button></div>` }; };
+SCREENS.pris = v => ({ title: 'Prisoners', body: `<div class="pn">${(v.pris || []).length ? v.pris.map(p => `<div class="card" style="margin:6px 0;padding:6px 8px"><b>${p.n} from ${esc(p.from)}</b>${p.lead ? `<p class="small">${esc(p.lead)} is among them.</p>` : ''}<p class="small dim">Taken ${p.days} day${p.days === 1 ? '' : 's'} ago. They cost a little food each day, and some may slip away.</p>${p.opts.length ? p.opts.map(o => `<button class="small" data-pris="${p.id}|${o.k}" style="width:100%;text-align:left;white-space:normal;margin:3px 0"><b>${esc(o.t)}</b><br><span class="small">${esc(o.d)}</span></button>`).join('') : '<p class="small">Decide what to do with them when the company is in camp.</p>'}</div>`).join('') : '<p>You hold no prisoners. After a fight against men, you may take some.</p>'}</div>` });
 SCREENS.roster = v => ({ title: 'Swords', body: `<div class="pn">${v.roster.length ? pager('roster', v.roster, fit(130, 58), m => row(face(m, 40, { armour: true, fac: '__company' }), `${esc(m.name)}${traitTag(m)}`, `${esc(v.peoples[m.people])} · lvl ${m.lvl} · ${m.battles} fights${m.wound ? ' · ' + wound(m.wound) : ''}`, `<span class="dim">${money(m.wage)}/d</span>`, 'man', m.id)) : '<p class="empty">No one is left.</p>'}</div>` });
 SCREENS.man = (v, id) => { const m = v.roster.find(x => String(x.id) === String(id)); if (!m) return null; const tr = m.trait && v.traits[m.trait];
   return { title: esc(m.name), body: `<div class="pn"><div class="hubhead">${face(m, 96, { armour: true, fac: '__company' })}<div><h3>${esc(m.name)}</h3><div class="meta"><span>level ${m.lvl}</span>${m.trait ? `<span>${esc(m.trait)}</span>` : ''}</div></div></div><dl class="kv"><dt>People</dt><dd>${esc(v.peoples[m.people])}</dd><dt>Level</dt><dd>${m.lvl}</dd><dt>Fights</dt><dd>${m.battles}</dd><dt>Pay</dt><dd>${money(m.wage)} a day</dd>${m.wound ? `<dt>Health</dt><dd>${wound(m.wound)}</dd>` : ''}${m.trait ? `<dt>Trait</dt><dd>${esc(m.trait)}${tr ? ` <span class="dim small">${esc(tr)}</span>` : ''}</dd>` : ''}</dl>
@@ -966,7 +976,7 @@ document.addEventListener('click', e => {
   else if (d.labour) act('labour', 1); else if (d.rest) act('rest', d.rest); else if (d.hire) act('hire', d.hire); else if (d.dismiss) act('dismiss', d.dismiss); else if (d.equip) act('equip', d.equip); else if (d.train) act('train', d.train); else if (d.found) act('found', 1); else if (d.askleave) act('askleave', 1); else if (d.cbuild) act('cbuild', d.cbuild); else if (d.feast) act('feast', d.feast); else if (d.spar) { act('spar', d.spar); sparSel = []; } else if (d.pray) act('pray', 1); else if (d.forge) act('forge', d.forge); else if (d.ctrade) act('ctrade', d.ctrade); else if (d.cleave) act('cleave', d.cleave); else if (d.crecall) act('crecall', d.crecall);
   else if (d.march) { const [x, y, n] = d.march.split('|'); tab = 'map'; act('march', [+x, +y, n || null]); }
   else if (d.strike) act('strike'); else if (d.drop) act('drop'); else if (d.unsel) { sel = null; render(); }
-  else if (d.choose) act('choose', d.choose); else if (d.grp) act('grp', d.grp); else if (d.done) act('done'); else if (d.ev) act('event', +d.ev);
+  else if (d.choose) act('choose', d.choose); else if (d.grp) act('grp', d.grp); else if (d.pris) act('pris', d.pris); else if (d.tsel) { tourSel = d.tsel; render(); } else if (d.tbet) { tourBet = +d.tbet; render(); } else if (d.tgo) { act('tourney', `${tourSel}|${tourBet}`); } else if (d.done) act('done'); else if (d.ev) act('event', +d.ev);
   else if (d.explore) act('explore'); else if (d.svc) act('service', d.svc); else if (d.drill) act('drill'); else if (d.gear) act('gear', d.gear); else if (d.ungear) act('ungear', d.ungear);
   else if (d.letter) { const [id, i] = d.letter.split('|'); act('letter', [id, +i]); }
   else if (d.delvehere) act('delvehere', 1);

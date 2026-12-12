@@ -12,6 +12,11 @@ const ALLF = []; let lastTop = null; const pullFeed = () => { const out = []; fo
 while (g.W.year < 400 + years && !g.G.over && guard++ < 20000) {
   pullFeed();
   const v = g.view();
+  if (ENV.TEXTLOG) { const T = (globalThis.TXT = globalThis.TXT || { scene: [], board: [], battle: [], news: [] }); const key = JSON.stringify([v.state, v.scene && v.scene.title, v.scene && v.scene.say, v.scene && v.scene.result]);
+    if (key !== globalThis.TXK) { globalThis.TXK = key; if (v.scene) T.scene.push({ kind: v.scene.kind, title: v.scene.title, text: v.scene.text, say: v.scene.say, who: v.scene.speaker && [v.scene.speaker.name, v.scene.speaker.tag, v.scene.speaker.people], opts: (v.scene.opts || []).map(o => o.t + (o.d ? ' — ' + o.d : '')), result: v.scene.result });
+      if (v.enc) T.scene.push({ kind: 'enc', title: v.enc.title, text: v.enc.stage && v.enc.stage.text, opts: ((v.enc.stage || {}).opts || []).map(o => o.t) });
+      if (v.state === 'result' && v.battle) T.battle.push({ title: v.battle.title, log: v.battle.log }); if (v.state === 'prebattle' && v.battle) T.battle.push({ pre: v.battle.title, text: v.battle.text, opts: (v.battle.opts || []).map(o => o.t + ' — ' + (o.d || '')) }); }
+    if (v.at && v.board) for (const c of v.board) { const k = c.id; if (!(globalThis.TXB = globalThis.TXB || {})[k]) { globalThis.TXB[k] = 1; T.board.push({ title: c.title, brief: c.brief || c.text || c.desc, giver: c.giver && (c.giver.name + ' / ' + c.giver.tag), say: c.say }); } } }
   if (v.event) { g.act('event', 0); continue; }
   if (v.letters.length && v.state === 'camp') { g.act('letter', [v.letters[0].id, 0]); continue; }
   if (v.state === 'camp' && v.realm) { if (v.realm.canRaise && v.realm.backers.length >= 2 && !st.raised) { st.raised = 1; g.act('raise', v.realm.fallen[0].name); continue; } if (!v.realm.sworn && !v.realm.ours && v.realm.standing.length && v.land.length && !st.swore && style !== 'careful') { st.swore = 1; g.act('swear', v.realm.standing[0].name); continue; } }
@@ -28,6 +33,7 @@ while (g.W.year < 400 + years && !g.G.over && guard++ < 20000) {
   const daily = v.wagesDay + v.upkeepDay;
   if (v.job) { if (v.job.here && v.job.kind !== 'escort' && v.job.kind !== 'smuggle') { g.act('strike'); continue; } st.trips++; g.act('march', [v.job.x, v.job.y, v.job.place]); continue; }
   if (!v.at) { const t = v.places.sort((p, q) => Math.hypot(p.x - v.pos.x, p.y - v.pos.y) - Math.hypot(q.x - v.pos.x, q.y - v.pos.y))[0]; st.trips++; g.act('march', [t.x, t.y, t.name]); continue; }
+  if (v.state === 'camp' && v.pris && v.pris.length && v.pris[0].opts.length) { const os = v.pris[0].opts; const o = os.find(o => o.k === 'ransom') || os.find(o => o.k === 'justice') || os[Math.floor(R() * os.length)]; st.pris = st.pris || {}; st.pris[o.k] = (st.pris[o.k] || 0) + 1; g.act('pris', v.pris[0].id + '|' + o.k); continue; }
   if (v.trove.length) { g.act('trove', [v.trove[0].id, R() < .5 ? 'sell' : 'give']); continue; }
   if (v.coin < daily * 15) { const dg = ['scouts', 'banner', 'pack', 'surgeon'].find(k => (g.G.gear[k] || 0) > (k === 'surgeon' ? 1 : 0)); if (dg) { g.act('ungear', dg); continue; } }
   if (v.campv && v.state === 'camp' && !v.job) { const CV = v.campv; if (!CV.camp && CV.spot && CV.spot.ok && CV.spot.leave && v.coin > 5000) { st.camp = 'founded'; g.act('found', 1); continue; } if (!CV.camp && CV.spot && CV.spot.ok && !CV.spot.leave && v.coin > 5000 && (st.asked || 0) < 3 && st.askT !== v.T) { st.asked = (st.asked || 0) + 1; st.askT = v.T; g.act('askleave', 1); continue; }
@@ -48,12 +54,14 @@ while (g.W.year < 400 + years && !g.G.over && guard++ < 20000) {
   const towns = v.places.filter(p => p.name !== v.at.name); const t = towns[Math.floor(R() * towns.length)]; st.trips++; g.act('march', [t.x, t.y, t.name]);
 }
 const v = g.view();
+if (ENV.TEXTLOG) { globalThis.TXT.feed = ALLF; fs.writeFileSync(ENV.TEXTLOG, JSON.stringify(globalThis.TXT)); }
 const avg = a => (a.reduce((s, x) => s + x, 0) / Math.max(1, a.length)).toFixed(1);
 console.log(`seed ${seed} ${style}: ${v.when} men ${v.men} coin ${Math.round(v.coin)} owed ${Math.round(v.owed)} renown ${v.renown} morale ${v.morale} power ${v.power.toFixed(1)} wages/day ${v.wagesDay} upkeep/day ${v.upkeepDay.toFixed(0)} land ${v.land.map(l => l.name)} over ${v.over} steps ${guard}`);
 console.log(' jobs', JSON.stringify(st.jobs), 'res', JSON.stringify(st.res), 'ctx', JSON.stringify(st.ctx), 'avgRounds', avg(st.rounds), 'dead', st.dead, 'maxMen', st.maxMen, 'minCoin', Math.round(st.minCoin), 'trips', st.trips, 'explore', st.explore, 'gear', v.gear.map(x => x.k + x.lvl).join(','), 'sites', v.sites.filter(s => s.ours).length, 'camp', JSON.stringify(v.campv && v.campv.camp && [v.campv.camp.tier, v.campv.camp.pop, Object.keys(v.campv.camp.b).length]), st.cb, 'rep', JSON.stringify(v.rep.axes.map(a=>a.k+a.v)), v.rep.title);
 console.log(' choices', JSON.stringify(st.choices));
 console.log(" UPK", JSON.stringify({ builds: g.G.builds, places: g.W.factions[g.view().company].places.map(p => [p, g.W.places[p].size]), gear: g.G.gear, stew: (g.G.stewMen||[]).length, kit: g.view().upkeepDay }));
 console.log(" enc", st.encSteps || 0, 'scenes', st.scenes || 0, 'shut', st.shuts || 0, JSON.stringify(st.sk || {}), 'chron', (v.chron || []).length, 'govern', JSON.stringify((v.govern || []).map(h => ({ n: h.name, mood: h.mood, st: h.steward, strat: h.strat, log: h.log.length }))));
+console.log(' pris', JSON.stringify(st.pris || {}), 'nems', JSON.stringify((g.G.nems || []).map(n => [n.name, n.ep || '', n.met.length, n.dead ? 'dead' : n.gone ? 'gone' : 'alive'])));
 console.log(' milestones', JSON.stringify(v.milestones), 'labour', st.labour || 0, 'fameMul', v.fameMul);
 console.log(' realm', JSON.stringify({ sworn: v.realm.sworn, rank: v.realm.rank, ours: v.realm.ours, standing: v.realm.standing.length, fallen: v.realm.fallen.length }), 'feuds', v.feuds.length, 'host', JSON.stringify(v.host), 'townUpkeep', v.townUpkeep);
 console.log(' feedcount', JSON.stringify(['fallen out','seized','hostage','arbiter ruled','took','want','challenge','beat the champion','lost to the champion','got to','host','Marshal','raised','swore','renounced','revoked','back from you'].map(k=>[k,(pullFeed(), ALLF.filter(t=>t.includes(k)).length)])));
