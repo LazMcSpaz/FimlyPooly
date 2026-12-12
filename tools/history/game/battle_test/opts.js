@@ -1,0 +1,8 @@
+// for every kind of call: how each answer does from that moment, averaged over many fights
+const B = require('./sim.js'); const N = +(process.argv[2] || 150), K = +(process.argv[3] || 10), LEVEL = process.argv[4] || 'even';
+function rngOf(seed) { let a = seed | 0; return () => { a = (a + 0x6D2B79F5) | 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+const T = {};
+for (let s = 1; s <= N; s++) { const S = B.makeFight({ seed: s * 104729 + 7, level: LEVEL, quiet: true }); const r = rngOf(s * 17 + 3); let guard = 0;
+  while (!(S.end && S.t >= S.endT) && guard++ < 5000) { if (S.call) { const id = S.call.id + '.' + S.call.v + (S.call.id === 'plan' ? '' : ''); const key = S.call.id === 'plan' ? 'plan.' + S.call.v : S.call.id + '.' + S.call.v; const e = B.evalCall(S, K); const t = T[key] || (T[key] = { n: 0, o: {}, best: {}, sp: 0 }); t.n++; let b = null, bw = -1, ww = 2; for (const k in e) { const o = t.o[k] || (t.o[k] = { win: 0, down: 0 }); o.win += e[k].win; o.down += e[k].down; if (e[k].win > bw) { bw = e[k].win; b = k; } if (e[k].win < ww) ww = e[k].win; } t.best[b] = (t.best[b] || 0) + 1; t.sp += bw - ww;
+      B.answer(S, S.call.opts[Math.floor(r() * S.call.opts.length)].k); continue; } B.step(S); } }
+for (const key of Object.keys(T).sort()) { const t = T[key]; console.log(key.padEnd(14), 'n', String(t.n).padStart(3), ' spread', (t.sp / t.n).toFixed(2), ' ', Object.keys(t.o).map(k => k + ' ' + (t.o[k].win / t.n).toFixed(2) + ' (dn ' + (t.o[k].down / t.n).toFixed(1) + ', best ' + (t.best[k] || 0) + ')').join(' | ')); }

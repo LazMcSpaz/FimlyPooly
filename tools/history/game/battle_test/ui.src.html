@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sellswords battle test: captain's calls</title>
+<meta name="claude:search" content="A one-fight test page for the pixel-art game Sellswords of Gahturiyu. A small battle between a sellsword company and bandits plays by itself on a field; two to four times it stops and asks the player for a captain's call, then shows what each call did. Wood and parchment pixel-art look, built for phones.">
+<style>
+%%FONTS%%
+:root{color-scheme:dark;--ink:#3a2414;--dim:#5a4024;--good:#22561a;--bad:#8e1d12;--gold:#6a3f04;--lt:#f4e8c6;--gl:#f2d675;--K:#1a0f08;
+  --panel:url(%%PANEL%%);--btn:url(%%BTN%%);--btngo:url(%%BTNGO%%);--parch:url(%%PARCH%%);--night:url(%%NIGHT%%)}
+*{box-sizing:border-box;min-width:0;font-synthesis:none}
+html,body{height:100%}
+body{margin:0;background:var(--night) 0 0/64px 64px #141a22;color:var(--ink);font:15px/1.3 "DotGothic16",system-ui,sans-serif;font-variant-ligatures:none;-webkit-tap-highlight-color:transparent;overflow-x:clip}
+h1,h2,h3,button,.dsp{font-family:"Jersey 10","DotGothic16",sans-serif;font-weight:400;letter-spacing:.3px;line-height:1;margin:0}
+p{margin:4px 0}
+button{color:var(--lt);cursor:pointer;min-height:44px;border:8px solid transparent;border-image:var(--btn) 4 fill / 8px stretch;background:none;padding:2px 8px;text-shadow:1px 1px 0 var(--K);font-size:21px;overflow-wrap:break-word}
+button.go{border-image-source:var(--btngo)}
+button:active:not(:disabled){transform:translateY(2px)}
+button:focus-visible,select:focus-visible{outline:3px solid var(--gl);outline-offset:1px}
+button:disabled{filter:grayscale(1);color:#d8d0bc}
+.pn{border:10px solid transparent;border-image:var(--panel) 6 / 10px stretch;background:var(--parch) 0 0/128px 128px #e2cd9c;background-clip:padding-box;padding:6px 8px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#app{max-width:430px;margin:0 auto;min-height:100%;padding:4px 4px 6px;display:flex;flex-direction:column}
+#start h1{font-size:34px;margin:2px 0 6px}#start p{font-size:15px}
+.lv{display:flex;gap:6px;margin:6px 0}.lv button{flex:1;font-size:22px}
+#start label{display:block;margin:8px 0 2px;font-family:"Jersey 10";font-size:20px}
+select{font:inherit;font-size:16px;color:var(--ink);background:#f4e8c6;border:3px solid var(--K);padding:8px;width:100%;min-height:44px;border-radius:0}
+details summary{cursor:pointer;padding:8px 0;color:var(--dim)}
+.note{font-size:13px;color:var(--dim)}
+</style>
+<div id="app">
+<section id="start" class="pn">
+  <h1>Battle test: captain's calls</h1>
+  <p>One fight, to try a new way of commanding. Your company of twenty meets a band of bandits in the open.</p>
+  <p>The fight runs by itself. Two to four times it stops at a turning point and asks for your call. Afterwards it tells you what each call did.</p>
+  <label>How hard a fight?</label>
+  <div class="lv" id="lv"><button data-lv="easy">Easy</button><button data-lv="even" class="go">Even</button><button data-lv="hard">Hard</button></div>
+  <details><summary>Choose what the bandits try (for testing)</summary>
+    <select id="plan"><option value="random">Surprise me</option><option value="rush">Heavy men rush your centre</option><option value="wing">Most of them on one wing</option><option value="shoot">Stand behind shields and shoot</option><option value="reserve">A second body held back</option><option value="chief">Their chief leads the charge</option></select>
+  </details>
+  <button class="go" id="go" style="width:100%;margin-top:8px;font-size:26px;min-height:54px">Start the fight</button>
+  <p class="note">A test page for Sellswords of Gahturiyu. Nothing here touches your saved game.</p>
+</section>
+
+<style>
+#fight{display:none;flex-direction:column;flex:1}
+#fhead{display:flex;justify-content:space-between;align-items:baseline;gap:6px;color:var(--lt);padding:0 4px}
+#fhead h2{font-size:24px}#fhead span{font-size:13px;color:#d9c9a0}
+#bars{display:flex;align-items:center;gap:4px;padding:3px 2px;color:var(--lt);font-family:"Jersey 10";font-size:19px;line-height:1}
+#bars .b{flex:1;height:10px;background:#2a1a0e;border:2px solid var(--K);display:flex}
+#bars .b i{display:block;height:100%}#bu i{background:#c8382a;margin-left:auto}#bt i{background:#3f6fe0}
+#bars .n{min-width:22px;text-align:center}
+#wrap{position:relative;border:3px solid var(--K);background:#4e5e34;line-height:0;text-align:center}
+#field{image-rendering:pixelated;image-rendering:crisp-edges;display:inline-block}
+#spd{position:absolute;right:3px;top:3px;display:flex;gap:3px}
+#spd button{min-height:30px;min-width:38px;font-size:17px;padding:0 4px;border-width:6px;opacity:.92}
+#tick{background:#2b1c10;color:#f3e3c0;border:3px solid var(--K);border-top:0;padding:3px 6px;min-height:44px;font-size:14px;line-height:1.25}
+#tick p{margin:0}#tick .old{color:#b7a07a}
+#bottom{flex:1;margin-top:4px;display:flex;flex-direction:column}
+#chips{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:3px}
+.chip{border:2px solid #8a6a3e;background:rgba(90,64,36,.14);padding:2px 1px;text-align:center;line-height:1.05;min-height:52px}
+.chip b{display:block;font-family:"Jersey 10";font-weight:400;font-size:17px}.chip i{font-style:normal;font-size:11px;display:block}.chip .n{font-size:13px}
+.chip.bad{border-color:var(--bad)}.chip.bad i{color:var(--bad)}.chip.gone{opacity:.55}
+#idle p{font-size:13px;color:var(--dim);margin:6px 0 4px}
+#leg i{display:inline-block;width:10px;height:10px;border:2px solid var(--K);vertical-align:-1px;margin:0 3px 0 6px}#leg i:first-child,#leg br+i{margin-left:0}
+#pull{width:100%;font-size:19px;min-height:40px}
+#call h3{font-size:23px;margin:0 0 5px;text-wrap:balance}
+#call button{display:block;width:100%;text-align:left;margin:0 0 4px;padding:3px 8px;min-height:50px}
+#call button b{display:block;font-weight:400;font-size:21px}#call button span{display:block;font-family:"DotGothic16";font-size:12.5px;line-height:1.2;color:#f0e2bd;text-shadow:none}
+</style>
+<section id="fight">
+  <div id="fhead"><h2>Bandits on the road</h2><span id="odds"></span></div>
+  <div id="bars"><span>You</span><span class="n" id="nu"></span><div class="b" id="bu"><i></i></div><div class="b" id="bt"><i></i></div><span class="n" id="nt"></span><span>Bandits</span></div>
+  <div id="wrap"><canvas id="field" width="180" height="144"></canvas><div id="spd"><button id="pause" aria-label="Pause">II</button><button id="sp1" class="go">1×</button><button id="sp2">2×</button></div></div>
+  <div id="tick"><p id="t1">The two sides close.</p><p id="t2" class="old"></p></div>
+  <div id="bottom" class="pn">
+    <div id="idle"><div id="chips"></div><p id="hint">Watch the field. The fight will stop when it needs your call.</p><p id="leg"><i style="background:#c8382a"></i>your men <i style="background:#d9862e"></i>your archers <i style="background:#e9c14a"></i>you<br><i style="background:#3f6fe0"></i>bandits <i style="background:#2c3e73"></i>heavy men <i style="background:#7fa0e8"></i>archers <i style="background:#8b2fa8"></i>their chief</p><button id="pull">Pull out</button></div>
+    <div id="call" style="display:none"></div>
+  </div>
+</section>
+
+<style>
+#result{display:none}
+#result h2{font-size:32px;margin:0 0 2px}#result h3{font-size:21px;margin:5px 0 2px}
+#result p{font-size:13.5px;line-height:1.22;margin:3px 0}#rcalls{margin:0;padding:0;list-style:none}
+#rcalls li{margin:0 0 4px;padding:3px 6px;border-left:5px solid #8a6a3e;background:rgba(90,64,36,.12);font-size:13px;line-height:1.2}
+#rcalls li b{font-weight:400;font-family:"Jersey 10";font-size:17px;display:block;line-height:1}
+#rcalls li.good{border-color:var(--good)}#rcalls li.bad{border-color:var(--bad)}#rcalls li.mid{border-color:#a8791c}
+#rcalls .v{display:block}#rcalls li.good .v{color:var(--good)}#rcalls li.bad .v{color:var(--bad)}
+.rb{display:flex;gap:5px;margin-top:5px}.rb button{flex:1;font-size:19px;padding:2px 4px}.rb #sett{flex:.7}
+</style>
+<section id="result" class="pn">
+  <h2 id="rh"></h2><p id="rs"></p><p id="rl"></p>
+  <h3>What decided it</h3><ul id="rcalls"></ul><p id="rt" class="note"></p>
+  <div class="rb"><button class="go" id="again">Same fight again</button><button id="newf">New fight</button><button id="sett">Settings</button></div>
+</section>
+</div>
+<script>
+%%SIM%%
+</script>
+<script>
+%%UI%%
+</script>
+</body>
+</html>
