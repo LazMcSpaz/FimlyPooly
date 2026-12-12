@@ -148,7 +148,7 @@
       return { id: 'm' + G.nid++, name: A.newName(people), people, lvl, xp: 0, wound: 0, trait: tr, joined: W.year, battles: 0 };
     }
     for (let i = 0; i < 8; i++) G.men.push(newMan(r() < .6 ? opts.people : pick(Object.keys(A.PEOPLES)), r() < .3 ? 2 : 1));
-    const fighters = () => G.men.filter(m => m.wound < 2 && !(m.trainT > G.T) && !m.atCamp);
+    const fighters = () => G.men.filter(m => m.wound < 2 && !(m.trainT > G.T) && (!m.atCamp || G.campDefNow));
     function gearOf(m) { return m.gear || (m.gear = { w: 0, a: 0, k: null }); }
     const harmOf = m => opts.world && m && m.gear ? (1 - .12 * m.gear.a) * (1 - .05 * m.gear.w) * (m.gear.k === 'shield' ? .8 : 1) : 1;
     const manPow = m => (1 + .5 * (m.lvl - 1)) * (m.wound === 1 ? .5 : 1) * (m.trait === 'brute' ? 1.25 : 1) * (opts.world && m.gear ? 1 + .15 * m.gear.w : 1);
@@ -168,7 +168,7 @@
     };
     const holdCost = (k, pn, n) => Math.round(((HOLD[k].flat || 0) + (HOLD[k].per || 0) * W.places[pn].size) * (1 + n));
     function townUpDay() { return pf$().places.reduce((s2, pn) => s2 + (W.places[pn] ? W.places[pn].size * .025 : 0), 0); } // guards, court, roads: about 2.5 bits a head a day
-    function holdUpDay() { let t = townUpDay(); for (const [pn, b] of Object.entries(G.builds)) if (pf$().places.includes(pn)) for (const [k, n] of Object.entries(b)) t += (HOLD[k].up || 0) * n; return t; }
+    function holdUpDay() { let t = townUpDay(); for (const [pn, b] of Object.entries(G.builds)) if (pf$().places.includes(pn)) for (const [k, n] of Object.entries(b)) t += ((HOLD[k] || {}).up || 0) * n; return t; }
     function holdSeason() { const f = pf$(); for (const pn of f.places) { const b = G.builds[pn] || {}; if (G.builds[pn]) b.walls = Math.min(3, W.places[pn].walls || 0); if (b.market) f.coin += Math.round(W.places[pn].size * 1.5 * b.market); if (b.hall) fame(2); }
       const gb = Math.max(0, ...f.places.map(pn => (G.builds[pn] || {}).granary || 0)); f.grainBonus = .12 * gb; }
 
@@ -1095,7 +1095,7 @@
       if (!o) return; const end = (txt, kind) => { G.scene.result = { text: txt, kind: kind || '' }; G.scene.opts = [opt('next', S.kind === 'wild' ? 'Carry on' : 'Done', '')]; };
       if (k === 'leave' || k === 'on') { if (S.kind === 'wild' && o.t) return end(o.t); G.scene = null; G.state = 'camp'; if (S.kind === 'wild' && G.resume) { const rs = G.resume; G.resume = null; march(rs.x, rs.y, { name: rs.name, cont: true }); } return; }
       if (o.cost) { if (pf$().coin < o.cost) return; pf$().coin -= o.cost; }
-      if (S.kind === 'talk' && o.eff && o.eff.campfight) { const e = o.eff.campfight; G.scene = null; G.state = 'camp'; startBattle({ id: 'cd' + G.T, kind: 'camp', road: true, enemy: /dead|things|pack|riftspawn|warped|rot|Changed/i.test(e.foe) ? 'beast' : 'men', E: e.E, title: `Defend ${G.camp.name}`, x: G.camp.x, y: G.camp.y, own: true, foeName: e.foe }, e.foe, G.camp.b.walls ? 'walls' : 'field'); return; }
+      if (S.kind === 'talk' && o.eff && o.eff.campfight) { const e = o.eff.campfight; G.scene = null; G.state = 'camp'; G.campDefNow = true; startBattle({ id: 'cd' + G.T, kind: 'camp', road: true, enemy: /dead|things|pack|riftspawn|warped|rot|Changed/i.test(e.foe) ? 'beast' : 'men', E: e.E, title: `Defend ${G.camp.name}`, x: G.camp.x, y: G.camp.y, own: true, campDef: true, foeName: e.foe }, e.foe, G.camp.b.walls ? 'walls' : 'field'); return; }
       if (S.kind === 'talk') { if (o.eff && o.eff.cost && pf$().coin < o.eff.cost) return; if (o.skill) { const ok = beatChk(o.skill, o.diff); talkEff(S, ok ? o.win : o.lose); return end(ok ? o.okT : o.badT, ok ? 'good' : 'bad'); } talkEff(S, o.eff); return end(o.t || 'Done.'); }
       if (S.kind === 'wild') { if (o.skill) { const ok = beatChk(o.skill, o.diff); wildEff(ok ? o.win : o.lose); return end(ok ? o.okT : o.badT, ok ? 'good' : 'bad'); } wildEff(o.eff); return end(o.t || 'Done.'); }
       if (S.kind === 'sp') { const s = SP().find(x => x.id === S.sp); if (!s) return;
@@ -1144,24 +1144,24 @@
     const atCamp = () => !LEGACY && G.camp && !G.at && du(G.pos, G.camp) < 1.6;
     const campHere = () => G.camp && (atCamp() || (G.camp.real && G.at === G.camp.name));
     // the building level where you stand: your camp, or a town you hold (its old holdings count where they match)
-    function bld(k) { if (LEGACY) return 0; if (campHere()) return G.camp.b[k] || 0; if (G.at && pf$().places.includes(G.at)) { const b = G.builds[G.at] || {}; return b[k] || (CB[k] && CB[k].held ? b[CB[k].held] || 0 : 0); } return 0; }
+    function bld(k) { if (LEGACY) return 0; if (campHere()) return G.camp.b[k] || 0; if (G.at && pf$().places.includes(G.at)) { const b = G.builds[G.at] || {}; return ((G.cbuilds || {})[G.at] || {})[k] || (CB[k] && CB[k].held ? b[CB[k].held] || 0 : 0); } return 0; }
     const campTier = c => (c.pop >= 60 && Object.keys(c.b).length >= 6) ? 3 : (c.pop >= 25 && Object.keys(c.b).length >= 4) ? 2 : ((c.b.walls || 0) >= 1 && c.pop >= 10) ? 1 : 0;
-    const campCap = c => 8 + 15 * (c.b.houses || 0);
+    const campCap = c => 8 + 20 * (c.b.houses || 0);
     function campSpot() { if (LEGACY || G.at || G.camp) return null; const near = live().slice().sort((a, b) => du(a, G.pos) - du(b, G.pos))[0]; const wd = woundFor(G.pos);
       if (/water|sea|lake|coast/i.test(terrainName(G.pos))) return { ok: false, why: 'You cannot build on water.' };
       if (near && du(near, G.pos) < 6) return { ok: false, why: 'Too close to a town. Move further into open country.' };
       if (wd && !wd.P.soft && woundDist(wd, G.pos) < 8) return { ok: false, why: `Too close to ${wd.zone}.` };
       const owner = near && du(near, G.pos) < 18 && W.factions[near.holder] && near.holder !== FN ? near.holder : null;
       return { ok: true, owner, leave: owner ? !!(G.leave || {})[owner] : true, cost: 1500 }; }
-    function askLeave() { const sp = campSpot(); if (!sp || !sp.ok || !sp.owner || sp.leave) return; const f = pf$(); const gift = 300; if (f.coin < gift) return; const rel = relTo(sp.owner);
+    function askLeave() { const sp = campSpot(); if (!sp || !sp.ok || !sp.owner || sp.leave) return; const f = pf$(); const gift = 300; if (f.coin < gift || ((G.leaveNo || {})[sp.owner] ?? -999) > G.T - 90) return; const rel = relTo(sp.owner);
       if (rel === 'friend' || rel === 'friendly' || (rel === 'neutral' && h01(sp.owner + G.T, 'leave') < .45)) { f.coin -= gift; (G.leave = G.leave || {})[sp.owner] = true; feed(`${cap1(sp.owner)} accept your gift (${money(gift)}) and give you leave to settle on their land.`, 'good'); }
-      else feed(`${cap1(sp.owner)} refuse you leave to settle on their land.`, 'bad'); }
+      else { (G.leaveNo = G.leaveNo || {})[sp.owner] = G.T; feed(`${cap1(sp.owner)} refuse you leave to settle on their land. Ask again in a season or two.`, 'bad'); } }
     function foundCamp() { const sp = campSpot(); if (!sp || !sp.ok || !sp.leave) return; const f = pf$(); if (f.coin < sp.cost) return; f.coin -= sp.cost;
       G.camp = { name: CAMPNAMES[Math.floor(h01(cname + G.T, 'cn') * CAMPNAMES.length)], x: G.pos.x, y: G.pos.y, T: G.T, pop: 4, mood: 60, b: {}, ev: [], trader: [], memorial: (G.camp0 || []), lastT: G.T, owner: sp.owner || null };
       feed(`The company pitched a camp and called it ${G.camp.name} (${money(sp.cost)}). A few camp followers settle there with you.`, 'good'); reveal(G.pos, 6); }
     function campBuild(k) { if (!CB[k]) return; const f = pf$(); const inCamp = atCamp() || (G.camp && G.camp.real && G.at === G.camp.name); const held = !inCamp && G.at && pf$().places.includes(G.at);
-      if (!inCamp && !held) return; const lvlNow = inCamp ? (G.camp.b[k] || 0) : ((G.builds[G.at] || {})[k] || 0); if (held && (CB[k].held || k === 'walls' || k === 'houses')) return; if (lvlNow >= CB[k].cost.length) return; const c = CB[k].cost[lvlNow]; if (f.coin < c) return; f.coin -= c;
-      if (inCamp) { G.camp.b[k] = lvlNow + 1; G.camp.mood = clamp(G.camp.mood + 3, 0, 100); if (k === 'tower') reveal(G.camp, 12); } else { const b = G.builds[G.at] = G.builds[G.at] || {}; b[k] = lvlNow + 1; }
+      if (!inCamp && !held) return; const lvlNow = inCamp ? (G.camp.b[k] || 0) : (((G.cbuilds || {})[G.at] || {})[k] || 0); if (held && (CB[k].held || k === 'walls' || k === 'houses')) return; if (lvlNow >= CB[k].cost.length) return; const c = CB[k].cost[lvlNow]; if (f.coin < c) return; f.coin -= c;
+      if (inCamp) { G.camp.b[k] = lvlNow + 1; G.camp.mood = clamp(G.camp.mood + 3, 0, 100); if (k === 'tower') reveal(G.camp, 12); } else { G.cbuilds = G.cbuilds || {}; const b = G.cbuilds[G.at] = G.cbuilds[G.at] || {}; b[k] = lvlNow + 1; }
       feed(`Built: ${CB[k].name.toLowerCase()}${lvlNow ? ' (enlarged)' : ''} at ${inCamp ? G.camp.name : G.at} (${money(c)}).`, 'company'); campGrow(); }
     function campGrow() { const c = G.camp; if (!c) return; const t = campTier(c); if (t > (c.tier || 0)) { c.tier = t; feed(`${c.name} has grown into a ${TIERN[t]}.`, 'good'); fame(3); if (t >= 2 && !c.real) campMakeReal(); } }
     // at village size the camp becomes a real place on the island, held by the company
@@ -1170,7 +1170,7 @@
       pf$().places.push(c.name); c.real = true; G.known = G.known || {}; feed(`${c.name} is a village now, and a real place: travellers name it, and the houses of the island take note of it.`, 'good'); }
     function campSeason() { const c = G.camp; if (!c || LEGACY) return; const away = G.T - c.lastT;
       const grow = Math.min(campCap(c) - c.pop, 2 + (c.b.houses || 0) + (c.b.store ? 1 : 0) + (c.mood > 60 ? 1 : 0) + (wounds().some(w => !w.ended && w.threat) ? 2 : 0)); if (grow > 0) c.pop += grow;
-      const up = Math.round(c.pop * 3 + Object.values(c.b).reduce((s, n) => s + n, 0) * 15), inc = c.b.store ? Math.round(c.pop * 7) : Math.round(c.pop * 2); const f = pf$(); const net = inc - up;
+      const up = Math.round(c.pop * 2 + Object.values(c.b).reduce((s, n) => s + n, 0) * 8), inc = c.b.store ? Math.round(c.pop * 6) : Math.round(c.pop * 2.5); const f = pf$(); const net = inc - up;
       if (net < 0 && f.coin < -net) { c.mood = clamp(c.mood - 10, 0, 100); feed(`${c.name} could not be paid for this season. The settlers grumble.`, 'bad'); } else f.coin += net;
       if (away > 180) c.mood = clamp(c.mood - 5, 0, 100); else c.mood = clamp(c.mood + 2, 0, 100);
       if (c.mood < 20 && c.pop > 4) { const lost = Math.min(c.pop - 4, 3); c.pop -= lost; feed(`${lost} settlers left ${c.name}. They say the company has forgotten them.`, 'bad'); }
@@ -1190,12 +1190,12 @@
     function campEvent() { const c = G.camp; c.lastT = G.T; const e = c.ev.shift(); if (!e) return false;
       const spk0 = { id: 'settler' + G.T, name: cap1(A.newName((capP() || {}).people || 'Roduro')), people: '', sex: 'f', tag: 'a settler' };
       if (e.k === 'raid') { scene({ kind: 'talk', title: `Raiders near ${c.name}`, text: `Your lookouts point to the treeline. ${cap1(e.foe)} are there, about ${Math.round(e.E)} strong by their count.`, say: null, speaker: null,
-        opts: [opt('fight', 'Man the walls and fight', 'A battle at the camp', { t: 'The company takes its place.', eff: { campfight: e } }), opt('pay', `Pay them to go (${Math.round(e.E * 40)} bits)`, '', { t: 'They take the coin and go. They may come back.', eff: { coin: -Math.round(e.E * 40), cost: Math.round(e.E * 40) } }), opt('walls', 'Leave it to the settlers', '', { t: 'You watch from the hill.', eff: { campraid: e } })] }); return true; }
+        opts: [opt('fight', 'Man the walls and fight', 'A battle at the camp', { t: 'The company takes its place.', eff: { campfight: e } }), ].concat(pf$().coin >= Math.round(e.E * 40) ? [opt('pay', `Pay them to go (${Math.round(e.E * 40)} bits)`, '', { t: 'They take the coin and go. They may come back.', eff: { coin: -Math.round(e.E * 40), cost: Math.round(e.E * 40) } })] : []).concat([opt('walls', 'Leave it to the settlers', '', { t: 'You watch from the hill.', eff: { campraid: e } })]) }); return true; }
       if (e.k === 'settlers') { const n = 3 + Math.floor(r() * 6); scene({ kind: 'talk', title: 'Newcomers at the gate', text: `${n} people have come to ${c.name} with all they own: a family from the edge, two brothers looking for work, an old woman with a goat.`, say: 'We heard there was a place here. We can work. We only want somewhere safe to sleep.', speaker: spk0,
         opts: [opt('yes', 'Let them in', `+${n} settlers`, { t: 'They find a corner to make their own.', eff: { pop: n, mood: 2 } }), opt('no', 'There is no room', '', { t: 'They walk on down the road.', eff: { mood: -2 } })] }); return true; }
       if (e.k === 'dispute') { const a = cap1(A.newName((capP() || {}).people || 'Roduro')), b = cap1(A.newName((capP() || {}).people || 'Roduro')); scene({ kind: 'talk', title: 'A dispute to judge', text: `${a} and ${b} both claim the same strip of field by the stream. Half the camp has taken a side.`, say: 'You are the captain. You decide.', speaker: spk0,
         opts: [opt('a', `Give it to ${a}`, '', { t: `${a} is pleased. ${b} sulks for a week.`, eff: { mood: 1 } }), opt('b', `Give it to ${b}`, '', { t: `${b} is pleased. ${a} sulks for a week.`, eff: { mood: 1 } }), opt('split', 'Split it between them', 'Fair, and nobody is happy', { t: 'Neither of them likes it, but the camp thinks it fair.', eff: { mood: 3 } })] }); return true; }
-      if (e.k === 'wedding') { const m = G.men.filter(x => !x.family && (x.bond || 0) >= 0).sort((p, q) => (q.bond || 0) - (p.bond || 0))[0]; if (!m) return false; scene({ kind: 'talk', man: m.id, title: 'A wedding', text: `${m.name} has been courting a settler at ${c.name}. He wants to marry her, and he wants your blessing.`, say: 'I know a sword is no husband, captain. But she does not seem to mind.', speaker: swordSpk(m),
+      if (e.k === 'wedding') { const m = G.men.filter(x => !x.family && (x.bond || 0) >= 0).sort((p, q) => (q.bond || 0) - (p.bond || 0))[0]; if (!m) return campEvent(); scene({ kind: 'talk', man: m.id, title: 'A wedding', text: `${m.name} has been courting a settler at ${c.name}. He wants to marry her, and he wants your blessing.`, say: 'I know a sword is no husband, captain. But she does not seem to mind.', speaker: swordSpk(m),
         opts: [opt('bless', 'Give your blessing, and pay for the feast', '60 bits', { t: 'The whole camp turns out. Somebody finds a fiddle.', eff: { bond: 2, morale: 3, coin: -60, cost: 60, family: 1, mood: 3 } }), opt('no', 'Tell him to wait', '', { t: 'He takes it badly.', eff: { bond: -2 } })] }); return true; }
       if (e.k === 'stranger') { const dz = h01(c.name + G.T, 'str') < .5; scene({ kind: 'talk', title: 'A stranger at the gate', text: dz ? 'A man in a torn soldier\'s coat asks for food. He says he deserted a lord\'s host and has nowhere to go.' : 'A well-dressed traveller asks to stay the night. He asks a lot of questions about the walls.', say: dz ? 'I can fight. I would rather fight for someone who pays.' : 'Just passing through. Lovely spot.', speaker: null,
         opts: dz ? [opt('take', 'Take him into the company', 'A new sword, no fee', { t: 'He signs on.', eff: { recruit: (capP() || {}).people || 'Roduro' } }), opt('feed', 'Feed him and send him on', '', { t: 'He eats and goes.', eff: {} })] : [opt('watch', 'Let him stay, but watch him', 'Cunning check', { skill: 'cunning', diff: 2, win: { mood: 3 }, lose: { mood: -4 }, okT: 'Before dawn your men catch him counting the guards. He was scouting for raiders. You send him off with a message for his friends.', badT: 'He is gone before dawn, and so is the camp\'s best horse.' }), opt('away', 'Send him away', '', { t: 'He shrugs and rides off.', eff: {} })] }); return true; }
@@ -1203,7 +1203,7 @@
     // the hall: a feast
     const FEASTS = { plain: { t: 'A plain feast', per: 6, heart: 6 }, good: { t: 'A good feast', per: 12, heart: 10 }, grand: { t: 'A grand feast', per: 25, heart: 15 } };
     function feast(arg) { if (!bld('hall') || G.state !== 'camp') return; const [lv, guest] = String(arg).split('|'); const F = FEASTS[lv]; if (!F) return; const f = pf$(); const n = G.men.length + 4;
-      const g2 = (guest || '').split(':'); const gk = g2[0], gv = g2.slice(1).join(':'); const extra = gk === 'house' ? 200 : gk === 'rivals' ? 400 : 0; const cost = F.per * n + extra; if (f.coin < cost) return; if ((G.feastT ?? -99) > G.T - 30) return; G.feastT = G.T; f.coin -= cost;
+      const g2 = (guest || '').split(':'); const gk = g2[0], gv = g2.slice(1).join(':'); if (gk === 'house' && (!W.factions[gv] || relTo(gv) === 'enemy')) return; if (gk === 'rivals') { const [a, b] = gv.split('~'); const l = W.links && (W.links[a + '|' + b] || W.links[b + '|' + a]); if (!l || l.griev < 3) return; } const extra = gk === 'house' ? 200 : gk === 'rivals' ? 400 : 0; const cost = F.per * n + extra; if (f.coin < cost) return; if ((G.feastT ?? -99) > G.T - 30) return; G.feastT = G.T; f.coin -= cost;
       G.morale = clamp(G.morale + F.heart, 0, 100); let txt = `${F.t} in the hall (${money(cost)}). The company eats until it cannot move.`;
       if (gk === 'house' && W.factions[gv]) { const t0 = A.L(gv, FN).trust; A.L(gv, FN).trust = Math.min(9, t0 + (lv === 'grand' ? 1.6 : lv === 'good' ? 1 : .6)); txt += ` The envoy of ${gv} leaves well fed and in good humour.`; note('f', gv, 'You feasted their envoy in your hall.'); }
       let pairNote = ''; if (gk === 'rivals') { const [a, b] = gv.split('~'); if (W.factions[a] && W.factions[b]) { if (r() < .4 + (lv === 'grand' ? .2 : 0)) { A.L(a, b).griev = Math.max(0, (A.L(a, b).griev || 0) - 2); A.L(b, a).griev = Math.max(0, (A.L(b, a).griev || 0) - 2); fame(4); pairNote = ` By the end of the night the envoys of ${a} and ${b} are drinking from the same cup. The quarrel between them cools.`; } else { pairNote = ` The envoys of ${a} and ${b} trade insults, then blows. You throw them both out.`; A.L(a, FN).trust -= .5; A.L(b, FN).trust -= .5; } } }
@@ -1214,22 +1214,22 @@
         opts: best.map(m => opt('toast:' + m.id, `Toast ${m.name}`, `${m.battles} fights with the company`, { t: `"To ${m.name.split(' ')[0]}!" The hall roars. ${m.name.split(' ')[0]} goes red to the ears.`, eff: { bondOf: [m.id, 2] } }))
           .concat([opt('fallen', 'Toast the fallen', (G.camp0 || []).length ? `${(G.camp0 || []).length} names` : 'No one yet', { t: 'The hall goes quiet. Someone starts to sing the old song for the dead, and everyone joins in.', eff: { morale: 3, bondAll: 1 } })]) }); }
     // the yard: two men spar
-    function spar(arg) { if (!bld('yard') || G.state !== 'camp') return; const [a, b] = String(arg).split('|').map(id => G.men.find(m => m.id === id)); if (!a || !b || a === b || a.wound || b.wound) return; if ((G.sparT || {})[a.id + b.id] > G.T - 7) return; (G.sparT = G.sparT || {})[a.id + b.id] = G.T;
+    function spar(arg) { if (!bld('yard') || G.state !== 'camp') return; const [a, b] = String(arg).split('|').map(id => G.men.find(m => m.id === id)); if (!a || !b || a === b || a.wound || b.wound || a.trainT > G.T || b.trainT > G.T || a.atCamp || b.atCamp) return; if (G.sparDay === G.T) return; G.sparDay = G.T;
       const lines = []; let sa = 0, sb = 0; const na = a.name.split(' ')[0], nb = b.name.split(' ')[0];
       for (let i = 0; i < 3; i++) { const pa = manPow(a) * (.6 + r()), pb = manPow(b) * (.6 + r()); if (pa >= pb) { sa++; lines.push(vpick('sp' + i + G.T, [`${na} slips a blow and taps ${nb} on the ribs.`, `${na} drives ${nb} back across the yard.`, `${na} feints high and sweeps ${nb}'s legs.`])); } else { sb++; lines.push(vpick('sq' + i + G.T, [`${nb} catches ${na}'s blade and twists it away.`, `${nb} gets inside ${na}'s guard.`, `${nb} lands a hard one on ${na}'s shoulder.`])); } }
-      const w = sa > sb ? a : b, l = w === a ? b : a; w.xp = (w.xp || 0) + 2; l.xp = (l.xp || 0) + 1; for (const m of [w, l]) if (m.xp >= m.lvl * 3 && m.lvl < 5) { m.xp = 0; m.lvl++; lines.push(`${m.name} has grown into a better fighter (level ${m.lvl}).`); }
+      const w = sa > sb ? a : b, l = w === a ? b : a; for (const [m, g] of [[w, 2], [l, 1]]) if (m.lvl < 3) m.xp = (m.xp || 0) + g; for (const m of [w, l]) if (m.lvl < 3 && m.xp >= m.lvl * 3) { m.xp = 0; m.lvl++; lines.push(`${m.name} has grown into a better fighter (level ${m.lvl}).`); }
       if (r() < .12) { l.wound = 1; lines.push(`${l.name.split(' ')[0]} takes a real cut. It is only a scratch, mostly.`); }
       scene({ kind: 'talk', title: `${na} against ${nb}`, text: lines.join(' '), say: `${w.name.split(' ')[0]} wins, ${Math.max(sa, sb)} touches to ${Math.min(sa, sb)}. The watching men cheer and settle their bets.`, speaker: null, opts: [opt('done', 'Back to work', '', { t: 'The yard empties.', eff: { morale: 1 } })] }); }
     function pray() { if (!bld('shrine') || G.state !== 'camp') return; const f = pf$(); if (f.coin < 30 || (G.blessT || 0) > G.T) return; f.coin -= 30; G.blessT = G.T + 30; feed('The company prayed at the shrine (30 bits). The men march with a blessing on them for the next month.', 'company'); }
     function forge(arg) { if (!bld('smithy') || G.state !== 'camp') return; const [i1, i2] = String(arg).split('|'); const S = G.stores || []; const a = S.find(x => x.id === i1), b = S.find(x => x.id === i2); if (!a || !b || a === b || a.t !== b.t || a.v !== b.v || a.t === 'k' || a.v >= 3) return;
       const c = 60 * a.v; if (pf$().coin < c) return; pf$().coin -= c; G.stores = S.filter(x => x !== a && x !== b); toStores({ t: a.t, v: a.v + 1 }, 'your smithy'); feed(`Your smith melted down two pieces of ${itemName(a)} and made ${itemName({ t: a.t, v: a.v + 1 })} (${money(c)}).`, 'company'); }
     function ctrade(i) { if (!bld('store') || !campHere()) return; const it = (G.camp.trader || [])[+i]; if (!it) return; const c = Math.round(itemPrice(it) * 1.1); if (pf$().coin < c) return; pf$().coin -= c; G.camp.trader.splice(+i, 1); toStores(it, 'a trader'); feed(`Bought ${itemName(it)} from a trader at ${G.camp.name} (${money(c)}).`, 'company'); }
-    function cleave(id) { if (!bld('infirmary') || !campHere()) return; const m = G.men.find(x => x.id === id); if (!m || m.atCamp) return; m.atCamp = true; feed(`${m.name} stays at ${G.camp.name} to heal.`, 'company'); }
+    function cleave(id) { if (!bld('infirmary') || !campHere()) return; const m = G.men.find(x => x.id === id); if (!m || m.atCamp || !m.wound) return; m.atCamp = true; feed(`${m.name} stays at ${G.camp.name} to heal.`, 'company'); }
     function crecall(id) { if (!campHere()) return; const m = G.men.find(x => x.id === id); if (!m || !m.atCamp) return; delete m.atCamp; feed(`${m.name} rejoins the company.`, 'company'); }
     function campView() { if (LEGACY) return null; const c = G.camp; const sp = !c ? campSpot() : null;
       return { spot: sp, here: !!campHere(), seatName: campHere() ? G.camp.name : G.at && pf$().places.includes(G.at) ? G.at : null, CB, bld: Object.fromEntries(Object.keys(CB).map(k => [k, bld(k)])), heldBuild: !campHere() && G.at && pf$().places.includes(G.at),
         camp: c ? { name: c.name, tier: TIERN[c.tier || 0], pop: c.pop, cap: campCap(c), mood: c.mood, b: c.b, real: !!c.real, waiting: c.ev.length, trader: (c.trader || []).map(it => ({ name: itemName(it), price: Math.round(itemPrice(it) * 1.1) })), atCamp: G.men.filter(m => m.atCamp).map(m => ({ id: m.id, name: m.name, wound: m.wound })), dist: Math.round(du(G.pos, c)) } : null,
-        memorial: (G.camp0 || []).slice(-40), feasts: FEASTS, feastReady: (G.feastT ?? -99) <= G.T - 30, blessed: (G.blessT || 0) > G.T, guests: Object.values(W.factions).filter(f => !f.gone && f.name !== FN && (f.places || []).length && relTo(f.name) !== 'enemy').slice(0, 8).map(f => f.name),
+        memorial: (G.camp0 || []).slice(-40), sparToday: G.sparDay === G.T, feasts: FEASTS, feastReady: (G.feastT ?? -99) <= G.T - 30, blessed: (G.blessT || 0) > G.T, guests: Object.values(W.factions).filter(f => !f.gone && f.name !== FN && (f.places || []).length && relTo(f.name) !== 'enemy').slice(0, 8).map(f => f.name),
         rivals: Object.entries(W.links || {}).filter(([k, l]) => l.griev >= 3).map(([k]) => k.split('|')).filter(([a, b]) => a < b && W.factions[a] && W.factions[b] && !W.factions[a].gone && !W.factions[b].gone && a !== FN && b !== FN).slice(0, 4).map(p => p.join('~')) }; }
 
     // ==== YOUR OWN PEOPLE: who each sword is, what they say to you, and what they ask of you
@@ -1967,7 +1967,7 @@
       const past = (G.gifts[fn] && G.gifts[fn].t ? G.gifts[fn].t : []).filter(t => G.T - t < 364); const n = past.length; const gain = (size === 'big' ? 1.2 : .4) / (1 + n);
       f.coin -= c; t.coin += c; A.L(fn, FN).trust += gain; warm(P(t.leader), gain * 2); A.L(fn, FN).griev = Math.max(0, (A.L(fn, FN).griev || 0) - gain); G.gifts[fn] = { t: [...past, G.T] };
       feed(`You sent ${fn} a gift of ${money(c)}.${n ? ' They have had gifts from you within the year; it counts for less.' : ''}`); }
-    function build(k) { const f = pf$(); const pn = G.at; const h = HOLD[k]; if (!h || !pn || !f.places.includes(pn)) return; const b = G.builds[pn] = G.builds[pn] || {};
+    function build(k) { const f = pf$(); const pn = G.at; const h = HOLD[k]; if (!h || !pn || !f.places.includes(pn) || (G.camp && G.camp.name === pn)) return; const b = G.builds[pn] = G.builds[pn] || {};
       if (k === 'walls') b.walls = Math.min(h.max, W.places[pn].walls || 0); if ((b[k] || 0) >= h.max) return;
       const cost = holdCost(k, pn, b[k] || 0); if (f.coin < cost) return; f.coin -= cost; b[k] = (b[k] || 0) + 1; if (k === 'walls') W.places[pn].walls = b[k];
       const what = k === 'walls' ? (b[k] > 1 ? 'stronger walls' : 'walls') : 'a ' + h.name.toLowerCase();
@@ -2294,7 +2294,7 @@
         // drift, strategy and steward each season
         h.mood = clamp(h.mood + (55 - h.mood) * .12 + ({ generous: 4, stern: -2, thrifty: 0, builder: 1 }[h.strat] || 0) + (away && !who ? -4 : 0), 0, 100);
         if (h.strat === 'generous') { const alms = Math.round(A.taxYear(f) / 4 * .1); f.coin = Math.max(0, f.coin - alms); }
-        if (h.strat === 'builder' && away && who && G.T - h.built > 360) { const k = ['granary', 'market', 'walls', 'hall', 'barracks'].find(k => { const b = G.builds[pn] || {}; return (b[k] || 0) < HOLD[k].max && f.coin > holdCost(k, pn, b[k] || 0) * 2.5; });
+        if (h.strat === 'builder' && away && who && G.T - h.built > 360 && !(G.camp && G.camp.name === pn)) { const k = ['granary', 'market', 'walls', 'hall', 'barracks'].find(k => { const b = G.builds[pn] || {}; return (b[k] || 0) < HOLD[k].max && f.coin > holdCost(k, pn, b[k] || 0) * 2.5; });
           if (k) { const b = G.builds[pn] = G.builds[pn] || {}; if (k === 'walls') b.walls = Math.min(3, W.places[pn].walls || 0); const cost = holdCost(k, pn, b[k] || 0); f.coin -= cost; b[k] = (b[k] || 0) + 1; if (k === 'walls') W.places[pn].walls = b[k]; h.built = G.T; holdLog(pn, `${stewardName(h)} built ${k === 'walls' ? 'stronger walls' : 'a ' + HOLD[k].name.toLowerCase()} (${money(cost)}).`, 'good'); } }
         // what comes up
         const foe = Object.entries(W.links).filter(([k, l]) => l.griev >= 5 && k.endsWith('|' + FN)).map(([k]) => k.split('|')[0]).find(n => W.factions[n] && !W.factions[n].gone && !W.factions[n].player);
@@ -2385,7 +2385,7 @@
         case 'march': { if (G.state !== 'camp' || !Array.isArray(arg)) return; const [x, y, name] = arg; if (!isFinite(x) || !isFinite(y)) return; march(+x, +y, { name }); return; }
         case 'strike': { if (G.state !== 'camp' || !G.job || ['escort', 'smuggle', 'garrison'].includes(G.job.kind)) return; if (du(G.pos, G.job) > 2.5) return; engage(G.job); return; }
         case 'choose': if (G.state === 'prebattle' || G.state === 'turning') choose(arg); return;
-        case 'done': if (G.state === 'result') { const B = G.battle; if (!LEGACY) { if (B.c.kind === 'camp' && G.camp) { if (B.result === 'win' || B.result === 'yield') { G.camp.mood = clamp(G.camp.mood + 8, 0, 100); feed(`${G.camp.name} is safe. The settlers bring out what food they have for the company.`, 'good'); } else campRaid(B.E * 2, B.c.foeName || 'the raiders', true); }
+        case 'done': if (G.state === 'result') { const B = G.battle; if (!LEGACY) { if (B.c.campDef && G.camp) { G.campDefNow = false; if (B.result === 'win' || B.result === 'yield') { G.camp.mood = clamp(G.camp.mood + 8, 0, 100); feed(`${G.camp.name} is safe. The settlers bring out what food they have for the company.`, 'good'); } else campRaid(B.E * 2, B.c.foeName || 'the raiders', true); }
         if (B.result === 'win' || B.result === 'yield') G.lastWin = { T: G.T, title: B.c.place || 'the last job' }; mournDefaults(); const hn = kitCount('horn'); if (hn && B.result !== 'loss') { G.morale = clamp(G.morale + Math.min(4, 2 * hn), 0, 100); } } G.battle = null; G.state = 'camp';
           const encHandled = B && encAfterFight(B);
           if (G.encDays && G.state !== 'encounter') { const d = G.encDays; G.encDays = 0; advance(d); if (G.over) return; }
