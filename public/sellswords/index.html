@@ -94,7 +94,10 @@ button{overflow-wrap:break-word}
 <meta name="theme-color" content="#17181e">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<script>if ("serviceWorker" in navigator) addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));</script>
+<script>if ("serviceWorker" in navigator) { const had = !!navigator.serviceWorker.controller; /* a new build took over: reload once so it is the one on screen */
+navigator.serviceWorker.addEventListener("controllerchange", () => { if (had && !window.__ssRe) { window.__ssRe = 1; location.reload(); } });
+addEventListener("load", () => { navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then(r => r.update()).catch(() => {});
+if (window.caches) caches.keys().then(ks => { const k = ks.filter(x => x.startsWith("ss-")).pop(), el = document.getElementById("buildtag"); if (k && el) el.textContent = "Build " + k.slice(3); }).catch(() => {}); }); }</script>
 </head>
 <body>
 
@@ -125,7 +128,7 @@ button{overflow-wrap:break-word}
     <div class="field"><label for="coname">Company</label><input id="coname" maxlength="32" value="the Red Lantern Company" autocomplete="off"></div>
     <div class="field"><label>Your captain's skills <span class="dim small" id="skleft"></span></label><div id="capsk"></div></div>
     <div class="field"><label>Captain</label><div class="chips" id="sexes"></div></div>
-    <button class="go" id="begin" style="width:100%;margin-top:6px">Raise the company</button>
+    <button class="go" id="begin" style="width:100%;margin-top:6px">Raise the company</button><p id="buildtag" class="dim small" style="text-align:center;margin:6px 0 0"></p>
   </div>
   <div class="pn"><ul class="how">
     <li>Tap the land to march there. Every 91 days the island's history moves on a season.</li>

@@ -27,7 +27,10 @@ head = ('<link rel="manifest" href="manifest.webmanifest">\n'
         '<meta name="theme-color" content="#17181e">\n'
         '<meta name="apple-mobile-web-app-capable" content="yes">\n'
         '<meta name="mobile-web-app-capable" content="yes">\n'
-        '<script>if ("serviceWorker" in navigator) addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));</script>\n')
+        '<script>if ("serviceWorker" in navigator) { const had = !!navigator.serviceWorker.controller; /* a new build took over: reload once so it is the one on screen */\n'
+        'navigator.serviceWorker.addEventListener("controllerchange", () => { if (had && !window.__ssRe) { window.__ssRe = 1; location.reload(); } });\n'
+        'addEventListener("load", () => { navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then(r => r.update()).catch(() => {});\n'
+        'if (window.caches) caches.keys().then(ks => { const k = ks.filter(x => x.startsWith("ss-")).pop(), el = document.getElementById("buildtag"); if (k && el) el.textContent = "Build " + k.slice(3); }).catch(() => {}); }); }</script>\n')
 assert html.count('</head>') == 1
 html = html.replace('</head>', head + '</head>')
 open(os.path.join(OUT, 'index.html'), 'w', encoding='utf-8').write(html)
