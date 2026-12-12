@@ -32,7 +32,9 @@
     const short = cname.replace(/^the /, '').replace(/ Company$/, '');
     const FN = cname;
     const when = () => `day ${Math.min(G.day, SEASON_DAYS - 1) + 1} of ${SEASON[W.season]}, ${W.year}`;
-    const feed = (text, kind) => { G.feedSeq = (G.feedSeq || 0) + 1; G.feed.unshift({ when: when(), text, kind: kind || 'company' }); if (G.feed.length > 200) G.feed.length = 200; };
+    const feed = (text, kind) => { G.feedSeq = (G.feedSeq || 0) + 1; const base = String(text).replace(/[\d,]+/g, '#'), top = G.feed[0];
+      if ((opts.rv || 1) >= 3 && top && top.base === base && top.kind === (kind || 'company')) { top.n = (top.n || 1) + 1; top.text = `${text} (${top.n} times)`; top.when = when(); return; }
+      G.feed.unshift({ when: when(), text, kind: kind || 'company', base }); if (G.feed.length > 200) G.feed.length = 200; };
     const deed = (text, size) => { A.fact({ verb: 'companyDeed', text, fac: FN, actor: G.cap, place: G.at || nearestTown(G.pos).name, size: size || 3 }); };
     const live = () => Object.values(W.places).filter(p => p.holder && W.factions[p.holder] && !W.factions[p.holder].gone && isFinite(p.x));
     const facOf = pn => W.places[pn] && W.factions[W.places[pn].holder];
@@ -868,7 +870,7 @@
       return opts; }
     const sellPrice = c => Math.max(20, Math.round(Math.min(c.pay * .05, 400, W.factions[c.employer].coin * .05)));
     const dropLead = c => { if (!c.lead) return; G.leads = (G.leads || []).filter(l => l.id !== c.lead); for (const k in G.boards) G.boards[k] = (G.boards[k] || []).filter(x => x.lead !== c.lead); };
-    function openPrep(c, line) { const p = jp(c); scene({ kind: 'prep', c, title: 'Making ready', text: `${c.title}. ${p.edge || p.alert || p.food ? 'What you have readied so far is noted above.' : 'A little time and coin now can save blood later.'}`, lines: p.lore.length && p.done.ask ? p.lore.slice(0, 1) : [], opts: prepOpts(c) }); if (line) sceneLine(line.text, line.kind); }
+    function openPrep(c, line) { const p = jp(c); const ready = p.edge || p.alert || p.food; scene({ kind: 'prep', c, title: 'Making ready', text: RV >= 3 ? `${c.title}. ${c.place && c.days && c.place !== G.at ? `${c.place} is about ${c.days} day${c.days === 1 ? '' : 's'} away. ` : ''}${ready ? 'What you have readied so far is noted above.' : useLeast('prep', ['Before you set out there is time to buy food, hire a guide or ask around the taverns.', 'The men are packing. If you want anything done first, now is the time.', 'A day spent getting ready now can save men later.'])}` : `${c.title}. ${ready ? 'What you have readied so far is noted above.' : 'A little time and coin now can save blood later.'}`, lines: p.lore.length && p.done.ask ? p.lore.slice(0, 1) : [], opts: prepOpts(c) }); if (line) sceneLine(line.text, line.kind); }
 
     // ---- 3. the road: one or two beats on the way to the job
     function planRoad(c) { const pl = plan(c.x, c.y); const days = pl && pl.days || 0; c.roadT = 0; c.beats = days >= 7 ? [Math.ceil(days * .4), Math.ceil(days * .8)] : days >= 3 ? [Math.ceil(days * .5)] : days >= 2 ? [1] : []; c.beatsDone = []; }
@@ -1046,7 +1048,7 @@
       if (!p.owner && here && hold && hold !== FN) O.push({ k: 'justice', t: `Hand them to the justice of ${G.at}`, d: `${money(p.n * 18)} in bounty. Good for your name as people who stand for order.` });
       O.push({ k: 'recruit', t: 'Offer them a place in the company', d: `Some will take it (level 1 swords). They fought you not long ago, and it will take a while before they trust you.` });
       if (G.at) O.push({ k: 'sell', t: 'Sell them to the galley-masters', d: `${money(p.n * 45)}. Nobody asks where they go. Outlaws will think better of you; decent people will not.` });
-      O.push({ k: 'free', t: 'Let them go', d: 'They swear they will not fight you again. Some of them may even mean it.' }); return O; }
+      O.push({ k: 'free', t: 'Let them go', d: p.owner ? `${cap1(p.owner)} will hear of it, and think a little better of you.` : 'They swear they will not fight you again. Some of them may even mean it.' }); return O; }
     function prisAct(arg) { const [id, how] = String(arg).split('|'); const p = prisL().find(x => x.id === id); if (!p || G.state !== 'camp') return; const o = prisOpts(p).find(x => x.k === how); if (!o) return; const f = pf$();
       if (how === 'ransom') { f.coin += p.n * 60; W.factions[p.owner].coin = Math.max(0, W.factions[p.owner].coin - p.n * 60); const L = A.L(p.owner, FN); L.griev = Math.max(0, (L.griev || 0) - 1); repAdd('sword', 2); feed(`You sent ${p.n} of their people home to ${p.owner}, for ${money(p.n * 60)}. ${cap1(p.owner)} take it as fair dealing.`, 'good'); }
       if (how === 'justice') { f.coin += p.n * 18; repAdd('hero', 2); fame(2); feed(`You handed ${p.n} prisoners from ${p.from} to the justice of ${G.at}, and took the bounty of ${money(p.n * 18)}.`, 'good'); }
@@ -1055,6 +1057,7 @@
         feed(k ? `${k} of the prisoners from ${p.from} took your offer: ${got.join(', ')}. The rest you let go.` : `None of the prisoners from ${p.from} would take your offer. You let them go.`, 'company'); }
       if (how === 'sell') { f.coin += p.n * 45; repAdd('outlaw', 3); repAdd('hero', -3); G.morale = clamp(G.morale - 3, 0, 100); feed(`You sold ${p.n} prisoners from ${p.from} to the galley-masters for ${money(p.n * 45)}. Some of the men will not look at you for a day or two.`, 'bad'); }
       if (how === 'free') { repAdd('hero', 1); feed(`You let ${p.n} prisoners from ${p.from} go, with a warning.`, 'company'); }
+      if (p.owner && W.factions[p.owner] && how !== 'ransom') { const L = A.L(p.owner, FN); if (how === 'sell') { L.griev = (L.griev || 0) + 2; feed(`${cap1(p.owner)} will hear that their people were sold to the galleys, and they will not forget it.`, 'bad'); } else if (how === 'free') { L.griev = Math.max(0, (L.griev || 0) - 1); feed(`${cap1(p.owner)} hear that you let their people walk home. It softens them a little.`, 'good'); } else if (how === 'recruit') L.griev = (L.griev || 0) + .5; }
       G.pris = prisL().filter(x => x !== p); }
     function prisView() { if (RV < 3) return null; return prisL().map(p => ({ id: p.id, n: p.n, from: p.from, owner: p.owner, lead: p.lead, days: G.T - p.T, opts: G.state === 'camp' ? prisOpts(p) : [] })); }
     // ==== TOURNAMENTS (new games): big towns hold a tournament each season; your champion fights three bouts
@@ -1472,6 +1475,10 @@
       wound: (m, x) => ({ say: x.text, opts: [opt('listen', 'Listen', '', { t: 'You let him talk. It seems to help.', eff: { bond: 1 } }), opt('move', 'We should move on', '', { t: 'He falls quiet.', eff: {} })] }),
       likes: m => { const b = bioOf(m); return { say: { 'dice': 'Fancy a game of dice, captain? I promise I will only take a little of your money.', 'singing on the march': 'You never sing with us on the march, captain. Not even the one about the miller\'s daughter.', 'old stories': 'My grandmother used to say the old towers were built by giants. Do you think there is any truth in it?', 'fishing': 'There is good water near here. If we stop tonight I can have fish for everyone by morning.', 'carving little animals': 'I made this for you, captain. It is meant to be a hound. Mostly.', 'arguing about the gods': 'Settle something for us, captain. Do the gods care what happens to people like us, or not?', 'cooking for the others': 'I found some wild garlic. Tonight the stew will taste of something, for once.', 'betting on anything': 'I have a bet with the others that you cannot hit that post from here. Will you try?' }[b.likes],
         opts: [opt('join', 'Join in', '', { t: 'For an evening, the company is just a group of friends round a fire.', eff: { bond: 1, morale: 1 } }), opt('busy', 'Not tonight', '', { t: 'He shrugs and goes back to the others.', eff: {} })] }; },
+      nem: m => { const n = nemL()[0]; if (!n) return null; const P2 = nemPro(n); return { say: useLeast('t-nem', [`Do you think ${nemName(n)} will come for us again, captain? I would rather we went looking for ${P2.him} first.`, `People say ${nemName(n)} has more men now. I keep thinking about the fight${n.first ? ` near ${n.first}` : ''}.`]),
+        opts: [opt('hunt', 'We will find them first', '', { t: 'He nods. "Good. I want to be there when we do."', eff: { bond: 1 } }), opt('wait', 'Let them come to us', '', { t: '"Then I will sleep with my sword," he says.', eff: {} })] }; },
+      pris: m => { const p = prisL()[0]; if (!p) return null; return { say: useLeast('t-pris', [`What are we doing with the prisoners from ${p.from}, captain? They eat our food, and they watch everything we do.`, `One of the prisoners from ${p.from} tried the ropes again last night. How long do we keep them, captain?`, `The men are tired of guarding the prisoners from ${p.from}. Sell them, free them, anything.`]),
+        opts: [opt('soon', 'I will deal with them soon', '', { t: 'He nods and goes back to the fire.', eff: {} }), opt('mine', 'That is my business', '', { t: 'He shrugs. "Your business, captain."', eff: { bond: -1 } })] }; },
     };
     // favours: rare, personal, and tied to a real place on the island
     function favourAsk(m) { const b = bioOf(m); const towns = live().filter(t => t.name !== G.at && estDays(G.pos, t) <= reach() + 2 && W.factions[t.holder]); if (!towns.length) return null; const kind = /owes money/.test(b.why) ? 'debt' : /burned his village/.test(b.why) ? 'revenge' : /brother/.test(b.kin) ? pick(['debt', 'kin']) : 'debt';
@@ -1499,7 +1506,7 @@
       if (m.gear && !m.gear.w && !m.promise) opts0.push(['kit', 1.5]);
       if (G.morale < 40) opts0.push(['tired', 2.5]);
       const ws = woundSay({ id: m.id, vals: {}, sword: true }, G.at ? W.places[G.at] : G.pos, 'talk'); if (ws) opts0.push(['wound', 1]);
-      opts0.push(['why', m.askedWhy ? 0 : 1], ['likes', 1.5]); if (m.talks >= 1 && !m.favourAsked && r() < .15) opts0.push(['favour', 2]);
+      opts0.push(['why', m.askedWhy ? 0 : 1], ['likes', 1.5]); if (RV >= 3) { if (nemL().length) opts0.push(['nem', 1.2]); if (prisL().some(p => G.T - p.T > 10)) opts0.push(['pris', 1.5]); } if (m.talks >= 1 && !m.favourAsked && r() < .15) opts0.push(['favour', 2]);
       const tot = opts0.reduce((s, o) => s + o[1], 0); let u = r() * tot; let topic = 'likes'; for (const [k, w] of opts0) { if ((u -= w) <= 0) { topic = k; break; } }
       if (topic === 'favour') { m.favourAsked = true; const fv = favourAsk(m); if (!fv) return; fv.man = m.id; fv.id = 'fv' + G.nid++; return talkScene(m, 'favour', fv); }
       if (topic === 'home') m.wentHome = true; if (topic === 'why') m.askedWhy = true; if (topic === 'grief') G.lastFallen.talked = true;
@@ -2232,7 +2239,7 @@
       if (RV >= 3) { nemAfter(B, c, res); takePris(B, c, res); }
       if (!c.encMid && !c.road && !['revenge', 'escort', 'smuggle'].includes(c.kind)) repJob(c, payF0(res) > 0);
       if (res === 'loss') for (const m of G.men.filter(x => x.wound >= 2)) if (r() < .3) { G.men = G.men.filter(x => x !== m); B.dead.push(m.name); markFallen(B, m); }
-      for (const m of fighters()) { m.battles++; if (res !== 'withdrew' && res !== 'yield') { m.xp += 1 + (res === 'win' && B.E / Math.max(1, B.P0) > .8 ? 1 : 0); if (m.xp >= m.lvl * 3 && m.lvl < 5) { m.xp = 0; m.lvl++; B.log.push(`${m.name} has grown into a better soldier (level ${m.lvl}).`); } } }
+      const upN = []; for (const m of fighters()) { m.battles++; if (res !== 'withdrew' && res !== 'yield') { m.xp += 1 + (res === 'win' && B.E / Math.max(1, B.P0) > .8 ? 1 : 0); if (m.xp >= m.lvl * 3 && m.lvl < 5) { m.xp = 0; m.lvl++; if (RV >= 3) upN.push(`${m.name} (level ${m.lvl})`); else B.log.push(`${m.name} has grown into a better soldier (level ${m.lvl}).`); } } } if (upN.length) B.log.push(upN.length === 1 ? `${upN[0].replace(' (', ' has grown into a better soldier (')}.` : `Grown into better soldiers: ${upN.join(', ')}.`);
       const payF = { win: 1, yield: 1, partial: .5, loss: 0, withdrew: 0 }[res];
       if (c.encMid) { purge(); G.morale = Math.max(clamp(G.morale - 4 * B.dead.length + (payF ? 2 : -6), 0, 100), 10 * G.gear.banner); if (B.dead.length) B.log.push(`Fallen: ${B.dead.join(', ')}.`); if (B.capDied && cp) A.kill(cp, 'battle'); return; }
       if (c.road && c.kind !== 'escort') {
