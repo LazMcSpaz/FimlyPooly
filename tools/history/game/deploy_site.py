@@ -30,7 +30,7 @@ head = ('<link rel="manifest" href="manifest.webmanifest">\n'
         '<script>if ("serviceWorker" in navigator) { const had = !!navigator.serviceWorker.controller; /* a new build took over: reload once so it is the one on screen */\n'
         'navigator.serviceWorker.addEventListener("controllerchange", () => { if (had && !window.__ssRe) { window.__ssRe = 1; location.reload(); } });\n'
         'addEventListener("load", () => { navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then(r => r.update()).catch(() => {});\n'
-        'if (window.caches) caches.keys().then(ks => { const k = ks.filter(x => x.startsWith("ss-")).pop(), el = document.getElementById("buildtag"); if (k && el) el.textContent = "Build " + k.slice(3); }).catch(() => {}); }); }</script>\n')
+        'if (window.caches) caches.keys().then(ks => { const k = ks.filter(x => x.startsWith("ss-")).pop(), el = document.getElementById("buildtag"); if (k && el) el.textContent = "Build " + k.slice(3) + (window.SellswordRules ? " · rules " + window.SellswordRules : " · old rules file"); }).catch(() => {}); }); }</script>\n')
 assert html.count('</head>') == 1
 html = html.replace('</head>', head + '</head>')
 open(os.path.join(OUT, 'index.html'), 'w', encoding='utf-8').write(html)
@@ -51,7 +51,7 @@ sw = """// Sellswords offline worker. Everything the game needs is stored on the
 // and after that the game opens from the phone's copy, with or without a connection.
 // Each new build has a new VERSION: the phone fetches it quietly and uses it the next time the game opens.
 const VERSION = '%s', ASSETS = %s;
-self.addEventListener('install', e => e.waitUntil(caches.open(VERSION).then(c => c.addAll(ASSETS.map(a => new Request(a, { cache: 'reload' })))).then(() => self.skipWaiting())));
+self.addEventListener('install', e => e.waitUntil(caches.open(VERSION).then(c => Promise.all(ASSETS.map(a => fetch(a + (a.indexOf('?') < 0 ? '?' : '&') + 'v=' + VERSION, { cache: 'reload' }).then(r => { if (!r.ok) throw new Error(a); return c.put(a, r); })))).then(() => self.skipWaiting())));  /* the ?v= makes the web cache hand over this build's files, never an older copy */
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('ss-') && k !== VERSION).map(k => caches.delete(k)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return;

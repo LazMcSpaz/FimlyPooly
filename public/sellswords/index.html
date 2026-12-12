@@ -97,7 +97,7 @@ button{overflow-wrap:break-word}
 <script>if ("serviceWorker" in navigator) { const had = !!navigator.serviceWorker.controller; /* a new build took over: reload once so it is the one on screen */
 navigator.serviceWorker.addEventListener("controllerchange", () => { if (had && !window.__ssRe) { window.__ssRe = 1; location.reload(); } });
 addEventListener("load", () => { navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then(r => r.update()).catch(() => {});
-if (window.caches) caches.keys().then(ks => { const k = ks.filter(x => x.startsWith("ss-")).pop(), el = document.getElementById("buildtag"); if (k && el) el.textContent = "Build " + k.slice(3); }).catch(() => {}); }); }</script>
+if (window.caches) caches.keys().then(ks => { const k = ks.filter(x => x.startsWith("ss-")).pop(), el = document.getElementById("buildtag"); if (k && el) el.textContent = "Build " + k.slice(3) + (window.SellswordRules ? " · rules " + window.SellswordRules : " · old rules file"); }).catch(() => {}); }); }</script>
 </head>
 <body>
 
