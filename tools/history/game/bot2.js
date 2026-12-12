@@ -7,6 +7,10 @@ let a = seed * 13 + 7; const R = () => { a = (a * 1103515245 + 12345) % 21474836
 const WENV = ENV.WENV ? JSON.parse(ENV.WENV) : undefined, THEME = ENV.THEME || undefined;
 function boot() { const A = window.bootSim(seed, WENV); while (A.W.year < 400) A.tick(); return Game(A, { seed, people: ENV.PEOPLE || 'Horaro', render: A.line, land: window.ISLAND_LAND, theme: THEME, world: ENV.WORLD || undefined, rv: ENV.RV ? +ENV.RV : undefined }); }
 const g = boot(); const st = { jobs: {}, res: {}, dead: 0, ctx: {}, maxMen: 0, minCoin: 1e9, trips: 0, explore: 0, gear: 0, rounds: [], choices: {} };
+// cross-build check: LOADACTS=file replays a recorded action list through this build and prints the state digest after every STEP actions
+const digestOf = g0 => { const crypto = require('crypto'); const hh = t => crypto.createHash('sha1').update(t).digest('hex').slice(0, 12); const G = g0.G, W = g0.W; const co = (g0.rawView ? g0.rawView() : g0.view()).company;
+  return hh(JSON.stringify([G.T, Math.round(W.factions[co].coin), G.men.map(m => [m.name, m.lvl, m.wound, Math.round((m.xp || 0) * 100), m.bond || 0]), G.renown, G.morale, G.pos, W.year, Object.values(W.factions).map(f => [f.name, Math.round(f.coin || 0), (f.places || []).length]), (W.facts || []).length, (G.nems || []).length, (G.pris || []).map(p => p.n), G.lineUse || null, (G.tales || []).length, (G.helped || []).length, G.state, (G.scene || {}).kind || null])); };
+if (ENV.LOADACTS) { const acts = JSON.parse(fs.readFileSync(ENV.LOADACTS, 'utf8')); const step = +(ENV.STEP || 50), out = []; let i = 0; for (const [t, x] of acts) { if (ENV.VIEWS) g.view(); g.act(t, x); i++; if (i % step === 0 || i === acts.length) out.push(i + ':' + digestOf(g)); if (ENV.DUMPAT && i === +ENV.DUMPAT) { const G = g.G, W = g.W; fs.writeFileSync(ENV.DUMPOUT, JSON.stringify({ T: G.T, state: G.state, scene: G.scene && { kind: G.scene.kind, title: G.scene.title, text: G.scene.text, opts: (G.scene.opts || []).map(o => o.k) }, coin: Math.round(W.factions[(g.rawView ? g.rawView() : g.view()).company].coin), men: G.men.map(m => [m.name, m.lvl, m.wound, m.xp, m.bond]), renown: G.renown, morale: G.morale, lineUse: G.lineUse, feed: G.feed.slice(0, 6).map(f => f.text), pris: G.pris, notice: G.notice, job: G.job && G.job.title, battle: G.battle && { res: G.battle.result, log: G.battle.log } }, null, 1)); } } fs.writeFileSync(ENV.DIGOUT || '/dev/stdout', out.join('\n') + '\n'); process.exit(0); }
 let guard = 0;
 const ALLF = []; let lastTop = null; const pullFeed = () => { const out = []; for (const e of g.G.feed) { if (e === lastTop) break; out.push(e.text); } lastTop = g.G.feed[0]; ALLF.push(...out); };
 while (g.W.year < 400 + years && !g.G.over && guard++ < 20000) {
@@ -61,6 +65,7 @@ while (g.W.year < 400 + years && !g.G.over && guard++ < 20000) {
 }
 const v = g.view();
 if (ENV.TEXTALL) fs.writeFileSync(ENV.TEXTALL, JSON.stringify(globalThis.TXA));
+if (ENV.SAVEACTS) fs.writeFileSync(ENV.SAVEACTS, JSON.stringify(g.G.actions));
 if (ENV.TIDYLOG) fs.writeFileSync(ENV.TIDYLOG, JSON.stringify(globalThis.TDY || {}));
 if (ENV.TEXTLOG) { globalThis.TXT.feed = ALLF; fs.writeFileSync(ENV.TEXTLOG, JSON.stringify(globalThis.TXT)); }
 const avg = a => (a.reduce((s, x) => s + x, 0) / Math.max(1, a.length)).toFixed(1);
