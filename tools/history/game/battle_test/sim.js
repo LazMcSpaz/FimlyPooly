@@ -38,54 +38,56 @@ function addGroup(S, id, side, role, label, x, y, spec, stance, tgt, extra) {
   if (extra) Object.assign(g, extra);
   S.groups[id] = g; S.gids.push(id); let rank = 0;
   for (const sp of spec) { const kind = sp[0], n = sp[1];
-    for (let k = 0; k < n; k++) { const K = KIND[kind]; const nm = sp[2] ? sp[2][k] : null; const lvl = nm ? nm[1] : 1;
-      const u = { i: S.units.length, s: side, k: kind, g: id, x, y, hp: K.hp, mx: K.hp, at: K.at * (side === 0 ? 1 + 0.12 * (lvl - 1) : P.foeAt), df: K.df * (side === 0 ? P.ourDf * (1 + 0.08 * (lvl - 1)) : 1), nv: 0, st: 1, cd: Math.floor(rnd(S) * P.cd), rank: rank++, name: nm ? nm[0] : null, lvl,
+    for (let k = 0; k < n; k++) { const K = KIND[kind]; const raw = sp[2] ? sp[2][k] : null, real = raw && !Array.isArray(raw); const nm = real ? [raw.name, 1] : raw; const lvl = nm ? nm[1] : 1;
+      const u = { i: S.units.length, s: side, k: kind, g: id, x, y, hp: K.hp, mx: K.hp, at: K.at * (side === 0 ? (real ? raw.at : 1 + 0.12 * (lvl - 1)) * S.outMul : P.foeAt * S.foeAt), df: K.df * (side === 0 ? P.ourDf * (real ? raw.df : 1 + 0.08 * (lvl - 1)) : 1), nv: 0, st: 1, cd: Math.floor(rnd(S) * P.cd), rank: rank++, name: nm ? nm[0] : null, lvl, id: real ? raw.id : null,
         fled: false, out: false, eng: false, ne: -1, nd: 99, lf: 1, le: 0, hit1: false, dis: false, mom: -9, atkT: -9, atkI: -1, hitT: -9, sx: x, sy: y };
       u.nv = kind === 'l' || kind === 'c' ? 1 : side === 0 ? 0.68 + 0.05 * (lvl - 1) + rnd(S) * 0.1 : (kind === 'h' ? 0.74 : kind === 'a' ? 0.56 : 0.62) + rnd(S) * 0.12;
+      if (real && raw.w) u.hp = Math.max(1, K.hp - raw.w);
       u.nv0 = u.nv; S.units.push(u); g.n0++; } }
-  g.n = g.n0; g.cols = g.n0 <= 6 ? g.n0 : Math.ceil(g.n0 / 2); return g;
+  g.n = g.n0; g.cols = Math.max(1, g.n0 <= 6 ? g.n0 : Math.ceil(g.n0 / 2)); return g;
 }
 
 function makeFight(cfg) {
   cfg = cfg || {};
   const S = { seed: ((cfg.seed | 0) ^ 0x9E3779B9) | 0, seed0: cfg.seed | 0, t: 0, units: [], groups: {}, gids: [], log: [], fx: [], call: null, hist: [], ncalls: 0, mid: 0, lastCall: -99, used: {}, said: {}, end: null, endT: 0,
-    level: cfg.level || 'even', quiet: !!cfg.quiet, noCalls: !!cfg.noCalls, resvUsed: false, pull: 0, react: {}, capIn: false,
+    level: cfg.level || 'even', quiet: !!cfg.quiet, outMul: cfg.out || 1, foeAt: cfg.foeAt || 1, noCalls: !!cfg.noCalls, resvUsed: false, pull: 0, react: {}, capIn: false,
     stats: { ourDead: [], ourHurt: [], ourSaved: [], theirDown: 0, chargeBrokeOnUs: 0, chargeBrokeOnThem: 0, flankUs: 0, flankThem: 0, chiefDown: 0, firstBreak: null } };
   for (let i = 0; i < 4; i++) rnd(S);
   const plans = ['rush', 'wing', 'shoot', 'reserve', 'chief'];
   S.plan = cfg.plan && cfg.plan !== 'random' ? cfg.plan : plans[Math.floor(rnd(S) * plans.length)];
   S.wing = cfg.wing || (rnd(S) < 0.5 ? 'L' : 'R');
-  const mult = (P.level[S.level] || 1) * P.foeN * (P.planN[S.plan] || 1);
-  let carry = 0; const N = n => { const x = n * mult + carry, r = Math.max(1, Math.round(x)); carry = x - r; return r; };   // the rounding error is carried on, so the total comes out right
+  const noV = cfg.company && !(cfg.company.V || []).length;   /* without a reserve the answers that use it are gone, so these two plans would be harder than the rest */
+  const mult = (cfg.mult || (P.level[S.level] || 1) * P.foeN) * (P.planN[S.plan] || 1) * (noV ? ({ reserve: 0.85, shoot: 0.92 }[S.plan] || 1) : 1);
+  let carry = 0; const N = n => { const x = n * mult + carry, r = Math.max(cfg.mult ? 0 : 1, Math.round(x)); carry = x - r; return r; }, Nk = n => { const x = n * mult + carry, r = Math.max(1, Math.round(x)); carry = x - r; return r; };   // in a real company's fight a minor group may come out empty; the group the plan rests on never does   // the rounding error is carried on, so the total comes out right
   // your company: the same men every time
-  const men = id => [['m', COMPANY[id].length, COMPANY[id]]];
+  const CO = cfg.company || COMPANY, men = id => [['m', (CO[id] || []).length, CO[id] || []]];
   addGroup(S, 'L', 0, 'left', 'your left', 6.5, 17.5, men('L'), 'adv', 'eL');
   addGroup(S, 'C', 0, 'centre', 'your centre', 15, 17.5, men('C'), 'adv', 'eC');
   addGroup(S, 'R', 0, 'right', 'your right', 23.5, 17.5, men('R'), 'adv', 'eR');
-  addGroup(S, 'A', 0, 'archers', 'your archers', 15, 19.6, [['a', COMPANY.A.length, COMPANY.A]], 'loose', null, { cols: 4 });
+  addGroup(S, 'A', 0, 'archers', 'your archers', 15, 19.6, [['a', (CO.A || []).length, CO.A || []]], 'loose', null, { cols: Math.min(6, Math.max(4, Math.ceil((CO.A || []).length / 2))) });
   addGroup(S, 'V', 0, 'reserve', 'your reserve', 15, 22.9, men('V'), 'wait', null);
-  addGroup(S, 'K', 0, 'cap', 'your captain', 15, 21.2, [['c', 1, [['The captain', 3]]]], 'follow', null, { follow: 'C', gap: 3.7, side2: 0 });
+  addGroup(S, 'K', 0, 'cap', 'your captain', 15, 21.2, [['c', cfg.cap === false ? 0 : 1, [[cfg.capName || 'The captain', 3]]]], 'follow', null, { follow: 'C', gap: 3.7, side2: 0 });
   // the enemy, by the plan they have chosen
   const e = (id, role, label, x, y, spec, stance, tgt, extra) => addGroup(S, id, 1, role, label, x, y, spec, stance, tgt, extra);
   const pl = S.plan, strong = S.wing, weak = strong === 'L' ? 'R' : 'L';
   const xs = { L: 6.5, C: 15, R: 23.5 };
   if (pl === 'rush') {
-    e('eL', 'left', 'the bandits on the left', xs.L, 5.5, [['f', N(4)]], 'adv', 'L'); e('eC', 'centre', 'their centre', xs.C, 5.5, [['h', N(4)], ['f', N(4)]], 'adv', 'C'); e('eR', 'right', 'the bandits on the right', xs.R, 5.5, [['f', N(4)]], 'adv', 'R');
+    e('eL', 'left', 'their left', xs.L, 5.5, [['f', N(4)]], 'adv', 'L'); e('eC', 'centre', 'their centre', xs.C, 5.5, [['h', Nk(4)], ['f', N(4)]], 'adv', 'C'); e('eR', 'right', 'their right', xs.R, 5.5, [['f', N(4)]], 'adv', 'R');
     e('eA', 'archers', 'their archers', 15, 3, [['a', N(3)]], 'loose', null); e('eK', 'chief', 'their chief', 15, 1.6, [['l', 1]], 'wait', null);
   } else if (pl === 'wing') {
-    e('e' + strong, strong === 'L' ? 'left' : 'right', 'the bandits on the ' + SIDEW[strong], xs[strong], 5.5, [['h', N(3)], ['f', N(6)]], 'adv', strong);
+    e('e' + strong, strong === 'L' ? 'left' : 'right', 'their ' + SIDEW[strong], xs[strong], 5.5, [['h', Nk(3)], ['f', N(6)]], 'adv', strong);
     e('eC', 'centre', 'their centre', xs.C, 5.5, [['f', N(5)]], 'adv', 'C');
-    e('e' + weak, weak === 'L' ? 'left' : 'right', 'the bandits on the ' + SIDEW[weak], xs[weak], 4.5, [['f', N(3)]], 'hold', weak);
+    e('e' + weak, weak === 'L' ? 'left' : 'right', 'their ' + SIDEW[weak], xs[weak], 4.5, [['f', N(3)]], 'hold', weak);
     e('eA', 'archers', 'their archers', 15, 3, [['a', N(3)]], 'loose', null); e('eK', 'chief', 'their chief', 15, 1.6, [['l', 1]], 'wait', null);
   } else if (pl === 'shoot') {
-    e('eL', 'left', 'the bandits on the left', xs.L + 1, 5.5, [['f', N(4)]], 'wall', 'L'); e('eC', 'centre', 'their centre', xs.C, 5.5, [['h', N(1)], ['f', N(4)]], 'wall', 'C'); e('eR', 'right', 'the bandits on the right', xs.R - 1, 5.5, [['f', N(4)]], 'wall', 'R');
-    e('eA', 'archers', 'their archers', 15, 3.2, [['a', N(7)]], 'loose', null, { cols: 8 }); e('eK', 'chief', 'their chief', 15, 1.6, [['l', 1]], 'wait', null);
+    e('eL', 'left', 'their left', xs.L + 1, 5.5, [['f', N(4)]], 'wall', 'L'); e('eC', 'centre', 'their centre', xs.C, 5.5, [['h', N(1)], ['f', N(4)]], 'wall', 'C'); e('eR', 'right', 'their right', xs.R - 1, 5.5, [['f', N(4)]], 'wall', 'R');
+    e('eA', 'archers', 'their archers', 15, 3.2, [['a', Nk(7)]], 'loose', null, { cols: 8 }); e('eK', 'chief', 'their chief', 15, 1.6, [['l', 1]], 'wait', null);
   } else if (pl === 'reserve') {
-    e('eL', 'left', 'the bandits on the left', xs.L, 5.5, [['f', N(5)]], 'adv', 'L'); e('eC', 'centre', 'their centre', xs.C, 5.5, [['f', N(4)]], 'adv', 'C'); e('eR', 'right', 'the bandits on the right', xs.R, 5.5, [['f', N(5)]], 'adv', 'R');
-    e('eV', 'reserve', 'their fresh men', strong === 'L' ? 4.5 : W - 4.5, 2.8, [['h', N(1)], ['f', N(5)]], 'wait', null); e('eK', 'chief', 'their chief', 15, 1.6, [['l', 1]], 'wait', null); S.evSide = strong;
+    e('eL', 'left', 'their left', xs.L, 5.5, [['f', N(5)]], 'adv', 'L'); e('eC', 'centre', 'their centre', xs.C, 5.5, [['f', N(4)]], 'adv', 'C'); e('eR', 'right', 'their right', xs.R, 5.5, [['f', N(5)]], 'adv', 'R');
+    e('eV', 'reserve', 'their fresh men', strong === 'L' ? 4.5 : W - 4.5, 2.8, [['h', N(1)], ['f', Nk(5)]], 'wait', null); e('eK', 'chief', 'their chief', 15, 1.6, [['l', 1]], 'wait', null); S.evSide = strong;
   } else { // chief: he leads from the front
     e('eG', 'guard', 'their chief and his guard', xs.C, 6.2, [['l', 1], ['h', N(4)]], 'adv', 'C'); e('eC', 'centre', 'their centre', xs.C, 4.4, [['f', N(3)]], 'adv', 'C');
-    e('eL', 'left', 'the bandits on the left', xs.L, 5.5, [['f', N(4)]], 'adv', 'L'); e('eR', 'right', 'the bandits on the right', xs.R, 5.5, [['f', N(4)]], 'adv', 'R');
+    e('eL', 'left', 'their left', xs.L, 5.5, [['f', N(4)]], 'adv', 'L'); e('eR', 'right', 'their right', xs.R, 5.5, [['f', N(4)]], 'adv', 'R');
     e('eA', 'archers', 'their archers', 15, 2.6, [['a', N(3)]], 'loose', null);
     S.groups.C.tgt = 'eG';
   }
@@ -302,38 +304,40 @@ const MOM = [
       if (pl === 'rush') return { v: 'rush', title: 'Their heaviest men are running straight at your centre.', focus: ['eC', 'C'], arrow: ['eC', 'C'], opts: [
         { k: 'wall', t: 'Lock shields in the centre', d: 'A shield wall stops a charge that comes from the front.' },
         { k: 'charge', t: 'Charge to meet them', d: 'The two charges meet head on. The stronger men win it.' },
-        { k: 'resv', t: 'Send the reserve into the centre', d: 'More men where the blow lands. You will have no reserve later.' }] };
+        { need: 'V', k: 'resv', t: 'Send the reserve into the centre', d: 'More men where the blow lands. You will have no reserve later.' }] };
       if (pl === 'wing') return { v: 'wing', title: 'They have put most of their men on the ' + SIDEW[X] + '. Their ' + SIDEW[Y] + ' is thin and hangs back.', focus: ['e' + X, X, 'e' + Y], arrow: ['e' + X, X], opts: [
-        { k: 'strike', t: 'Shields on the ' + SIDEW[X] + ', send the ' + SIDEW[Y] + ' round', d: 'Your ' + SIDEW[X] + ' only has to last. Your ' + SIDEW[Y] + ' breaks their thin wing and comes in on their side.' },
-        { k: 'resv', t: 'Reserve to the ' + SIDEW[X], d: 'More men to meet their main blow. You will have no reserve later.' },
+        { need: 'LR', k: 'strike', t: 'Shields on the ' + SIDEW[X] + ', send the ' + SIDEW[Y] + ' round', d: 'Your ' + SIDEW[X] + ' only has to last. Your ' + SIDEW[Y] + ' breaks their thin wing and comes in on their side.' },
+        { need: 'V', k: 'resv', t: 'Reserve to the ' + SIDEW[X], d: 'More men to meet their main blow. You will have no reserve later.' },
         { k: 'asis', t: 'Fight it as it stands', d: 'Every group meets what is in front of it.' }] };
       if (pl === 'shoot') return { v: 'shoot', title: 'They stand behind their shields and shoot. They want you to come to them.', focus: ['eL', 'eC', 'eR', 'eA'], arrow: null, opts: [
         { k: 'walk', t: 'Shields up and walk in', d: 'Slow. The shields take most of the arrows on the way.' },
-        { k: 'round', t: 'Send the ' + SIDEW[Y] + ' and the reserve round', d: 'They go for the archers. The rest walk in behind shields. Archers cannot stand against men at close quarters.' },
+        { need: 'Y', k: 'round', t: 'Send the ' + SIDEW[Y] + ' and the reserve round', d: 'They go for the archers. The rest walk in behind shields. Archers cannot stand against men at close quarters.' },
         { k: 'charge', t: 'Charge them now', d: 'Over quickly. But a charge breaks on a shield wall.' }] };
       if (pl === 'reserve') return { v: 'reserve', title: 'They come on in a line. A second body of fresh men hangs back on the ' + SIDEW[X] + '.', focus: ['eV'], arrow: null, opts: [
-        { k: 'keep', t: 'Reserve to the ' + SIDEW[X] + ' flank, shields locked', d: 'Their fresh men will come round that side. A shield wall facing them stops a charge.' },
-        { k: 'allin', t: 'Everyone in now, reserve too', d: 'Break their line before their fresh men arrive. If you are too slow, they come in on an open flank.' },
+        { need: 'V', k: 'keep', t: 'Reserve to the ' + SIDEW[X] + ' flank, shields locked', d: 'Their fresh men will come round that side. A shield wall facing them stops a charge.' },
+        { need: 'V', k: 'allin', t: 'Everyone in now, reserve too', d: 'Break their line before their fresh men arrive. If you are too slow, they come in on an open flank.' },
+        { need: '!V', k: 'allin', t: 'Everyone in now', d: 'Break their line before their fresh men arrive. If you are too slow, they come in on an open flank.' },
+        { need: '!V', k: 'refuse', t: 'Bend your ' + SIDEW[X] + ' back to face them', d: 'Your ' + SIDEW[X] + ' turns its shields toward the side they will come from. It no longer helps the line in front.' },
         { k: 'wall', t: 'Shield wall, and let them come', d: 'Strong from the front. Fresh men can still come round the side.' }] };
       return { v: 'chief', title: 'Their chief is out in front, with his best men round him.', focus: ['eG', 'C'], arrow: ['eG', 'C'], opts: [
-        { k: 'arch', t: 'Every archer on the chief', d: 'If he falls, the fight goes out of his men. He is well armoured.' },
+        { need: 'A', k: 'arch', t: 'Every archer on the chief', d: 'If he falls, the fight goes out of his men. He is well armoured.' },
         { k: 'wall', t: 'Lock shields in the centre', d: 'A shield wall stops a charge that comes from the front.' },
         { k: 'duel', t: 'Go out and meet him yourself', d: 'Your captain leads the centre at him. A great deal rides on one fight.' }] }; } },
   { id: 'resvin', mid: true, when: (S, C) => { const g = S.groups.eV; return g && g.n && g.stance === 'swing' ? { side: S.evSide } : null; }, build: (S, c) => ({ v: resvReady(S) ? 'a' : 'b', title: 'Their fresh men are coming round your ' + SIDEW[c.side] + '.', focus: ['eV', c.side], arrow: ['eV', c.side], opts: optList(
         resvReady(S) ? { k: 'meet', t: 'Reserve to that flank, shields locked', d: 'Their charge comes in from the side. A shield wall facing it stops it.' } : { k: 'back', t: 'Pull the ' + SIDEW[c.side] + ' back to face them', d: 'It gives ground and locks shields. Men are lost breaking away.' },
-        { k: 'arch', t: 'Turn the archers on them', d: 'Arrows thin them before they arrive. They still arrive.' },
+        { need: 'A', k: 'arch', t: 'Turn the archers on them', d: 'Arrows thin them before they arrive. They still arrive.' },
         { k: 'push', t: 'Leave them. Break their line first', d: 'Everyone charges what is in front of them. It is a race.' }) }) },
   { id: 'chiefopen', mid: true, when: (S, C) => { const c = chiefUnit(S); if (!c || !standing(c) || S.t < 45) return null; const g = S.groups[c.g]; if (S.plan === 'chief' && g.role === 'guard' && g.n > 2) return null; return c.eng ? {} : null; }, build: (S) => ({ v: 'a', title: 'Their chief is in the front rank now, with few of his men left round him.', focus: [chiefUnit(S).g], arrow: null, opts: optList(
         capUp(S) && { k: 'duel', t: 'Go for him yourself', d: 'If he falls, the fight goes out of his men. Your captain can be hurt like anyone.' },
-        { k: 'arch', t: 'Every archer on the chief', d: 'Safer, and slower. He is well armoured.' },
+        { need: 'A', k: 'arch', t: 'Every archer on the chief', d: 'Safer, and slower. He is well armoured.' },
         { k: 'leave', t: 'Leave him. Keep the line', d: 'Nothing changes.' }) }) },
   { id: 'giving', mid: true, when: (S, C) => { for (const id of ['L', 'C', 'R']) { const g = S.groups[id]; if (!g.n || !g.eng || g.broke || S.t - (g.engT || S.t) < 12) continue; const o = S.groups[g.main]; if (!o || o.n < Math.max(2, g.n)) continue; if (g.n <= g.n0 * 0.5 || g.nv < 0.38) return { g: id }; } return null; },
     build: (S, c) => { const nm = SIDEW[c.g]; return { v: resvReady(S) ? 'a' : 'b', title: 'Your ' + nm + ' is giving way.', focus: [c.g, S.groups[c.g].main], arrow: null, opts: optList(
-        resvReady(S) ? { k: 'resv', t: 'Send the reserve to the ' + nm, d: 'Fresh men steady a line.' } : { k: 'arch', t: 'Archers shoot into the men pressing them', d: 'Some arrows find their mark, even into a press.' },
+        resvReady(S) ? { k: 'resv', t: 'Send the reserve to the ' + nm, d: 'Fresh men steady a line.' } : { need: 'A', k: 'arch', t: 'Archers shoot into the men pressing them', d: 'Some arrows find their mark, even into a press.' },
         capUp(S) && { k: 'cap', t: 'Ride over and steady them yourself', d: 'Men stand longer with the captain beside them. The rest of the line loses you.' },
         { k: 'back', t: 'Pull the ' + nm + ' back', d: 'It gives ground and locks shields. Men are lost breaking away.' }) }; } },
   { id: 'thin', mid: true, when: (S, C) => { let all = 0; for (const u of C.st[1]) all++; if (all < S.n0[1] * 0.5) return null; for (const id of ['L', 'R']) { const g = S.groups[id], o = S.groups['e' + id]; if (!g.n || !o || !o.n || !g.eng || g.main !== 'e' + id || g.stance === 'charge') continue; if (g.n >= g.n0 * 0.6 && (o.n <= o.n0 * 0.5 || o.nv < 0.36) && !o.broke) return { g: id }; } return null; },
-    build: (S, c) => { const nm = SIDEW[c.g]; return { v: 'a', title: cap1(S.groups['e' + c.g].label) + ' are nearly done.', focus: ['e' + c.g, c.g], arrow: null, opts: [
+    build: (S, c) => { const nm = SIDEW[c.g]; return { v: 'a', title: cap1(S.groups['e' + c.g].label) + ' is nearly done.', focus: ['e' + c.g, c.g], arrow: null, opts: [
         { k: 'roll', t: 'Break them and turn in on their centre', d: 'Your ' + nm + ' charges. When they run, it comes in on the side of their centre.' },
         { k: 'all', t: 'Everyone forward', d: 'The whole line charges. Tired men charge badly.' },
         { k: 'hold', t: 'Keep the line as it is', d: 'Nothing changes.' }] }; } },
@@ -350,10 +354,12 @@ const MOM = [
         { k: 'steady', t: 'Keep the line and let them break on it', d: 'Slower. Fewer of your men are hurt.' },
         { k: 'quarter', t: 'Call on them to throw down their arms', d: 'If they yield, it ends now. If they do not, they take heart.' }] }) },
 ];
+function okNeed(S, nd) { if (!nd) return true; if (nd[0] === '!') return !okNeed(S, nd.slice(1)); for (const ch of nd) { const id = ch === 'Y' ? (S.wing === 'L' ? 'R' : 'L') : ch; if (!alive(S, id)) return false; } return true; }
 function checkMoments(S, C) { if (S.noCalls || S.call || S.end || S.pull || S.ncalls >= P.maxCalls) return;
   for (const m of MOM) { if (S.used[m.id]) continue; if (m.mid && S.mid >= 2) continue; if (S.ncalls && S.t - S.lastCall < (m.gap || P.callGap)) continue; const c = m.when(S, C); if (!c) continue; const b = m.build(S, c === true ? {} : c);
     { let h = (S.seed0 ^ (S.t * 2654435761)) >>> 0; const o = b.opts; for (let i = o.length - 1; i > 0; i--) { h = Math.imul(h ^ (h >>> 15), 2246822507) >>> 0; const j = h % (i + 1); [o[i], o[j]] = [o[j], o[i]]; } }
-    S.used[m.id] = 1; S.call = { id: m.id, v: b.v, ctx: c === true ? {} : c, title: b.title, focus: b.focus || [], arrow: b.arrow || null, mark: b.mark == null ? -1 : b.mark, opts: b.opts, t: S.t }; return; } }
+    S.used[m.id] = 1; b.opts = b.opts.filter(o => okNeed(S, o.need)); if (b.opts.length < 2) continue;
+    S.call = { id: m.id, v: b.v, ctx: c === true ? {} : c, title: b.title, focus: b.focus || [], arrow: b.arrow || null, mark: b.mark == null ? -1 : b.mark, opts: b.opts, t: S.t }; return; } }
 
 const GO = {
   'plan.rush.wall': S => { set(S, 'C', 'wall', { tgt: 'eC' }); },
@@ -369,6 +375,7 @@ const GO = {
   'plan.shoot.charge': S => { for (const id of ['L', 'C', 'R']) set(S, id, 'charge', { tgt: oppo(S, id) }); },
   'plan.reserve.keep': S => { guardFlank(S, S.evSide || 'L'); S.used.resvin = 1; },
   'plan.reserve.allin': S => { for (const id of ['L', 'C', 'R']) set(S, id, 'charge', { tgt: oppo(S, id) }); set(S, 'V', 'charge', { tgt: 'eC' }); S.resvUsed = true; },
+  'plan.reserve.refuse': S => { const X = S.evSide || 'L'; set(S, X, 'swing', { wp: [postOf(S, X)], swingTgt: 'eV', tgt: 'eV', swingThen: 'wall', spd: 0.4, post: X }); },
   'plan.reserve.wall': S => { for (const id of ['L', 'C', 'R']) set(S, id, 'wall', { tgt: oppo(S, id) }); },
   'plan.chief.arch': S => { S.groups.A.focus = 'chief'; },
   'plan.chief.wall': S => { set(S, 'C', 'wall', { tgt: 'eG' }); },

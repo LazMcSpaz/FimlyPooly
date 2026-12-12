@@ -6,7 +6,7 @@ const {render}=require('../peoplesim/words.js');
 const Rn=render(W,{P:A.P,full:A.full,age:A.age,PEOPLES:A.PEOPLES,lineOnly:true,EXTRA:require('../peoplesim/words_more.js')});
 while(W.year<400) A.tick();
 const Game=require('./game.js');
-const g=Game(A,{seed,people:'Horaro',render:Rn.line});
+const g=Game(A,{seed,people:'Horaro',render:Rn.line,land:require('./land.js')()});
 const stats={jobs:{},res:{},deaths:0,maxMen:0,minCoin:1e9};
 let guard=0;
 while(W.year<400+years && !g.G.over && guard++<2000){

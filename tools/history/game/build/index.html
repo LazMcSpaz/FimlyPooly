@@ -69,6 +69,26 @@ button{overflow-wrap:break-word}
 .crest{position:relative;display:inline-block;flex:none;vertical-align:middle}.crest .rel{position:absolute;right:-3px;bottom:-2px;width:9px;height:9px;border:2px solid #1a0f07}.rel-friend{background:#3f9a3a}.rel-friendly{background:#9ac04a}.rel-neutral{background:#7d6d55}.rel-wary{background:#d08a3a}.rel-enemy{background:#c0281c}.facline{display:flex;flex-direction:column;gap:4px;margin:6px 0}.facline span{display:flex;align-items:center;gap:6px}
 .bcall{min-height:1.3em;margin:0 0 4px;text-align:center;color:#7a1f12;font-weight:700;font-size:15px}.bfield{display:block;width:100%;image-rendering:pixelated;border:3px solid #1a0f07;margin:6px 0;background:#4e5e34}.twist{margin:6px 0;padding:6px 8px;background:#5a1a12;color:#ffd9c8;border:3px solid #1a0f07;font-weight:bold}#fade{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;z-index:60}
 </style>
+
+<style>
+/* captain's calls: the fight screen */
+#kfh{display:flex;justify-content:space-between;align-items:baseline;gap:6px}#kfh h2{font-size:23px}#kfh span{font-size:13px;color:var(--dim)}
+#kbars{display:flex;align-items:center;gap:4px;padding:2px 0;font-family:"Jersey 10";font-size:18px;line-height:1}
+#kbars .b{flex:1;height:9px;background:#2a1a0e;border:2px solid var(--K);display:flex}#kbars .b i{display:block;height:100%}#kbu i{background:#c8382a;margin-left:auto}#kbt i{background:#3f6fe0}
+#kwrap{position:relative;border:3px solid var(--K);background:#4e5e34;line-height:0;text-align:center}
+#kfield{image-rendering:pixelated;image-rendering:crisp-edges;display:inline-block}
+#kspd{position:absolute;right:3px;top:3px;display:flex;gap:3px}#kspd button{min-height:30px;min-width:36px;font-size:17px;padding:0 4px;border-width:6px}
+#ktick{background:#2b1c10;color:#f3e3c0;border:3px solid var(--K);border-top:0;padding:3px 6px;min-height:42px;font-size:14px;line-height:1.25}#ktick p{margin:0}#ktick .old{color:#b7a07a}
+#kchips{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:3px;margin-top:4px}
+.kchip{border:2px solid #8a6a3e;background:rgba(90,64,36,.14);padding:2px 1px;text-align:center;line-height:1.05;min-height:50px}
+.kchip b{display:block;font-family:"Jersey 10";font-weight:400;font-size:17px}.kchip i{font-style:normal;font-size:11px;display:block}.kchip .n{font-size:13px}
+.kchip.bad{border-color:var(--bad)}.kchip.bad i{color:var(--bad)}.kchip.gone{opacity:.55}
+#kidle p{font-size:13px;color:var(--dim);margin:5px 0 4px}#kpull{width:100%;font-size:19px;min-height:40px}
+#kcall h3{font-size:22px;margin:4px 0 5px;text-wrap:balance}#kcall button{display:block;width:100%;text-align:left;margin:0 0 4px;padding:3px 8px;min-height:50px}
+#kcall button b{display:block;font-weight:400;font-size:20px}#kcall button span{display:block;font-family:"DotGothic16";font-size:12.5px;line-height:1.2;color:#f0e2bd;text-shadow:none}
+.kverd li{margin:0 0 4px;padding:3px 6px;border-left:5px solid #8a6a3e;background:rgba(90,64,36,.12);font-size:13px;line-height:1.2;list-style:none}.kverd{padding:0;margin:4px 0}
+.kverd li.good{border-color:var(--good)}.kverd li.bad{border-color:var(--bad)}.kverd li.mid{border-color:#a8791c}.kverd li.good .v{color:var(--good)}.kverd li.bad .v{color:var(--bad)}.kverd .v{display:block}
+</style>
 </head>
 <body>
 
@@ -258,7 +278,7 @@ $('#sexes').onclick = e => { const b = e.target.closest('[data-s]'); if (b) { op
 saved = store.get();
 if (saved && saved.opts) { $('#cont').innerHTML = `<div class="pn"><div class="row"><div><b>${esc(saved.title || 'Your company')}</b><div class="dim small">${esc(saved.when || '')} · saved on this device</div></div><button class="go" id="resume">Continue</button></div></div>`; $('#begin').textContent = 'Raise a new company (replaces the saved one)'; }
 $('#cont').onclick = e => { if (e.target.id === 'resume') boot(saved.opts, saved.actions || []); };
-$('#begin').onclick = () => { const w = WORLDS.find(x => x.id === opts.world); boot({ seed: w.seed, world: w.id, rv: 4, capPick: { ...opts.capPick }, people: opts.people, sex: opts.sex, name: $('#cname').value.trim() || undefined, company: normCo($('#coname').value) }, []); };
+$('#begin').onclick = () => { const w = WORLDS.find(x => x.id === opts.world); boot({ seed: w.seed, world: w.id, rv: 5, capPick: { ...opts.capPick }, people: opts.people, sex: opts.sex, name: $('#cname').value.trim() || undefined, company: normCo($('#coname').value) }, []); };
 function normCo(s) { s = (s || '').trim() || 'the Red Lantern Company'; if (!/^the /i.test(s)) s = 'the ' + s; return s.replace(/^The /, 'the '); }
 
 // ---- boot: run the island's first hundred years, then replay any saved choices
@@ -948,12 +968,166 @@ const GRPN = { left: 'Left', centre: 'Centre', right: 'Right', archers: 'Archers
 function grpBox(list) { const cnt = k => list.filter(m => m.g === k).length;
   return `<details style="margin:6px 0"><summary class="small"><b>Battle groups</b> · ${Object.keys(GRPN).filter(cnt).map(k => `${GRPN[k]} ${cnt(k)}`).join(' · ')}</summary><p class="small dim" style="margin:2px 0">Set who fights where. In the fight you give orders to each group. The reserve waits until you send it in.</p>${list.map(m => grpRow(m)).join('')}</details>`; }
 const grpRow = m => `<div class="row" style="gap:2px;margin:2px 0;align-items:center"><span class="small" style="flex:1.6;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(m.name.split(' ')[0])} <span class="dim">L${m.lvl}${m.archer ? ' · bow' : ''}</span></span>${Object.keys(GRPN).map(k => `<button class="small ${m.g === k ? 'go' : ''}" data-grp="${m.id}|${k}" style="flex:1;min-width:0;padding:0 1px;min-height:36px">${GRPN[k].slice(0, k === 'reserve' ? 3 : 1)}</button>`).join('')}</div>`;
+
+// ---- captain's calls: the fight plays here from the same rules the game uses (g.CALLS), so the screen and the game agree
+const KV = (function () {
+  const $ = id => document.getElementById('k' + id), CELL = 6; let B = null, AW = 0, AH = 0, cv = null, ctx = null;
+  let S = null, cfg = {}, bid = null, speed = 1, paused = false, acc = 0, last = 0, K = 2, raf = 0, done = false, kCap = 99;
+  let JOB = null; let prev = [], arrows = [], sparks = [], tq = [], logI = 0, tAt = 0, hl = null, hlAt = 0, bg = null, pullArm = 0, lastChips = '', lastBars = '', callOpen = 0;
+  const TICK = 200, esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+function makeBg() { bg = document.createElement('canvas'); bg.width = AW; bg.height = AH; const x = bg.getContext('2d'); let sd = (cfg.seed * 9301 + 49297) % 233280; if (sd < 0) sd = -sd; const rn = () => (sd = (sd * 9301 + 49297) % 233280) / 233280;
+  x.fillStyle = '#55682f'; x.fillRect(0, 0, AW, AH);
+  for (let i = 0; i < 26; i++) { x.fillStyle = rn() < 0.5 ? '#5b6f33' : '#4f622c'; const w = 10 + Math.floor(rn() * 26), h = 5 + Math.floor(rn() * 9); x.fillRect(Math.floor(rn() * AW) - 8, Math.floor(rn() * AH) - 4, w, h); }
+  // a cart track across the middle of the field
+  const ry = 62 + Math.floor(rn() * 14); for (let px = 0; px < AW; px++) { const y = ry + Math.round(Math.sin(px / 23 + sd % 7) * 3 + Math.sin(px / 9) * 1); x.fillStyle = '#7c6c46'; x.fillRect(px, y, 1, 6); x.fillStyle = '#6a5b3a'; if (px % 3) { x.fillRect(px, y + 1, 1, 1); x.fillRect(px, y + 4, 1, 1); } }
+  for (let i = 0; i < 150; i++) { x.fillStyle = 'rgba(0,0,0,.13)'; x.fillRect(Math.floor(rn() * AW), Math.floor(rn() * AH), 2, 1); }
+  for (let i = 0; i < 70; i++) { x.fillStyle = '#6f8440'; const px = Math.floor(rn() * AW), py = Math.floor(rn() * AH); x.fillRect(px, py, 1, 2); x.fillRect(px + 1, py + 1, 1, 1); }
+  for (let i = 0; i < 9; i++) { const px = Math.floor(rn() * AW), py = Math.floor(rn() * AH); x.fillStyle = '#8d8c7a'; x.fillRect(px, py, 2, 1); x.fillStyle = '#6d6c5c'; x.fillRect(px, py + 1, 2, 1); } }
+
+const MAPS = {
+  our: ['.HHH.', '.HHH.', 'TTTTT', 'TTTTT', '.ttt.', '.L.L.', '.L.L.'],
+  foe: ['.hhh.', '.FFF.', 'TTTTT', 'TTTTT', '.ttt.', '.L.L.', '.L.L.'],
+  heavy: ['.HHH.', '.HFH.', 'TTTTT', 'TTTTT', '.ttt.', '.L.L.', '.L.L.'],
+  chief: ['w...w', '.HHH.', '.HFH.', 'TTTTT', 'TTTTT', 'TtttT', '.L.L.', '.L.L.'],
+  cap: ['..p..', '.HHH.', '.HHH.', 'TTTTT', 'TyyyT', 'TtttT', '.L.L.', '.L.L.'],
+};
+const PAL = {
+  m: { map: 'our', H: '#aab2ba', T: '#c8382a', t: '#8f241a', L: '#2a1a12' },
+  a0: { map: 'our', H: '#4f6a2a', T: '#d9862e', t: '#a55f17', L: '#2a1a12' },
+  c: { map: 'cap', H: '#e9c14a', T: '#a02418', t: '#6e150c', y: '#e9c14a', p: '#f4e8c6', L: '#2a1a12' },
+  f: { map: 'foe', h: '#3b2a1a', F: '#c98f63', T: '#3f6fe0', t: '#2c4fa8', L: '#1c1a22' },
+  a1: { map: 'foe', h: '#2c3e73', F: '#c98f63', T: '#7fa0e8', t: '#5a7cc6', L: '#1c1a22' },
+  h: { map: 'heavy', H: '#b8c0c8', F: '#c98f63', T: '#2c3e73', t: '#1f2c55', L: '#12131c' },
+  l: { map: 'chief', H: '#b8c0c8', F: '#c98f63', T: '#8b2fa8', t: '#5e1c74', w: '#efe6cf', L: '#12131c' },
+};
+const palOf = u => PAL[u.k === 'a' ? 'a' + u.s : u.k];
+function fig(u, px, py, now) { const P = palOf(u), map = MAPS[P.map], rows = map.length, x0 = Math.round(px * CELL - 2.5), y0 = Math.round(py * CELL + 2 - rows);
+  const g = S.groups[u.g], flash = S.t - u.hitT <= 0 && u.hp > 0, hurt = u.hp < u.mx, walk = Math.hypot(u.x - prev[u.i][0], u.y - prev[u.i][1]) > 0.05, step = walk && Math.floor(now / 160) % 2 === 1;
+  ctx.fillStyle = 'rgba(0,0,0,.22)'; ctx.fillRect(x0 + 1, y0 + rows - 1, 4, 1);
+  if (u.fled) ctx.globalAlpha = 0.6;
+  for (let r = 0; r < rows; r++) { const row = map[r]; for (let c = 0; c < 5; c++) { let ch = row[c]; if (ch === '.') continue; if (r === rows - 1 && step) { if (c === 1) continue; } if (r === rows - 2 && step && c === 3) { } 
+      ctx.fillStyle = flash ? '#ffffff' : (hurt && ch === 'T') ? P.t : P[ch]; ctx.fillRect(x0 + c, y0 + r, 1, 1); } }
+  if (step) { ctx.fillStyle = flash ? '#fff' : P.L; ctx.fillRect(x0 + 2, y0 + rows - 1, 1, 1); }
+  if (!u.fled) gear(u, g, x0, y0, rows, flash);
+  ctx.globalAlpha = 1;
+  if (hurt && u.hp > 0 && !flash) { ctx.fillStyle = '#5a0e08'; ctx.fillRect(x0 + (u.s === 0 ? 3 : 1), y0 + (rows - 5), 1, 1); } }
+function gear(u, g, x0, y0, rows, flash) { const up = u.s === 0, att = S.t - u.atkT <= 1, b = rows - 7, wall = g.stance === 'wall';
+  if (u.k === 'a') { ctx.fillStyle = '#5b3d1e'; const bx = x0 + 5; ctx.fillRect(bx, y0 + b + 1, 1, 1); ctx.fillRect(bx + 1, y0 + b + 2, 1, 2); ctx.fillRect(bx, y0 + b + 4, 1, 1); if (att) { ctx.fillStyle = '#f4e8c6'; ctx.fillRect(bx, y0 + b + 2, 1, 2); } return; }
+  if (up) { // your men, seen from behind
+    const th = att ? -2 : 0; ctx.fillStyle = u.k === 'c' ? '#dfe5ea' : '#6b4a26'; ctx.fillRect(x0 + 5, y0 + b - 2 + th, 1, u.k === 'c' ? 5 : 7); ctx.fillStyle = '#eef2f5'; ctx.fillRect(x0 + 5, y0 + b - 2 + th, 1, 1);
+    if (wall) { ctx.fillStyle = '#a9783e'; ctx.fillRect(x0 - 1, y0 + b - 1, 7, 2); ctx.fillStyle = '#f0dcae'; ctx.fillRect(x0 - 1, y0 + b - 2, 7, 1); ctx.fillStyle = '#5b3d1e'; ctx.fillRect(x0 + 2, y0 + b - 1, 1, 1); }
+    else if (u.k !== 'c') { ctx.fillStyle = '#a9783e'; ctx.fillRect(x0 - 1, y0 + b + 2, 1, 3); ctx.fillStyle = '#f0dcae'; ctx.fillRect(x0 - 1, y0 + b + 3, 1, 1); } }
+  else { const th = att ? 2 : 0;
+    if (u.k === 'h') { ctx.fillStyle = '#6b4a26'; ctx.fillRect(x0 + 5, y0 + 1 + th, 1, 7); ctx.fillStyle = '#eef2f5'; ctx.fillRect(x0 + 5, y0 + 7 + th, 1, 1); ctx.fillStyle = '#1f2c55'; ctx.fillRect(x0, y0 + 2, 3, 4); ctx.fillStyle = '#8fa3d8'; ctx.fillRect(x0, y0 + 2, 3, 1); ctx.fillRect(x0 + 1, y0 + 4, 1, 1); }
+    else { ctx.fillStyle = '#6b4a26'; ctx.fillRect(x0 - 1, y0 + b + 1 + th, 1, 5); ctx.fillStyle = '#c9d1d8'; ctx.fillRect(x0 - 2, y0 + b + 4 + th, 2, 2); }
+    if (wall && u.k !== 'h') { ctx.fillStyle = '#2c4fa8'; ctx.fillRect(x0 - 1, y0 + b + 2, 7, 3); ctx.fillStyle = '#b9c9f2'; ctx.fillRect(x0 - 1, y0 + b + 5, 7, 1); ctx.fillStyle = '#16264f'; ctx.fillRect(x0 + 2, y0 + b + 3, 1, 1); } } }
+function body(u) { const P = palOf(u), x0 = Math.round(u.x * CELL - 3), y0 = Math.round(u.y * CELL); ctx.fillStyle = '#5a0e08'; ctx.fillRect(x0 + 1, y0 + 2, 3, 1); ctx.fillStyle = P.t; ctx.fillRect(x0, y0, 5, 2); ctx.fillStyle = P.H || P.h; ctx.fillRect(x0 + 5, y0, 2, 2); ctx.fillStyle = P.L; ctx.fillRect(x0 - 2, y0 + 1, 2, 1); }
+const FLAG = { L: '#c8382a', C: '#c8382a', R: '#c8382a', A: '#d9862e', V: '#8f241a', eL: '#3f6fe0', eC: '#3f6fe0', eR: '#3f6fe0', eA: '#7fa0e8', eV: '#2c3e73', eG: '#8b2fa8' };
+function banner(g, now) { if (!g.n || !FLAG[g.id]) return; const off = g.side === 0 ? 2.3 : 1.7, x = Math.round((g.cx - g.fx * off) * CELL), y = Math.round((g.cy - g.fy * off) * CELL), wav = g.nv < 0.38, dx = wav && Math.floor(now / 140) % 2 ? 1 : 0;
+  ctx.fillStyle = '#2a1a0e'; ctx.fillRect(x, y - 9, 1, 10); ctx.fillStyle = wav && Math.floor(now / 280) % 2 ? '#e8d7a8' : FLAG[g.id]; ctx.fillRect(x + 1 + dx, y - 9, 5, 3);
+  if (g.side === 0) { ctx.fillStyle = '#f0dcae'; ctx.fillRect(x + (g.id === 'L' ? 1 : g.id === 'R' ? 5 : 3) + dx, y - 8, 1, 1); }
+  ctx.fillStyle = '#1a0f08'; ctx.fillRect(x - 3, y + 2, 9, 2); ctx.fillStyle = g.side === 0 ? '#f0a23a' : '#9db7f5'; ctx.fillRect(x - 3, y + 2, Math.max(1, Math.round(9 * g.n / g.n0)), 2); }
+function box(ids, mark, now, col) { const a = 0.55 + 0.4 * Math.sin(now / 160); ctx.globalAlpha = a; ctx.fillStyle = col;
+  const rect = (x0, y0, x1, y1) => { for (let x = x0; x <= x1; x += 2) { ctx.fillRect(x, y0, 1, 1); ctx.fillRect(x, y1, 1, 1); } for (let y = y0; y <= y1; y += 2) { ctx.fillRect(x0, y, 1, 1); ctx.fillRect(x1, y, 1, 1); } };
+  for (const id of ids) { let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const u of S.units) if (u.g === id && B.standing(u)) { x0 = Math.min(x0, u.x); y0 = Math.min(y0, u.y); x1 = Math.max(x1, u.x); y1 = Math.max(y1, u.y); } if (x1 < 0) continue; rect(Math.round(x0 * CELL - 6), Math.round(y0 * CELL - 9), Math.round(x1 * CELL + 7), Math.round(y1 * CELL + 5)); }
+  if (mark >= 0) { const u = S.units[mark]; if (u) rect(Math.round(u.x * CELL - 6), Math.round(u.y * CELL - 9), Math.round(u.x * CELL + 6), Math.round(u.y * CELL + 5)); }
+  ctx.globalAlpha = 1; }
+function arrowLine(a, b, now) { const A = S.groups[a], Bg = S.groups[b]; if (!A || !Bg || !A.n || !Bg.n) return; const x0 = A.cx * CELL, y0 = A.cy * CELL, x1 = Bg.cx * CELL, y1 = Bg.cy * CELL, d = Math.hypot(x1 - x0, y1 - y0); if (d < 14) return; const ux = (x1 - x0) / d, uy = (y1 - y0) / d, ph = Math.floor(now / 90) % 4;
+  ctx.fillStyle = '#ffd34a'; for (let s = 8 + ph; s < d - 8; s += 4) ctx.fillRect(Math.round(x0 + ux * s), Math.round(y0 + uy * s), 1, 1);
+  const hx = x1 - ux * 8, hy = y1 - uy * 8; for (let k = 0; k < 4; k++) { ctx.fillRect(Math.round(hx - ux * k - uy * k), Math.round(hy - uy * k + ux * k), 1, 1); ctx.fillRect(Math.round(hx - ux * k + uy * k), Math.round(hy - uy * k - ux * k), 1, 1); } }
+
+function draw(f, now) { ctx.setTransform(K, 0, 0, K, 0, 0); ctx.drawImage(bg, 0, 0);
+  const U = S.units; for (const u of U) if (u.hp <= 0) body(u);
+  for (const id of S.gids) banner(S.groups[id], now);
+  const cap = B.capUnit(S); if (cap && B.standing(cap)) { const x = Math.round(cap.x * CELL) - 6, y = Math.round(cap.y * CELL); ctx.fillStyle = '#2a1a0e'; ctx.fillRect(x, y - 12, 1, 13); ctx.fillStyle = '#e9c14a'; ctx.fillRect(x - 6, y - 12, 6, 4); ctx.fillStyle = '#a02418'; ctx.fillRect(x - 4, y - 11, 2, 2); }
+  const list = []; for (const u of U) { if (u.hp <= 0 || u.out) continue; const p = prev[u.i]; list.push([u, p[0] + (u.x - p[0]) * f, p[1] + (u.y - p[1]) * f]); }
+  list.sort((a, b) => a[2] - b[2]); for (const e of list) fig(e[0], e[1], e[2], now);
+  for (let i = arrows.length - 1; i >= 0; i--) { const a = arrows[i], p = (now - a.t) / a.dur; if (p >= 1) { if (a.hit) sparks.push({ x: a.x1, y: a.y1, t: now, k: 'hit' }); arrows.splice(i, 1); continue; } if (p < 0) continue; const x = a.x0 + (a.x1 - a.x0) * p, y = a.y0 + (a.y1 - a.y0) * p - Math.sin(Math.PI * p) * 7, dx = (a.x1 - a.x0), dy = (a.y1 - a.y0) - Math.cos(Math.PI * p) * 7 * 3, l = Math.hypot(dx, dy) || 1;
+    ctx.fillStyle = '#f4e8c6'; ctx.fillRect(Math.round(x), Math.round(y), 1, 1); ctx.fillStyle = '#4a3320'; ctx.fillRect(Math.round(x - dx / l * 1.5), Math.round(y - dy / l * 1.5), 1, 1); ctx.fillRect(Math.round(x - dx / l * 2.5), Math.round(y - dy / l * 2.5), 1, 1); }
+  for (let i = sparks.length - 1; i >= 0; i--) { const s = sparks[i], age = now - s.t, life = s.k === 'hit' ? 220 : 130; if (age > life) { sparks.splice(i, 1); continue; } const x = Math.round(s.x), y = Math.round(s.y);
+    if (s.k === 'hit') { ctx.fillStyle = age < 90 ? '#ffffff' : '#ffd9a0'; ctx.fillRect(x - 1, y, 3, 1); ctx.fillRect(x, y - 1, 1, 3); } else if (s.k === 'block') { ctx.fillStyle = '#ffe07a'; ctx.fillRect(x - 1, y - 1, 2, 2); } else { ctx.fillStyle = 'rgba(240,240,230,.8)'; ctx.fillRect(x, y, 1, 1); } }
+  if (S.call) { box(S.call.focus, S.call.mark, now, '#fff2b0'); if (S.call.arrow) arrowLine(S.call.arrow[0], S.call.arrow[1], now); }
+  else if (hl && now - hlAt < 1500) box([hl], -1, now, '#fff2b0'); }
+
+function takeFx() { const now = performance.now(), U = S.units; for (const e of S.fx) { const d = U[e.d], a = e.a >= 0 ? U[e.a] : null; if (!d) continue; const dx = d.x * CELL, dy = d.y * CELL - 3;
+    if (e.k === 'arrow' && a) arrows.push({ x0: a.x * CELL, y0: a.y * CELL - 4, x1: dx, y1: dy, t: now, dur: 420 / speed, hit: e.hit });
+    else if (e.k === 'hit') sparks.push({ x: dx, y: dy, t: now, k: 'hit' }); else if (e.k === 'block') sparks.push({ x: dx, y: dy + (d.s === 0 ? -3 : 3), t: now, k: 'block' }); else if (e.k === 'miss' && a) sparks.push({ x: (dx + a.x * CELL) / 2, y: (dy + a.y * CELL - 3) / 2, t: now, k: 'miss' }); }
+  for (; logI < S.log.length; logI++) tq.push(S.log[logI]); }
+function ticker(now) { if (!tq.length) return; const cur = ticker.cur, hold = (cur ? (cur.w >= 4 ? 1500 : cur.w >= 3 ? 1200 : cur.w >= 2 ? 900 : 600) : 0) / speed; if (now - tAt < hold && !(S.call || done)) return;
+  while (tq.length > 2 && tq[0].w <= 1) tq.shift(); const n = tq.shift(); if (!n) return; if (cur) $('t2').textContent = cur.s; $('t1').textContent = n.s; ticker.cur = n; tAt = now; }
+
+  function sheet(v) { const b = v.battle; return `<div id="kfh"><h2>${esc(b.title)}</h2><span>${esc(CTXNAME[b.ctx] || '')} · odds ${esc(b.risk)}</span></div>
+    <div id="kbars"><span>You</span><span id="knu"></span><div class="b" id="kbu"><i></i></div><div class="b" id="kbt"><i></i></div><span id="knt"></span><span>${esc(cap1(b.foe)).slice(0, 18)}</span></div>
+    <div id="kwrap"><canvas id="kfield" width="180" height="144"></canvas><div id="kspd"><button id="kpause" aria-label="Pause">II</button><button id="ksp1" class="go">1×</button><button id="ksp2">2×</button></div></div>
+    <div id="ktick"><p id="kt1">The two sides close.</p><p id="kt2" class="old"></p></div>
+    <div id="kidle"><div id="kchips"></div><p>The fight will stop when it needs your call.</p><button id="kpull">Pull out</button></div><div id="kcall" style="display:none"></div>`; }
+  function size() { const wrap = $('wrap'); if (!wrap) return; const w = wrap.clientWidth - 6, dpr = window.devicePixelRatio || 1, hOf = id => $(id) ? $(id).getBoundingClientRect().height : 0;
+    const room = window.innerHeight - hOf('fh') - hOf('bars') - hOf('tick') - (w >= 370 ? 290 : 325) - 40;
+    K = Math.max(1, Math.min(kCap, Math.floor(w * dpr / AW), Math.floor(Math.max(110, room) * dpr / AH))); cv.width = AW * K; cv.height = AH * K; cv.style.width = (AW * K / dpr) + 'px'; cv.style.height = (AH * K / dpr) + 'px'; ctx.imageSmoothingEnabled = false; }
+  function fitCall() { const sh = document.getElementById('sheet'); let guard = 0; while (sh && sh.scrollHeight > sh.clientHeight + 1 && K > 1 && guard++ < 8) { kCap = K - 1; size(); } }
+  // the screen catches up with the game: answers already given are replayed at once, then the fight plays on
+  function open(v) { const c = v.battle.calls; B = g.CALLS; AW = B.W * CELL; AH = B.H * CELL;
+    document.getElementById('sheet').innerHTML = sheet(v); cv = $('field'); ctx = cv.getContext('2d'); bid = v.battle.bid; cfg = c.cfg;
+    S = B.makeFight(c.cfg); let i = 0, guard = 0;
+    if (c.ans.length || c.pullT != null) while (!(S.end && S.t >= S.endT) && guard++ < 6000) { if (c.pullT != null && S.t >= c.pullT && !S.pull) B.pullOut(S); if (S.call) { if (i < c.ans.length) { B.answer(S, c.ans[i++]); continue; } break; } if (i >= c.ans.length && c.pullT == null && !S.call) break; B.step(S); }
+    logI = S.log.length; tq = []; arrows = []; sparks = []; ticker.cur = null; done = false; paused = false; speed = 1; acc = 0; last = 0; pullArm = 0; lastChips = ''; lastBars = ''; kCap = 99; callOpen = 0;
+    prev = S.units.map(u => [u.x, u.y]); if (S.pull) { $('pull').disabled = true; $('pull').textContent = 'Pulling out'; }
+    size(); makeBg(); chips(); bars(); if (!raf) raf = requestAnimationFrame(frame); }
+  function frame(now) { if (!S || !document.getElementById('kfield') || !g || g.G.state !== 'calls') { raf = 0; return; } raf = requestAnimationFrame(frame); const dt = Math.min(120, now - (last || now)); last = now;
+    const ended = S.end && S.t >= S.endT;
+    if (!paused && !S.call && !ended) { acc += dt * speed; let n = 0; while (acc >= TICK && n++ < 4) { acc -= TICK; for (const u of S.units) { prev[u.i][0] = u.x; prev[u.i][1] = u.y; } B.step(S); takeFx(); if (S.call || (S.end && S.t >= S.endT)) { acc = TICK; break; } } }
+    draw(S.call || ended ? 1 : Math.min(1, acc / TICK), now); ticker(now); chips(); bars();
+    if (S.call && !callOpen) openCall();
+    if (ended && !done) { done = true; $('pull').disabled = true; setTimeout(() => { if (g && g.G.state === 'calls') fade(() => act('bdone', 1)); }, 1300); } }
+  const WORD = { wall: 'shield wall', charge: 'charging', back: 'falling back', swing: 'going round', wait: 'waiting', hold: 'holding' };
+  function chips() { const nm = { L: 'Left', C: 'Centre', R: 'Right', A: 'Archers', V: 'Reserve' }; let h = '';
+    for (const id of ['L', 'C', 'R', 'A', 'V']) { const g0 = S.groups[id]; if (!g0.n0) continue; const st = !g0.n ? (g0.broke ? 'broken' : 'gone') : g0.nv < 0.38 ? 'wavering' : g0.stance === 'loose' ? 'shooting' : WORD[g0.stance] || (g0.eng ? 'fighting' : 'advancing');
+      h += `<div class="kchip${!g0.n ? ' gone' : g0.nv < 0.38 ? ' bad' : ''}" data-kg="${id}"><b>${nm[id]}</b><span class="n">${g0.n} of ${g0.n0}</span><i>${st}</i></div>`; }
+    if (h !== lastChips && $('chips')) { $('chips').innerHTML = h; lastChips = h; } }
+  function bars() { let us = 0, them = 0; for (const u of S.units) if (B.standing(u) && u.k !== 'c') { if (u.s === 0) us++; else them++; } const k = us + '|' + them; if (k === lastBars || !$('nu')) return; lastBars = k;
+    $('nu').textContent = us; $('nt').textContent = them; const top = Math.max(S.n0[0], S.n0[1]); $('bu').firstElementChild.style.width = Math.round(100 * us / top) + '%'; $('bt').firstElementChild.style.width = Math.round(100 * them / top) + '%'; }
+  function openCall() { const c = S.call; callOpen = performance.now();
+    $('call').innerHTML = `<h3>${esc(c.title)}</h3>` + c.opts.map(o => `<button data-kk="${esc(o.k)}"><b>${esc(o.t)}</b><span>${esc(o.d)}</span></button>`).join('');
+    $('idle').style.display = 'none'; $('call').style.display = 'block'; fitCall(); }
+  function closeCall() { callOpen = 0; $('call').style.display = 'none'; $('idle').style.display = 'block'; }
+  document.addEventListener('click', e => { if (!S || !g || g.G.state !== 'calls') return; const t = e.target.closest('button,.kchip'); if (!t) return;
+    if (t.dataset.kk) { if (!S.call || performance.now() - callOpen < 350) return; const k = t.dataset.kk; B.answer(S, k); for (; logI < S.log.length; logI++) tq.push(S.log[logI]); closeCall(); acc = 0; last = 0; act('bcall', k); return; }
+    if (t.dataset.kg) { hl = t.dataset.kg; hlAt = performance.now(); return; }
+    if (t.id === 'kpause') { paused = !paused; t.textContent = paused ? '▶' : 'II'; return; }
+    if (t.id === 'ksp1' || t.id === 'ksp2') { speed = t.id === 'ksp1' ? 1 : 2; $('sp1').classList.toggle('go', speed === 1); $('sp2').classList.toggle('go', speed === 2); return; }
+    if (t.id === 'kpull') { if (S.end || S.pull) return; const now = performance.now(); if (pullArm && now - pullArm < 400) return;
+      if (pullArm && now - pullArm < 4000) { pullArm = 0; const ts = S.t; B.pullOut(S); for (; logI < S.log.length; logI++) tq.push(S.log[logI]); t.disabled = true; t.textContent = 'Pulling out'; act('bpull', ts); }
+      else { pullArm = now; t.textContent = 'Tap again to pull out'; setTimeout(() => { if (pullArm && performance.now() - pullArm >= 3900) { pullArm = 0; const b2 = $('pull'); if (b2 && !S.pull) b2.textContent = 'Pull out'; } }, 4000); } } }, true);
+  window.addEventListener('resize', () => { if (S && $('field')) { kCap = 99; size(); if (S.call) fitCall(); } });
+  return { show(v) { const c = v.battle.calls; if (!document.getElementById('kfield') || bid !== v.battle.bid || cfg !== c.cfg && JSON.stringify(cfg) !== JSON.stringify(c.cfg)) open(v); else if (!raf) raf = requestAnimationFrame(frame); },
+    // after the fight: what each call changed, worked out a little at a time so the page stays live
+    verdicts(b) { const el = document.getElementById('kverd'); if (!el || !b.callsDone) return;
+      if (JOB && JOB.bid === b.bid) { paintJob(); return; }
+      const D = b.callsDone, Bc = g.CALLS, snaps = [], hist = []; const S2 = Bc.makeFight(Object.assign({}, D.cfg, { quiet: true })); let i = 0, guard = 0;
+      while (!(S2.end && S2.t >= S2.endT) && guard++ < 6000) { if (D.pullT != null && S2.t >= D.pullT && !S2.pull) Bc.pullOut(S2); if (S2.call) { if (i < D.ans.length) { snaps.push(Bc.clone(S2)); Bc.answer(S2, D.ans[i++]); hist.push(S2.hist[S2.hist.length - 1]); continue; } break; } Bc.step(S2); }
+      JOB = { bid: b.bid, hist, items: hist.map(() => null) }; paintJob(); const job = JOB; if (!snaps.length) return;
+      const KB = 4, NB = 5; const step = (j, o, acc, b0) => { if (JOB !== job || j >= snaps.length) return; const opts = snaps[j].call.opts;
+        if (o >= opts.length) { job.items[j] = verdict(hist[j], acc); paintJob(); return setTimeout(() => step(j + 1, 0, {}, 0), 10); }
+        setTimeout(() => { const k = opts[o].k, r = Bc.evalCall(snaps[j], KB, k, b0 * KB)[k], a = acc[k] || (acc[k] = { win: 0, down: 0 }); a.win += r.win / NB; a.down += r.down / NB; if (b0 + 1 < NB) step(j, o, acc, b0 + 1); else step(j, o + 1, acc, 0); }, 8); };
+      step(0, 0, {}, 0); } };
+  function paintJob() { const el = document.getElementById('kverd'); if (!el || !JOB || !JOB.hist.length) { if (el) el.innerHTML = ''; return; }
+    el.innerHTML = '<h3>What decided it</h3>' + JOB.hist.map((h, j) => { const it = JOB.items[j]; return `<li class="${it ? it.cls : ''}"><b>${esc(h.title)}</b> You chose: ${esc(h.pick.charAt(0).toLowerCase() + h.pick.slice(1))}.<span class="v">${esc(it ? it.s : 'Working out what it changed…')}</span></li>`; }).join(''); }
+  function verdict(h, e) { const c = e[h.k], ks = Object.keys(e), n10 = x => Math.round(x * 10), nm = k => '“' + h.opts.find(o => o.k === k).t + '”', fights = n => n === 1 ? '1 fight in 10' : n + ' fights in 10';
+    const best = ks.slice().sort((a, b) => e[b].win - e[a].win)[0], worst = ks.slice().sort((a, b) => e[a].win - e[b].win)[0], spread = e[best].win - e[worst].win, diff = e[best].win - c.win; let cls = 'mid', s;
+    if (spread < 0.2) s = `It made little difference: about ${fights(n10(c.win))} won from there, whichever you chose.`;
+    else if (best === h.k || diff < 0.05) { cls = 'good'; const b2 = ks.filter(k => k !== h.k).sort((a, b) => e[b].win - e[a].win)[0]; s = `A good call: about ${fights(n10(c.win))} won from there, against ${n10(e[worst].win)} with ${nm(worst === h.k ? b2 : worst)}.`; }
+    else if (diff >= 0.25) { cls = 'bad'; s = `It cost you: about ${fights(n10(c.win))} won from there this way, against ${n10(e[best].win)} with ${nm(best)}.`; }
+    else s = `A fair call: about ${fights(n10(c.win))} won from there. ${nm(best)} was a little better, at ${n10(e[best].win)}.`;
+    return { cls, s }; }
+})();
+
 function modal(v) {
   const m = $('#modal'), s = $('#sheet');
   if (v.event) { m.style.display = 'block'; s.innerHTML = `<h2>${esc(v.event.title)}</h2><p>${esc(v.event.text)}</p><div class="opts">${v.event.choices.map((c, i) => `<button ${i === 0 ? 'class="go"' : ''} data-ev="${i}">${esc(c.label)}</button>`).join('')}</div>`; return; }
-  if (v.notice && v.notice.id > seenNotice && !['prebattle', 'turning', 'live', 'result', 'encounter', 'scene'].includes(v.state)) { m.style.display = 'block'; s.innerHTML = `<h2>${esc(v.notice.title)}</h2><div class="log">${v.notice.lines.map(l => `<p class="${l.kind === 'good' ? 'good' : l.kind === 'bad' ? 'bad' : ''}">${esc(l.text)}</p>`).join('')}</div><button class="go" data-notice="${v.notice.id}" style="width:100%;margin-top:8px">Continue</button>`; return; }
+  if (v.notice && v.notice.id > seenNotice && !['prebattle', 'turning', 'live', 'calls', 'result', 'encounter', 'scene'].includes(v.state)) { m.style.display = 'block'; s.innerHTML = `<h2>${esc(v.notice.title)}</h2><div class="log">${v.notice.lines.map(l => `<p class="${l.kind === 'good' ? 'good' : l.kind === 'bad' ? 'bad' : ''}">${esc(l.text)}</p>`).join('')}</div><button class="go" data-notice="${v.notice.id}" style="width:100%;margin-top:8px">Continue</button>`; return; }
   if (v.state === 'scene' && v.scene) { m.style.display = 'block'; s.innerHTML = sceneSheet(v); return; }
   if (v.state === 'encounter' && v.enc) { m.style.display = 'block'; s.innerHTML = encSheet(v); return; }
+  if (v.state === 'calls' && v.battle && v.battle.calls) { m.style.display = 'block'; KV.show(v); return; }
   if (v.state === 'live' && v.battle && v.battle.live) { m.style.display = 'block'; if (!document.getElementById('lfield') || LV.bid !== v.battle.bid) s.innerHTML = liveSheet(v); else { LV.L = v.battle.live; LV.b = v.battle; if (LV.t > LV.L.endT) LV.t = LV.L.endT; LV.ended = LV.ended && LV.t >= LV.L.endT; } liveStartDraw(); return; }
   const b = v.battle;
   if (!b || !['prebattle', 'turning', 'result'].includes(v.state)) { m.style.display = 'none'; return; }
@@ -973,7 +1147,7 @@ function modal(v) {
     s.innerHTML = `${head}<canvas id="bfield" class="bfield" width="192" height="87"></canvas><p class="bcall" id="bcall"></p><p class="dim small" style="text-align:center">Tap the field to skip.</p>`; BV.after = () => { BV.shown = k; render(); }; drawBattle(b); return; }
   if (v.state === 'result') {
     const t = { win: 'Victory', yield: 'They gave way', partial: 'Half a victory', loss: 'Beaten', withdrew: 'You walked away' }[b.result] || 'Done';
-    s.innerHTML = `<canvas id="bfield" class="bfield" width="192" height="87"></canvas><p class="bcall" id="bcall"></p><div style="text-align:center">${ic(b.result === 'loss' ? 'skull' : b.result === 'withdrew' ? 'march' : 'star', 48)}<h2 class="${b.result === 'loss' ? 'bad' : b.result === 'win' || b.result === 'yield' ? 'good' : ''}">${t}</h2><p class="dim">${esc(b.title)}</p></div>${log}<button class="go" data-done="1" style="width:100%;margin-top:8px">Back to the march</button>`; drawBattle(b);
+    s.innerHTML = `<canvas id="bfield" class="bfield" width="192" height="87"></canvas><p class="bcall" id="bcall"></p><div style="text-align:center">${ic(b.result === 'loss' ? 'skull' : b.result === 'withdrew' ? 'march' : 'star', 48)}<h2 class="${b.result === 'loss' ? 'bad' : b.result === 'win' || b.result === 'yield' ? 'good' : ''}">${t}</h2><p class="dim">${esc(b.title)}</p></div>${log}${b.callsDone ? '<ul class="kverd" id="kverd"></ul>' : ''}<button class="go" data-done="1" style="width:100%;margin-top:8px">Back to the march</button>`; drawBattle(b); if (b.callsDone) KV.verdicts(b);
   } else {
     const q = v.state === 'prebattle' ? 'How do you start it?' : 'What now?';
     const so = b.standoff ? `<div class="standoff"><p class="foe">${ic('skull', 24)} ${esc(b.standoff.foe)}</p><p class="ours">${ic('sword', 24)} ${esc(b.standoff.ours)}</p></div>` : '';

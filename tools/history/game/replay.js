@@ -2,7 +2,7 @@
 global.window=global; const vm=require('vm'),fs=require('fs');
 vm.runInThisContext(fs.readFileSync(__dirname+'/build/sim.bundle.js','utf8')); const Game=require('./game.js');
 const seed=+process.argv[2]; let a=seed*7;const R=()=>{a=(a*1103515245+12345)%2147483648;return a/2147483648};
-function boot(){const A=window.bootSim(seed);while(A.W.year<400)A.tick();return Game(A,{seed,people:'Qotiro',render:A.line});}
+function boot(){const A=window.bootSim(seed);while(A.W.year<400)A.tick();return Game(A,{seed,people:'Qotiro',render:A.line,land:require('./land.js')()});}
 const g=boot(); 
 for(let i=0;i<500&&!g.G.over;i++){const v=g.view();
  if(v.event){g.act('event',Math.floor(R()*v.event.choices.length));continue}
