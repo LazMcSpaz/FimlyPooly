@@ -268,7 +268,7 @@
       const c = capP(); if (c && c.children.some(k => P(k) && !P(k).died)) G.milestones.child = G.milestones.child || when();
       if (G.job && G.T > G.job.until && G.state === 'camp') { const emp = W.factions[G.job.employer]; if (emp && !G.job.own && !G.job.self) A.L(emp.name, FN).trust -= .4; feed(`You let the contract lapse: ${G.job.title}.`, 'bad'); G.job = null; G.dest = null; }
     }
-    function quit(m, why) { G.men = G.men.filter(x => x !== m); feed(`${m.name} ${why}.`, 'bad'); }
+    function quit(m, why) { G.men = G.men.filter(x => x !== m); const top = G.feed[0], Q = G.quitLine; if (RV >= 3 && Q && Q.e === top && Q.why === why && Q.T === G.T) { Q.names.push(m.name); top.text = `${Q.names.slice(0, -1).join(', ')} and ${Q.names[Q.names.length - 1]} ${why}.`; return; } feed(`${m.name} ${why}.`, 'bad'); if (RV >= 3) G.quitLine = { e: G.feed[0], why, T: G.T, names: [m.name] }; }
 
     function collectNews() {
       const fresh = W.facts.slice(G.lastFact); G.lastFact = W.facts.length;
@@ -598,7 +598,7 @@
     const shutTo = pn => { const h = W.places[pn] && W.places[pn].holder; return !!h && h !== FN && W.factions[h] && !W.factions[h].gone && (A.peek(h, FN).griev || 0) >= 3; };
     function shutReason(h) { return G.raidedBy && G.raidedBy[h] && G.T - G.raidedBy[h] < 400 ? 'They have not forgiven the raids.' : 'They hold a grudge against the company.'; }
     function enterAt(pos) { const pn = placeAt(pos); if (!pn || !shutTo(pn)) { if (pn) G.shut = null; return pn; }
-      const h = W.places[pn].holder; if (G.shut !== pn) feed(`The gates of ${pn} are shut against you. The town belongs to ${h}. ${shutReason(h)} You camp outside the walls, with no work, market or beds.`, 'bad');
+      const h = W.places[pn].holder; if (G.shut !== pn && (RV < 3 || G.T - ((G.shutSaid || (G.shutSaid = {}))[pn + '|' + h] ?? -999) > 90) && (RV < 3 || (G.shutSaid[pn + '|' + h] = G.T, true))) feed(`The gates of ${pn} are shut against you. The town belongs to ${h}. ${shutReason(h)} You camp outside the walls, with no work, market or beds.`, 'bad');
       G.shut = pn; return null; }
     function pushOut(type) { if (!G.at || !shutTo(G.at)) return; const pn = G.at, h = W.places[pn].holder; G.shut = pn; G.at = null;
       feed(type === 'done' ? `After the fight there is no staying in ${pn}. ${cap1(h)} want the company gone, so you pull back out of the town and camp in the country nearby.` : `${cap1(h)} have turned against the company, and you are no longer welcome in ${pn}. You leave the town and camp in the country nearby.`, 'bad'); }
@@ -2790,7 +2790,7 @@
     const canSplit = () => pf$().places.length > 0 && G.men.length > 12 && G.men.some(m => m.lvl >= 3);
     const bandPow = b => b.men.filter(m => m.wound < 2).reduce((s, m) => s + manPow(m), 0) * (.75 + b.morale / 250) * (1 + .15 * G.gear.weapons) * (1 + .04 * b.capt.lvl);
     function bandPos(b) { if (!b.leg) return b.pos; const k = clamp((G.T - b.leg.t0) / Math.max(1, b.leg.t1 - b.leg.t0), 0, 1); return { x: b.leg.from.x + (b.leg.to.x - b.leg.from.x) * k, y: b.leg.from.y + (b.leg.to.y - b.leg.from.y) * k }; }
-    function bandReport(b, text, kind) { b.log.unshift({ when: when(), text }); if (b.log.length > 30) b.log.length = 30; feed(`From ${b.capt.name}'s band: ${text}`, kind || 'company'); }
+    function bandReport(b, text, kind, quiet) { b.log.unshift({ when: when(), text }); if (quiet) { if (b.log.length > 30) b.log.length = 30; return; } if (b.log.length > 30) b.log.length = 30; feed(`From ${b.capt.name}'s band: ${text}`, kind || 'company'); }
     function formBand(capId, ids) { if (!canSplit()) return; const capt = G.men.find(m => m.id === capId && m.lvl >= 3); if (!capt) return;
       const men = G.men.filter(m => ids.includes(m.id) && m !== capt); if (men.length < 3 || G.men.length - men.length - 1 < 4) return;
       G.men = G.men.filter(m => m !== capt && !men.includes(m));
@@ -2819,7 +2819,7 @@
       let towns = live().filter(p => p.name !== t.name && estDays(here, p) <= 6); if (!towns.length) towns = live().filter(p => p.name !== t.name && estDays(here, p) <= 14);
       if (!towns.length) { if (b.lastTask !== 'idle') bandReport(b, `No work at ${t.name} and nowhere near to look; the band waits there.`); b.task = 'rest'; b.lastTask = 'idle'; b.until = G.T + 20; return; }
       const to = towns[Math.floor(r() * towns.length)]; const days = Math.max(1, estDays(here, to));
-      b.task = 'roam'; b.leg = { from: here, to: { x: to.x, y: to.y }, t0: G.T, t1: G.T + days }; b.until = G.T + days; bandReport(b, `Nothing worth taking at ${t.name}; marching to ${to.name} to look for work.`);
+      b.task = 'roam'; b.leg = { from: here, to: { x: to.x, y: to.y }, t0: G.T, t1: G.T + days }; b.until = G.T + days; bandReport(b, `Nothing worth taking at ${t.name}; marching to ${to.name} to look for work.`, null, RV >= 3);
     }
     function settleBand(b) {
       const task = b.task, c = b.job; b.task = null; b.job = null; if (b.leg) { b.pos = b.leg.to; b.leg = null; }
