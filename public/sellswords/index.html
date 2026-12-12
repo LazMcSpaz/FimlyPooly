@@ -263,7 +263,7 @@ $('#sexes').onclick = e => { const b = e.target.closest('[data-s]'); if (b) { op
 saved = store.get();
 if (saved && saved.opts) { $('#cont').innerHTML = `<div class="pn"><div class="row"><div><b>${esc(saved.title || 'Your company')}</b><div class="dim small">${esc(saved.when || '')} · saved on this device</div></div><button class="go" id="resume">Continue</button></div></div>`; $('#begin').textContent = 'Raise a new company (replaces the saved one)'; }
 $('#cont').onclick = e => { if (e.target.id === 'resume') boot(saved.opts, saved.actions || []); };
-$('#begin').onclick = () => { const w = WORLDS.find(x => x.id === opts.world); boot({ seed: w.seed, world: w.id, capPick: { ...opts.capPick }, people: opts.people, sex: opts.sex, name: $('#cname').value.trim() || undefined, company: normCo($('#coname').value) }, []); };
+$('#begin').onclick = () => { const w = WORLDS.find(x => x.id === opts.world); boot({ seed: w.seed, world: w.id, rv: 2, capPick: { ...opts.capPick }, people: opts.people, sex: opts.sex, name: $('#cname').value.trim() || undefined, company: normCo($('#coname').value) }, []); };
 function normCo(s) { s = (s || '').trim() || 'the Red Lantern Company'; if (!/^the /i.test(s)) s = 'the ' + s; return s.replace(/^The /, 'the '); }
 
 // ---- boot: run the island's first hundred years, then replay any saved choices
@@ -574,6 +574,7 @@ SCREENS.roster = v => ({ title: 'Swords', body: `<div class="pn">${v.roster.leng
 SCREENS.man = (v, id) => { const m = v.roster.find(x => String(x.id) === String(id)); if (!m) return null; const tr = m.trait && v.traits[m.trait];
   return { title: esc(m.name), body: `<div class="pn"><div class="hubhead">${face(m, 96, { armour: true, fac: '__company' })}<div><h3>${esc(m.name)}</h3><div class="meta"><span>level ${m.lvl}</span>${m.trait ? `<span>${esc(m.trait)}</span>` : ''}</div></div></div><dl class="kv"><dt>People</dt><dd>${esc(v.peoples[m.people])}</dd><dt>Level</dt><dd>${m.lvl}</dd><dt>Fights</dt><dd>${m.battles}</dd><dt>Pay</dt><dd>${money(m.wage)} a day</dd>${m.wound ? `<dt>Health</dt><dd>${wound(m.wound)}</dd>` : ''}${m.trait ? `<dt>Trait</dt><dd>${esc(m.trait)}${tr ? ` <span class="dim small">${esc(tr)}</span>` : ''}</dd>` : ''}</dl>
     ${m.bio ? `<p style="margin:8px 0 2px">${esc(m.name.split(' ')[0])} comes from ${esc(m.bio.home || 'far away')}. He ${esc(m.bio.why)}, and has ${esc(m.bio.kin)} at home. He likes ${esc(m.bio.likes)}.</p><p class="dim">He is <b>${esc(m.loyal)}</b>.</p>` : ''}
+    ${m.grp ? `<p class="small" style="margin:8px 0 2px"><b>Battle group</b></p>${grpRow({ ...m, g: m.grp, archer: false })}` : ''}
     ${v.kit ? manKit(v, m) : ''}
     <button style="width:100%;margin-top:10px" data-dismiss="${m.id}">Let ${esc(m.name.split(' ')[0])} go</button></div>` }; };
 function manKit(v, m) { const K = v.kit, g = m.gear || { w: 0, a: 0, k: null }; const away = m.trainT && m.trainT > v.T;
@@ -856,12 +857,76 @@ function drawBattle(b) { const cv = document.getElementById('bfield'); if (!cv) 
     frameAt(i, tt >= n ? 1 : f); if (tt < n) BV.raf = requestAnimationFrame(step); else { addDead(n + 1); frameAt(n - 1, 1); BV.playing = false; if (BV.after) { const f = BV.after; BV.after = null; setTimeout(f, 350); } const opts = document.querySelector('#sheet .opts'); if (opts) opts.style.opacity = 1; } };
   const opts = document.querySelector('#sheet .opts'); if (opts) opts.style.opacity = .55;
   BV.raf = requestAnimationFrame(step); }
+// ---- the live battle: one unbroken fight. Play, pause, speed; orders to groups at any moment.
+const LV = { bid: null, t: 0, play: true, speed: 1, sel: null, raf: 0, last: 0, ended: false, L: null, b: null, ctlAt: 0 };
+const LIVE_MS = 360; // one tick of the fight at normal speed
+const LORD_IC = { hold: 'rest', adv: 'march', charge: 'sword', wall: 'company', swing: 'explore', loose: 'hunt', back: 'march', rally: 'star', wait: 'rest' };
+function liveForm(L, g, t) { let f = (L.groups[g] || {}).start || 'hold'; let pend = null;
+  for (const o of (L.groups[g] || {}).orders || []) { if (o.at <= t) { f = o.o === 'rally' ? (f === 'wait' || f === 'back' ? 'hold' : f) : (o.o === 'loose' && g !== 'archers' ? 'hold' : o.o); } else if (o.t <= t) pend = o.o; }
+  return { f, pend }; }
+function liveCtl() { const L = LV.L, el = document.getElementById('lctl'); if (!L || !el) return; const t = Math.floor(LV.t), sel = LV.sel;
+  const gk = Object.keys(L.groups); const grpBtns = gk.map(g => { const s = liveForm(L, g, t); return `<button class="small ${sel === g ? 'go' : ''}" data-lsel="${g}" style="min-width:0;padding:1px 3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-height:44px"><b>${esc(L.names[g])} ${L.groups[g].n}</b><br><span class="small">${s.pend ? '→ ' + esc(L.ORD[s.pend].t) : s.f === 'wait' ? 'Waiting' : esc((L.ORD[s.f] || {}).t || s.f)}</span></button>`; }).join('') + (gk.length > 1 ? `<button class="small ${sel === 'all' ? 'go' : ''}" data-lsel="all" style="min-width:0;padding:1px 3px;white-space:nowrap;min-height:44px"><b>Everyone</b><br><span class="small">all groups</span></button>` : '');
+  const ok = sel === 'all' ? L.okAll : (L.groups[sel] || {}).ok || []; const cur = sel === 'all' ? null : liveForm(L, sel, t);
+  const ordBtns = ok.map(o => `<button class="small ${cur && (cur.f === o || cur.pend === o) && o !== 'rally' ? 'go' : ''}" data-lord="${o}" style="flex:1 1 30%;min-width:0;padding:2px 3px" title="${esc(L.ORD[o].d)}">${ic(LORD_IC[o] || 'march', 16)} ${esc(L.ORD[o].t)}</button>`).join('');
+  const ef = L.efT[Math.max(0, Math.min(L.efT.length - 1, t - 1))] ?? 1, our = L.ourT[Math.max(0, Math.min(L.ourT.length - 1, t - 1))] ?? 1;
+  const spOk = s => { const m = s.lim || {}; if (m.maxEf != null && ef >= m.maxEf) return false; if (m.minEf != null && ef <= m.minEf) return false; if (m.maxOur != null && our >= m.maxOur) return false; if (s.spell && t - L.lastCast < L.LT) return false; return true; };
+  const sps = L.specials.map(s => `<button class="small" data-lsp="${s.k}" style="width:100%;text-align:left;white-space:normal;margin:2px 0" ${spOk(s) && !LV.ended ? '' : 'disabled'}><b>${esc(s.t)}</b><br><span class="small">${esc(s.d)}</span></button>`).join('');
+  const pend = gk.some(g => liveForm(L, g, t).pend);
+  el.innerHTML = `<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;margin:4px 0">${grpBtns}</div><div class="row" style="gap:3px;flex-wrap:wrap;margin:2px 0">${ordBtns}</div>
+    <p class="small dim" style="margin:2px 0;min-height:1.2em">${pend ? `Riders carry your orders. They reach the men in a moment.` : sel === 'all' ? 'Orders go to every group.' : `${esc(L.names[sel] || '')}: ${(L.groups[sel] || {}).n || 0} men.`}</p>
+    ${sps ? `<details style="margin:2px 0"><summary class="small">Other moves (${L.specials.length})</summary>${sps}</details>` : ''}
+    <button class="small" data-lsp="pull" style="width:100%;margin-top:2px" ${LV.ended ? 'disabled' : ''}><b>Pull out</b> <span class="small">Get the company out and keep what you have.</span></button>`; LV.ctlAt = t; }
+function liveSheet(v) { const b = v.battle, L = b.live;
+  if (LV.bid !== b.bid) Object.assign(LV, { bid: b.bid, t: 0, play: true, speed: 1, sel: Object.keys(L.groups).includes('centre') ? 'centre' : Object.keys(L.groups)[0] || 'all', ended: false });
+  if (LV.sel !== 'all' && !L.groups[LV.sel]) LV.sel = Object.keys(L.groups)[0] || 'all';
+  LV.L = L; LV.b = b; if (LV.t > L.endT) LV.t = L.endT;
+  const head = `<h2 style="margin:0">${esc(b.title)}</h2><p class="dim small" style="margin:0">${CTXNAME[b.ctx] || ''} · against ${esc(b.foe)}</p>`;
+  return `${head}<canvas id="lfield" class="bfield" width="256" height="116"></canvas><div class="lbar" style="height:6px;background:#3b2a1a;margin:-4px 0 3px"><i id="lbarI" style="display:block;height:6px;width:0;background:#c9a24a"></i></div><p class="bcall" id="lcall"></p>
+    <div class="row" style="gap:3px"><button class="small" data-lplay="1" id="lplay" style="flex:1;white-space:nowrap;padding:2px 2px">${LV.play ? 'Pause' : 'Play'}</button><button class="small ${LV.speed === 1 ? 'go' : ''}" data-lspd="1" style="flex:1">1×</button><button class="small ${LV.speed === 2 ? 'go' : ''}" data-lspd="2" style="flex:1">2×</button><button class="small" data-lskip="1" style="flex:1.3">Skip to end</button></div>
+    <div id="lctl"></div>`; }
+function liveDraw() { const cv = document.getElementById('lfield'); const L = LV.L; if (!cv || !L) { LV.raf = 0; return; } const x = cv.getContext('2d'); const W = cv.width, H = cv.height, sx = W / L.W, sy = H / L.H;
+  const now = performance.now(), dt = Math.min(100, now - (LV.last || now)); LV.last = now;
+  if (LV.play && !LV.ended) LV.t = Math.min(L.endT, LV.t + dt / (LIVE_MS / LV.speed));
+  const i = Math.min(L.endT - 1, Math.floor(LV.t)), f = Math.max(0, Math.min(1, LV.t - i)); const A0 = L.fr[Math.max(0, i)], A1 = L.fr[Math.min(L.fr.length - 1, i + 1)];
+  const b = LV.b || {}; x.fillStyle = b.ctx === 'delve' ? '#2a231c' : b.ctx === 'walls' || b.ctx === 'siege' ? '#5a6338' : '#4e5e34'; x.fillRect(0, 0, W, H);
+  let sd = ((b.bid || 1) * 9301 + 49297) % 233280; const rn = () => (sd = (sd * 9301 + 49297) % 233280) / 233280; for (let k = 0; k < 120; k++) { x.fillStyle = 'rgba(0,0,0,.13)'; x.fillRect(Math.floor(rn() * W), Math.floor(rn() * H), 2, 1); }
+  if (L.band) { x.fillStyle = '#120d09'; x.fillRect(0, 0, W, L.band[0] * sy - 1); x.fillRect(0, (L.band[1] + 1) * sy, W, H); }
+  if (L.wall != null) { x.fillStyle = '#7a6a55'; x.fillRect(L.wall * sx - 2, 0, 4, H); x.fillStyle = '#4a3f33'; for (let yy = 0; yy < H; yy += 6) x.fillRect(L.wall * sx - 2, yy, 4, 1); }
+  for (const e of L.ev) { if (e[0] > i + 1 || !(e[3] === 1 || e[3] === 3)) continue; const A = L.fr[Math.max(0, e[0] - 1)]; const s = L.units[e[2]] === 'f' || L.units[e[2]] === 'b'; x.fillStyle = s ? 'rgba(20,30,70,.75)' : 'rgba(90,15,10,.85)'; x.fillRect(A[e[2] * 3] * sx, A[e[2] * 3 + 1] * sy + 1, 4, 2); }
+  const COL = { m: '#d0402c', a: '#f0903a', l: '#b98a62', c: '#ffd34a', f: '#3f6fe0', b: '#8b2fa8' }; const nBig = L.units.filter(u => u === 'b').length === 1;
+  for (let u = 0; u < L.units.length; u++) { const s0 = A0[u * 3 + 2], s1 = A1[u * 3 + 2]; if (!s0) continue; const px = s1 ? A0[u * 3] + (A1[u * 3] - A0[u * 3]) * f : A0[u * 3], py = s1 ? A0[u * 3 + 1] + (A1[u * 3 + 1] - A0[u * 3 + 1]) * f : A0[u * 3 + 1];
+    const k = L.units[u], big = k === 'b' && nBig, sz = big ? 9 : 4; const X = Math.round(px * sx - (sz - 4) / 2), Y = Math.round(py * sy - (sz - 4) / 2);
+    if (LV.sel && (LV.sel === 'all' ? ['left', 'centre', 'right', 'archers', 'reserve'].includes(L.grp[u]) : L.grp[u] === LV.sel) && s0 !== 3) { x.fillStyle = 'rgba(255,240,190,.55)'; x.fillRect(X - 1, Y - 1, sz + 2, sz + 2); }
+    x.fillStyle = s0 === 2 ? '#8a2a1e' : COL[k] || '#fff'; if (s0 === 3) x.globalAlpha = .5; x.fillRect(X, Y, sz, sz); x.globalAlpha = 1;
+    if (k === 'c') { x.fillStyle = '#ffd34a'; x.fillRect(X, Y - 3, 1, 2); x.fillRect(X + 3, Y - 3, 1, 2); } }
+  for (const e of L.ev) { if (e[0] !== i + 1) continue; if (e[3] === 4) { const cx = A0[e[1] * 3] * sx + 2, cy = A0[e[1] * 3 + 1] * sy + 2; x.fillStyle = 'rgba(255,150,40,.45)'; x.beginPath(); x.arc(cx, cy, 3.2 * sx, 0, 7); x.fill(); continue; } if (e[3] === 5 || e[1] < 0) continue;
+    const ax = A1[e[1] * 3], ay = A1[e[1] * 3 + 1], dx = A0[e[2] * 3], dy = A0[e[2] * 3 + 1];
+    if (e[3] >= 2) { x.strokeStyle = 'rgba(255,240,200,.8)'; x.lineWidth = 1; x.beginPath(); x.moveTo(ax * sx + 2, ay * sy + 2); x.lineTo(dx * sx + 2, dy * sy + 2); x.stroke(); }
+    x.fillStyle = e[3] === 1 || e[3] === 3 ? '#fff' : 'rgba(255,255,255,.7)'; x.fillRect(dx * sx, dy * sy, 4, 4); }
+  const bar = document.getElementById('lbarI'); if (bar) bar.style.width = Math.round(100 * Math.min(1, LV.t / Math.max(1, L.T))) + '%';
+  const c = L.calls.filter(c => c[0] <= i + 1).pop(); const tk = document.getElementById('lcall'); if (tk) tk.textContent = LV.ended ? 'The fighting ends.' : c ? c[1] : 'The two sides close.';
+  if (Math.floor(LV.t) !== LV.ctlAt && (Math.floor(LV.t) % 4 === 0 || L.groups && Object.values(L.groups).some(gr => gr.orders.some(o => o.at === Math.floor(LV.t))))) liveCtl();
+  if (LV.t >= L.endT && !LV.ended) { LV.ended = true; liveCtl(); setTimeout(() => { if (g && g.G.state === 'live') act('bend', 1); }, 1100); }
+  LV.raf = requestAnimationFrame(liveDraw); }
+function liveStartDraw() { liveCtl(); if (!LV.raf) { LV.last = performance.now(); LV.raf = requestAnimationFrame(liveDraw); } }
+document.addEventListener('click', e => { const t = e.target.closest('button'); if (!t || !g || g.G.state !== 'live') return; const d = t.dataset;
+  if (d.lplay) { LV.play = !LV.play; t.textContent = LV.play ? 'Pause' : 'Play'; return; }
+  if (d.lspd) { LV.speed = +d.lspd; document.querySelectorAll('[data-lspd]').forEach(b => b.classList.toggle('go', +b.dataset.lspd === LV.speed)); return; }
+  if (d.lskip) { LV.t = LV.L ? LV.L.endT : LV.t; return; }
+  if (d.lsel) { LV.sel = d.lsel; liveCtl(); return; }
+  if (d.lord) { if (LV.ended) return; act('border', `${Math.floor(LV.t)}|${LV.sel}|${d.lord}`); return; }
+  if (d.lsp) { if (LV.ended) return; act('bspecial', `${Math.floor(LV.t)}|${d.lsp}`); return; } }, true);
+const GRPN = { left: 'Left', centre: 'Centre', right: 'Right', archers: 'Archers', reserve: 'Reserve' };
+function grpBox(list) { const cnt = k => list.filter(m => m.g === k).length;
+  return `<details style="margin:6px 0"><summary class="small"><b>Battle groups</b> · ${Object.keys(GRPN).filter(cnt).map(k => `${GRPN[k]} ${cnt(k)}`).join(' · ')}</summary><p class="small dim" style="margin:2px 0">Set who fights where. In the fight you give orders to each group. The reserve waits until you send it in.</p>${list.map(m => grpRow(m)).join('')}</details>`; }
+const grpRow = m => `<div class="row" style="gap:2px;margin:2px 0;align-items:center"><span class="small" style="flex:1.6;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(m.name.split(' ')[0])} <span class="dim">L${m.lvl}${m.archer ? ' · bow' : ''}</span></span>${Object.keys(GRPN).map(k => `<button class="small ${m.g === k ? 'go' : ''}" data-grp="${m.id}|${k}" style="flex:1;min-width:0;padding:0 1px;min-height:36px">${GRPN[k].slice(0, k === 'reserve' ? 3 : 1)}</button>`).join('')}</div>`;
 function modal(v) {
   const m = $('#modal'), s = $('#sheet');
   if (v.event) { m.style.display = 'block'; s.innerHTML = `<h2>${esc(v.event.title)}</h2><p>${esc(v.event.text)}</p><div class="opts">${v.event.choices.map((c, i) => `<button ${i === 0 ? 'class="go"' : ''} data-ev="${i}">${esc(c.label)}</button>`).join('')}</div>`; return; }
-  if (v.notice && v.notice.id > seenNotice && !['prebattle', 'turning', 'result', 'encounter', 'scene'].includes(v.state)) { m.style.display = 'block'; s.innerHTML = `<h2>${esc(v.notice.title)}</h2><div class="log">${v.notice.lines.map(l => `<p class="${l.kind === 'good' ? 'good' : l.kind === 'bad' ? 'bad' : ''}">${esc(l.text)}</p>`).join('')}</div><button class="go" data-notice="${v.notice.id}" style="width:100%;margin-top:8px">Good</button>`; return; }
+  if (v.notice && v.notice.id > seenNotice && !['prebattle', 'turning', 'live', 'result', 'encounter', 'scene'].includes(v.state)) { m.style.display = 'block'; s.innerHTML = `<h2>${esc(v.notice.title)}</h2><div class="log">${v.notice.lines.map(l => `<p class="${l.kind === 'good' ? 'good' : l.kind === 'bad' ? 'bad' : ''}">${esc(l.text)}</p>`).join('')}</div><button class="go" data-notice="${v.notice.id}" style="width:100%;margin-top:8px">Good</button>`; return; }
   if (v.state === 'scene' && v.scene) { m.style.display = 'block'; s.innerHTML = sceneSheet(v); return; }
   if (v.state === 'encounter' && v.enc) { m.style.display = 'block'; s.innerHTML = encSheet(v); return; }
+  if (v.state === 'live' && v.battle && v.battle.live) { m.style.display = 'block'; if (!document.getElementById('lfield') || LV.bid !== v.battle.bid) s.innerHTML = liveSheet(v); else { LV.L = v.battle.live; LV.b = v.battle; if (LV.t > LV.L.endT) LV.t = LV.L.endT; LV.ended = LV.ended && LV.t >= LV.L.endT; } liveStartDraw(); return; }
   const b = v.battle;
   if (!b || !['prebattle', 'turning', 'result'].includes(v.state)) { m.style.display = 'none'; return; }
   m.style.display = 'block';
@@ -885,7 +950,7 @@ function modal(v) {
     const q = v.state === 'prebattle' ? 'How do you start it?' : 'What now?';
     const so = b.standoff ? `<div class="standoff"><p class="foe">${ic('skull', 24)} ${esc(b.standoff.foe)}</p><p class="ours">${ic('sword', 24)} ${esc(b.standoff.ours)}</p></div>` : '';
     const tw = b.twist && v.state === 'prebattle' ? `<p class="twist">${ic('skull', 20)} ${esc(b.twist)}</p>` : '';
-    s.innerHTML = `${head}<canvas id="bfield" class="bfield" width="192" height="87"></canvas><p class="bcall" id="bcall"></p>${tw}${so}${vs}${log}<p style="font-size:18px;margin:8px 0 2px"><b>${q}</b></p><div class="opts">${b.opts.map(o => `<button data-choose="${o.k}"><b>${esc(o.t)}</b><span>${esc(o.d)}</span></button>`).join('')}${v.state === 'turning' ? `<button data-choose="pull"><b>Pull back</b><span>Get the company out now; keep what you have.</span></button>` : ''}</div>`; drawBattle(b);
+    s.innerHTML = `${head}<canvas id="bfield" class="bfield" width="192" height="87"></canvas><p class="bcall" id="bcall"></p>${tw}${so}${vs}${log}<p style="font-size:18px;margin:8px 0 2px"><b>${q}</b></p><div class="opts">${b.opts.map(o => `<button data-choose="${o.k}"><b>${esc(o.t)}</b><span>${esc(o.d)}</span></button>`).join('')}${b.grps && b.grps.length ? grpBox(b.grps) : ''}${v.state === 'turning' ? `<button data-choose="pull"><b>Pull back</b><span>Get the company out now; keep what you have.</span></button>` : ''}</div>`; drawBattle(b);
   }
 }
 document.addEventListener('change', e => { const c = e.target.closest('[data-bandman]'); if (!c || !pickBand) return; const id = c.dataset.bandman; pickBand.men = c.checked ? [...new Set([...pickBand.men, id])] : pickBand.men.filter(x => x !== id); render(); });
@@ -907,7 +972,7 @@ document.addEventListener('click', e => {
   else if (d.labour) act('labour', 1); else if (d.rest) act('rest', d.rest); else if (d.hire) act('hire', d.hire); else if (d.dismiss) act('dismiss', d.dismiss); else if (d.equip) act('equip', d.equip); else if (d.train) act('train', d.train); else if (d.found) act('found', 1); else if (d.askleave) act('askleave', 1); else if (d.cbuild) act('cbuild', d.cbuild); else if (d.feast) act('feast', d.feast); else if (d.spar) { act('spar', d.spar); sparSel = []; } else if (d.pray) act('pray', 1); else if (d.forge) act('forge', d.forge); else if (d.ctrade) act('ctrade', d.ctrade); else if (d.cleave) act('cleave', d.cleave); else if (d.crecall) act('crecall', d.crecall);
   else if (d.march) { const [x, y, n] = d.march.split('|'); tab = 'map'; act('march', [+x, +y, n || null]); }
   else if (d.strike) act('strike'); else if (d.drop) act('drop'); else if (d.unsel) { sel = null; render(); }
-  else if (d.choose) act('choose', d.choose); else if (d.done) act('done'); else if (d.ev) act('event', +d.ev);
+  else if (d.choose) act('choose', d.choose); else if (d.grp) act('grp', d.grp); else if (d.done) act('done'); else if (d.ev) act('event', +d.ev);
   else if (d.explore) act('explore'); else if (d.svc) act('service', d.svc); else if (d.drill) act('drill'); else if (d.gear) act('gear', d.gear); else if (d.ungear) act('ungear', d.ungear);
   else if (d.letter) { const [id, i] = d.letter.split('|'); act('letter', [id, +i]); }
   else if (d.delvehere) act('delvehere', 1);

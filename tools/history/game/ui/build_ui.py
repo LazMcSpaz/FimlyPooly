@@ -12,3 +12,4 @@ assert '%%' not in s
 open('/home/claude/game/build/index.html','w').write(s.replace('/*TESTHOOK*/',''))
 open('/home/claude/game/build/index_t.html','w').write(s.replace('{ ...o, theme:', '{ ...o, test: 1, theme:').replace('/*TESTHOOK*/',"window.__T = { get g() { return g; }, get A() { return A; }, render: () => render(), setTab: t => { tab = t; render(); }, stack, go: (s,p) => { stack[tab].push([s,p]); render(); } };"))
 print(len(s))
+import shutil; shutil.copy('/home/claude/game/game.js', '/home/claude/game/build/game.js')  # the page loads build/game.js: keep it the same as the source

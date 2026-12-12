@@ -95,6 +95,12 @@
     const ch = (cx, cy) => LAND.rows[cy] ? LAND.rows[cy][cx] || 'w' : 'w';
     const costAt = (cx, cy) => { const c = ch(cx, cy); const b = COST[c.toLowerCase()] ?? 2; return /[A-Z]/.test(c) ? b + .6 : b; };
     const isLand = q => { const [cx, cy] = cellOf(q); return isFinite(costAt(cx, cy)); };
+    const RV = opts.rv || 1; // rules version saved with the game (2 = from Dec 12, 2026)
+    // towns swallowed by a cataclysm before the map was drawn have no spot on it: give each one, near a living town and on land
+    if (RV >= 2) for (const p of Object.values(W.places).filter(p => p.swallowed && !isFinite(p.x))) { const towns = live().sort((a, b) => a.name < b.name ? -1 : 1); if (!towns.length) break;
+      const pref = towns.filter(t => (t.hab || []).some(h => (p.hab || []).includes(h))); const pool = pref.length ? pref : towns;
+      for (let k = 0; k < 80; k++) { const t = pool[Math.floor(h01(p.name, 't' + k) * pool.length)], a = h01(p.name, 'a' + k) * 6.283, d = (5 + h01(p.name, 'd' + k) * 6) * CELL; const q = { x: t.x + Math.cos(a) * d, y: t.y + Math.sin(a) * d };
+        if (isLand(q) && towns.every(o => du(o, q) > 3.5 * CELL) && Object.values(W.places).every(o => o === p || !o.swallowed || !isFinite(o.x) || du(o, q) > 3 * CELL)) { p.x = q.x; p.y = q.y; break; } } }
     const terrainName = q => { const [cx, cy] = cellOf(q); return { p: 'open plains', f: 'forest', h: 'hills', b: 'bog', r: 'rocky ground', m: 'mountains', s: 'snowfields', i: 'an islet', v: 'the shallows' }[ch(cx, cy).toLowerCase()] || 'the wilds'; };
     function findPath(a, b) { // A* over the island grid; returns { cells:[[x,y]...], miles } or null
       const [sx, sy] = cellOf(a), [tx, ty] = cellOf(b); if (!isFinite(costAt(tx, ty))) return null;
@@ -1148,7 +1154,7 @@
     const campTier = c => (c.pop >= 60 && Object.keys(c.b).length >= 6) ? 3 : (c.pop >= 25 && Object.keys(c.b).length >= 4) ? 2 : ((c.b.walls || 0) >= 1 && c.pop >= 10) ? 1 : 0;
     const campCap = c => 8 + 20 * (c.b.houses || 0);
     function campSpot() { if (LEGACY || G.at || G.camp) return null; const near = live().slice().sort((a, b) => du(a, G.pos) - du(b, G.pos))[0]; const wd = woundFor(G.pos);
-      if (/water|sea|lake|coast/i.test(terrainName(G.pos))) return { ok: false, why: 'You cannot build on water.' };
+      if (!isLand(G.pos) || /shallows|islet/.test(terrainName(G.pos))) return { ok: false, why: 'You cannot build on water.' };
       if (near && du(near, G.pos) < 6) return { ok: false, why: 'Too close to a town. Move further into open country.' };
       if (wd && !wd.P.soft && woundDist(wd, G.pos) < 8) return { ok: false, why: `Too close to ${wd.zone}.` };
       const owner = near && du(near, G.pos) < 18 && W.factions[near.holder] && near.holder !== FN ? near.holder : null;
@@ -1656,7 +1662,7 @@
       { ctx: 'relic', k: 'fire', t: 'Set a fire for a diversion', d: 'Draws some of the guards away to the blaze.', go: B => { B.EH -= B.EH0 * .15; set(B, 1.05, .9); B.log.push('Smoke pours from the stables; guards run for buckets.'); } },
       { ctx: 'men', k: 'letgo', t: 'Let them go and hold the field', d: 'They are breaking. Let them run and end it for part pay.', when: B => B.EH < B.EH0 * .5 && !['raid', 'relic'].includes(B.ctx), go: B => { B.end = 'partial'; B.log.push('You let them run.'); } },
     ];
-    function hurt(B, n, kill) { for (let i = 0; i < n; i++) { const pool = fighters(); if (!pool.length) return; const m = pick(pool); if (kill || (m.wound >= 1 && r() < .45 - .1 * G.gear.surgeon)) { G.men = G.men.filter(x => x !== m); B.dead.push(m.name); markFallen(B, m); } else { m.wound++; B.hurt++; } } }
+    function hurt(B, n, kill) { if (B.L && B.L.capturing) { B.L.hurtN += n; if (kill) B.L.kill = true; return; } for (let i = 0; i < n; i++) { const pool = fighters(); if (!pool.length) return; const m = pick(pool); if (kill || (m.wound >= 1 && r() < .45 - .1 * G.gear.surgeon)) { G.men = G.men.filter(x => x !== m); B.dead.push(m.name); markFallen(B, m); } else { m.wound++; B.hurt++; } } }
     function markFallen(B, m) { (B.fallen = B.fallen || []).push({ id: m.id, name: m.name, people: m.people, lvl: m.lvl, trait: m.trait || null, battles: m.battles, joined: m.joined, bond: m.bond || 0, bio: LEGACY ? null : introLine(m) }); mournStart(B, m); if (!LEGACY) { G.lastFallen = { T: G.T, name: m.name, battles: m.battles }; (G.camp0 = G.camp0 || []).push({ name: m.name, lvl: m.lvl, battles: m.battles, y: W.year, job: B.title || (B.c && B.c.title) || '', bio: introLine(m) }); } }
     function duel(B) { B.dueled = true; const odds = clamp(.4 + .08 * capLvl() + (power() / B.E - 1) * .2, .15, .85);
       if (r() < odds) { B.end = 'win'; B.log.push('You cut down their leader; the rest throw down their weapons or run.'); }
@@ -1767,7 +1773,206 @@
       else B.EH = U.filter(u => u.s === 1 && !u.gone).reduce((s, u) => s + u.hp, 0);
       if (!rout && r() < .05 && !B.beast && B.EH > 0) { B.EH *= .75; rout = 'leader'; fieldSync(B, S); calls.push([TICKS, 'Their leader goes down!']); }
       const downF = startFoe - U.filter(u => u.s === 1 && !u.gone && !u.fl).length; if (downF > 0 && rout !== 'them') calls.push([TICKS, `${downF} of them down this round.`]); B.cast = null; B.castR = false; S.fr = fr; S.ev = ev; S.calls = calls; return { hit: dealt, h, died, rout, take: h + died * 2 }; }
-    function fieldView(B) { const S = B.sim; if (!S) return null; return { W: FW, H: FH, wall: S.wall, wallSide: S.wallSide, band: S.band, seg: S.seg, units: S.units.map(u => u.cap ? 'c' : u.k), fr: S.fr, ev: S.ev, calls: S.calls || [] }; }
+    function fieldView(B) { if (B.field0) return B.field0; const S = B.sim; if (!S) return null; return { W: FW, H: FH, wall: S.wall, wallSide: S.wallSide, band: S.band, seg: S.seg, units: S.units.map(u => u.cap ? 'c' : u.k), fr: S.fr, ev: S.ev, calls: S.calls || [] }; }
+
+    // ==== THE LIVE BATTLE (games started from Dec 12, 2026): one unbroken fight from first step to the last man running.
+    // Orders go to groups (left, centre, right, archers, reserve) at any moment and reach the men after a short delay.
+    // Every soldier has his own nerve and wind. The whole fight is worked out from the battle's own dice and the list of
+    // orders, so an order given at a moment changes only what comes after it, and a save replays exactly.
+    const LT = 48, DT = .5; // ticks that stand for one old round; each tick is half the old one
+    const GRPS = ['left', 'centre', 'right', 'archers', 'reserve'];
+    const GRPNAME = { left: 'Left', centre: 'Centre', right: 'Right', archers: 'Archers', reserve: 'Reserve', all: 'Everyone' };
+    const ORD = {
+      hold: { t: 'Hold', d: 'Stand and fight whatever comes.' },
+      adv: { t: 'Advance', d: 'Walk forward and engage.' },
+      charge: { t: 'Charge', d: 'Run in: hit harder, take more, tire fast.' },
+      wall: { t: 'Shield wall', d: 'Lock shields: take far less harm, deal less, stand firm.' },
+      swing: { t: 'Swing round', d: 'Go wide round their side and hit them from the flank.' },
+      loose: { t: 'Loose', d: 'Shoot as fast as they can.' },
+      back: { t: 'Fall back', d: 'Give ground and get out of the press.' },
+      rally: { t: 'Rally', d: 'Steady them. Runners near the captain come back.' },
+    };
+    const ORDOK = g => g === 'archers' ? ['loose', 'hold', 'adv', 'back', 'rally'] : g === 'left' || g === 'right' ? ['hold', 'adv', 'charge', 'wall', 'swing', 'back', 'rally'] : g === 'all' ? ['hold', 'adv', 'charge', 'wall', 'back', 'rally'] : ['hold', 'adv', 'charge', 'wall', 'back', 'rally'];
+    // the moves from the old between-rounds menu that are more than a stance; each can be used once
+    const SPECIAL = ['starve', 'townsfolk', 'spfire', 'spward', 'spfear', 'knives', 'banner', 'cover', 'leader', 'pitch', 'rams', 'barns', 'headman', 'carry', 'eyes', 'flee', 'collapse', 'deeper', 'grab', 'strongroom', 'fire', 'letgo'];
+    const SPLIM = { letgo: { maxEf: .5 }, flee: { maxEf: .6 }, cover: { minEf: .55, maxOur: .65 } };
+    const archerMan = m => m.trait === 'archer' || (m.gear && m.gear.k === 'bow');
+    function grpOf(m) { if (m.grp && GRPS.includes(m.grp)) return m.grp; if (archerMan(m)) return 'archers'; const foot = G.men.filter(x => !archerMan(x) && !(x.grp && GRPS.includes(x.grp))); const i = foot.indexOf(m); return ['centre', 'left', 'right'][(i < 0 ? 0 : i) % 3]; }
+    function setGrp(arg) { const [id, g] = String(arg).split('|'); const m = G.men.find(x => x.id === id); if (!m || !GRPS.includes(g)) return; m.grp = g; if (G.state === 'prebattle' && G.battle && G.battle.L) G.battle.L = null; }
+    const orderDelay = () => { const sk = skillsOf(capP()); const cmd = sk && isFinite(sk.command) ? sk.command : 1; return clamp(Math.round((7 - cmd - (kitCount('horn') ? 2 : 0)) / DT), 3, 16); };
+    function mkRng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+    // what the battle starts from: taken once, when the fight begins, so working it out again later gives the same start
+    function liveStart(B, k) {
+      const form = FORMOF(k); const g0 = form === 'charge' ? 'charge' : /^(form|man|nets|close|shields|flankpos)$/.test(k) ? 'wall' : form === 'wall' ? 'hold' : form === 'feint' ? 'adv' : form === 'loose' ? 'hold' : 'adv';
+      const tot = fighters().reduce((s, m) => s + manPow(m), 0) || 1, mul = power() / tot;
+      B.L = { seed: Math.floor(h01(B.n + ':' + G.T + ':' + B.c.id, 'live') * 4294967295), T: B.rounds * LT, delay: orderDelay(), orders: [], specials: [], used: {}, lastCast: -99,
+        start: { left: form === 'flank' ? 'swing' : g0, centre: g0, right: form === 'flank' ? 'swing' : g0, archers: fighters().some(m => grpOf(m) === 'archers' && archerMan(m)) ? 'loose' : g0, reserve: fighters().some(m => ['left', 'centre', 'right'].includes(grpOf(m))) ? 'wait' : g0 },
+        men: fighters().map(m => ({ id: m.id, name: m.name, g: grpOf(m), at: manPow(m) * mul, w: m.wound, lvl: m.lvl, harm: harmOf(m), bond: m.bond || 0, archer: archerMan(m) })),
+        mods: { out: B.mods.out * (B.blessed ? 1.1 : 1) * (has('archer') ? 1.05 : 1), inn: B.mods.inn }, mages: mages().map(m => m.id), EH: B.EH, EH0: B.EH0, E: B.E, ally: B.ally || 0, P0: B.P0 };
+      B.mods = { out: 1, inn: 1 }; B.L.res = liveSim(B); G.state = 'live'; }
+    function liveSim(B) {
+      const L = B.L, R = mkRng(L.seed), S = { units: [], wall: null, wallSide: 0, band: null }, U = S.units;
+      if (B.ctx === 'walls') { S.wall = 22; S.wallSide = 0; } if (B.ctx === 'siege') { S.wall = 42; S.wallSide = 1; } if (B.ctx === 'delve') S.band = [9, 19];
+      const yLo = S.band ? S.band[0] : 1, yHi = S.band ? S.band[1] : FH - 2, span = yHi - yLo + 1;
+      const ox = S.wall && !S.wallSide ? S.wall - 1 : S.wall ? 34 : 25;
+      const block = (list, x0, y0, y1) => { const rows = Math.max(1, Math.floor((y1 - y0) / 2) + 1); list.forEach((u, i) => { const col = Math.floor(i / rows), row = i % rows; u.x = x0 - col * 2; u.y = clamp(y0 + row * 2 + (col % 2), yLo, yHi); }); };
+      const nerve0 = m => clamp(.55 + G.morale / 250 + .04 * (m.lvl - 1) + (m.bond >= 3 ? .05 : 0), .3, .95);
+      const byG = {}; for (const g of GRPS) byG[g] = [];
+      for (const m of L.men) { const u = { s: 0, k: m.archer && m.g === 'archers' ? 'a' : 'm', id: m.id, g: m.g, hp: 1, mx: 1, at: m.at, w: m.w, harm: m.harm, nv: nerve0(m), st: 1, name: m.name, bond: m.bond }; byG[m.g].push(u); }
+      const third = span / 3, rowsOf = { left: [yLo, yLo + third - 1], centre: [yLo + third, yLo + 2 * third - 1], right: [yLo + 2 * third, yHi] };
+      for (const g of ['left', 'centre', 'right']) block(byG[g], ox, Math.round(rowsOf[g][0]), Math.round(rowsOf[g][1]));
+      const nAl = Math.round(clamp(L.ally / 1.2, 0, 40)), al = []; for (let i = 0; i < nAl; i++) al.push({ s: 0, k: 'l', g: 'allies', hp: 1, mx: 1, at: L.ally / Math.max(1, nAl), ally: true, nv: .5, st: 1 });
+      block(al, ox - 4, yLo, yHi); block(byG.archers, ox - 7, yLo + 1, yHi - 1); block(byG.reserve, ox - 10, Math.round(rowsOf.centre[0]) - 2, Math.round(rowsOf.centre[1]) + 2);
+      const cap = capP() ? { s: 0, k: 'c', g: 'cap', hp: 1, mx: 1, at: 0, cap: true, x: Math.max(1, ox - 13), y: (yLo + yHi) >> 1, nv: 1, st: 1 } : null;
+      const beasty = B.beast, many = beasty && MANY.test(B.foe || '');
+      const nE = beasty ? (many ? Math.round(clamp(L.E / 1.3, 3, 24)) : 1) : Math.round(clamp(L.E / 1.1, 3, 70)); const hpE = L.EH0 / nE, atE = L.E / nE, hp0 = L.EH / nE;
+      const foes = []; for (let i = 0; i < nE; i++) foes.push({ s: 1, k: beasty ? 'b' : 'f', g: 'foe', hp: hp0, mx: hpE, at: atE, big: beasty && !many, nv: beasty && !many ? 9 : .66 + R() * .16, st: 1 });
+      const ex = S.wall && S.wallSide ? 44 : S.wall ? 30 : 39; { const rows = Math.max(3, Math.floor(span / 2)); foes.forEach((u, i) => { const col = Math.floor(i / rows), row = i % rows, used = Math.min(foes.length, rows), top = Math.round((yLo + yHi) / 2 - used + 1); u.x = ex + col * 2; u.y = clamp(top + row * 2 + (col % 2), yLo, yHi); }); if (foes.length === 1) foes[0].y = (yLo + yHi) >> 1; }
+      for (const g of GRPS) U.push(...byG[g]); U.push(...al); if (cap) U.push(cap); U.push(...foes); for (const u of U) { u.x = clamp(u.x, 1, FW - 2); u.y = clamp(u.y, yLo, yHi); u.x0 = u.x; u.y0 = u.y; }
+      const n0us = U.filter(u => u.s === 0 && !u.cap).length, n0foe = foes.length;
+      const reach = S.wall ? 2.6 : 1.6, sc = 3 / B.rounds, K1 = sc / 1.1 * KF1, K2 = sc / 2.4 * KF2 * .8;
+      const armour = (1 - .15 * G.gear.armour) * (charm('ward') ? .85 : 1) * HARMF * (B.ctx === 'siege' ? .45 : 1), beastM = beasty ? (many ? .8 : 1.25) : 1;
+      const wallCover = u => B.ctx === 'walls' && S.wall != null && u.x <= S.wall + .5 ? .75 - .05 * Math.min(3, B.walls || 0) : 1;
+      const blocked = (u, nx) => S.wall && (S.wallSide === 0 ? (u.s === 1 ? nx < S.wall + .7 : nx > S.wall - .7) : (u.s === 0 ? nx > S.wall - .7 : nx < S.wall + .7));
+      const form = { ...L.start }, since = {}; for (const g of GRPS) since[g] = 0;
+      const snapL = () => U.flatMap(u => [Math.round(u.x * 2) / 2, Math.round(u.y * 2) / 2, u.gone ? 0 : u.fl ? 3 : u.s === 0 && u.w >= 1 ? 2 : 1]);
+      const fr = [snapL()], ev = [], calls = [], efT = [], ourT = [], dead = [], said = {};
+      const say = (t, s, key) => { if (key) { if (said[key]) return; said[key] = 1; } calls.push([t, s]); };
+      const ords = L.orders.slice().sort((a, b) => a.at - b.at || a.i - b.i), sps = L.specials.slice().sort((a, b) => a.at - b.at || a.i - b.i);
+      const base = { out: B.blessed ? 1.1 : 1, inn: 1 }; let mods = { ...L.mods }, modsTo = LT, wardTo = -1, end = null, endT = null, rout = null, allyLost = 0;
+      const standing = s => U.filter(u => u.s === s && !u.gone && !u.fl && !u.cap);
+      const foeHp = () => U.filter(u => u.s === 1 && !u.gone && !u.fl).reduce((s, u) => s + u.hp, 0);
+      const wound = (u, ti, by) => { // a blow lands on one of your men
+        if (u.w === 0) { u.w = 1; say(ti, u.bond >= 2 ? `${u.name} is hurt, but stays on his feet.` : `${u.name} is wounded.`); return; }
+        if (R() < .45 - .1 * G.gear.surgeon) { u.dead = true; u.gone = true; dead.push(u.id); ev.push([ti, by, U.indexOf(u), 1]); say(ti, `${u.name} is killed.`); }
+        else { u.w = 2; u.gone = true; ev.push([ti, by, U.indexOf(u), 1]); say(ti, `${u.name} goes down, badly hurt.`); } };
+      const flee = (u, t) => { if (u.fl || u.gone || u.cap) return; u.fl = true; for (const o of U) if (o !== u && o.s === u.s && !o.gone && !o.fl && ddu(o, u) <= 4) o.nv -= .05;
+        const g = u.g; if (u.s === 0 && GRPS.includes(g)) { const grp = U.filter(o => o.g === g && !o.gone); if (grp.filter(o => o.fl).length >= Math.max(2, grp.length * .4)) say(t, `The ${GRPNAME[g].toLowerCase()} is breaking!`, 'brk' + g + Math.floor(t / 60)); } };
+      for (let t = 1; t <= L.T + 16; t++) {
+        // orders that reach the men now
+        for (const o of ords) if (o.at === t) { const gs = o.g === 'all' ? GRPS.filter(g => g !== 'archers' || o.o === 'rally' || o.o === 'hold' || o.o === 'back') : [o.g];
+          for (const g of gs) { if (o.o === 'rally') { for (const u of U) if (u.g === g && !u.gone) { u.nv = Math.min(1, u.nv + .3); if (u.fl && cap && ddu(u, cap) < 16 && u.x > 0) { u.fl = false; u.nv = Math.max(u.nv, .45); } } if (form[g] === 'wait' || form[g] === 'back') form[g] = 'hold'; }
+            else form[g] = o.o === 'loose' && g !== 'archers' ? 'hold' : o.o; since[g] = t; }
+          if (o.o === 'rally') say(t, cap ? 'You ride along the line, shouting. Men steady.' : 'The sergeants bellow. Men steady.'); else if (o.g === 'reserve' && o.o !== 'back' && o.o !== 'hold') say(t, 'The reserve goes in, fresh.', 'resv'); }
+        for (const sp of sps) if (sp.at === t && !end) { const e = sp.eff;
+          if (e.dEH > 0) { let left = e.dEH; const fo = U.filter(u => u.s === 1 && !u.gone && !u.fl); while (left > 1e-6 && fo.length) { const u = fo[Math.floor(R() * fo.length)]; const c = Math.min(u.hp, left); u.hp -= c; left -= c; if (u.hp <= 1e-6) { u.gone = true; ev.push([t, U.indexOf(u), U.indexOf(u), 1]); fo.splice(fo.indexOf(u), 1); } } }
+          if (e.mods) { mods = { out: e.mods.out * base.out, inn: e.mods.inn }; modsTo = t + LT; }
+          if (e.hurt) for (let i = 0; i < e.hurt; i++) { const pool = standing(0).filter(u => !u.ally); if (!pool.length) break; const u = pool[Math.floor(R() * pool.length)]; if (e.kill) { u.dead = true; u.gone = true; dead.push(u.id); ev.push([t, -1, U.indexOf(u), 1]); say(t, `${u.name} is killed.`); } else wound(u, t, U.indexOf(u)); }
+          if (e.hurtId) { const u = U.find(x => x.id === e.hurtId && !x.gone); if (u) wound(u, t, U.indexOf(u)); }
+          if (e.cast === 'fire') { const fo = U.filter(u => u.s === 1 && !u.gone && !u.fl); let c0 = null, cn = -1; for (const u of fo) { const k = fo.filter(o => ddu(o, u) <= 3).length; if (k > cn) { cn = k; c0 = u; } }
+            if (c0) { const mp = L.men.filter(m => L.mages.includes(m.id)).reduce((s, m) => s + m.at, 0) || 1.5; let burn = 0; for (const u of fo) if (ddu(u, c0) <= 3) { const dm = Math.min(u.hp, mp * K1 * 1.5 * mods.out * (u.big ? .6 : 1)); u.hp -= dm; burn++; if (u.hp <= 1e-6) { u.gone = true; ev.push([t, U.indexOf(c0), U.indexOf(u), 1]); } else u.nv -= .1; }
+              ev.push([t, U.indexOf(c0), U.indexOf(c0), 4]); say(t, `Fire falls on them. ${burn} caught in it.`); } }
+          if (e.cast === 'ward') { wardTo = t + LT; ev.push([t, -1, -1, 5]); say(t, 'A ward shimmers over your line.'); }
+          if (e.cast === 'fear') { const fo = U.filter(u => u.s === 1 && !u.gone && !u.fl), left = fo.reduce((s, u) => s + u.hp, 0) / L.EH0; if (fo.length && left < .6 && R() < .15 + (.6 - left) * 1.2) { for (const u of fo) u.nv -= .6; say(t, 'Dread takes them!'); } else { for (const u of fo) u.nv -= .12; say(t, 'Dread runs through their ranks, but they hold.'); } }
+          if (e.line) say(t, e.line);
+          if (e.end) { end = e.end; endT = t + 8; } }
+        if (t === modsTo) mods = { ...base };
+        if (end && t > endT) break;
+        const live = U.filter(u => !u.gone && !u.fl), ours = live.filter(u => u.s === 0 && !u.cap), theirs = live.filter(u => u.s === 1);
+        if (!end && t <= L.T) {
+          if (!ours.length) { end = 'loss'; endT = t + 12; rout = U.some(u => u.s === 0 && u.fl && !u.gone) ? 'us' : null; }
+          else if (!theirs.length) { end = 'win'; endT = t + 12; }
+        }
+        if (!end && t > L.T) { const ef = foeHp() / L.EH0; end = ef < .35 ? 'win' : ef < .6 ? 'partial' : 'loss'; endT = t; say(t, end === 'win' ? 'The last of them give up the field.' : end === 'partial' ? 'Both sides draw apart, bloodied. Neither will go on.' : 'Dusk falls. You pull back, and they still hold the field.'); break; }
+        const died = [];
+        if (ours.length && theirs.length && !(end && endT && t > endT)) {
+          const loc = new Map(); for (const u of live) { let f = 0, e = 0; for (const o of live) { if (o.cap || Math.abs(o.x - u.x) > 4 || Math.abs(o.y - u.y) > 4) continue; if (o.s === u.s) f++; else e++; } loc.set(u, f / Math.max(1, e)); }
+          const press = new Map(); for (const o of live) press.set(o, (o.s === 0 ? theirs : ours).reduce((n, e) => n + (ddu(o, e) <= reach + .4 ? 1 : 0), 0));
+          const cx = (() => { const c = U.filter(u => u.g === 'centre' && !u.gone && !u.fl); return c.length ? c.reduce((s, u) => s + u.x, 0) / c.length : ox; })();
+          if (cap && !cap.gone) { const want = Math.max(1, cx - 7); cap.x += clamp(want - cap.x, -.4 * DT, .4 * DT); }
+          for (const u of live) { if (u.gone || u.cap || u.fl) continue;
+            const f = u.s === 1 ? 'adv' : u.ally ? ({ wall: 'wall', back: 'back', charge: 'charge', hold: 'hold', wait: 'hold' }[form.centre] || 'adv') : form[u.g] || 'hold';
+            const foesOf = u.s === 0 ? theirs : ours; let tg = null, td = 1e9; for (const o of foesOf) { if (o.gone || o.fl) continue; const d = ddu(u, o); if (d < td) { td = d; tg = o; } } if (!tg) continue;
+            if (u.s === 1 && td > reach && (press.get(tg) || 0) >= 2) { let best = null, bs = 1e9; for (const o of ours) { if (o.gone || o.fl) continue; const s0 = (press.get(o) || 0) * 6 + ddu(u, o); if (s0 < bs) { bs = s0; best = o; } } if (best) { tg = best; td = ddu(u, best); } }
+            const fo = f === 'charge' ? 1.15 : f === 'wall' ? .9 : f === 'back' ? .6 : 1;
+            const inC = td <= reach * (u.big || tg.big ? 1.6 : 1);
+            u.st = clamp(u.st + (inC ? -.006 : f === 'charge' ? -.005 : f === 'adv' || f === 'swing' ? -.0015 : .01) * DT, .35, 1);
+            if (inC) {
+              if (!said.met) say(t, beasty ? `${cap1(B.foe)} is among you.` : S.wall ? 'They reach the wall.' : 'The lines meet.', 'met');
+              const capA = x => Math.min(x, 2.5);
+              if (R() < .22 * DT * (u.big ? 1.5 : 1)) {
+                const wind = .55 + .45 * u.st, twind = .55 + .45 * tg.st;
+                const a = capA(u.at) * (u.s === 1 ? u.hp / u.mx * .6 + .4 : 1) * (u.s === 0 ? mods.out * fo : 1) * clamp(loc.get(u) || 1, .33, 3) * wind;
+                const tfo = tg.s === 0 ? (tg.ally ? 1 : ({ charge: 1.15, wall: .9, back: .6 }[form[tg.g]] || 1)) : 1;
+                const d0 = capA(tg.at) * (tg.s === 1 ? tg.hp / tg.mx * .6 + .4 : 1) * (tg.s === 0 ? mods.out * tfo : 1) * twind;
+                if (R() < clamp(.9 * a / (a + d0 + 1e-9), .08, .85)) { const ai = U.indexOf(u), di = U.indexOf(tg);
+                  if (u.s === 0) { const dmg = u.at * K1 * (tg.big ? 1.7 : 1) * fo; tg.hp -= dmg; if (tg.hp <= 1e-6) { tg.gone = true; died.push(tg); ev.push([t, ai, di, 1]); } else { ev.push([t, ai, di, 0]); tg.nv -= .015; } }
+                  else if (tg.ally) { if (R() < Math.min(1, u.at * K2 * 2)) { tg.gone = true; died.push(tg); allyLost += tg.at; ev.push([t, ai, di, 1]); } else ev.push([t, ai, di, 0]); }
+                  else { const tfi = { charge: 1.1, wall: .7, back: .9 }[form[tg.g]] || 1; const p = u.at * (u.hp / u.mx * .6 + .4) * K2 * armour * beastM * (1 - .08 * G.gear.weapons) * 2 * (tg.harm ?? 1) * mods.inn * tfi * wallCover(tg);
+                    const p2 = u.big ? Math.min(p * BIGF, 2) : p; let steps = Math.floor(p2) + (R() < p2 - Math.floor(p2) ? 1 : 0); for (let k = 0; k < steps && !tg.gone; k++) wound(tg, t, ai); if (tg.gone) died.push(tg); else { ev.push([t, ai, di, 0]); tg.nv -= .02; } } } }
+              if (f !== 'back') continue; }
+            // archers shoot from behind the line
+            if (u.k === 'a' && td < 19 && td > 3 && f !== 'back' && R() < (f === 'loose' ? .2 : .1) * DT) { const a = u.at * mods.out; if (R() < clamp(.55 * a / (a + tg.at + 1e-9) + .1, .05, .6)) { const dmg = u.at * K1 * .8; tg.hp -= dmg; tg.nv -= .02; if (tg.hp <= 1e-6) { tg.gone = true; died.push(tg); ev.push([t, U.indexOf(u), U.indexOf(tg), 3]); } else ev.push([t, U.indexOf(u), U.indexOf(tg), 2]); } if (f === 'loose' || f === 'hold') continue; }
+            // move
+            let sp = u.s === 1 ? (u.k === 'b' ? .75 : .6) : f === 'charge' ? .85 : f === 'adv' ? .5 : f === 'swing' ? .8 : f === 'back' ? .4 : 0;
+            if (u.k === 'a' && f !== 'back') sp = f === 'adv' ? (td < 9 ? 0 : .4) : td < 12 ? 0 : 0;
+            let dx = (tg.x - u.x) / (td || 1), dy = (tg.y - u.y) / (td || 1);
+            if (f === 'back') { dx = -dx; dy = -dy * .3; }
+            if (f === 'swing') { const age = t - since[u.g], edge = u.g === 'left' ? yLo : yHi; if (age < 28 && Math.abs(u.y - edge) > 1.5) { dx = .45; dy = (u.g === 'left' ? -1 : 1) * .9; } else if (age < 28) { dx = 1; dy = 0; } }
+            if (sp <= 0 && B.ctx === 'walls' && u.s === 0 && u.k !== 'a' && ['hold', 'wall', 'loose'].includes(f) && u.x < S.wall - 1.2) { sp = .4; dx = 1; dy = 0; } // defenders take their place on the wall
+            if (sp <= 0) continue; sp *= DT;
+            const nx = clamp(u.x + dx * sp, 1, FW - 2), ny = clamp(u.y + dy * sp, yLo, yHi);
+            if (blocked(u, nx)) { u.y = clamp(u.y + dy * sp, yLo, yHi); continue; }
+            if (!live.some(o => o !== u && !o.gone && o.s === u.s && Math.abs(o.x - nx) < .9 && Math.abs(o.y - ny) < .9)) { u.x = nx; u.y = ny; }
+            else { const sy = clamp(u.y + (R() < .5 ? -1 : 1), yLo, yHi); if (!live.some(o => o !== u && !o.gone && o.s === u.s && Math.abs(o.x - u.x) < .9 && Math.abs(o.y - sy) < .9)) u.y = sy; } }
+          // nerve: each man's own, shaken by friends falling and by being outnumbered, steadied by the captain and the line
+          const lostUs = 1 - standing(0).length / Math.max(1, n0us), lostThem = 1 - standing(1).length / Math.max(1, n0foe);
+          for (const u of U) { if (u.gone || u.fl || u.cap || u.nv > 5) continue; const pr = press.get(u) || 0, lc = loc.get(u) || 1;
+            let d = pr ? 0 : .002; if (pr >= 2) d -= .012; if (lc < .6) d -= .006; if (u.s === 0) { if (cap && !cap.gone && ddu(u, cap) <= 7) d += .006; d += .002 * G.gear.banner; if (form[u.g] === 'wall') d += .004; d -= .004 * lostUs; } else d -= .005 * lostThem;
+            for (const o of died) if (o.s === u.s && ddu(o, u) <= 5) d -= u.s === 0 ? .1 : .08;
+            u.nv += d * DT; if (u.nv < .2 && R() < (.2 - u.nv) * 1.5 * DT) { if (pr && R() < .3) { if (u.s === 0 && !u.ally) wound(u, t, U.indexOf(u)); else if (u.s === 1) { u.hp -= u.mx * .3; if (u.hp <= 1e-6) { u.gone = true; } } } flee(u, t); } }
+          // a whole side can go: when most of what is left of it is running
+          if (!rout && !end) { const sf = standing(1), ff = U.filter(u => u.s === 1 && u.fl && !u.gone);
+            if (sf.length && foeHp() < L.EH0 * .45 && ff.length >= sf.length) { rout = 'them'; for (const u of sf) u.fl = true; say(t, 'Their line breaks. They run!'); end = 'win'; endT = t + 16; }
+            const so = standing(0).filter(u => !u.ally), fo2 = U.filter(u => u.s === 0 && !u.ally && u.fl && !u.gone);
+            if (!rout && so.length && so.length <= n0us * .4 && fo2.length >= so.length) { rout = 'us'; for (const u of U) if (u.s === 0 && !u.gone && !u.cap) u.fl = true; say(t, 'Your line breaks. The men run!'); end = 'loss'; endT = t + 16; } }
+          // a few things worth shouting about
+          const fl = standing(1); if (fl.length && fl.reduce((s, u) => s + u.nv, 0) / fl.length < .35) say(t, 'Their line is wavering.', 'waver');
+          for (const g of ['left', 'centre', 'right']) { const gg = U.filter(u => u.g === g && !u.gone && !u.fl); if (gg.length >= 2 && gg.reduce((s, u) => s + u.nv, 0) / gg.length < .3) say(t, `The ${g} is giving way!`, 'give' + g + Math.floor(t / 80)); if (gg.length && gg.reduce((s, u) => s + u.st, 0) / gg.length < .4) say(t, `The ${g} is tiring.`, 'tire' + g); }
+          if (R() < .01) { const hurtU = U.find(u => u.s === 0 && u.w === 1 && !u.gone && !u.fl && (press.get(u) || 0) === 0); const helper = hurtU && U.find(u => u !== hurtU && u.s === 0 && u.id && !u.gone && !u.fl && ddu(u, hurtU) < 3 && (press.get(u) || 0) === 0); if (helper) say(t, `${helper.name} drags ${hurtU.name} back out of the press.`, 'drag' + hurtU.id); }
+        }
+        for (const u of U) if (u.fl && !u.gone) { u.x += (u.s === 1 ? 1 : -1) * .7; if (u.x < 0 || u.x > FW - 1) u.gone = true; }
+        fr.push(snapL()); efT.push(+(foeHp() / L.EH0).toFixed(3)); ourT.push(+(standing(0).filter(u => !u.ally).length / Math.max(1, n0us)).toFixed(3));
+        if (end && t >= endT) break; }
+      if (!end) { const ef = foeHp() / L.EH0; end = ef < .35 ? 'win' : ef < .6 ? 'partial' : 'loss'; }
+      const men = U.filter(u => u.s === 0 && u.id).map(u => ({ id: u.id, w: u.w, dead: !!u.dead }));
+      return { fr, ev, calls, efT, ourT, end, rout, dead, men, EH: foeHp(), allyLost, units: U.map(u => u.cap ? 'c' : u.k), grp: U.map(u => u.g), W: FW, H: FH, wall: S.wall, wallSide: S.wallSide, band: S.band, endT: fr.length - 1 }; }
+    // an order given at a moment of the fight; the battle is worked out again from the start with it
+    function liveOrder(arg) { const B = G.battle; if (G.state !== 'live' || !B || !B.L) return; const [ts, g, o] = String(arg).split('|'); const t = Math.max(0, Math.floor(+ts)); const L = B.L;
+      if (!isFinite(t) || t > L.res.endT || t < (L.lastT || 0)) return; if (g !== 'all' && !GRPS.includes(g)) return; if (!ORDOK(g).includes(o)) return;
+      L.orders.push({ t, at: t + L.delay, g, o, i: L.orders.length + L.specials.length }); L.lastT = t; L.res = liveSim(B); }
+    function liveSpecials(B) { const L = B.L; const tags = B.ctx === 'siege' ? ['siege', 'men', 'all'] : B.ctx === 'delve' ? ['delve', 'all', B.beast ? 'beast' : 'men'] : B.beast ? ['beast', 'all'] : B.ctx === 'battle' ? ['battle', 'men', 'all'] : [B.ctx, 'men', 'all'];
+      const okWhen = m => { if (!m.when) return true; if (m.k === 'letgo') return !['raid', 'relic'].includes(B.ctx); if (SPLIM[m.k]) return true; const c0 = B.castR; B.castR = false; try { return !!m.when(B); } finally { B.castR = c0; } };
+      return MID.filter(m => SPECIAL.includes(m.k) && tags.includes(m.ctx) && !(B.beast && m.ctx === 'men') && !L.used[m.k] && (/^sp/.test(m.k) ? (B.spells || 0) > 0 : true) && (m.k !== 'leader' || (capP() && !B.dueled)) && okWhen(m)); }
+    function liveSpecial(arg) { const B = G.battle; if (G.state !== 'live' || !B || !B.L) return; const [ts, k] = String(arg).split('|'); const t = Math.max(0, Math.floor(+ts)); const L = B.L;
+      if (!isFinite(t) || t > L.res.endT || t < (L.lastT || 0)) return;
+      if (k === 'pull') { if (L.specials.some(s => s.k === 'pull') || t + L.delay >= L.res.endT) return; L.specials.push({ t, at: t + L.delay, k, eff: { end: 'withdrew', line: 'You pull the company back out of the fight.' }, i: L.orders.length + L.specials.length }); L.lastT = t; L.res = liveSim(B); return; }
+      const m = liveSpecials(B).find(x => x.k === k); if (!m) return;
+      const ef = L.res.efT[Math.max(0, Math.min(L.res.efT.length - 1, t - 1))] ?? (L.EH / L.EH0), our = L.res.ourT[Math.max(0, Math.min(L.res.ourT.length - 1, t - 1))] ?? 1; const lim = SPLIM[k] || {};
+      if ((lim.maxEf != null && ef >= lim.maxEf) || (lim.minEf != null && ef <= lim.minEf) || (lim.maxOur != null && our >= lim.maxOur)) return;
+      if (/^sp/.test(k) && t - L.lastCast < LT) return; if (t + (/^sp/.test(k) ? 1 : L.delay) >= L.res.endT) return;
+      // play the move against the fight as it stands at that moment, and keep only what it changed
+      const keep = { EH: B.EH, end: B.end, mods: B.mods, round: B.round, cast: B.cast, castR: B.castR }; B.EH = ef * L.EH0; B.end = null; B.mods = { out: 1, inn: 1 }; B.round = Math.floor(t / LT) + 1; B.castR = false; B.cast = null;
+      const logN = B.log.length; L.hurtN = 0; L.kill = false; L.toll = null; L.capturing = true; m.go(B); L.capturing = false;
+      const eff = { dEH: Math.max(0, ef * L.EH0 - B.EH), end: B.end, mods: B.mods.out !== 1 || B.mods.inn !== 1 ? { ...B.mods } : null, hurt: L.hurtN, kill: L.kill, hurtId: L.toll, cast: B.cast, line: B.log.slice(logN).join(' ') || null }; B.log.length = logN;
+      B.EH = keep.EH; B.end = keep.end; B.mods = keep.mods; B.round = keep.round; B.cast = keep.cast; B.castR = keep.castR;
+      L.used[k] = true; if (/^sp/.test(k)) { L.used[k] = false; L.lastCast = t; } L.specials.push({ t, at: t + (/^sp/.test(k) ? 1 : L.delay), k, eff, i: L.orders.length + L.specials.length }); L.lastT = t; L.res = liveSim(B); }
+    // the fight is over (the player watched it out, or skipped to the end): the men take what the field gave them
+    function liveEnd() { const B = G.battle; if (G.state !== 'live' || !B || !B.L) return; const R0 = B.L.res;
+      for (const u of R0.men) { const m = G.men.find(x => x.id === u.id); if (!m || u.dead) continue; if (u.w > m.wound) { m.wound = u.w; B.hurt++; } }
+      for (const id of R0.dead) { const m = G.men.find(x => x.id === id); if (!m) continue; G.men = G.men.filter(x => x !== m); B.dead.push(m.name); markFallen(B, m); }
+      B.EH = R0.EH; B.ally = Math.max(0, (B.ally || 0) - R0.allyLost); B.routed = R0.rout === 'us'; B.round = Math.max(1, Math.ceil(R0.endT / LT));
+      B.field0 = { units: R0.units, fr: [R0.fr[R0.fr.length - 1]], ev: [], calls: [], W: FW, H: FH, wall: R0.wall, wallSide: R0.wallSide, band: R0.band, seg: 1 };
+      const hurtN = R0.men.filter(u => u.w >= 1 && !u.dead).length; (B.rlog = B.rlog || []).push({ r: 1, order: 'live', hurt: hurtN, died: R0.dead.length, ef: +(Math.max(0, B.EH / B.EH0)).toFixed(2), rout: R0.rout, P: Math.round(power() + B.ally) });
+      for (const sp of B.L.specials) if (sp.at <= R0.endT && sp.eff.line) B.log.push(sp.eff.line);
+      for (const c of R0.calls.filter(c => /breaks|run!|wavering|reserve/i.test(c[1])).slice(0, 3)) B.log.push(c[1]);
+      B.log.push(`${R0.dead.length ? R0.dead.length + ' killed. ' : ''}${hurtN ? hurtN + ' hurt. ' : ''}${cap1(B.foe)}: ${B.EH <= 0 ? 'broken' : B.EH / B.EH0 < .35 ? 'reeling' : B.EH / B.EH0 < .7 ? 'bloodied' : 'still strong'}.`);
+      if (R0.end === 'withdrew') return finish(B.EH < B.EH0 * .5 ? 'partial' : 'withdrew');
+      finish(R0.end); }
+    function liveView(B) { const L = B.L; if (!L || !L.res) return null; const R0 = L.res;
+      const groups = {}; for (const g of GRPS) { const n = L.men.filter(m => m.g === g).length; if (!n) continue; const os = L.orders.filter(o => o.g === g || (o.g === 'all' && (g !== 'archers' || ['rally', 'hold', 'back'].includes(o.o)))); groups[g] = { n, name: GRPNAME[g], start: L.start[g], orders: os.map(o => ({ t: o.t, at: o.at, o: o.o })), ok: ORDOK(g) }; }
+      return { fr: R0.fr, ev: R0.ev, calls: R0.calls, efT: R0.efT, ourT: R0.ourT, units: R0.units, grp: R0.grp, W: FW, H: FH, wall: R0.wall, wallSide: R0.wallSide, band: R0.band, endT: R0.endT, T: L.T, delay: L.delay, lastT: L.lastT || 0, groups, ORD, okAll: ORDOK('all'), names: GRPNAME,
+        specials: liveSpecials(B).map(m => ({ k: m.k, t: m.t, d: m.d, lim: SPLIM[m.k] || null, spell: /^sp/.test(m.k) })), lastCast: L.lastCast, LT, end: R0.end }; }
 
     function roundOld() { // the battle rules before the pixel field, kept so saves from before it replay the same
       const B = G.battle; B.round++;
@@ -1793,7 +1998,7 @@
     }
     function cast(B, what) { B.spells--; B.cast = what; B.castR = true; const ms = mages(); const m = ms.length ? ms[Math.floor(r() * ms.length)] : null;
       B.log.push(what === 'fire' ? `${m ? m.name : 'The firestone'} calls down fire.` : what === 'ward' ? `${m ? m.name : 'Someone'} raises a ward over the line.` : `${m ? m.name : 'Someone'} speaks a word of dread.`);
-      if (m && r() < .25) { m.wound = Math.min(2, m.wound + 1); B.log.push(`The working takes its toll: ${m.name} is ${m.wound === 2 ? 'badly hurt' : 'hurt'} by it.`); } }
+      if (m && r() < .25) { if (B.L && B.L.capturing) { B.L.toll = m.id; B.log.push(`The working takes its toll on ${m.name}.`); return; } m.wound = Math.min(2, m.wound + 1); B.log.push(`The working takes its toll: ${m.name} is ${m.wound === 2 ? 'badly hurt' : 'hurt'} by it.`); } }
     function round() {
       if (LEGACY) return roundOld();
       const B = G.battle; B.round++;
@@ -1814,7 +2019,7 @@
     }
     function choose(k) {
       const B = G.battle;
-      if (G.state === 'prebattle') { const o = OPEN[B.ctx](B).find(x => x.k === k && B.opts.some(y => y.k === k)); if (!o) return; B.order = k; B.log.push(`You chose: ${o.t}.`); o.go(); return stepBattle(); }
+      if (G.state === 'prebattle') { const o = OPEN[B.ctx](B).find(x => x.k === k && B.opts.some(y => y.k === k)); if (!o) return; B.order = k; B.log.push(`You chose: ${o.t}.`); o.go(); if (RV >= 2 && !LEGACY && !B.end) return liveStart(B, k); return stepBattle(); }
       if (k === 'pull') { B.log.push('You pull the company back out of the fight.'); return finish(B.EH < B.EH0 * .5 ? 'partial' : 'withdrew'); }
       const m = MID.find(x => x.k === k && B.opts.some(o => o.k === k)); if (!m) return; B.order = k; B.log.push(`You chose: ${m.t}.`); m.go(B); stepBattle();
     }
@@ -2355,7 +2560,7 @@
       let win = true; if (be) { win = be.win && b.men.length > 0; bandReport(b, `${c.title} (${STRATS[b.strat || 'balanced'].split(':')[0].toLowerCase()}): ${be.notes.join('; ')}.`, win ? 'company' : 'bad'); if (!b.men.length) { bandReport(b, 'None of the band is left standing.', 'bad'); } }
       if (ambushed) { const q = bp / Math.max(1, E); win = r() < clamp(.5 + (q - 1) * .55, .05, .96);
         let pts = Math.round(E / Math.max(1, bp) * (win ? 1.5 : 3.5) * (1 - .15 * G.gear.armour) + r() * 1.5); const dead = [];
-        while (pts-- > 0) { const pool = b.men.filter(m => m.wound < 2); if (!pool.length) break; const m = pool[Math.floor(r() * pool.length)]; if (m.wound && r() < .45 - .1 * G.gear.surgeon) { b.men = b.men.filter(x => x !== m); dead.push(m.name); } else m.wound++; }
+        while (pts-- > 0) { const pool = b.men.filter(m => m.wound < 2); if (!pool.length) break; const m = pool[Math.floor(r() * pool.length)]; if (RV >= 2 && h01(m.id + G.T, 'barm' + pts) > harmOf(m)) continue; if (m.wound && r() < .45 - .1 * G.gear.surgeon) { b.men = b.men.filter(x => x !== m); dead.push(m.name); } else m.wound++; }
         if (!win && r() < .08) { bandReport(b, `${b.capt.name} fell at ${c.place}. What is left of the band makes its way home.`, 'bad'); for (const m of b.men) G.men.push(m); G.bands = G.bands.filter(x => x !== b); return; }
         for (const m of b.men.filter(m => m.wound < 2)) { m.battles++; m.xp += win ? 1 : 0; if (m.xp >= m.lvl * 3 && m.lvl < 5) { m.xp = 0; m.lvl++; } }
         if (dead.length) bandReport(b, `Lost at ${c.place}: ${dead.join(', ')}.`, 'bad'); }
@@ -2385,6 +2590,10 @@
         case 'march': { if (G.state !== 'camp' || !Array.isArray(arg)) return; const [x, y, name] = arg; if (!isFinite(x) || !isFinite(y)) return; march(+x, +y, { name }); return; }
         case 'strike': { if (G.state !== 'camp' || !G.job || ['escort', 'smuggle', 'garrison'].includes(G.job.kind)) return; if (du(G.pos, G.job) > 2.5) return; engage(G.job); return; }
         case 'choose': if (G.state === 'prebattle' || G.state === 'turning') choose(arg); return;
+        case 'border': liveOrder(arg); return;
+        case 'bspecial': liveSpecial(arg); return;
+        case 'bend': liveEnd(); return;
+        case 'grp': if (G.state === 'camp' || G.state === 'prebattle') setGrp(arg); return;
         case 'done': if (G.state === 'result') { const B = G.battle; if (!LEGACY) { if (B.c.campDef && G.camp) { G.campDefNow = false; if (B.result === 'win' || B.result === 'yield') { G.camp.mood = clamp(G.camp.mood + 8, 0, 100); feed(`${G.camp.name} is safe. The settlers bring out what food they have for the company.`, 'good'); } else campRaid(B.E * 2, B.c.foeName || 'the raiders', true); }
         if (B.result === 'win' || B.result === 'yield') G.lastWin = { T: G.T, title: B.c.place || 'the last job' }; mournDefaults(); const hn = kitCount('horn'); if (hn && B.result !== 'loss') { G.morale = clamp(G.morale + Math.min(4, 2 * hn), 0, 100); } } G.battle = null; G.state = 'camp';
           const encHandled = B && encAfterFight(B);
@@ -2452,8 +2661,8 @@
         pos: G.pos, terrain: terrainName(G.pos), dest: G.dest, lastTrip: G.lastTrip,
         at: town ? { name: G.at, holder: town.holder || 'no one', size: town.size, people: town.people, walls: town.walls || 0, leader: hf && P(hf.leader) ? A.full(P(hf.leader)) : null, landmarks: (W.landmarks || []).filter(l => l.place === G.at && l.state !== 'ruined').map(l => l.name), ours: f.places.includes(G.at) } : null,
         board: G.at && G.state === 'camp' ? (G.boards[G.at] || []).map(c => ({ ...c, facs: jobFacs(c), risk: (c.known || charm('sight') || !c.Est ? (c.E ? risk(c.E * arcM(c), c.ally) : 'easy') : risk(c.Est * arcM(c), c.ally)), told: c.Est ? Math.round(c.Est) : null, counted: c.known ? Math.round(c.E) : null, giverFeel: c.giver ? feeling(opinion(P(c.giver))) : null })) : [], job: G.job && { ...G.job, daysLeft: G.job.until - G.T, here: du(G.pos, G.job) <= 2.5 },
-        pool: G.at && G.state === 'camp' ? (G.pools[G.at] || []).concat(G.vets.filter(v => G.T - v.metT <= 120)).map(m => ({ ...m, wage: wageDay(m), fee: signOn(m) })) : [], roster: G.men.map(m => ({ ...m, bio: LEGACY ? null : bioOf(m), loyal: LEGACY ? null : bondTxt(m.bond || 0), wage: wageDay(m) })), traits: TRAITS, peoples: PEOPLE_NAME,
-        battle: B && { field: fieldView(B), ourN: fighters().length + (B.result ? 0 : 0), theirN: clamp(Math.round(B.E / Math.max(.5, power() / Math.max(1, fighters().length))), 1, 40), ef: +(Math.max(0, B.EH / B.EH0)).toFixed(2), bid0: B.n, twist: B.twist || null, rlog: B.rlog || [], order: B.order || null, ctxKind: B.ctx, P: Math.round(power() + B.ally), fallen: B.result ? (B.fallen || []) : [], bid: B.n, standoff: B.round === 0 && B.standoff || null, title: B.c.title, foe: B.foe, E: B.E, P0: B.P0, ctx: B.ctx, round: B.round, rounds: B.rounds, log: B.log, result: B.result, opts: B.opts, risk: risk(B.E, B.ally), now: Math.round(power() + (B.ally || 0) * (B.allyMul ?? 1)), enemyLeft: Math.max(0, B.EH / B.EH0) },
+        pool: G.at && G.state === 'camp' ? (G.pools[G.at] || []).concat(G.vets.filter(v => G.T - v.metT <= 120)).map(m => ({ ...m, wage: wageDay(m), fee: signOn(m) })) : [], roster: G.men.map(m => ({ ...m, grp: RV >= 2 ? grpOf(m) : null, bio: LEGACY ? null : bioOf(m), loyal: LEGACY ? null : bondTxt(m.bond || 0), wage: wageDay(m) })), traits: TRAITS, peoples: PEOPLE_NAME,
+        battle: B && { live: G.state === 'live' ? liveView(B) : null, grps: G.state === 'prebattle' && RV >= 2 ? G.men.filter(m => m.wound < 2).map(m => ({ id: m.id, name: m.name, lvl: m.lvl, g: grpOf(m), archer: archerMan(m) })) : null, field: fieldView(B), ourN: fighters().length + (B.result ? 0 : 0), theirN: clamp(Math.round(B.E / Math.max(.5, power() / Math.max(1, fighters().length))), 1, 40), ef: +(Math.max(0, B.EH / B.EH0)).toFixed(2), bid0: B.n, twist: B.twist || null, rlog: B.rlog || [], order: B.order || null, ctxKind: B.ctx, P: Math.round(power() + B.ally), fallen: B.result ? (B.fallen || []) : [], bid: B.n, standoff: B.round === 0 && B.standoff || null, title: B.c.title, foe: B.foe, E: B.E, P0: B.P0, ctx: B.ctx, round: B.round, rounds: B.rounds, log: B.log, result: B.result, opts: B.opts, risk: risk(B.E, B.ally), now: Math.round(power() + (B.ally || 0) * (B.allyMul ?? 1)), enemyLeft: Math.max(0, B.EH / B.EH0) },
         letters: G.letters.map(L => ({ id: L.id, kind: L.kind, title: L.title, text: L.text, came: L.came, who: L.who && personView(P(L.who)), choices: L.choices.map(c => c.label) })), seasonLeft: SEASON_DAYS - G.day - 1,
         enc: G.state === 'encounter' && G.enc ? encView(G.enc) : null, scene: G.state === 'scene' ? sceneView() : null,
         fogVer: G.fogVer || 0, seenN: G.seenN || 0, mapsWorth: G.at ? mapsWorth() : 0, codex: codexView(),
