@@ -33,7 +33,7 @@
     const FN = cname;
     const when = () => `day ${Math.min(G.day, SEASON_DAYS - 1) + 1} of ${SEASON[W.season]}, ${W.year}`;
     // family names stored as 'of the Saltpans' would read 'the of the Saltpans family'
-    const tidy = t => typeof t !== 'string' ? t : t.replace(/\b([Tt])he of the ([^\s,.]+) and of the ([^\s,.]+) families/g, '$1he $2 and $3 families').replace(/\b([Tt])he of the ([^,.]+?) (family|families)\b/g, '$1he $2 $3');
+    const tidy = t => typeof t !== 'string' ? t : t.replace(/\b([Tt]he (?:[A-Z][\w-]* )*[A-Z][\w-]*s(?: of [A-Z][\w-]+)?) ((?:raided|attacked)[^.]*?) and was driven off/g, '$1 $2 and were driven off').replace(/\b([Tt])he of the ([^\s,.]+) and of the ([^\s,.]+) families/g, '$1he $2 and $3 families').replace(/\b([Tt])he of the ([^,.]+?) (family|families)\b/g, '$1he $2 $3');
     const feed = (text, kind) => { text = tidy(text); G.feedSeq = (G.feedSeq || 0) + 1; const base = String(text).replace(/[\d,]+/g, '#'), top = G.feed[0];
       if ((opts.rv || 1) >= 3 && top && top.base === base && top.kind === (kind || 'company')) { top.n = (top.n || 1) + 1; top.text = `${text} (${top.n} times)`; top.when = when(); return; }
       G.feed.unshift({ when: when(), text, kind: kind || 'company', base }); if (G.feed.length > 200) G.feed.length = 200; };
@@ -1529,6 +1529,12 @@
         opts: [opt('join', 'Join in', '', { t: 'For an evening, the company is just a group of friends round a fire.', eff: { bond: 1, morale: 1 } }), opt('busy', 'Not tonight', '', { t: 'He shrugs and goes back to the others.', eff: {} })] }; },
       nem: m => { const n = nemL()[0]; if (!n) return null; const P2 = nemPro(n); return { say: useLeast('t-nem', [`Do you think ${nemName(n)} will come for us again, captain? I would rather we went looking for ${P2.him} first.`, `People say ${nemName(n)} has more men now. I keep thinking about the fight${n.first ? ` near ${n.first}` : ''}.`]),
         opts: [opt('hunt', 'We will find them first', '', { t: 'He nods. "Good. I want to be there when we do."', eff: { bond: 1 } }), opt('wait', 'Let them come to us', '', { t: '"Then I will sleep with my sword," he says.', eff: {} })] }; },
+      friend: m => { const f = friendsOf(m)[0]; if (!f) return null; return { say: useLeast('t-fr', [`${f.name} and I have been through a lot together, captain. If anything happens to me, see that he gets my things.`, `${f.name.split(' ')[0]} is always on my left in a fight, captain. If he falls, I do not know what I will do.`]),
+        opts: [opt('promise', 'I will see to it', '', { t: 'He nods, and some worry goes out of his face.', eff: { bond: 1 } }), opt('none', 'Nothing will happen to you', '', { t: '"You cannot promise that," he says, but he smiles.', eff: {} })] }; },
+      rival: m => { const x = rivalsOf(m)[0]; if (!x) return null; return { say: useLeast('t-rv', [`Keep ${x.name.split(' ')[0]} away from me, captain. One of these nights I will forget myself.`, `${x.name} has been telling the others I ran at the last fight. I did not run.`]),
+        opts: [opt('calm', 'Leave it alone. That is an order', '', { t: 'He grits his teeth and nods.', eff: { pair: [m.id, x.id, 1] } }), opt('talk', 'I will speak to him', '', { t: 'He looks surprised, then grateful.', eff: { bond: 1, pair: [m.id, x.id, 1.5] } })] }; },
+      cold: m => ({ say: useLeast('t-cold', ['My feet have not been dry for a month, captain. Will we see a roof before spring?', ...(G.men.some(x => x.joined >= W.year) ? ['The new lads have never wintered in the field. Half of them are coughing already.'] : [])]),
+        opts: [opt('town', 'We will find a roof soon', '', { t: '"I will hold you to that," he says.', eff: { bond: 1 } }), opt('hard', 'Sellswords get cold', '', { t: 'He pulls his cloak tighter and says nothing.', eff: {} })] }),
       pris: m => { const p = prisL()[0]; if (!p) return null; return { say: useLeast('t-pris', [`What are we doing with the prisoners from ${p.from}, captain? They eat our food, and they watch everything we do.`, `One of the prisoners from ${p.from} tried the ropes again last night. How long do we keep them, captain?`, `The men are tired of guarding the prisoners from ${p.from}. Sell them, free them, anything.`]),
         opts: [opt('soon', 'I will deal with them soon', '', { t: 'He nods and goes back to the fire.', eff: {} }), opt('mine', 'That is my business', '', { t: 'He shrugs. "Your business, captain."', eff: { bond: -1 } })] }; },
     };
@@ -1560,7 +1566,7 @@
       if (m.gear && !m.gear.w && !m.promise) opts0.push(['kit', 1.5]);
       if (G.morale < 40) opts0.push(['tired', 2.5]);
       const ws = woundSay({ id: m.id, vals: {}, sword: true }, G.at ? W.places[G.at] : G.pos, 'talk'); if (ws) opts0.push(['wound', 1]);
-      opts0.push(['why', m.askedWhy ? 0 : 1], ['likes', 1.5]); if (RV >= 3) { if (nemL().length) opts0.push(['nem', 1.2]); if (prisL().some(p => G.T - p.T > 10)) opts0.push(['pris', 1.5]); } if (m.talks >= 1 && !m.favourAsked && r() < .15) opts0.push(['favour', 2]);
+      opts0.push(['why', m.askedWhy ? 0 : 1], ['likes', 1.5]); if (RV >= 3) { if (friendsOf(m).length) opts0.push(['friend', 1]); if (rivalsOf(m).length) opts0.push(['rival', 1.5]); if (W.season === 4 && !G.at) opts0.push(['cold', 1]); if (nemL().length) opts0.push(['nem', 1.2]); if (prisL().some(p => G.T - p.T > 10)) opts0.push(['pris', 1.5]); } if (m.talks >= 1 && !m.favourAsked && r() < .15) opts0.push(['favour', 2]);
       const tot = opts0.reduce((s, o) => s + o[1], 0); let u = r() * tot; let topic = 'likes'; for (const [k, w] of opts0) { if ((u -= w) <= 0) { topic = k; break; } }
       if (topic === 'favour') { m.favourAsked = true; const fv = favourAsk(m); if (!fv) return; fv.man = m.id; fv.id = 'fv' + G.nid++; return talkScene(m, 'favour', fv); }
       if (topic === 'home') m.wentHome = true; if (topic === 'why') m.askedWhy = true; if (topic === 'grief') G.lastFallen.talked = true;
