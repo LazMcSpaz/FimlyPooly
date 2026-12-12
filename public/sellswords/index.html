@@ -86,7 +86,7 @@ button{overflow-wrap:break-word}
 #kidle p{font-size:13px;color:var(--dim);margin:5px 0 4px}#kpull{width:100%;font-size:19px;min-height:40px}
 #kcall h3{font-size:22px;margin:4px 0 5px;text-wrap:balance}#kcall button{display:block;width:100%;text-align:left;margin:0 0 4px;padding:3px 8px;min-height:50px}
 #kcall button b{display:block;font-weight:400;font-size:20px}#kcall button span{display:block;font-family:"DotGothic16";font-size:12.5px;line-height:1.2;color:#f0e2bd;text-shadow:none}
-.kverd li{margin:0 0 4px;padding:3px 6px;border-left:5px solid #8a6a3e;background:rgba(90,64,36,.12);font-size:13px;line-height:1.2;list-style:none}.kverd{padding:0;margin:4px 0}
+.kverd li{margin:0 0 4px;padding:3px 6px;border-left:5px solid #8a6a3e;background:rgba(90,64,36,.12);font-size:13px;line-height:1.2;list-style:none}.kverd{padding:0;margin:4px 0}.kverd li.kvh{border:0;background:none;padding:0}
 .kverd li.good{border-color:var(--good)}.kverd li.bad{border-color:var(--bad)}.kverd li.mid{border-color:#a8791c}.kverd li.good .v{color:var(--good)}.kverd li.bad .v{color:var(--bad)}.kverd .v{display:block}
 </style>
 <link rel="manifest" href="manifest.webmanifest">
@@ -1075,7 +1075,7 @@ function ticker(now) { if (!tq.length) return; const cur = ticker.cur, hold = (c
   function open(v) { const c = v.battle.calls; B = g.CALLS; AW = B.W * CELL; AH = B.H * CELL;
     document.getElementById('sheet').innerHTML = sheet(v); cv = $('field'); ctx = cv.getContext('2d'); bid = v.battle.bid; cfg = c.cfg;
     S = B.makeFight(c.cfg); let i = 0, guard = 0;
-    if (c.ans.length || c.pullT != null) while (!(S.end && S.t >= S.endT) && guard++ < 6000) { if (c.pullT != null && S.t >= c.pullT && !S.pull) B.pullOut(S); if (S.call) { if (i < c.ans.length) { B.answer(S, c.ans[i++]); continue; } break; } if (i >= c.ans.length && c.pullT == null && !S.call) break; B.step(S); }
+    if (c.ans.length || c.pullT != null) while (!(S.end && S.t >= S.endT) && guard++ < 6000) { if (S.call && i < c.ans.length) { B.answer(S, c.ans[i++]); continue; } if (c.pullT != null && S.t >= c.pullT && !S.pull && !S.end) B.pullOut(S); if (S.call) break; if (i >= c.ans.length && c.pullT == null && !S.call) break; B.step(S); }
     logI = S.log.length; tq = []; arrows = []; sparks = []; ticker.cur = null; done = false; paused = false; speed = 1; acc = 0; last = 0; pullArm = 0; lastChips = ''; lastBars = ''; kCap = 99; callOpen = 0;
     prev = S.units.map(u => [u.x, u.y]); if (S.pull) { $('pull').disabled = true; $('pull').textContent = 'Pulling out'; }
     size(); makeBg(); chips(); bars(); if (!raf) raf = requestAnimationFrame(frame); }
@@ -1108,16 +1108,16 @@ function ticker(now) { if (!tq.length) return; const cur = ticker.cur, hold = (c
   return { show(v) { const c = v.battle.calls; if (!document.getElementById('kfield') || bid !== v.battle.bid || cfg !== c.cfg && JSON.stringify(cfg) !== JSON.stringify(c.cfg)) open(v); else if (!raf) raf = requestAnimationFrame(frame); },
     // after the fight: what each call changed, worked out a little at a time so the page stays live
     verdicts(b) { const el = document.getElementById('kverd'); if (!el || !b.callsDone) return;
-      if (JOB && JOB.bid === b.bid) { paintJob(); return; }
+      const jk = b.bid + '|' + (b.callsDone.cfg.seed | 0) + '|' + b.callsDone.ans.join(','); if (JOB && JOB.key === jk) { paintJob(); return; }
       const D = b.callsDone, Bc = g.CALLS, snaps = [], hist = []; const S2 = Bc.makeFight(Object.assign({}, D.cfg, { quiet: true })); let i = 0, guard = 0;
-      while (!(S2.end && S2.t >= S2.endT) && guard++ < 6000) { if (D.pullT != null && S2.t >= D.pullT && !S2.pull) Bc.pullOut(S2); if (S2.call) { if (i < D.ans.length) { snaps.push(Bc.clone(S2)); Bc.answer(S2, D.ans[i++]); hist.push(S2.hist[S2.hist.length - 1]); continue; } break; } Bc.step(S2); }
-      JOB = { bid: b.bid, hist, items: hist.map(() => null) }; paintJob(); const job = JOB; if (!snaps.length) return;
+      while (!(S2.end && S2.t >= S2.endT) && guard++ < 6000) { if (S2.call && i < D.ans.length) { snaps.push(Bc.clone(S2)); Bc.answer(S2, D.ans[i++]); hist.push(S2.hist[S2.hist.length - 1]); continue; } if (D.pullT != null && S2.t >= D.pullT && !S2.pull && !S2.end) Bc.pullOut(S2); if (S2.call) break; Bc.step(S2); }
+      JOB = { key: jk, bid: b.bid, hist, items: hist.map(() => null) }; paintJob(); const job = JOB; if (!snaps.length) return;
       const KB = 4, NB = 5; const step = (j, o, acc, b0) => { if (JOB !== job || j >= snaps.length) return; const opts = snaps[j].call.opts;
         if (o >= opts.length) { job.items[j] = verdict(hist[j], acc); paintJob(); return setTimeout(() => step(j + 1, 0, {}, 0), 10); }
         setTimeout(() => { const k = opts[o].k, r = Bc.evalCall(snaps[j], KB, k, b0 * KB)[k], a = acc[k] || (acc[k] = { win: 0, down: 0 }); a.win += r.win / NB; a.down += r.down / NB; if (b0 + 1 < NB) step(j, o, acc, b0 + 1); else step(j, o + 1, acc, 0); }, 8); };
       step(0, 0, {}, 0); } };
   function paintJob() { const el = document.getElementById('kverd'); if (!el || !JOB || !JOB.hist.length) { if (el) el.innerHTML = ''; return; }
-    el.innerHTML = '<h3>What decided it</h3>' + JOB.hist.map((h, j) => { const it = JOB.items[j]; return `<li class="${it ? it.cls : ''}"><b>${esc(h.title)}</b> You chose: ${esc(h.pick.charAt(0).toLowerCase() + h.pick.slice(1))}.<span class="v">${esc(it ? it.s : 'Working out what it changed…')}</span></li>`; }).join(''); }
+    el.innerHTML = '<li class="kvh"><h3>What decided it</h3></li>' + JOB.hist.map((h, j) => { const it = JOB.items[j]; return `<li class="${it ? it.cls : ''}"><b>${esc(h.title)}</b> You chose: ${esc(h.pick.charAt(0).toLowerCase() + h.pick.slice(1))}.<span class="v">${esc(it ? it.s : 'Working out what it changed…')}</span></li>`; }).join(''); }
   function verdict(h, e) { const c = e[h.k], ks = Object.keys(e), n10 = x => Math.round(x * 10), nm = k => '“' + h.opts.find(o => o.k === k).t + '”', fights = n => n === 1 ? '1 fight in 10' : n + ' fights in 10';
     const best = ks.slice().sort((a, b) => e[b].win - e[a].win)[0], worst = ks.slice().sort((a, b) => e[a].win - e[b].win)[0], spread = e[best].win - e[worst].win, diff = e[best].win - c.win; let cls = 'mid', s;
     if (spread < 0.2) s = `It made little difference: about ${fights(n10(c.win))} won from there, whichever you chose.`;

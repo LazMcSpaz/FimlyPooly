@@ -344,7 +344,7 @@ const MOM = [
         { need: 'A', k: 'arch', t: 'Turn the archers on them', d: 'Arrows thin them before they arrive. They still arrive.' },
         { k: 'push', t: 'Leave them. Break their line first', d: 'Everyone charges what is in front of them. It is a race.' }) }) },
   { id: 'chiefopen', mid: true, when: (S, C) => { const c = chiefUnit(S); if (!c || !standing(c) || S.t < 45) return null; const g = S.groups[c.g]; if (S.plan === 'chief' && g.role === 'guard' && g.n > 2) return null; return c.eng ? {} : null; }, build: (S) => ({ v: 'a', title: 'Their chief is in the front rank now, with few of his men left round him.', focus: [chiefUnit(S).g], arrow: null, opts: optList(
-        capUp(S) && { k: 'duel', t: 'Go for him yourself', d: 'If he falls, the fight goes out of his men. Your captain can be hurt like anyone.' },
+        capUp(S) && { k: 'duel', t: 'Go for him yourself', d: 'If he falls, the fight goes out of his men. If your captain goes down, he is carried out and the men lose heart.' },
         { need: 'A', k: 'arch', t: 'Every archer on the chief', d: 'Safer, and slower. He is well armoured.' },
         { k: 'leave', t: 'Leave him. Keep the line', d: 'Nothing changes.' }) }) },
   { id: 'giving', mid: true, when: (S, C) => { for (const id of ['L', 'C', 'R']) { const g = S.groups[id]; if (!g.n || !g.eng || g.broke || S.t - (g.engT || S.t) < 12) continue; const o = S.groups[g.main]; if (!o || o.n < Math.max(2, g.n)) continue; if (g.n <= g.n0 * 0.5 || g.nv < 0.38) return { g: id }; } return null; },
@@ -363,7 +363,7 @@ const MOM = [
         { k: 'leave', t: 'Hold the line', d: 'He must get out by himself, or not at all.' }] }) },
   { id: 'losing', end: true, gap: 20, when: (S, C) => { const us = sideCount(S, C, 0), them = sideCount(S, C, 1); return S.metT && us.f <= 0.8 && them.f >= 0.5 && (them.f - us.f >= 0.12 || us.nv < 0.5) ? {} : null; }, build: (S) => ({ v: 'a', title: 'The fight is going against you.', focus: [], arrow: null, opts: optList(
         { k: 'out', t: 'Pull the company out', d: 'The fight is lost, but most of the men walk away.' },
-        capUp(S) && { k: 'cap', t: 'Go into the line yourself', d: 'The men take heart. Your captain can be hurt like anyone.' },
+        capUp(S) && { k: 'cap', t: 'Go into the line yourself', d: 'The men take heart. If your captain goes down, he is carried out and the men lose heart.' },
         { k: 'stand', t: 'Stand and fight on', d: 'It may still turn.' }) }) },
   { id: 'waver', end: true, when: (S, C) => { const them = sideCount(S, C, 1), us = sideCount(S, C, 0); return S.metT && them.f <= 0.72 && them.nv < 0.5 && us.f > them.f ? {} : null; }, build: (S) => ({ v: 'a', title: 'They are close to breaking.', focus: [], arrow: null, opts: [
         { k: 'press', t: 'Everyone forward, now', d: 'A hard push may break them at once. Tired men charge badly.' },
@@ -2772,7 +2772,7 @@ return API;
       B.mods = { out: 1, inn: 1 }; G.state = 'calls'; }
     function callsSim(B) { const K = B.K, key = K.ans.join(',') + '|' + K.pullT, hit = callsCache.get(K); if (hit && hit.key === key) return hit.S;
       const S = CALLS.makeFight(K.cfg); let i = 0, guard = 0;
-      while (!(S.end && S.t >= S.endT) && guard++ < 6000) { if (K.pullT != null && S.t >= K.pullT && !S.pull && !S.end) CALLS.pullOut(S); if (S.call) { if (i < K.ans.length) { CALLS.answer(S, K.ans[i++]); continue; } break; } CALLS.step(S); }
+      while (!(S.end && S.t >= S.endT) && guard++ < 6000) { if (S.call && i < K.ans.length) { CALLS.answer(S, K.ans[i++]); continue; } if (K.pullT != null && S.t >= K.pullT && !S.pull && !S.end) CALLS.pullOut(S); if (S.call) break; CALLS.step(S); }
       callsCache.set(K, { key, S }); return S; }
     function callsAnswer(k) { const B = G.battle; if (G.state !== 'calls' || !B || !B.K) return; const S = callsSim(B); if (!S.call || !S.call.opts.some(o => o.k === k)) return; B.K.ans.push(String(k)); }
     function callsPull(ts) { const B = G.battle; if (G.state !== 'calls' || !B || !B.K || B.K.pullT != null) return; const S = callsSim(B); if (S.end) return; const lastT = S.hist.length ? S.hist[S.hist.length - 1].t : 0;
