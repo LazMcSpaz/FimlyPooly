@@ -12,6 +12,12 @@ const ALLF = []; let lastTop = null; const pullFeed = () => { const out = []; fo
 while (g.W.year < 400 + years && !g.G.over && guard++ < 20000) {
   pullFeed();
   const v = g.view();
+  if (ENV.TIDYLOG && g.rawView) { const TD = (globalThis.TDY = globalThis.TDY || {}); const raw = g.rawView(); const norm2 = t => t.replace(/[\d,]+/g, 'N').replace(/\b[A-ZṬḌ][\wʻṭḍḥṣẓ'-]+/g, 'X');
+    (function wk(a, b, p, d) { if (typeof a === 'string') { if (a !== b && typeof b === 'string') { const k = p.replace(/\.\d+/g, '[]') + '|' + norm2(b).slice(0, 140); const e = TD[k] || (TD[k] = { n: 0, raw: b, out: a }); e.n++; } return; } if (!a || typeof a !== 'object' || d > 9) return; for (const k in a) { if (/^(map|tiles|land|fog|portrait|face|img|crest|fr|ev|efT|ourT|units|grp)$/.test(k)) continue; wk(a[k], b && b[k], p + '.' + k, d + 1); } })(v, raw, 'v', 0); }
+  if (ENV.TEXTALL) { const D = (globalThis.TXA = globalThis.TXA || {}); const norm = t => t.replace(/[\d,]+/g, 'N').replace(/\b[A-ZṬḌ][\wʻṭḍḥṣẓ'-]+/g, 'X');
+    const walk = (o, path, depth) => { if (o == null || depth > 7) return; if (typeof o === 'string') { if (o.length < 18 || !/ /.test(o) || /^data:|^M\d|^#|<svg/.test(o)) return; const P = (D[path] = D[path] || {}); const k = norm(o).slice(0, 160); const e = P[k] || (P[k] = { n: 0, s: o }); e.n++; return; }
+      if (Array.isArray(o)) { for (let i = 0; i < Math.min(o.length, 60); i++) walk(o[i], path + '[]', depth + 1); return; } if (typeof o === 'object') for (const k in o) { if (/^(map|tiles|land|fog|portrait|face|img|crest|fr|ev|efT|ourT|units|grp)$/.test(k)) continue; walk(o[k], path + '.' + k, depth + 1); } };
+    walk(v, 'v', 0); }
   if (ENV.TEXTLOG) { const T = (globalThis.TXT = globalThis.TXT || { scene: [], board: [], battle: [], news: [] }); const key = JSON.stringify([v.state, v.scene && v.scene.title, v.scene && v.scene.say, v.scene && v.scene.result]);
     if (key !== globalThis.TXK) { globalThis.TXK = key; if (v.scene) T.scene.push({ kind: v.scene.kind, title: v.scene.title, text: v.scene.text, say: v.scene.say, who: v.scene.speaker && [v.scene.speaker.name, v.scene.speaker.tag, v.scene.speaker.people], opts: (v.scene.opts || []).map(o => o.t + (o.d ? ' — ' + o.d : '')), result: v.scene.result });
       if (v.enc) T.scene.push({ kind: 'enc', title: v.enc.title, text: v.enc.stage && v.enc.stage.text, opts: ((v.enc.stage || {}).opts || []).map(o => o.t) });
@@ -54,6 +60,8 @@ while (g.W.year < 400 + years && !g.G.over && guard++ < 20000) {
   const towns = v.places.filter(p => p.name !== v.at.name); const t = towns[Math.floor(R() * towns.length)]; st.trips++; g.act('march', [t.x, t.y, t.name]);
 }
 const v = g.view();
+if (ENV.TEXTALL) fs.writeFileSync(ENV.TEXTALL, JSON.stringify(globalThis.TXA));
+if (ENV.TIDYLOG) fs.writeFileSync(ENV.TIDYLOG, JSON.stringify(globalThis.TDY || {}));
 if (ENV.TEXTLOG) { globalThis.TXT.feed = ALLF; fs.writeFileSync(ENV.TEXTLOG, JSON.stringify(globalThis.TXT)); }
 const avg = a => (a.reduce((s, x) => s + x, 0) / Math.max(1, a.length)).toFixed(1);
 console.log(`seed ${seed} ${style}: ${v.when} men ${v.men} coin ${Math.round(v.coin)} owed ${Math.round(v.owed)} renown ${v.renown} morale ${v.morale} power ${v.power.toFixed(1)} wages/day ${v.wagesDay} upkeep/day ${v.upkeepDay.toFixed(0)} land ${v.land.map(l => l.name)} over ${v.over} steps ${guard}`);
@@ -66,5 +74,8 @@ console.log(' milestones', JSON.stringify(v.milestones), 'labour', st.labour || 
 console.log(' realm', JSON.stringify({ sworn: v.realm.sworn, rank: v.realm.rank, ours: v.realm.ours, standing: v.realm.standing.length, fallen: v.realm.fallen.length }), 'feuds', v.feuds.length, 'host', JSON.stringify(v.host), 'townUpkeep', v.townUpkeep);
 console.log(' feedcount', JSON.stringify(['fallen out','seized','hostage','arbiter ruled','took','want','challenge','beat the champion','lost to the champion','got to','host','Marshal','raised','swore','renounced','revoked','back from you'].map(k=>[k,(pullFeed(), ALLF.filter(t=>t.includes(k)).length)])));
 for (const f of v.feed.slice(0, +(ENV.NF || 8))) console.log('  ', f.when, f.kind, '|', f.text.slice(0, 180));
+if (ENV.DIGEST) { const crypto = require('crypto'); const hh = t => crypto.createHash('sha1').update(t).digest('hex').slice(0, 12); const G = g.G, W = g.W; const co = (g.rawView ? g.rawView() : g.view()).company;
+  const st = [G.T, Math.round(W.factions[co].coin), G.men.map(m => [m.name, m.lvl, m.wound, Math.round((m.xp || 0) * 100), m.bond || 0]), G.renown, G.morale, G.pos, W.year, Object.values(W.factions).map(f => [f.name, Math.round(f.coin || 0), (f.places || []).length]), (W.facts || []).length, (G.nems || []).length, (G.pris || []).map(p => p.n), G.lineUse || null, (G.tales || []).length, (G.helped || []).length];
+  console.log(' DIGEST acts', hh(JSON.stringify(G.actions)), 'state', hh(JSON.stringify(st)), G.actions.length); }
 if (ENV.REPLAY) { const acts = g.G.actions.slice(); const g2 = boot(); for (const [t, x] of JSON.parse(JSON.stringify(acts))) g2.act(t, x); const k = q => JSON.stringify([q.when, Math.round(q.coin), q.men, q.renown, q.feed[0].text, q.pos]); console.log(' REPLAY', k(g2.view()) === k(v) ? 'IDENTICAL' : 'DIFF ' + k(g2.view()) + ' vs ' + k(v), acts.length); }
 if (ENV.ACTS) { const c = {}; for (const [t] of g.G.actions.slice(-3000)) c[t] = (c[t] || 0) + 1; console.log(' last3000', JSON.stringify(c)); console.log(' tail', JSON.stringify(g.G.actions.slice(-12))); const v2 = g.view(); console.log(' state', v2.state, 'job', v2.job && v2.job.title, v2.job && v2.job.kind, 'at', v2.at && v2.at.name, 'event', v2.event && v2.event.kind); }
