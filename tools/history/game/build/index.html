@@ -119,6 +119,7 @@ button{overflow-wrap:break-word}
     <div class="field"><label for="coname">Company</label><input id="coname" maxlength="32" value="the Red Lantern Company" autocomplete="off"></div>
     <div class="field"><label>Your captain's skills <span class="dim small" id="skleft"></span></label><div id="capsk"></div></div>
     <div class="field"><label>Captain</label><div class="chips" id="sexes"></div></div>
+    <div class="field"><label>Captain's face <span class="dim small">(tap one, or leave it to chance)</span></label><div id="capfaces" style="display:flex;flex-wrap:wrap;gap:4px"></div></div>
     <button class="go" id="begin" style="width:100%;margin-top:6px">Raise the company</button><p id="buildtag" class="dim small" style="text-align:center;margin:6px 0 0"></p>
   </div>
   <div class="pn"><ul class="how">
@@ -271,18 +272,27 @@ $('#wback').onclick = () => fade(() => { $('#step2').style.display = 'none'; $('
 function chips() { setTimeout(() => fixGlyphs($('#start')), 0);
   $('#peoples').innerHTML = PEOPLES.map(p => `<button class="chip${opts.people === p.k ? ' on' : ''}" aria-pressed="${opts.people === p.k}" data-p="${p.k}"><b>${p.t}</b><span>${p.d}</span></button>`).join('');
   $('#sexes').innerHTML = [['M', 'A man'], ['F', 'A woman']].map(([k, t]) => `<button class="chip${opts.sex === k ? ' on' : ''}" aria-pressed="${opts.sex === k}" data-s="${k}"><b>${t}</b></button>`).join('');
+  setTimeout(capFaces, 0);
 }
+function capFaces() {
+  const key = capFaceKey(opts.people, opts.sex), grp = key && PORT.groups[key]; if (grp && opts.face != null && opts.face >= grp[1]) opts.face = null;
+  $('#capfaces').innerHTML = grp ? Array.from({ length: grp[1] }, (_, n) => `<button class="small" data-cf="${n}" aria-pressed="${opts.face === n}" style="padding:2px;flex:none;${opts.face === n ? 'outline:3px solid #e8c050;' : ''}">${faceAt(key, n, 40)}</button>`).join('') : '<span class="dim small">Faces for this people are still being made.</span>';
+}
+function capFaceKey(pe, sex) { const pre = PGROUP[pe]; return pre && (pre + (sex === 'F' ? 'F' : 'M')); }
+function faceAt(key, n, px) { const grp = PORT.groups[key]; const x = (n % PORT.cols) * px, y = (grp[0] + Math.floor(n / PORT.cols)) * px; return `<i class="face" style="width:${px}px;height:${px}px;background-color:#3a2a4a;background-size:${PORT.cols * px}px ${PORT.rows * px}px;background-position:-${x}px -${y}px" aria-hidden="true"></i>`; }
 chips();
-$('#peoples').onclick = e => { const b = e.target.closest('[data-p]'); if (b) { opts.people = b.dataset.p; chips(); } };
-$('#sexes').onclick = e => { const b = e.target.closest('[data-s]'); if (b) { opts.sex = b.dataset.s; chips(); } };
+$('#peoples').onclick = e => { const b = e.target.closest('[data-p]'); if (b) { opts.people = b.dataset.p; opts.face = null; chips(); } };
+$('#sexes').onclick = e => { const b = e.target.closest('[data-s]'); if (b) { opts.sex = b.dataset.s; opts.face = null; chips(); } };
+$('#capfaces').onclick = e => { const b = e.target.closest('[data-cf]'); if (b) { opts.face = +b.dataset.cf; chips(); } };
 saved = store.get();
 if (saved && saved.opts) { $('#cont').innerHTML = `<div class="pn"><div class="row"><div><b>${esc(saved.title || 'Your company')}</b><div class="dim small">${esc(saved.when || '')} · saved on this device</div></div><button class="go" id="resume">Continue</button></div></div>`; $('#begin').textContent = 'Raise a new company (replaces the saved one)'; }
 $('#cont').onclick = e => { if (e.target.id === 'resume') boot(saved.opts, saved.actions || []); };
-$('#begin').onclick = () => { const w = WORLDS.find(x => x.id === opts.world); boot({ seed: w.seed, world: w.id, rv: 13, capPick: { ...opts.capPick }, people: opts.people, sex: opts.sex, name: $('#cname').value.trim() || undefined, company: normCo($('#coname').value) }, []); };
+$('#begin').onclick = () => { const w = WORLDS.find(x => x.id === opts.world); boot({ seed: w.seed, world: w.id, rv: 14, capPick: { ...opts.capPick }, people: opts.people, sex: opts.sex, face: opts.face, name: $('#cname').value.trim() || undefined, company: normCo($('#coname').value) }, []); };
 function normCo(s) { s = (s || '').trim() || 'the Red Lantern Company'; if (!/^the /i.test(s)) s = 'the ' + s; return s.replace(/^The /, 'the '); }
 
 // ---- boot: run the island's first hundred years, then replay any saved choices
 function boot(o, actions) {
+  CAPFACE = o.face != null ? { key: capFaceKey(o.people, o.sex), n: +o.face } : null;
   $('#start').style.display = 'none'; $('#load').style.display = 'block';
   const wo = worldOf(o); A = window.bootSim(o.seed, wo && wo.env); const W = A.W; const total = 400 - W.year;
   const step = () => {
@@ -406,7 +416,7 @@ function mapState(v) {
   const FC = window.ISLAND_LAND.cell || .875, NCo = window.ISLAND_LAND.rows[0].length, NRo = window.ISLAND_LAND.rows.length, SEEN = g.G.seen;
   const seenXY = q => { if (!SEEN) return true; const cx = Math.max(0, Math.min(NCo - 1, Math.round(q.x / FC))), cy = Math.max(0, Math.min(NRo - 1, Math.round(q.y / FC))); return !!SEEN[cy * NCo + cx]; };
   const known = v.places.filter(p => p.known || p.ours || (v.at && v.at.name === p.name));
-  return { fog: SEEN ? { ver: v.fogVer, cols: NCo, rows: NRo, cell: FC, data: SEEN } : null, land: window.ISLAND_LAND, roads: [], places: known.map(p => ({ name: p.name, x: p.x, y: p.y, tier: p.tier, people: p.people, coast: p.coast })), sites: v.sites.filter(x => x.ours || x.small || x.group || x.band || seenXY(x)), here: { x: v.pos.x, y: v.pos.y, name: v.at ? v.at.name : null }, dest: sel ? { x: sel.x, y: sel.y, name: sel.name } : v.dest, marks, season: v.season };
+  return { fog: SEEN ? { ver: v.fogVer, cols: NCo, rows: NRo, cell: FC, data: SEEN } : null, land: window.ISLAND_LAND, roads: v.roads || [], places: known.map(p => ({ name: p.name, x: p.x, y: p.y, tier: p.tier, people: p.people, coast: p.coast })), sites: v.sites.filter(x => x.ours || x.small || x.group || x.band || seenXY(x)), here: { x: v.pos.x, y: v.pos.y, name: v.at ? v.at.name : null }, dest: sel ? { x: sel.x, y: sel.y, name: sel.name } : v.dest, marks, season: v.season };
 }
 function onMapTap(hit, pt) {
   const v = g.view(); if (v.state !== 'camp') return;
@@ -801,7 +811,8 @@ function crestURL(f) { if (CREST[f]) return CREST[f]; const cv = document.create
 const REL_TXT = { friend: 'friends', friendly: 'friendly', neutral: 'neutral', wary: 'wary', enemy: 'enemies' };
 function crest(f, px, rel) { if (!f) return ''; px = px || 22; const r = rel ? `<i class="rel rel-${rel}" title="${REL_TXT[rel]}"></i>` : '';
   return `<span class="crest" style="width:${px}px;height:${Math.round(px * 13 / 11)}px"><img src="${crestURL(f)}" alt="" style="width:100%;height:100%;image-rendering:pixelated">${r}</span>`; }
-function face(p, px, opt) { px = px || 56; opt = opt || {}; if (p && p.uq != null && PORT.groups.U) { const U = PORT.groups.U, n = +p.uq, x = (n % PORT.cols) * px, y = (U[0] + Math.floor(n / PORT.cols)) * px; return `<i class="face" style="width:${px}px;height:${px}px;background-color:#3a2a4a;background-size:${PORT.cols * px}px ${PORT.rows * px}px;background-position:-${x}px -${y}px" aria-hidden="true"></i>`; } const pre = p && PGROUP[p.people]; const key = pre && (pre + (/^f/i.test(p.sex || '') ? (opt.priest && PORT.groups.QP && pre === 'Q' ? 'P' : 'F') : 'M') + (opt.armour && PORT.groups[pre + 'Ma'] && !/^f/i.test(p.sex || '') ? 'a' : ''));
+let CAPFACE = null;
+function face(p, px, opt) { px = px || 56; opt = opt || {}; if (CAPFACE && p && g && g.G && p.id === g.G.founder && PORT.groups[CAPFACE.key] && CAPFACE.n < PORT.groups[CAPFACE.key][1]) { const b = faceAt(CAPFACE.key, CAPFACE.n, px); return b.replace('background-color:#3a2a4a', `background-color:${facColor((p && p.fac) || opt.fac)}`); } if (p && p.uq != null && PORT.groups.U) { const U = PORT.groups.U, n = +p.uq, x = (n % PORT.cols) * px, y = (U[0] + Math.floor(n / PORT.cols)) * px; return `<i class="face" style="width:${px}px;height:${px}px;background-color:#3a2a4a;background-size:${PORT.cols * px}px ${PORT.rows * px}px;background-position:-${x}px -${y}px" aria-hidden="true"></i>`; } const pre = p && PGROUP[p.people]; const key = pre && (pre + (/^f/i.test(p.sex || '') ? (opt.priest && PORT.groups.QP && pre === 'Q' ? 'P' : 'F') : 'M') + (opt.armour && PORT.groups[pre + 'Ma'] && !/^f/i.test(p.sex || '') ? 'a' : ''));
   const grp = key && PORT.groups[key]; const gs = (typeof g !== 'undefined' && g && g.G && g.G.seed) || ''; const box = `width:${px}px;height:${px}px`;
   if (!grp) return `<i class="face sil" style="${box}" aria-hidden="true">${ic('captain', Math.round(px * .6))}</i>`;
   const n = hashId(String(p.id || p.name) + '|' + gs) % grp[1]; const x = (n % PORT.cols) * px, y = (grp[0] + Math.floor(n / PORT.cols)) * px;
