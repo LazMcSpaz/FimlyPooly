@@ -975,8 +975,9 @@ const grpRow = m => `<div class="row" style="gap:2px;margin:2px 0;align-items:ce
 
 // ---- captain's calls: the fight plays here from the same rules the game uses (g.CALLS), so the screen and the game agree
 const BATTLEART = %%BATTLEART%%;   /* painted scenes, pixelized: generic so they fit any company, people or size */
-const bart = (b, k) => { if (!b) return ''; if (b.beast || b.ctx === 'beast') { const bc = (b.callsNext || (b.callsDone && b.callsDone.cfg) || {}).beast, great = bc ? bc.kind === 'great' : false;   /* beasts get their own scenes */
-    k = k === 'start' || k === 'skirmish' ? (great ? 'b_great' : 'b_pack') : k === 'victory' ? (b.beastFled || b.result === 'partial' ? 'b_escape' : 'b_kill') : k === 'defeat' ? 'b_defeat' : k; }
+const bart = (b, k) => { if (!b) return ''; if (b.ctx === 'delve') k = k === 'start' || k === 'skirmish' ? 'd_start' : k === 'victory' ? 'd_victory' : k === 'defeat' ? 'd_defeat' : 'd_retreat';   /* underground */
+  else if (b.beast || b.ctx === 'beast') { const bc = (b.callsNext || (b.callsDone && b.callsDone.cfg) || {}).beast, great = bc ? bc.kind === 'great' : false;   /* beasts get their own scenes; the giant only for the big named ones */
+    k = k === 'start' || k === 'skirmish' ? (great ? (b.beastEpic ? 'b_great' : '') : 'b_pack') : k === 'victory' ? (b.beastFled || b.result === 'partial' ? 'b_escape' : 'b_kill') : k === 'defeat' ? 'b_defeat' : k; }
   return BATTLEART[k] ? `<img class="bart" src="${BATTLEART[k]}" alt="">` : ''; };
 const KV = (function () {
   const $ = id => document.getElementById('k' + id), CELL = 6; let B = null, AW = 0, AH = 0, cv = null, ctx = null;
@@ -1173,7 +1174,8 @@ function modal(v) {
     const q = v.state === 'prebattle' ? (b.callsNext ? 'How do you start it? After that the fight runs, and stops when it needs your call.' : 'How do you start it?') : 'What now?';
     const so = b.standoff ? `<div class="standoff"><p class="foe">${ic('skull', 24)} ${esc(b.standoff.foe)}</p><p class="ours">${ic('sword', 24)} ${esc(b.standoff.ours)}</p></div>` : '';
     const tw = b.twist && v.state === 'prebattle' ? `<p class="twist">${ic('skull', 20)} ${esc(b.twist)}</p>` : '';
-    s.innerHTML = `${head}${v.state === 'prebattle' ? bart(b, b.ctx === 'battle' ? 'start' : 'skirmish') : ''}<canvas id="bfield" class="bfield" width="192" height="87"></canvas><p class="bcall" id="bcall"></p>${tw}${so}${vs}${log}<p style="font-size:18px;margin:8px 0 2px"><b>${q}</b></p><div class="opts">${b.opts.map(o => `<button data-choose="${o.k}"><b>${esc(o.t)}</b><span>${esc(o.d)}</span></button>`).join('')}${b.grps && b.grps.length ? grpBox(b.grps, b.callsNext) : ''}${v.state === 'turning' ? `<button data-choose="pull"><b>Pull back</b><span>Get the company out now; keep what you have.</span></button>` : ''}</div>`; drawBattle(b);
+    const opener = v.state === 'prebattle' ? bart(b, b.ctx === 'battle' ? 'start' : 'skirmish') : '';   /* the picture alone opens the fight; the field comes with the fight */
+    s.innerHTML = `${head}${opener || '<canvas id="bfield" class="bfield" width="192" height="87"></canvas>'}<p class="bcall" id="bcall"></p>${tw}${so}${vs}${log}<p style="font-size:18px;margin:8px 0 2px"><b>${q}</b></p><div class="opts">${b.opts.map(o => `<button data-choose="${o.k}"><b>${esc(o.t)}</b><span>${esc(o.d)}</span></button>`).join('')}${b.grps && b.grps.length ? grpBox(b.grps, b.callsNext) : ''}${v.state === 'turning' ? `<button data-choose="pull"><b>Pull back</b><span>Get the company out now; keep what you have.</span></button>` : ''}</div>`; drawBattle(b);
   }
 }
 document.addEventListener('change', e => { const c = e.target.closest('[data-bandman]'); if (!c || !pickBand) return; const id = c.dataset.bandman; pickBand.men = c.checked ? [...new Set([...pickBand.men, id])] : pickBand.men.filter(x => x !== id); render(); });
