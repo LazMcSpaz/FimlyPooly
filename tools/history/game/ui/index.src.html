@@ -278,7 +278,7 @@ $('#sexes').onclick = e => { const b = e.target.closest('[data-s]'); if (b) { op
 saved = store.get();
 if (saved && saved.opts) { $('#cont').innerHTML = `<div class="pn"><div class="row"><div><b>${esc(saved.title || 'Your company')}</b><div class="dim small">${esc(saved.when || '')} · saved on this device</div></div><button class="go" id="resume">Continue</button></div></div>`; $('#begin').textContent = 'Raise a new company (replaces the saved one)'; }
 $('#cont').onclick = e => { if (e.target.id === 'resume') boot(saved.opts, saved.actions || []); };
-$('#begin').onclick = () => { const w = WORLDS.find(x => x.id === opts.world); boot({ seed: w.seed, world: w.id, rv: 11, capPick: { ...opts.capPick }, people: opts.people, sex: opts.sex, name: $('#cname').value.trim() || undefined, company: normCo($('#coname').value) }, []); };
+$('#begin').onclick = () => { const w = WORLDS.find(x => x.id === opts.world); boot({ seed: w.seed, world: w.id, rv: 12, capPick: { ...opts.capPick }, people: opts.people, sex: opts.sex, name: $('#cname').value.trim() || undefined, company: normCo($('#coname').value) }, []); };
 function normCo(s) { s = (s || '').trim() || 'the Red Lantern Company'; if (!/^the /i.test(s)) s = 'the ' + s; return s.replace(/^The /, 'the '); }
 
 // ---- boot: run the island's first hundred years, then replay any saved choices
@@ -553,6 +553,7 @@ function townHub(v) {
     ${v.campv && v.campv.heldBuild ? tile('build', 'Your buildings', 'hall, yard, shrine and more', 'seat') : ''}
     ${v.tour ? tile('sword', 'Tournament', v.tour.done ? 'already fought this season' : `prize ${money(v.tour.prize)}`, 'tour', null, null, v.tour.done) : ''}
     ${v.magic.hall ? tile('guilds', 'Mages\' hall', esc(v.magic.hall), 'mageshall') : ''}
+    ${v.uq && (v.uq.here.length || v.uq.known.length) ? tile('captain', 'Strangers', v.uq.here.length ? `${v.uq.here.length} here` : `heard of ${v.uq.known.length}`, 'strangers') : ''}
     ${v.money9 && v.money9.lender ? tile('coin', 'Moneylender', v.money9.loans.length ? `you owe ${money(v.money9.loans.reduce((s, L) => s + L.amt, 0))}` : 'loans at interest', 'lender') : ''}
   </div>`;
   return h;
@@ -665,6 +666,10 @@ SCREENS.acctbook = v => { const M = v.money9; if (!M) return null; const L = M.l
   const byWhat = {}; for (const e of M.ledger.filter(e => e.T >= v.T - M.day)) byWhat[e.what] = (byWhat[e.what] || 0) + e.amt;
   const sums = Object.entries(byWhat).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1])).slice(0, 6).map(([w, a]) => `<span class="${a < 0 ? 'bad' : 'good'}">${esc(w)} ${a < 0 ? '−' : '+'}${money(Math.abs(a))}</span>`).join(' · ');
   return { title: 'Account book', body: `${sums ? `<div class="pn"><h3>This season</h3><p class="small">${sums}</p></div>` : ''}<div class="pn">${body}</div>` }; };
+SCREENS.strangers = v => { const U = v.uq; if (!U) return null; const st = u => u.state === 'gone' ? '<span class="dim">no longer with you</span>' : u.state === 'joined' ? '<span class="good">with your company</span>' : u.state === 'taken' ? `<span class="bad">serving ${esc(u.by || 'someone else')}</span>` : `in ${esc(u.at)}`;
+  const here = U.here.map(u => `<div class="li" style="gap:8px">${face({ uq: u.i }, 48)}<div class="t" style="white-space:normal"><b>${esc(cap1(u.name))}</b><span style="white-space:normal">${esc(cap1(u.look))}</span></div><button class="go small" data-uq="${u.id}">Talk</button></div>`).join('');
+  const heard = U.known.filter(u => !U.here.some(h => h.id === u.id)).map(u => `<div class="li" style="gap:8px">${face({ uq: u.i }, 40)}<div class="t" style="white-space:normal"><b>${esc(cap1(u.name))}</b><span>${st(u)}</span></div></div>`).join('');
+  return { title: 'Strangers', body: `<div class="pn">${here || '<p class="dim">No one of note is in this town.</p>'}${heard ? `<h3 style="margin:8px 0 4px">Heard of</h3>${heard}` : ''}<p class="dim small">Rare fighters with their own stories. Tavern talk tells you where they are; others may hire them first.</p></div>` }; };
 SCREENS.owedme = v => { const M = v.money9; if (!M) return null; const how = d => d.how === 'plan' ? `paying ${money(d.per)} a season${d.miss ? `, missed ${d.miss}` : ''}` : d.how === 'arb' ? 'before an arbiter' : d.how === 'force' ? 'you went to take it' : 'not settled';
   const rows = M.dues.map(d => `<div class="li"><div class="t" style="white-space:normal"><b>${esc(cap1(d.who))}</b><span style="white-space:normal">${esc(d.job || '')} · ${how(d)}</span></div><div class="v"><b>${money(d.amt)}</b></div></div>`).concat(M.guildOwes.map(g => `<div class="li"><div class="t"><b>${esc(cap1(g.who))}</b><span>will pay when their purse fills</span></div><div class="v"><b>${money(g.amt)}</b></div></div>`));
   for (const e of M.errands || []) rows.push(`<div class="li"><div class="t" style="white-space:normal"><b>${esc(e.to)}</b><span style="white-space:normal">on delivery of ${esc(e.what)} · ${e.left > 0 ? dd(e.left) + ' left' : 'late'}</span></div><div class="v"><b>${money(e.pay)}</b></div></div>`);
@@ -796,7 +801,7 @@ function crestURL(f) { if (CREST[f]) return CREST[f]; const cv = document.create
 const REL_TXT = { friend: 'friends', friendly: 'friendly', neutral: 'neutral', wary: 'wary', enemy: 'enemies' };
 function crest(f, px, rel) { if (!f) return ''; px = px || 22; const r = rel ? `<i class="rel rel-${rel}" title="${REL_TXT[rel]}"></i>` : '';
   return `<span class="crest" style="width:${px}px;height:${Math.round(px * 13 / 11)}px"><img src="${crestURL(f)}" alt="" style="width:100%;height:100%;image-rendering:pixelated">${r}</span>`; }
-function face(p, px, opt) { px = px || 56; opt = opt || {}; const pre = p && PGROUP[p.people]; const key = pre && (pre + (/^f/i.test(p.sex || '') ? (opt.priest && PORT.groups.QP && pre === 'Q' ? 'P' : 'F') : 'M') + (opt.armour && PORT.groups[pre + 'Ma'] && !/^f/i.test(p.sex || '') ? 'a' : ''));
+function face(p, px, opt) { px = px || 56; opt = opt || {}; if (p && p.uq != null && PORT.groups.U) { const U = PORT.groups.U, n = +p.uq, x = (n % PORT.cols) * px, y = (U[0] + Math.floor(n / PORT.cols)) * px; return `<i class="face" style="width:${px}px;height:${px}px;background-color:#3a2a4a;background-size:${PORT.cols * px}px ${PORT.rows * px}px;background-position:-${x}px -${y}px" aria-hidden="true"></i>`; } const pre = p && PGROUP[p.people]; const key = pre && (pre + (/^f/i.test(p.sex || '') ? (opt.priest && PORT.groups.QP && pre === 'Q' ? 'P' : 'F') : 'M') + (opt.armour && PORT.groups[pre + 'Ma'] && !/^f/i.test(p.sex || '') ? 'a' : ''));
   const grp = key && PORT.groups[key]; const gs = (typeof g !== 'undefined' && g && g.G && g.G.seed) || ''; const box = `width:${px}px;height:${px}px`;
   if (!grp) return `<i class="face sil" style="${box}" aria-hidden="true">${ic('captain', Math.round(px * .6))}</i>`;
   const n = hashId(String(p.id || p.name) + '|' + gs) % grp[1]; const x = (n % PORT.cols) * px, y = (grp[0] + Math.floor(n / PORT.cols)) * px;
@@ -1258,6 +1263,7 @@ document.addEventListener('click', e => {
   else if (d.choose) act('choose', d.choose); else if (d.grp) act('grp', d.grp); else if (d.pris) act('pris', d.pris); else if (d.tsel) { tourSel = d.tsel; render(); } else if (d.tbet) { tourBet = +d.tbet; render(); } else if (d.tgo) { act('tourney', `${tourSel}|${tourBet}`); } else if (d.done) act('done'); else if (d.ev) act('event', +d.ev);
   else if (d.borrow) act('borrow', +d.borrow); else if (d.repay) { const [i, a] = d.repay.split('|'); act('repay', [i, +a]); }
   else if (d.scoutp) act('scoutparty');
+  else if (d.uq) act('uqmeet', d.uq);
   else if (d.explore) act('explore'); else if (d.svc) act('service', d.svc); else if (d.drill) act('drill'); else if (d.gear) act('gear', d.gear); else if (d.ungear) act('ungear', d.ungear);
   else if (d.letter) { const [id, i] = d.letter.split('|'); act('letter', [id, +i]); }
   else if (d.delvehere) act('delvehere', 1);

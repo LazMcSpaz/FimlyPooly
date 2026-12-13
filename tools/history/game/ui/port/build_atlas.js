@@ -4,6 +4,7 @@ const P = require('/root/.claude/skills/synced/9f6b0cf9-ba83-47f9-93ac-a0cb63e27
 const { execSync } = require('child_process'); const fs = require('fs');
 const D = '/home/claude/game/portraits/', S = 56;
 // the background is cut away first (ui/port/cutbg.py), so the game can paint a colour behind each face
+const pngG = (f, cols, rows) => { const o = '/tmp/atlasg_' + f.replace(/\W/g, '_') + '.png'; execSync(`python3 /home/claude/game/ui/port/cutbg_gray.py '${f}' '${o}' ${cols} ${rows}`); return P.load(o); };
 const png = (f, cols, rows) => { const o = '/tmp/atlas_' + f.replace(/\W/g, '_') + '.png'; execSync(`python3 /home/claude/game/ui/port/cutbg.py '${f}' '${o}' ${cols} ${rows}`); return P.load(o); };
 // after shrinking, clear pale warm pixels left on the outline (leftover cream)
 function defringe(b) { const o = b.scaled ? b : b; const kill = [];
@@ -12,7 +13,7 @@ function defringe(b) { const o = b.scaled ? b : b; const kill = [];
     const edge = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => { const n = b.get(x + dx, y + dy); return !n || (n >>> 24) === 0; });
     if (edge && Math.min(r, g, bl) > 175 && r - bl >= 8 && Math.max(r, g, bl) - Math.min(r, g, bl) < 60) kill.push([x, y]); }
   for (const [x, y] of kill) b.pset(x, y, 0); return b; }
-function cut(file, cols, rows) { const src = png(file, cols, rows); const cw = src.w / cols, ch = src.h / rows, side = Math.round(Math.min(cw, ch) * 0.94); const out = [];
+function cut(file, cols, rows, grey) { const src = grey ? pngG(file, cols, rows) : png(file, cols, rows); const cw = src.w / cols, ch = src.h / rows, side = Math.round(Math.min(cw, ch) * 0.94); const out = [];
   for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) { const x = Math.round(c * cw + (cw - side) / 2), y = Math.round(r * ch + (ch - side) / 2);
     const q = P.quantize(P.crop(src, x, y, side, side), 24, { dither: true }).buf; out.push(defringe(P.cleanup(P.resize(q, S, { mode: true }), { tol: 20 }))); } return out; }
 const G = {
@@ -21,7 +22,8 @@ const G = {
   QM: cut(D + 'qotiro_men_8_03_cool.jpg', 4, 2), QF: cut(D + 'qotiro_women_8_02.jpg', 4, 2), QP: cut(D + 'qotiro_priestesses_4_02.jpg', 2, 2),
   HM: cut(D + 'horaro_men_8_03.jpg', 4, 2), HF: cut(D + 'horaro_women_8.jpg', 4, 2),
   TM: cut(D + 'tadoro_men_8.jpg', 4, 2), TF: cut(D + 'tadoro_women_8.jpg', 4, 2),
-  QMa: cut(D + 'qotiro_men_8_armor_cool.jpg', 4, 2), HMa: cut(D + 'horaro_men_8_armor_final.jpg', 4, 2), TMa: cut(D + 'tadoro_men_8_armor.jpg', 4, 2) };
+  QMa: cut(D + 'qotiro_men_8_armor_cool.jpg', 4, 2), HMa: cut(D + 'horaro_men_8_armor_final.jpg', 4, 2), TMa: cut(D + 'tadoro_men_8_armor.jpg', 4, 2),
+  U: (() => { const Q = '/home/claude/uniq/'; const r1 = cut(Q + 'unique_recruits_01.jpg', 4, 2, 1), fx = cut(Q + 'fix_automaton_knight_02.jpg', 2, 1, 1); return [...cut(Q + 'roduro_uniques_01.jpg', 2, 2, 1), ...cut(Q + 'qotiro_uniques_01.jpg', 2, 2, 1), ...cut(Q + 'horaro_uniques_01.jpg', 2, 2, 1), ...cut(Q + 'tadoro_uniques_02.jpg', 2, 2, 1), fx[0], r1[1], r1[2], r1[3], r1[4], fx[1], r1[6], r1[7]]; })() };
 const keys = Object.keys(G), COLS = 8; let row = 0; const idx = {};
 for (const k of keys) { idx[k] = [row, G[k].length]; row += Math.ceil(G[k].length / COLS); }
 const A = new P.Buf(COLS * S, row * S);
