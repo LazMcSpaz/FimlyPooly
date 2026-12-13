@@ -977,7 +977,7 @@ const grpRow = m => `<div class="row" style="gap:2px;margin:2px 0;align-items:ce
 const BATTLEART = %%BATTLEART%%;   /* painted scenes, pixelized: generic so they fit any company, people or size */
 const bart = (b, k) => { if (!b) return ''; if (b.ctx === 'delve') k = k === 'start' || k === 'skirmish' ? 'd_start' : k === 'victory' ? 'd_victory' : k === 'defeat' ? 'd_defeat' : 'd_retreat';   /* underground */
   else if (b.beast || b.ctx === 'beast') { const bc = (b.callsNext || (b.callsDone && b.callsDone.cfg) || {}).beast, great = bc ? bc.kind === 'great' : false;   /* beasts get their own scenes; the giant only for the big named ones */
-    k = k === 'start' || k === 'skirmish' ? (great ? (b.beastEpic ? 'b_great' : '') : 'b_pack') : k === 'victory' ? (b.beastFled || b.result === 'partial' ? 'b_escape' : 'b_kill') : k === 'defeat' ? 'b_defeat' : k; }
+    k = k === 'start' || k === 'skirmish' ? (great ? (b.beastEpic ? 'b_great' : 'b_single') : 'b_pack') : k === 'victory' ? (b.beastFled || b.result === 'partial' ? 'b_escape' : 'b_kill') : k === 'defeat' ? 'b_defeat' : k; }
   return BATTLEART[k] ? `<img class="bart" src="${BATTLEART[k]}" alt="">` : ''; };
 const KV = (function () {
   const $ = id => document.getElementById('k' + id), CELL = 6; let B = null, AW = 0, AH = 0, cv = null, ctx = null;
@@ -1158,7 +1158,7 @@ function modal(v) {
   const head = `<h2>${esc(b.title)}</h2><p class="dim small" style="margin:0">${CTXNAME[b.ctx] || ''} · ${b.callsNext || b.calls || b.callsDone ? 'captain\'s calls' : b.round ? `round ${b.round} of ${b.rounds}` : `up to ${b.rounds} rounds`} · odds <span class="risk r-${b.risk}">${b.risk}</span></p>`;
   if (v.state === 'result' && b.fallen && b.fallen.length && !(fallenAck.bid === b.bid && fallenAck.i >= b.fallen.length)) {
     if (fallenAck.bid !== b.bid) { fallenAck = { bid: b.bid, i: 0, faded: false }; }
-    if (!fallenAck.faded) { fallenAck.faded = true; const lastR = b.callsDone ? 0 : (b.rlog || []).length; if (!lastR || !b.field) setTimeout(() => fade(() => render()), 0); else BV.after = () => fade(() => render()); if (lastR && b.field) { s.innerHTML = `<canvas id="bfield" class="bfield" width="192" height="87"></canvas><p class="bcall" id="bcall"></p><p class="dim" style="text-align:center">The fighting ends.</p>`; drawBattle(b); } return; }
+    if (!fallenAck.faded) { fallenAck.faded = true; const lastR = b.callsDone || bart(b, b.result === 'loss' ? 'defeat' : b.result === 'withdrew' ? 'retreat' : 'victory') ? 0 : (b.rlog || []).length; if (!lastR || !b.field) setTimeout(() => fade(() => render()), 0); else BV.after = () => fade(() => render()); if (lastR && b.field) { s.innerHTML = `<canvas id="bfield" class="bfield" width="192" height="87"></canvas><p class="bcall" id="bcall"></p><p class="dim" style="text-align:center">The fighting ends.</p>`; drawBattle(b); } return; }
     const m = b.fallen[fallenAck.i];
     const yrs = m.joined ? v.year - m.joined : 0;
     s.innerHTML = `<div class="fallen"><p class="dim small" style="margin:0">${b.fallen.length > 1 ? `${fallenAck.i + 1} of ${b.fallen.length}` : ''}</p>${face(m, 112, { armour: true, fac: '__company' })}<h2>${esc(m.name)}</h2><p class="tag">Fallen in battle</p>
@@ -1169,7 +1169,7 @@ function modal(v) {
   if (v.state === 'result') {
     const t = { win: 'Victory', yield: 'They gave way', partial: 'Half a victory', loss: 'Beaten', withdrew: 'You walked away' }[b.result] || 'Done';
     const scene = bart(b, b.result === 'loss' ? 'defeat' : b.result === 'withdrew' ? 'retreat' : 'victory');
-    s.innerHTML = `${scene}<canvas id="bfield" class="bfield" width="192" height="87"></canvas><p class="bcall" id="bcall"></p><div style="text-align:center">${scene ? '' : ic(b.result === 'loss' ? 'skull' : b.result === 'withdrew' ? 'march' : 'star', 48)}<h2 class="${b.result === 'loss' ? 'bad' : b.result === 'win' || b.result === 'yield' ? 'good' : ''}">${t}</h2><p class="dim">${esc(b.title)}</p></div>${log}${b.callsDone ? '<ul class="kverd" id="kverd"></ul>' : ''}<button class="go" data-done="1" style="width:100%;margin-top:8px">Back to the march</button>`; drawBattle(b); if (b.callsDone) KV.verdicts(b);
+    s.innerHTML = `${scene || '<canvas id="bfield" class="bfield" width="192" height="87"></canvas>'}<p class="bcall" id="bcall"></p><div style="text-align:center">${scene ? '' : ic(b.result === 'loss' ? 'skull' : b.result === 'withdrew' ? 'march' : 'star', 48)}<h2 class="${b.result === 'loss' ? 'bad' : b.result === 'win' || b.result === 'yield' ? 'good' : ''}">${t}</h2><p class="dim">${esc(b.title)}</p></div>${log}${b.callsDone ? '<ul class="kverd" id="kverd"></ul>' : ''}<button class="go" data-done="1" style="width:100%;margin-top:8px">Back to the march</button>`; drawBattle(b); if (b.callsDone) KV.verdicts(b);
   } else {
     const q = v.state === 'prebattle' ? (b.callsNext ? 'How do you start it? After that the fight runs, and stops when it needs your call.' : 'How do you start it?') : 'What now?';
     const so = b.standoff ? `<div class="standoff"><p class="foe">${ic('skull', 24)} ${esc(b.standoff.foe)}</p><p class="ours">${ic('sword', 24)} ${esc(b.standoff.ours)}</p></div>` : '';

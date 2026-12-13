@@ -8,7 +8,7 @@ s=s.replace('%%ICONNAMES%%',json.dumps(a['names']))
 import base64
 s=s.replace('%%PORTRAITS%%','data:image/png;base64,'+base64.b64encode(open('/home/claude/game/ui/port/portraits.png','rb').read()).decode())
 s=s.replace('%%PORTIDX%%',open('/home/claude/game/ui/port/portraits.json').read())
-s=s.replace('%%BATTLEART%%',json.dumps({k:'data:image/png;base64,'+base64.b64encode(open('/home/claude/game/ui/battleart/px_'+k+'.png','rb').read()).decode() for k in ['start','skirmish','victory','defeat','retreat','b_pack','b_great','b_kill','b_defeat','b_escape','d_start','d_victory','d_defeat','d_retreat']}))
+s=s.replace('%%BATTLEART%%',json.dumps({k:'data:image/png;base64,'+base64.b64encode(open('/home/claude/game/ui/battleart/px_'+k+'.png','rb').read()).decode() for k in ['start','skirmish','victory','defeat','retreat','b_pack','b_great','b_kill','b_defeat','b_escape','d_start','d_victory','d_defeat','d_retreat','b_single']}))
 assert '%%' not in s
 open('/home/claude/game/build/index.html','w').write(s.replace('/*TESTHOOK*/',''))
 open('/home/claude/game/build/index_t.html','w').write(s.replace('{ ...o, theme:', '{ ...o, test: 1, theme:').replace('/*TESTHOOK*/',"window.__T = { get g() { return g; }, get A() { return A; }, render: () => render(), setTab: t => { tab = t; render(); }, stack, go: (s,p) => { stack[tab].push([s,p]); render(); } };"))
