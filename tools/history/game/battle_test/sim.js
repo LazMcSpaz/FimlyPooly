@@ -100,7 +100,7 @@ function groundSetup(S, e, N, Nk) { const pl = S.plan, Gd = S.ground;
 function makeFight(cfg) {
   cfg = cfg || {};
   const S = { seed: ((cfg.seed | 0) ^ 0x9E3779B9) | 0, seed0: cfg.seed | 0, t: 0, units: [], groups: {}, gids: [], log: [], fx: [], call: null, hist: [], ncalls: 0, mid: 0, lastCall: -99, used: {}, said: {}, end: null, endT: 0,
-    level: cfg.level || 'even', quiet: !!cfg.quiet, outMul: cfg.out || 1, foeAt: cfg.foeAt || 1, noCalls: !!cfg.noCalls, resvUsed: false, pull: 0, react: {}, capIn: false, capHarm: !!cfg.capHarm, rv: cfg.rv | 0, ground: groundOf(cfg.ground), beast: cfg.beast ? { kind: cfg.beast.kind === 'great' ? 'great' : 'pack', name: cfg.beast.name || (cfg.beast.kind === 'great' ? 'the beast' : 'the pack'), noun: cfg.beast.noun || 'pack', hpMul: cfg.beast.hpMul || 1 } : null,
+    level: cfg.level || 'even', quiet: !!cfg.quiet, outMul: cfg.out || 1, foeAt: cfg.foeAt || 1, noCalls: !!cfg.noCalls, resvUsed: false, pull: 0, react: {}, capIn: false, capHarm: !!cfg.capHarm, rv: cfg.rv | 0, spells: cfg.spells | 0, cast: 0, mageWord: cfg.mageWord || null, ground: groundOf(cfg.ground), beast: cfg.beast ? { kind: cfg.beast.kind === 'great' ? 'great' : 'pack', name: cfg.beast.name || (cfg.beast.kind === 'great' ? 'the beast' : 'the pack'), noun: cfg.beast.noun || 'pack', hpMul: cfg.beast.hpMul || 1 } : null,
     stats: { ourDead: [], ourHurt: [], ourSaved: [], theirDown: 0, chargeBrokeOnUs: 0, chargeBrokeOnThem: 0, flankUs: 0, flankThem: 0, chiefDown: 0, firstBreak: null } };
   for (let i = 0; i < 4; i++) rnd(S);
   const plans = S.beast ? (S.ground && S.ground.kind === 'delve' ? BEASTPLANS_UNDER : BEASTPLANS)[S.beast.kind] : S.ground && GROUNDPLANS[S.ground.kind] ? GROUNDPLANS[S.ground.kind] : ['rush', 'wing', 'shoot', 'reserve', 'chief'];
@@ -497,6 +497,7 @@ function checkMoments(S, C) { if (S.noCalls || S.call || S.end || S.pull || S.nc
   for (const m of MOM) { if (S.used[m.id]) continue; if (m.mid && S.mid >= 2) continue; if (S.ncalls && S.t - S.lastCall < (m.gap || P.callGap)) continue; const c = m.when(S, C); if (!c) continue; const b = m.build(S, c === true ? {} : c);
     { let h = (S.seed0 ^ (S.t * 2654435761)) >>> 0; const o = b.opts; for (let i = o.length - 1; i > 0; i--) { h = Math.imul(h ^ (h >>> 15), 2246822507) >>> 0; const j = h % (i + 1); [o[i], o[j]] = [o[j], o[i]]; } }
     S.used[m.id] = 1; b.opts = b.opts.filter(o => okNeed(S, o.need)); if (b.opts.length < 2) continue;
+    if (S.spells > 0 && m.id !== 'plan' && !m.end && b.focus && b.focus.some(id => id[0] === 'e' && alive(S, id))) b.opts.push({ k: 'spell', t: `Fire from the ${S.mageWord || 'mage'} (${S.spells} left)`, d: S.mageWord === 'firestone' ? 'A sheet of fire on the enemy where it matters most. You give no other order now.' : 'A sheet of fire on the enemy where it matters most. You give no other order now, and it may wear your mage down.' });
     S.call = { id: m.id, v: b.v, ctx: c === true ? {} : c, title: b.title, focus: b.focus || [], arrow: b.arrow || null, mark: b.mark == null ? -1 : b.mark, opts: b.opts, t: S.t }; return; } }
 
 const GO = {
@@ -594,7 +595,10 @@ function capTo(S, gid) { const K = S.groups.K, k = capUnit(S); if (!k || !standi
 function pullOut(S) { if (S.pull || S.end) return; S.pull = S.t; S.call = null; for (const id of ['L', 'C', 'R', 'V', 'A']) set(S, id, 'back', { backLeft: 99, then: 'back' }); say(S, 'You pull the company back out of the fight.', 4); }
 function answer(S, k) { const c = S.call; if (!c) return false; const o = c.opts.find(x => x.k === k); if (!o) return false; S.call = null; S.ncalls++; S.lastCall = S.t; const m = MOM.find(x => x.id === c.id); if (m.mid) S.mid++;
   S.hist.push({ id: c.id, v: c.v, t: S.t, k, title: c.title, pick: o.t, opts: c.opts.map(x => ({ k: x.k, t: x.t })) });
-  if (c.id === 'giving') S.givingT = S.t; say(S, 'Your order: ' + o.t.charAt(0).toLowerCase() + o.t.slice(1) + '.', 3); const f = GO[c.id + '.' + c.v + '.' + k]; if (f) f(S, c.ctx); return true; }
+  if (c.id === 'giving') S.givingT = S.t; say(S, 'Your order: ' + o.t.charAt(0).toLowerCase() + o.t.slice(1).replace(/ \(\d+ left\)$/, '') + '.', 3); if (k === 'spell') { castFire(S, c); return true; } const f = GO[c.id + '.' + c.v + '.' + k]; if (f) f(S, c.ctx); return true; }
+function castFire(S, c) { S.spells--; S.cast++; const tg = (c.focus || []).find(id => id[0] === 'e' && alive(S, id)) || S.gids.filter(id => id[0] === 'e' && alive(S, id)).sort((a, b) => S.groups[b].n - S.groups[a].n)[0]; if (!tg) return;
+  for (const u of S.units) if (u.s === 1 && u.g === tg && standing(u)) { const big = u.k === 'B'; u.hp = Math.max(1, Math.round(u.hp - u.mx * (big ? 0.18 : 0.35))); if (!big) u.nv = Math.max(0, u.nv - 0.2); }
+  say(S, S.beast ? (tg === 'eG' ? 'Fire breaks over ' + S.beast.name + '. It screams and thrashes.' : 'Fire rolls over ' + (S.groups[tg].label || 'the pack') + '. The beasts yelp and scatter back.') : 'Fire rolls over ' + (S.groups[tg].label || 'their line') + '. Men burn and stagger back.', 4, 'blood'); }
 
 function run(S, policy) { let guard = 0; while (!(S.end && S.t >= S.endT) && guard++ < 5000) { if (S.call) { answer(S, policy ? policy(S) : S.call.opts[0].k); continue; } step(S); } return S; }
 const score = S => S.end === 'win' || S.end === 'yield' ? 1 : S.end === 'partial' ? 0.5 : S.end === 'withdrew' ? 0.2 : 0;
