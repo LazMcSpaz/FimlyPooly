@@ -278,7 +278,7 @@ $('#sexes').onclick = e => { const b = e.target.closest('[data-s]'); if (b) { op
 saved = store.get();
 if (saved && saved.opts) { $('#cont').innerHTML = `<div class="pn"><div class="row"><div><b>${esc(saved.title || 'Your company')}</b><div class="dim small">${esc(saved.when || '')} · saved on this device</div></div><button class="go" id="resume">Continue</button></div></div>`; $('#begin').textContent = 'Raise a new company (replaces the saved one)'; }
 $('#cont').onclick = e => { if (e.target.id === 'resume') boot(saved.opts, saved.actions || []); };
-$('#begin').onclick = () => { const w = WORLDS.find(x => x.id === opts.world); boot({ seed: w.seed, world: w.id, rv: 6, capPick: { ...opts.capPick }, people: opts.people, sex: opts.sex, name: $('#cname').value.trim() || undefined, company: normCo($('#coname').value) }, []); };
+$('#begin').onclick = () => { const w = WORLDS.find(x => x.id === opts.world); boot({ seed: w.seed, world: w.id, rv: 7, capPick: { ...opts.capPick }, people: opts.people, sex: opts.sex, name: $('#cname').value.trim() || undefined, company: normCo($('#coname').value) }, []); };
 function normCo(s) { s = (s || '').trim() || 'the Red Lantern Company'; if (!/^the /i.test(s)) s = 'the ' + s; return s.replace(/^The /, 'the '); }
 
 // ---- boot: run the island's first hundred years, then replay any saved choices
@@ -996,6 +996,9 @@ const MAPS = {
   heavy: ['.HHH.', '.HFH.', 'TTTTT', 'TTTTT', '.ttt.', '.L.L.', '.L.L.'],
   chief: ['w...w', '.HHH.', '.HFH.', 'TTTTT', 'TTTTT', 'TtttT', '.L.L.', '.L.L.'],
   cap: ['..p..', '.HHH.', '.HHH.', 'TTTTT', 'TyyyT', 'TtttT', '.L.L.', '.L.L.'],
+  beast: ['.e.e.', '.bbb.', 'BBBBB', 'BBBBB', 'L.L.L'],
+  lead: ['e...e', '.mmm.', 'mbbbm', 'BBBBB', 'BBBBB', 'L.L.L'],
+  great: ['..hh....hh..', '.hBBBBBBBBh.', 'BBBrBBBBrBBB', 'BBBBBBBBBBBB', 'BBBBBbbBBBBB', 'BBBBBBBBBBBB', '.BBBBBBBBBB.', '.BBB....BBB.', '.LL......LL.'],
 };
 const PAL = {
   m: { map: 'our', H: '#aab2ba', T: '#c8382a', t: '#8f241a', L: '#2a1a12' },
@@ -1005,16 +1008,19 @@ const PAL = {
   a1: { map: 'foe', h: '#2c3e73', F: '#c98f63', T: '#7fa0e8', t: '#5a7cc6', L: '#1c1a22' },
   h: { map: 'heavy', H: '#b8c0c8', F: '#c98f63', T: '#2c3e73', t: '#1f2c55', L: '#12131c' },
   l: { map: 'chief', H: '#b8c0c8', F: '#c98f63', T: '#8b2fa8', t: '#5e1c74', w: '#efe6cf', L: '#12131c' },
+  w: { map: 'beast', e: '#3a3128', b: '#7a6a55', B: '#5f5242', t: '#3e3329', T: '#5f5242', L: '#2a231b' },
+  wl: { map: 'lead', e: '#2a231b', m: '#b9ab8f', b: '#7a6a55', B: '#4f4335', t: '#3e3329', T: '#4f4335', L: '#2a231b' },
+  B: { map: 'great', h: '#e6dcc0', B: '#4a4038', b: '#2e2722', r: '#e0402a', t: '#3a302a', T: '#4a4038', L: '#221c17' },
 };
-const palOf = u => PAL[u.k === 'a' ? 'a' + u.s : u.k];
-function fig(u, px, py, now) { const P = palOf(u), map = MAPS[P.map], rows = map.length, x0 = Math.round(px * CELL - 2.5), y0 = Math.round(py * CELL + 2 - rows);
+const palOf = u => S && S.beast && u.s === 1 ? (u.k === 'B' ? PAL.B : u.k === 'l' ? PAL.wl : PAL.w) : PAL[u.k === 'a' ? 'a' + u.s : u.k];
+function fig(u, px, py, now) { const P = palOf(u), map = MAPS[P.map], rows = map.length, wid = map[0].length, x0 = Math.round(px * CELL - wid / 2), y0 = Math.round(py * CELL + 2 - rows), beast = !!(S.beast && u.s === 1);
   const g = S.groups[u.g], flash = S.t - u.hitT <= 0 && u.hp > 0, hurt = u.hp < u.mx, walk = Math.hypot(u.x - prev[u.i][0], u.y - prev[u.i][1]) > 0.05, step = walk && Math.floor(now / 160) % 2 === 1;
-  ctx.fillStyle = 'rgba(0,0,0,.22)'; ctx.fillRect(x0 + 1, y0 + rows - 1, 4, 1);
+  ctx.fillStyle = 'rgba(0,0,0,.22)'; ctx.fillRect(x0 + 1, y0 + rows - 1, wid - 1, 1);
   if (u.fled) ctx.globalAlpha = 0.6;
-  for (let r = 0; r < rows; r++) { const row = map[r]; for (let c = 0; c < 5; c++) { let ch = row[c]; if (ch === '.') continue; if (r === rows - 1 && step) { if (c === 1) continue; } if (r === rows - 2 && step && c === 3) { } 
+  for (let r = 0; r < rows; r++) { const row = map[r]; for (let c = 0; c < wid; c++) { let ch = row[c]; if (ch === '.') continue; if (r === rows - 1 && step) { if (c === 1) continue; } if (r === rows - 2 && step && c === 3) { } 
       ctx.fillStyle = flash ? '#ffffff' : (hurt && ch === 'T') ? P.t : P[ch]; ctx.fillRect(x0 + c, y0 + r, 1, 1); } }
   if (step) { ctx.fillStyle = flash ? '#fff' : P.L; ctx.fillRect(x0 + 2, y0 + rows - 1, 1, 1); }
-  if (!u.fled) gear(u, g, x0, y0, rows, flash);
+  if (!u.fled && !beast) gear(u, g, x0, y0, rows, flash);
   ctx.globalAlpha = 1;
   if (hurt && u.hp > 0 && !flash) { ctx.fillStyle = '#5a0e08'; ctx.fillRect(x0 + (u.s === 0 ? 3 : 1), y0 + (rows - 5), 1, 1); } }
 function gear(u, g, x0, y0, rows, flash) { const up = u.s === 0, att = S.t - u.atkT <= 1, b = rows - 7, wall = g.stance === 'wall';
@@ -1029,7 +1035,7 @@ function gear(u, g, x0, y0, rows, flash) { const up = u.s === 0, att = S.t - u.a
     if (wall && u.k !== 'h') { ctx.fillStyle = '#2c4fa8'; ctx.fillRect(x0 - 1, y0 + b + 2, 7, 3); ctx.fillStyle = '#b9c9f2'; ctx.fillRect(x0 - 1, y0 + b + 5, 7, 1); ctx.fillStyle = '#16264f'; ctx.fillRect(x0 + 2, y0 + b + 3, 1, 1); } } }
 function body(u) { const P = palOf(u), x0 = Math.round(u.x * CELL - 3), y0 = Math.round(u.y * CELL); ctx.fillStyle = '#5a0e08'; ctx.fillRect(x0 + 1, y0 + 2, 3, 1); ctx.fillStyle = P.t; ctx.fillRect(x0, y0, 5, 2); ctx.fillStyle = P.H || P.h; ctx.fillRect(x0 + 5, y0, 2, 2); ctx.fillStyle = P.L; ctx.fillRect(x0 - 2, y0 + 1, 2, 1); }
 const FLAG = { L: '#c8382a', C: '#c8382a', R: '#c8382a', A: '#d9862e', V: '#8f241a', eL: '#3f6fe0', eC: '#3f6fe0', eR: '#3f6fe0', eA: '#7fa0e8', eV: '#2c3e73', eG: '#8b2fa8' };
-function banner(g, now) { if (!g.n || !FLAG[g.id]) return; const off = g.side === 0 ? 2.3 : 1.7, x = Math.round((g.cx - g.fx * off) * CELL), y = Math.round((g.cy - g.fy * off) * CELL), wav = g.nv < 0.38, dx = wav && Math.floor(now / 140) % 2 ? 1 : 0;
+function banner(g, now) { if (!g.n || !FLAG[g.id] || (S.beast && g.side === 1)) return; const off = g.side === 0 ? 2.3 : 1.7, x = Math.round((g.cx - g.fx * off) * CELL), y = Math.round((g.cy - g.fy * off) * CELL), wav = g.nv < 0.38, dx = wav && Math.floor(now / 140) % 2 ? 1 : 0;
   ctx.fillStyle = '#2a1a0e'; ctx.fillRect(x, y - 9, 1, 10); ctx.fillStyle = wav && Math.floor(now / 280) % 2 ? '#e8d7a8' : FLAG[g.id]; ctx.fillRect(x + 1 + dx, y - 9, 5, 3);
   if (g.side === 0) { ctx.fillStyle = '#f0dcae'; ctx.fillRect(x + (g.id === 'L' ? 1 : g.id === 'R' ? 5 : 3) + dx, y - 8, 1, 1); }
   ctx.fillStyle = '#1a0f08'; ctx.fillRect(x - 3, y + 2, 9, 2); ctx.fillStyle = g.side === 0 ? '#f0a23a' : '#9db7f5'; ctx.fillRect(x - 3, y + 2, Math.max(1, Math.round(9 * g.n / g.n0)), 2); }
