@@ -12,8 +12,8 @@ const P = {
   nvHit: 0.03, nvFlank: 0.06, nvImpact: 0.06, nvFall: 0.12, nvFled: 0.04, nvRest: 0.004, nvCap: 0.0008, nvWall: 0.0006, nvHeart: 0.012, nvChief: 0.3, chiefAt: 1.15, nvOut: 0.003, nvTired: 0.001,
   fleeAt: 0.2, groupBreakNv: 0.3, groupBreakN: 0.67, rout: [{ left: 0.6, soft: 0.85, nv: 0.45 }, { left: 0.45, soft: 0.8, nv: 0.38 }], nvBreak: 0.08, nvBreakNear: 0.14,
   stMelee: 0.0035, stCharge: 0.011, stRest: 0.008,
-  deadChance: 0.33, packN: 1.3, callGap: 40, maxCalls: 4, maxT: 600,
-  foeAt: 1, foeN: 1, ourDf: 1.15, level: { easy: 0.75, even: 1, hard: 1.2 }, planN: { rush: 1, wing: 1, shoot: 1, reserve: 1, chief: 1 },
+  deadChance: 0.33, packN: 1.3, climb: 0.006, callGap: 40, maxCalls: 4, maxT: 600,
+  foeAt: 1, foeN: 1, ourDf: 1.15, level: { easy: 0.75, even: 1, hard: 1.2 }, planN: { rush: 1, wing: 1, shoot: 1, reserve: 1, chief: 1, storm: 1.45, ram: 1.5, volley: 1.8, wallhold: 0.75, sally: 0.8, rampart: 0.8, tunnel: 1.25, barricade: 0.95, sidepass: 2.1 },
 };
 const KIND = {
   m: { hp: 2, at: 1.0, df: 1.0 },            // your foot
@@ -25,7 +25,7 @@ const KIND = {
   w: { hp: 2, at: 1.05, df: 0.85, spd: 1.35, nv: 0.72 }, // a pack beast: quick, lightly built
   B: { hp: 18, at: 3.1, df: 2.5 },           // a great beast: one body that takes a lot of killing and hits all round it
 };
-const BEASTPLANS = { pack: ['packrush', 'circle'], great: ['brute', 'lair'] };
+const BEASTPLANS = { pack: ['packrush', 'circle'], great: ['brute', 'lair'] }, BEASTPLANS_UNDER = { pack: ['packrush'], great: ['brute', 'lair'] };
 const COMPANY = { L: [['Kinazo', 2], ['Save', 1], ['Nedura', 1], ['Roworiro', 2]], C: [['Zonazo', 3], ['Wahilo', 2], ['Lahilo', 1], ['Mehimelo', 2], ['Dogeo', 1]], R: [['Pemelona', 2], ['Teworo', 1], ['Menehiwe', 2], ['Wehinehi', 1]],
   A: [['Xetlizo', 2], ['Kaʻeha', 1], ['Nedushura', 1], ['Rurishuqa', 2]], V: [['Duraʻu', 2], ['Maʻeduke', 2], ['Hekano', 1]] };
 const SIDEW = { L: 'left', C: 'centre', R: 'right' };
@@ -58,24 +58,64 @@ function beastSetup(S, e, N, Nk, mult) { const pl = S.plan, xs = { L: 6.5, C: 15
     e('eL', 'left', 'the ' + S.beast.noun + ' on the left', 3.5, 4.2, [['w', N(5 * P.packN)]], 'hold', null, fast); e('eR', 'right', 'the ' + S.beast.noun + ' on the right', W - 3.5, 4.2, [['w', N(5 * P.packN)]], 'hold', null, fast); return; }
   e('eL', 'left', 'the ' + S.beast.noun + ' on the left', xs.L, 5.5, [['w', N(4 * P.packN)]], 'adv', 'L', fast); e('eC', 'centre', 'the ' + S.beast.noun + ' in the centre', xs.C, 5.5, [['l', 1], ['w', Nk(5 * P.packN)]], 'adv', 'C', fast); e('eR', 'right', 'the ' + S.beast.noun + ' on the right', xs.R, 5.5, [['w', N(4 * P.packN)]], 'adv', 'R', fast); }
 const beastUnit = S => S.units.find(u => u.k === 'B');
+/* ground: walls you hold, walls you storm, or a narrow passage underground */
+function groundOf(g) { if (!g || !g.kind) return null; const lv = clamp(g.level | 0, 0, 3);
+  if (g.kind === 'walls') return { kind: 'walls', level: lv, wy: 14, holder: 0, gx0: 13.6, gx1: 16.4, gate: 16 + 8 * lv, gate0: 16 + 8 * lv, open: false };
+  if (g.kind === 'siege') return { kind: 'siege', level: lv, wy: 9.5, holder: 1, gx0: 13.6, gx1: 16.4, gate: 16 + 8 * lv, gate0: 16 + 8 * lv, open: false };
+  if (g.kind === 'delve') return { kind: 'delve', level: 0, band: [9.5, 20.5] };
+  return null; }
+const GROUNDPLANS = { walls: ['storm', 'ram', 'volley'], siege: ['wallhold', 'sally', 'rampart'], delve: ['tunnel', 'barricade', 'sidepass'] };
+const inGate = (Gd, u) => Gd.gx0 != null && u.x >= Gd.gx0 && u.x <= Gd.gx1;
+const across = (S, a, d) => { const Gd = S.ground; if (!Gd || Gd.wy == null) return false; if ((a.y - Gd.wy) * (d.y - Gd.wy) >= 0) return false; return !(Gd.open && inGate(Gd, a) && inGate(Gd, d)); };
+function groundClamp(S, u) { const Gd = S.ground; if (!Gd) return;
+  if (Gd.band) u.x = clamp(u.x, Gd.band[0] + 0.35, Gd.band[1] - 0.35);
+  if (Gd.wy == null || u.over || !standing(u)) return;
+  if (u.wn == null) u.wn = u.s === Gd.holder ? Gd.holder === 1 : Gd.holder === 0;   /* which side of the wall this unit is on: north or not */
+  if (Gd.open && inGate(Gd, u)) { u.wn = u.y < Gd.wy; return; }   /* in the gateway: free to pass, and on whichever side it ends up */
+  const y0 = u.y; if (u.wn) u.y = Math.min(u.y, Gd.wy - 0.45); else u.y = Math.max(u.y, Gd.wy + 0.45);
+  if (Gd.open && Math.abs(u.y - y0) > 0.05) u.x += clamp(15 - u.x, -0.22, 0.22); }   /* held at the wall with the gate open: work along it toward the gate */
+function groundTick(S, C) { const Gd = S.ground; if (!Gd || Gd.wy == null) return; const atk = 1 - Gd.holder;
+  for (const u of C.st[atk]) { if (u.over || !standing(u) || u.k === 'a') continue; const atWall = Math.abs(u.y - Gd.wy) < 0.7, g = S.groups[u.g];
+    if (!atWall) continue;
+    if (Gd.gate != null && !Gd.open && Gd.gx0 != null && Math.abs(u.x - 15) < 1.8) { if (g.ram && !Gd.ramAt) { Gd.ramAt = S.t; say(S, atk === 1 ? 'The ram reaches the gate. It starts to pound.' : 'Your ram reaches their gate. It starts to pound.', 3, 'ramat'); } Gd.gate -= g.ram ? 0.08 : 0.015; if (!Gd.half && Gd.gate < Gd.gate0 * 0.5) { Gd.half = true; say(S, 'The gate is splitting under the blows.', 3, 'ramhalf'); } if (Gd.gate <= 0) { Gd.open = true; Gd.openT = S.t; for (const id of S.gids) S.groups[id].ram = false; say(S, atk === 1 ? 'The gate gives way! They are coming through.' : 'The gate gives way! The way in is open.', 5, 'gate'); } continue; }
+    if (!['charge', 'fight', 'adv'].includes(g.stance)) continue;
+    const pc = P.climb * (Gd.barricade ? 3 : 1) * (1 - 0.2 * Gd.level) * (g.ladders ? 1.8 : 1) * (atk === 1 && S.pushLadders ? 0.4 : 1);
+    if (rnd(S) < pc) { u.over = true; say(S, atk === 1 ? (Gd.barricade ? 'They are over the barricade.' : 'Ladders go up. Their men are coming over the wall.') : (Gd.barricade ? 'Your men are over the barricade.' : 'Your men are up the ladders and over the wall.'), 3, 'over' + atk); } } }
+function groundSetup(S, e, N, Nk) { const pl = S.plan, Gd = S.ground;
+  if (Gd.kind === 'walls') { const ty = 5.5;
+    if (pl === 'storm') { e('eL', 'left', 'their left', 6.5, ty, [['f', N(5)]], 'adv', 'L'); e('eC', 'centre', 'their centre', 15, ty, [['h', N(1)], ['f', N(4)]], 'adv', 'C'); e('eR', 'right', 'their right', 23.5, ty, [['f', N(5)]], 'adv', 'R'); for (const id of ['eL', 'eC', 'eR']) S.groups[id].ladders = true; }
+    else if (pl === 'ram') { e('eG', 'ram', 'the ram crew', 15, ty, [['h', Nk(3)], ['f', N(3)]], 'adv', 'C', { ram: true }); e('eL', 'left', 'their left', 6.5, 4.5, [['f', N(4)]], 'hold', null); e('eR', 'right', 'their right', 23.5, 4.5, [['f', N(4)]], 'hold', null); }
+    else { e('eL', 'left', 'their left', 6.5, 4.2, [['f', N(4)]], 'hold', null); e('eC', 'centre', 'their centre', 15, 4.2, [['f', N(4)]], 'hold', null); e('eR', 'right', 'their right', 23.5, 4.2, [['f', N(4)]], 'hold', null); }
+    e('eA', 'archers', 'their archers', 15, pl === 'volley' ? 5.4 : 3, [['a', pl === 'volley' ? Nk(7) : N(3)]], 'loose', null, pl === 'volley' ? { cols: 8 } : undefined); e('eK', 'chief', 'their chief', 15, 1.6, [['l', 1]], 'wait', null); return; }
+  if (Gd.kind === 'siege') { const ty = 8.4;
+    e('eL', 'left', 'their left', 6.5, ty, [['f', N(pl === 'rampart' ? 3 : 4)]], 'hold', null); e('eR', 'right', 'their right', 23.5, ty, [['f', N(pl === 'rampart' ? 3 : 4)]], 'hold', null);
+    e('eC', 'centre', 'their centre', 15, ty, pl === 'sally' ? [['h', Nk(3)], ['f', N(3)]] : [['h', N(1)], ['f', N(3)]], 'hold', null);
+    e('eA', 'archers', 'their archers', 15, 6.2, [['a', pl === 'rampart' ? Nk(7) : N(4)]], 'loose', null, pl === 'rampart' ? { cols: 8 } : undefined); e('eK', 'chief', 'their chief', 15, 3.4, [['l', 1]], 'wait', null); return; }
+  /* delve: men in a passage */
+  const xs = { L: 11.8, C: 15, R: 18.2 };
+  if (pl === 'barricade') { Gd.wy = 8; Gd.holder = 1; Gd.barricade = true; Gd.level = 0; e('eL', 'left', 'their left', xs.L, 7.3, [['f', N(3)]], 'hold', null); e('eC', 'centre', 'their centre', xs.C, 7.3, [['h', N(1)], ['f', N(3)]], 'hold', null); e('eR', 'right', 'their right', xs.R, 7.3, [['f', N(3)]], 'hold', null); e('eA', 'archers', 'their archers', 15, 5, [['a', N(3)]], 'loose', null); }
+  else if (pl === 'sidepass') { e('eC', 'centre', 'their centre', xs.C, 5.5, [['h', N(1)], ['f', Nk(4)]], 'adv', 'C'); e('eS', 'side', 'their men from the side passage', 19.6, 23.2, [['f', N(4)]], 'wait', null); }
+  else { e('eL', 'left', 'their left', xs.L, 5.5, [['f', N(3)]], 'adv', 'L'); e('eC', 'centre', 'their centre', xs.C, 5.5, [['h', Nk(3)], ['f', N(2)]], 'adv', 'C'); e('eR', 'right', 'their right', xs.R, 5.5, [['f', N(3)]], 'adv', 'R'); }
+  e('eK', 'chief', 'their chief', 15, 2, [['l', 1]], 'wait', null); }
 function makeFight(cfg) {
   cfg = cfg || {};
   const S = { seed: ((cfg.seed | 0) ^ 0x9E3779B9) | 0, seed0: cfg.seed | 0, t: 0, units: [], groups: {}, gids: [], log: [], fx: [], call: null, hist: [], ncalls: 0, mid: 0, lastCall: -99, used: {}, said: {}, end: null, endT: 0,
-    level: cfg.level || 'even', quiet: !!cfg.quiet, outMul: cfg.out || 1, foeAt: cfg.foeAt || 1, noCalls: !!cfg.noCalls, resvUsed: false, pull: 0, react: {}, capIn: false, capHarm: !!cfg.capHarm, rv: cfg.rv | 0, beast: cfg.beast ? { kind: cfg.beast.kind === 'great' ? 'great' : 'pack', name: cfg.beast.name || (cfg.beast.kind === 'great' ? 'the beast' : 'the pack'), noun: cfg.beast.noun || 'pack', hpMul: cfg.beast.hpMul || 1 } : null,
+    level: cfg.level || 'even', quiet: !!cfg.quiet, outMul: cfg.out || 1, foeAt: cfg.foeAt || 1, noCalls: !!cfg.noCalls, resvUsed: false, pull: 0, react: {}, capIn: false, capHarm: !!cfg.capHarm, rv: cfg.rv | 0, ground: groundOf(cfg.ground), beast: cfg.beast ? { kind: cfg.beast.kind === 'great' ? 'great' : 'pack', name: cfg.beast.name || (cfg.beast.kind === 'great' ? 'the beast' : 'the pack'), noun: cfg.beast.noun || 'pack', hpMul: cfg.beast.hpMul || 1 } : null,
     stats: { ourDead: [], ourHurt: [], ourSaved: [], theirDown: 0, chargeBrokeOnUs: 0, chargeBrokeOnThem: 0, flankUs: 0, flankThem: 0, chiefDown: 0, firstBreak: null } };
   for (let i = 0; i < 4; i++) rnd(S);
-  const plans = S.beast ? BEASTPLANS[S.beast.kind] : ['rush', 'wing', 'shoot', 'reserve', 'chief'];
-  S.plan = cfg.plan && cfg.plan !== 'random' && (!S.beast || plans.includes(cfg.plan)) ? cfg.plan : plans[Math.floor(rnd(S) * plans.length)];
+  const plans = S.beast ? (S.ground && S.ground.kind === 'delve' ? BEASTPLANS_UNDER : BEASTPLANS)[S.beast.kind] : S.ground && GROUNDPLANS[S.ground.kind] ? GROUNDPLANS[S.ground.kind] : ['rush', 'wing', 'shoot', 'reserve', 'chief'];
+  S.plan = cfg.plan && cfg.plan !== 'random' && ((!S.beast && !S.ground) || plans.includes(cfg.plan)) ? cfg.plan : plans[Math.floor(rnd(S) * plans.length)];
   S.wing = cfg.wing || (rnd(S) < 0.5 ? 'L' : 'R');
   const noV = cfg.company && !(cfg.company.V || []).length;   /* without a reserve the answers that use it are gone, so these two plans would be harder than the rest */
   const mult = (cfg.mult || (P.level[S.level] || 1) * P.foeN) * (P.planN[S.plan] || 1) * (noV ? ({ reserve: 0.85, shoot: 0.92 }[S.plan] || 1) : 1);
   let carry = 0; const N = n => { const x = n * mult + carry, r = Math.max(cfg.mult ? 0 : 1, Math.round(x)); carry = x - r; return r; }, Nk = n => { const x = n * mult + carry, r = Math.max(1, Math.round(x)); carry = x - r; return r; };   // in a real company's fight a minor group may come out empty; the group the plan rests on never does   // the rounding error is carried on, so the total comes out right
   // your company: the same men every time
   const CO = cfg.company || COMPANY, men = id => [['m', (CO[id] || []).length, CO[id] || []]];
-  addGroup(S, 'L', 0, 'left', 'your left', 6.5, 17.5, men('L'), 'adv', 'eL');
-  addGroup(S, 'C', 0, 'centre', 'your centre', 15, 17.5, men('C'), 'adv', 'eC');
-  addGroup(S, 'R', 0, 'right', 'your right', 23.5, 17.5, men('R'), 'adv', 'eR');
-  addGroup(S, 'A', 0, 'archers', 'your archers', 15, 19.6, [['a', (CO.A || []).length, CO.A || []]], 'loose', null, { cols: Math.min(6, Math.max(4, Math.ceil((CO.A || []).length / 2))) });
+  const GK = S.ground ? S.ground.kind : null, ox = GK === 'delve' ? { L: 11.8, C: 15, R: 18.2 } : { L: 6.5, C: 15, R: 23.5 }, oy = GK === 'walls' ? 15.2 : 17.5, ost = GK === 'walls' ? 'hold' : 'adv';
+  addGroup(S, 'L', 0, 'left', 'your left', ox.L, oy, men('L'), ost, 'eL');
+  addGroup(S, 'C', 0, 'centre', 'your centre', ox.C, oy, men('C'), ost, 'eC');
+  addGroup(S, 'R', 0, 'right', 'your right', ox.R, oy, men('R'), ost, 'eR');
+  addGroup(S, 'A', 0, 'archers', 'your archers', 15, GK === 'walls' ? 17.4 : 19.6, [['a', (CO.A || []).length, CO.A || []]], 'loose', null, { cols: Math.min(6, Math.max(4, Math.ceil((CO.A || []).length / 2))) });
   addGroup(S, 'V', 0, 'reserve', 'your reserve', 15, 22.9, men('V'), 'wait', null);
   addGroup(S, 'K', 0, 'cap', 'your captain', 15, 21.2, [['c', cfg.cap === false ? 0 : 1, [cfg.capUnit || [cfg.capName || 'The captain', 3]]]], 'follow', null, { follow: 'C', gap: 3.7, side2: 0 });
   // the enemy, by the plan they have chosen
@@ -83,6 +123,7 @@ function makeFight(cfg) {
   const pl = S.plan, strong = S.wing, weak = strong === 'L' ? 'R' : 'L';
   const xs = { L: 6.5, C: 15, R: 23.5 };
   if (S.beast) beastSetup(S, e, N, Nk, mult);
+  else if (S.ground) groundSetup(S, e, N, Nk);
   else if (pl === 'rush') {
     e('eL', 'left', 'their left', xs.L, 5.5, [['f', N(4)]], 'adv', 'L'); e('eC', 'centre', 'their centre', xs.C, 5.5, [['h', Nk(4)], ['f', N(4)]], 'adv', 'C'); e('eR', 'right', 'their right', xs.R, 5.5, [['f', N(4)]], 'adv', 'R');
     e('eA', 'archers', 'their archers', 15, 3, [['a', N(3)]], 'loose', null); e('eK', 'chief', 'their chief', 15, 1.6, [['l', 1]], 'wait', null);
@@ -132,7 +173,7 @@ function step(S) {
   S.t++; S.fx = [];
   let C = ctx(S); groupStats(S, C);
   if (!S.end) { planTick(S, C); autoTick(S, C); }
-  groupTick(S, C); unitTick(S, C); nerveTick(S, C);
+  groupTick(S, C); unitTick(S, C); groundTick(S, C); nerveTick(S, C);
   C = ctx(S); groupStats(S, C); endTick(S, C);
   if (!S.end) checkMoments(S, C);
 }
@@ -142,11 +183,24 @@ function planTick(S, C) { const G = S.groups, pl = S.plan, t = S.t;
   if (pl === 'rush' && t === 6) set(S, 'eC', 'charge', { tgt: 'C' });
   if (pl === 'wing' && t === 6) set(S, 'e' + S.wing, 'charge', { tgt: S.wing });
   if (pl === 'chief' && t === 6) set(S, 'eG', 'charge', { tgt: 'C' });
+  if (pl === 'storm' && t === 8) for (const id of ['eL', 'eC', 'eR']) set(S, id, 'charge', { tgt: oppo(S, id), ladders: true });
+  if (pl === 'ram' && t === 6) { set(S, 'eG', 'adv', { tgt: 'C', ram: true }); say(S, 'They bring a ram up the road toward the gate.', 3, 'ramup'); }
+  if (pl === 'ram' && t === 70) for (const id of ['eL', 'eR']) set(S, id, 'charge', { tgt: oppo(S, id), ladders: true });
+  if (pl === 'volley' && t === 110) { for (const id of ['eL', 'eC', 'eR']) set(S, id, 'charge', { tgt: oppo(S, id), ladders: true }); say(S, 'Their arrows stop. Now they come for the wall.', 3, 'vstorm'); }
+  if (pl === 'sally' && t === 40 && S.ground && !S.ground.open) { S.ground.open = true; S.ground.openT = t; S.ground.sallied = true; set(S, 'eC', 'swing', { wp: [[15, 9.2], [15, 11.4]], swingTgt: 'C', tgt: 'C', swingThen: 'charge', spd: 0.45 }); say(S, 'They throw open the gate and come out at you!', 4, 'sally'); }
+  if (pl === 'tunnel' && t === 6) for (const id of ['eL', 'eC', 'eR']) set(S, id, 'charge', { tgt: oppo(S, id) });
+  if (pl === 'sidepass' && t === 6) set(S, 'eC', 'adv', { tgt: 'C' });
+  if (pl === 'sidepass' && t === 30) { set(S, 'eS', 'charge', { tgt: alive(S, 'A') ? 'A' : alive(S, 'V') ? 'V' : 'C' }); say(S, 'Men burst out of a side passage behind you!', 4, 'side'); }
   if (pl === 'packrush' && t === 6) for (const id of ['eL', 'eC', 'eR']) set(S, id, 'charge', { tgt: oppo(S, id) });
   if (pl === 'brute' && t === 6) set(S, 'eG', 'charge', { tgt: 'C' });
   if (pl === 'circle' && t === 8) { for (const [id, x] of [['eL', 1.4], ['eR', W - 1.4]]) { const side = id === 'eL' ? 'L' : 'R', tg = alive(S, 'A') ? 'A' : alive(S, side) ? side : 'C'; set(S, id, 'swing', { wp: [[x, 11], [x, 18.5]], swingTgt: tg, tgt: tg, spd: 0.5, swingThen: 'charge', fast: true }); }
     set(S, 'eC', 'adv', { tgt: 'C', fast: true }); say(S, 'The ' + S.beast.noun + ' splits and runs wide, round both your sides.', 3, 'circ'); }
   if (S.archHold && t - S.archHold >= 60) { S.archHold = 0; for (const id of ['L', 'C', 'R']) if (G[id].n && G[id].stance === 'hold') set(S, id, 'fight', { tgt: 'eG' }); }
+  if (S.siegeWait && t - S.siegeWait >= 55) { S.siegeWait = 0; for (const id of ['L', 'C', 'R']) if (G[id].n && G[id].stance === 'hold') set(S, id, 'charge', { tgt: oppo(S, id), ladders: true }); say(S, 'Now your men go in.', 3, 'goin'); }
+  if (S.down && !S.upT && S.gids.some(id => G[id].side === 1 && G[id].stance === 'charge')) { S.upT = t; for (const u of S.units) if (u.s === 0 && u.k === 'm') u.at *= 0.85; say(S, 'Your men are slow to rise from behind the wall.', 2, 'rise'); }   /* slow to rise */
+  if (S.upT && t - S.upT === 25) { for (const u of S.units) if (u.s === 0 && u.k === 'm') u.at /= 0.85; S.down = false; }
+  if (S.sallyT && t - S.sallyT === 40) { if (G.eG && G.eG.n) { G.eG.ram = false; say(S, 'Your men smash the ram to pieces.', 4, 'ramgone'); } if (G.C.n) set(S, 'C', 'swing', { wp: [[15, 12.6], [15, 15.2]], swingThen: 'hold', spd: 0.45 }); }
+  if (S.sallyT && t - S.sallyT >= 62 && S.ground.open && S.ground.gate > 0) { const inGap = S.units.some(u => standing(u) && inGate(S.ground, u) && Math.abs(u.y - S.ground.wy) < 1.2); if (!inGap) { S.ground.open = false; S.sallyT = 0; for (const u of S.units) if (!u.over && standing(u)) u.wn = u.y < S.ground.wy; say(S, 'The gate swings shut behind them.', 3, 'shut'); } }
   if (S.baitT && t >= S.baitT) { S.baitT = 0; for (const id of ['L', 'R']) if (G[id].n) set(S, id, 'charge', { tgt: 'eG' }); }
   if (pl === 'lair' && G.eG && G.eG.n && G.eG.stance === 'hold' && !G.eG.eng && t < 110) { const b = beastUnit(S); if (b && b.hp < b.mx - 1) { set(S, 'eG', 'charge', { tgt: alive(S, 'A') && S.archHold ? 'A' : nearestGroup(S, G.eG, 0) || 'C' }); S.archHold = 0; for (const id of ['L', 'C', 'R']) if (G[id].n && G[id].stance === 'hold') set(S, id, 'fight', { tgt: 'eG' }); say(S, 'Stung, it comes out of its lair at you.', 3, 'lairout'); } }
   if (pl === 'lair' && G.eG && G.eG.n && G.eG.stance === 'hold' && !G.eG.eng && t >= 110) { set(S, 'eG', 'charge', { tgt: nearestGroup(S, G.eG, 0) || 'C' }); say(S, 'It loses patience and comes out at you.', 3, 'lairout'); }
@@ -177,11 +231,11 @@ function autoTick(S, C) { const G = S.groups;
   // a guarding reserve goes to meet theirs; any reserve goes in by itself when half the company is down
   const V = G.V; if (V.n && V.stance === 'wait') { const eV = G.eV;
     if ((S.used.giving || S.mid >= 2 || S.ncalls >= P.maxCalls) && S.t - (S.givingT == null ? -999 : S.givingT) > 60) { for (const id of ['C', 'L', 'R']) { const g = G[id]; const o = g.main && G[g.main] && G[g.main].n ? g.main : alive(S, oppo(S, id)) ? oppo(S, id) : null; if (!o) continue; if ((g.n && g.eng && g.n <= g.n0 * 0.5) || (!g.n && G[o].n)) { set(S, 'V', 'fight', { tgt: o }); S.resvUsed = true; say(S, 'Your reserve goes in on the ' + SIDEW[id] + ' without waiting for the word.', 3); break; } } } }
-  { const A = G.A; if (A.n && A.stance === 'loose' && !S.archHold) { let fy = 0, k = 0; for (const id of ['L', 'C', 'R']) if (G[id].n && G[id].stance !== 'swing') { fy += G[id].ay; k++; } if (k) { const want = Math.max(6, Math.min(20, fy / k + 5.5)); A.ay += clamp(want - A.ay, -0.15, 0.15); } } }
+  { const A = G.A; if (A.n && A.stance === 'loose' && !S.archHold && !(S.archUp && S.t - S.archUp < 80)) { let fy = 0, k = 0; for (const id of ['L', 'C', 'R']) if (G[id].n && G[id].stance !== 'swing') { fy += G[id].ay; k++; } if (k) { const want = Math.max(6, Math.min(20, fy / k + 5.5)); A.ay += clamp(want - A.ay, -0.15, 0.15); } } }
   if (S.after && G[S.after.g].stance !== 'swing') { for (const id of S.after.gs) if (G[id].n && G[id].stance === 'hold') set(S, id, 'wall', { wallAdv: true, tgt: oppo(S, id) }); S.after = null; say(S, 'The rest of your line walks in behind its shields.', 2); }
   // a man being dragged out of the press
   if (S.save) { const w = S.units[S.save.i]; if (!standing(w)) S.save = null; else if (S.t >= S.save.t) { w.out = true; w.saved = true; S.stats.ourSaved.push(w.name); for (const u of C.mem[w.g]) u.nv = Math.min(u.nv0 + 0.1, u.nv + 0.06); say(S, w.name + ' is dragged clear of the fighting.', 3); for (const u of S.units) if (u.saveI === w.i) u.saveI = -1; S.save = null; } }
-  if (S.pull && S.t - S.pull >= 26 && !S.end) { S.end = 'withdrew'; S.endT = S.t + 4; say(S, 'The company is clear of the field.', 4); }
+  if (S.pull && S.t - S.pull >= 26 && !S.end) { S.end = 'withdrew'; S.endT = S.t + 4; say(S, S.ground && S.ground.kind === 'delve' ? 'The company is back out of the passage.' : S.ground && S.ground.kind === 'walls' ? 'The company is off the wall.' : 'The company is clear of the field.', 4); }
 }
 function postOf(S, side) { const G = S.groups, X = G[side] && G[side].n ? G[side] : G.C.n ? G.C : null, out = side === 'L' ? -1 : 1; return [clamp((X ? X.cx : (side === 'L' ? 6.5 : 23.5)) + out * 3.6, 1.8, W - 1.8), clamp((X ? X.cy : 16) + 0.2, 3, H - 3)]; }
 function guardFlank(S, side) { const G = S.groups, p = postOf(S, side);
@@ -243,7 +297,7 @@ function unitTick(S, C) { const U = S.units, G = S.groups, all = C.st[0].concat(
   // keep men from standing on each other
   for (let a = 0; a < all.length; a++) { const u = all[a]; if (!standing(u)) continue; for (let b = a + 1; b < all.length; b++) { const o = all[b]; if (!standing(o)) continue; const dx = o.x - u.x, dy = o.y - u.y; if (dx > 1 || dx < -1 || dy > 1 || dy < -1) continue; const min = o.s === u.s ? 0.8 : 0.72; let d = Math.hypot(dx, dy); if (d >= min) continue;
       let nx, ny; if (d < 0.01) { const a2 = rnd(S) * 6.283; nx = Math.cos(a2); ny = Math.sin(a2); d = 0; } else { nx = dx / d; ny = dy / d; } const p = (min - d) / 2; u.x -= nx * p; u.y -= ny * p; o.x += nx * p; o.y += ny * p; } }
-  for (const u of all) { u.x = clamp(u.x, 0.5, W - 0.5); u.y = clamp(u.y, 0.5, H - 0.5); }
+  for (const u of all) { u.x = clamp(u.x, 0.5, W - 0.5); u.y = clamp(u.y, 0.5, H - 0.5); groundClamp(S, u); }
 }
 function moveTo(u, tx, ty, sp, stop, d) { const dx = tx - u.x, dy = ty - u.y; const l = d != null ? d : Math.hypot(dx, dy); if (l < 0.02) return; const m = Math.min(sp, stop != null ? Math.max(0, l - stop) : l); if (m <= 0) return; u.x += dx / l * m; u.y += dy / l * m; }
 
@@ -264,7 +318,7 @@ function strike(S, C, a, d, opt) { const ga = S.groups[a.g], gd = S.groups[d.g];
   let p = (impact ? P.hitImpact : P.hit) * 2 * A / (A + D);
   if (wallOn && frontal) p *= 1 - (1 - P.wallCut) * clamp(gd.st, 0, 1);   // a wall loosens as the men tire
   if (flank) p *= P.flankMul; if (impact && soft) p *= P.softMul; if (impact && d.k === 'h' && frontal) p *= P.heavyImpact; if (gd.stance === 'back' && !gd.room) p *= P.backMul; if (gd.stance === 'charge') p *= P.recklessMul;
-  if (opt.sweep) p *= 0.6; if (d.saveT) p *= 0.6; if (a.saveI >= 0) p *= 1.3; if (opt.free) p *= P.freeMul;
+  if (opt.sweep) p *= 0.6; if (across(S, a, d)) p *= d.s === S.ground.holder ? (S.ground.barricade ? 0.6 : 0.44 - 0.05 * S.ground.level) : 1.15;   /* behind a wall */ if (d.saveT) p *= 0.6; if (a.saveI >= 0) p *= 1.3; if (opt.free) p *= P.freeMul;
   if (impact && !S.said['imp' + a.g + d.g]) say(S, a.s === 1 ? (a.k === 'B' ? cap1(S.beast.name) + ' crashes into ' + gd.label + '.' : 'Their charge goes into ' + gd.label + '.') : cap1(ga.label) + (ga.pl ? ' charge into ' : ' charges into ') + gd.label + '.', 3, 'imp' + a.g + d.g);
   if (flank) { if (a.s === 0) S.stats.flankUs++; else S.stats.flankThem++; ga.flN = (ga.flN || 0) + 1; if (ga.flN === 3 && ga.id !== gd.main) say(S, cap1(ga.label) + (ga.pl ? ' come in on the side of ' : ' comes in on the side of ') + gd.label + '.', 4, 'fl' + a.g + d.g); }
   if (rnd(S) < clamp(p, 0.01, 0.9)) hurt(S, C, d, a, { flank, impact }); else if (!S.quiet) S.fx.push({ k: 'miss', a: a.i, d: d.i });
@@ -283,16 +337,16 @@ function hurt(S, C, d, by, o) { d.hp -= 1; d.hitT = S.t; d.nv -= P.nvHit + (o.fl
     else { d.dead = rnd(S) < P.deadChance * 0.75; if (d.dead) { for (const u of C.st[0]) u.nv -= 0.1; say(S, 'Your captain is cut down and killed!', 6, 'capdown'); } else say(S, 'Your captain is down, badly hurt, and is carried out of the fight.', 5, 'capdown'); } }
   else { const dead = rnd(S) < P.deadChance; d.dead = dead; (dead ? S.stats.ourDead : S.stats.ourHurt).push(d.name); say(S, dead ? d.name + ' is killed.' : d.name + ' goes down, badly hurt.', 2); }
 }
-function shoot(S, C, u, g) { if (u.cd > 0) return; const foes = C.st[1 - u.s]; let pool = [], fg = null;
+function shoot(S, C, u, g) { if (u.cd > 0) return; const AR = S.ground && S.ground.kind === 'delve' ? 7.5 : P.arrowRange; const foes = C.st[1 - u.s]; let pool = [], fg = null;
   const fo = g.focus;
-  if (fo === 'chief') { const c = chiefUnit(S); if (c && standing(c) && Math.hypot(c.x - u.x, c.y - u.y) <= P.arrowRange) pool = [c]; }
-  else if (fo && S.groups[fo] && S.groups[fo].n) { for (const e of foes) if (e.g === fo && standing(e) && Math.hypot(e.x - u.x, e.y - u.y) <= P.arrowRange) pool.push(e); fg = fo; }
-  if (!pool.length) { fg = null; let bd = 1e9, bg = null; for (const e of foes) { if (!standing(e) || e.eng) continue; const d = Math.hypot(e.x - u.x, e.y - u.y); if (d > P.arrowRange) continue; if (d < bd) { bd = d; bg = e.g; } } if (bg) { for (const e of foes) if (e.g === bg && standing(e) && !e.eng && Math.hypot(e.x - u.x, e.y - u.y) <= P.arrowRange) pool.push(e); }
-    else { for (const e of foes) if (standing(e) && Math.hypot(e.x - u.x, e.y - u.y) <= P.arrowRange * 0.8) pool.push(e); } }
+  if (fo === 'chief') { const c = chiefUnit(S); if (c && standing(c) && Math.hypot(c.x - u.x, c.y - u.y) <= AR) pool = [c]; }
+  else if (fo && S.groups[fo] && S.groups[fo].n) { for (const e of foes) if (e.g === fo && standing(e) && Math.hypot(e.x - u.x, e.y - u.y) <= AR) pool.push(e); fg = fo; }
+  if (!pool.length) { fg = null; let bd = 1e9, bg = null; for (const e of foes) { if (!standing(e) || e.eng) continue; const d = Math.hypot(e.x - u.x, e.y - u.y); if (d > AR) continue; if (d < bd) { bd = d; bg = e.g; } } if (bg) { for (const e of foes) if (e.g === bg && standing(e) && !e.eng && Math.hypot(e.x - u.x, e.y - u.y) <= AR) pool.push(e); }
+    else { for (const e of foes) if (standing(e) && Math.hypot(e.x - u.x, e.y - u.y) <= AR * 0.8) pool.push(e); } }
   if (!pool.length) return; const t = pool[Math.floor(rnd(S) * pool.length)], gt = S.groups[t.g], d = Math.hypot(t.x - u.x, t.y - u.y);
   u.cd = P.arrowCd + Math.floor(rnd(S) * 5); u.atkT = S.t; u.atkI = t.i;
   const wallOn = gt.stance === 'wall' && S.t - gt.since >= P.wallForm;
-  const p = P.arrowHit * (wallOn ? P.wallArrow : 1) * (t.k === 'h' ? P.heavyArrow : t.k === 'B' ? 0.7 : t.k === 'l' ? 0.8 : t.k === 'c' ? 0.5 : 1) * (fo === 'chief' && t.k === 'l' ? 4 : 1) * (fo === 'eG' && t.k === 'B' ? 1.6 : 1) * (t.eng ? 0.5 : 1) * (gt.stance === 'swing' ? 0.6 : 1) * (1.1 - 0.3 * d / P.arrowRange) * (0.9 + 0.1 * u.lvl);
+  const p = P.arrowHit * (wallOn ? P.wallArrow : 1) * (t.k === 'h' ? P.heavyArrow : t.k === 'B' ? 0.7 : t.k === 'l' ? 0.8 : t.k === 'c' ? 0.5 : 1) * (fo === 'chief' && t.k === 'l' ? 4 : 1) * (fo === 'eG' && t.k === 'B' ? 1.6 : 1) * (t.eng ? 0.5 : 1) * (gt.stance === 'swing' ? 0.6 : 1) * (1.1 - 0.3 * d / AR) * (0.9 + 0.1 * u.lvl) * (S.ground && S.ground.wy != null && t.s === S.ground.holder && !t.over && across(S, u, t) ? (0.5 - 0.06 * S.ground.level) * (S.down && t.s === 0 ? 0.6 : 1) : 1);
   const hit = rnd(S) < p; if (!S.quiet) S.fx.push({ k: 'arrow', a: u.i, d: t.i, hit });
   say(S, u.s === 0 ? 'Your archers are shooting into ' + gt.label + '.' : 'Their arrows are falling on ' + gt.label + '.', 1, 'vol' + u.s + t.g);
   if (wallOn && !hit) say(S, u.s === 1 ? 'Your shields take most of the arrows.' : 'Their shields take most of your arrows.', 2, 'shld' + u.s);
@@ -326,7 +380,35 @@ function endTick(S, C) { if (S.end) return; const us = sideCount(S, C, 0), them 
 // ---- the captain's calls ----
 const optList = (...o) => o.filter(Boolean);
 const MOM = [
-  { id: 'plan', when: (S, C) => S.t >= 12, build: (S) => { const pl = S.plan, X = S.wing, Y = X === 'L' ? 'R' : 'L', G = S.groups, BN = S.beast ? cap1(S.beast.name) : '';
+  { id: 'plan', when: (S, C) => S.t >= (S.plan === 'sidepass' ? 32 : S.plan === 'volley' ? 20 : 12), build: (S) => { const pl = S.plan, X = S.wing, Y = X === 'L' ? 'R' : 'L', G = S.groups, BN = S.beast ? cap1(S.beast.name) : '';
+      if (pl === 'storm') return { v: 'storm', title: 'They come at the wall with ladders all along it.', focus: ['eL', 'eC', 'eR'], arrow: ['eC', 'C'], opts: [
+        { k: 'even', t: 'Man the wall evenly', d: 'Every stretch held. No stretch held hard.' },
+        { k: 'push', t: 'Push the ladders down as they go up', d: 'Fewer of them get over. Your men lean out over the wall to do it.' },
+        { need: 'V', k: 'resv', t: 'Keep the reserve back for whoever gets over', d: 'Those who climb over meet fresh men. The wall itself is thinner.' }] };
+      if (pl === 'ram') return { v: 'ram', title: 'They bring a ram up to the gate.', focus: ['eG'], arrow: ['eG', 'C'], opts: [
+        { k: 'shore', t: 'Shore up the gate', d: 'Beams and carts behind it. It holds longer.' },
+        { need: 'A', k: 'arch', t: 'Archers on the ram crew', d: 'Kill the men on the ram and it stops.' },
+        { need: 'C', k: 'sally', t: 'Open the gate and smash the ram', d: 'Your centre goes out at them. The gate stands open while you do.' }] };
+      if (pl === 'volley') return { v: 'volley', title: 'Their arrows sweep the top of the wall.', focus: ['eA'], arrow: ['eA', 'C'], opts: [
+        { k: 'down', t: 'Get down behind the wall', d: 'Few arrows find anyone. The men are slow to rise when they come.' },
+        { need: 'A', k: 'shootback', t: 'Shoot back at their archers', d: 'Your archers are on the wall too. Arrows both ways.' },
+        { need: 'L', k: 'out', t: 'Send your left out at their archers', d: 'Bold. Out through the gate and across open ground.' }] };
+      if (pl === 'wallhold' || pl === 'sally' || pl === 'rampart') return { v: 'siege', title: pl === 'rampart' ? 'Their wall is lined with archers.' : 'They hold the wall and wait for you.', focus: ['eC'], arrow: ['C', 'eC'], opts: [
+        { k: 'ladders', t: 'Ladders all along the wall', d: 'Every man climbs. Many fall, some get over.' },
+        { k: 'ram', t: 'Ram the gate', d: 'Your centre takes the ram in. The rest wait out of arrow range.' },
+        { need: 'A', k: 'clear', t: 'Archers clear the wall top first', d: 'Slow. The wall is thinner when you go in.' }] };
+      if (pl === 'tunnel') return { v: 'tunnel', title: 'They come at you down the passage.', focus: ['eL', 'eC', 'eR'], arrow: ['eC', 'C'], opts: [
+        { k: 'wall', t: 'Shields across the passage', d: 'Nothing gets past. They break on you or not at all.' },
+        { k: 'charge', t: 'Charge them in the dark', d: 'Quick and close. Nobody can go round anybody here.' },
+        { need: 'A', k: 'arch', t: 'Archers shoot down the passage', d: 'They have nowhere to go. The light is poor.' }] };
+      if (pl === 'barricade') return { v: 'barricade', title: 'They hold a barricade across the chamber ahead.', focus: ['eC'], arrow: ['C', 'eC'], opts: [
+        { k: 'rush', t: 'Over the barricade, everyone', d: 'Hard and fast. They have the better footing.' },
+        { k: 'smoke', t: 'Smoke them out with torches and oil', d: 'They choke and lose heart. It takes a while.' },
+        { need: 'A', k: 'arch', t: 'Archers first, then go over', d: 'Thins them out. They shoot back.' }] };
+      if (pl === 'sidepass') return { v: 'sidepass', title: 'Men burst out of a side passage behind you!', focus: ['eS'], arrow: ['eS', 'A'], opts: [
+        { need: 'V', k: 'resv', t: 'The reserve turns on them', d: 'Fresh men meet them. The front is on its own.' },
+        { k: 'turn', t: 'Your right turns round', d: 'They are caught between. Your right leaves the front.' },
+        { need: 'A', k: 'fall', t: 'Archers back into the line', d: 'The archers get out of the way. Nobody stops the men behind.' }] };
       if (pl === 'packrush') return { v: 'packrush', title: 'The ' + S.beast.noun + ' comes straight at you, fast and low.', focus: ['eL', 'eC', 'eR'], arrow: ['eC', 'C'], opts: [
         { k: 'wall', t: 'Lock shields all along the line', d: 'They run onto a shield wall and break on it. Slow work after that.' },
         { k: 'fire', t: 'Torches out, and stand close', d: 'They fear fire. Fewer of them come on hard, but the men fight with one hand.' },
@@ -376,9 +458,9 @@ const MOM = [
   { id: 'giving', mid: true, when: (S, C) => { for (const id of ['L', 'C', 'R']) { const g = S.groups[id]; if (!g.n || !g.eng || g.broke || S.t - (g.engT || S.t) < 12) continue; const o = S.groups[g.main]; if (!o || o.n < Math.max(2, g.n)) continue; if (g.n <= g.n0 * 0.5 || g.nv < 0.38) return { g: id }; } return null; },
     build: (S, c) => { const nm = SIDEW[c.g]; return { v: resvReady(S) ? 'a' : 'b', title: 'Your ' + nm + ' is giving way.', focus: [c.g, S.groups[c.g].main], arrow: null, opts: optList(
         resvReady(S) ? { k: 'resv', t: 'Send the reserve to the ' + nm, d: 'Fresh men steady a line.' } : { need: 'A', k: 'arch', t: S.beast ? 'Archers shoot into what is pressing them' : 'Archers shoot into the men pressing them', d: 'Some arrows find their mark, even into a press.' },
-        capUp(S) && { k: 'cap', t: 'Ride over and steady them yourself', d: 'Men stand longer with the captain beside them. The rest of the line loses you.' },
+        capUp(S) && { k: 'cap', t: S.ground ? 'Go and steady them yourself' : 'Ride over and steady them yourself', d: 'Men stand longer with the captain beside them. The rest of the line loses you.' },
         { k: 'back', t: 'Pull the ' + nm + ' back', d: 'It gives ground and locks shields. Men are lost breaking away.' }) }; } },
-  { id: 'thin', mid: true, when: (S, C) => { let all = 0; for (const u of C.st[1]) all++; if (all < S.n0[1] * 0.5) return null; for (const id of ['L', 'R']) { const g = S.groups[id], o = S.groups['e' + id]; if (!g.n || !o || !o.n || !g.eng || g.main !== 'e' + id || g.stance === 'charge') continue; if (g.n >= g.n0 * 0.6 && (o.n <= o.n0 * 0.5 || o.nv < 0.36) && !o.broke) return { g: id }; } return null; },
+  { id: 'thin', mid: true, when: (S, C) => { if (S.ground && S.ground.wy != null && !S.ground.open) return null; let all = 0; for (const u of C.st[1]) all++; if (all < S.n0[1] * 0.5) return null; for (const id of ['L', 'R']) { const g = S.groups[id], o = S.groups['e' + id]; if (!g.n || !o || !o.n || !g.eng || g.main !== 'e' + id || g.stance === 'charge') continue; if (g.n >= g.n0 * 0.6 && (o.n <= o.n0 * 0.5 || o.nv < 0.36) && !o.broke) return { g: id }; } return null; },
     build: (S, c) => { const nm = SIDEW[c.g]; return { v: 'a', title: cap1(S.groups['e' + c.g].label) + ' is nearly done.', focus: ['e' + c.g, c.g], arrow: null, opts: [
         { k: 'roll', t: 'Break them and turn in on their centre', d: 'Your ' + nm + ' charges. When they run, it comes in on the side of their centre.' },
         { k: 'all', t: 'Everyone forward', d: 'The whole line charges. Tired men charge badly.' },
@@ -391,13 +473,20 @@ const MOM = [
         { k: 'out', t: 'Pull the company out', d: 'The fight is lost, but most of the men walk away.' },
         capUp(S) && { k: 'cap', t: 'Go into the line yourself', d: 'The men take heart. ' + (S.capHarm ? 'Your captain could be wounded, or killed.' : 'If your captain goes down, he is carried out and the men lose heart.') },
         { k: 'stand', t: 'Stand and fight on', d: 'It may still turn.' }) }) },
-  { id: 'waver', end: true, when: (S, C) => { const them = sideCount(S, C, 1), us = sideCount(S, C, 0); return S.metT && them.f <= 0.72 && them.nv < 0.5 && us.f > them.f ? {} : null; }, build: (S) => S.beast ? { v: 'b', title: 'The ' + S.beast.noun + ' is close to breaking.', focus: [], arrow: null, opts: [
+  { id: 'waver', end: true, when: (S, C) => { if (S.ground && S.ground.wy != null && !S.ground.open) return null; const them = sideCount(S, C, 1), us = sideCount(S, C, 0); return S.metT && them.f <= 0.72 && them.nv < 0.5 && us.f > them.f ? {} : null; }, build: (S) => S.beast ? { v: 'b', title: 'The ' + S.beast.noun + ' is close to breaking.', focus: [], arrow: null, opts: [
         { k: 'press', t: 'Everyone forward, now', d: 'A hard push may scatter them at once. Tired men charge badly.' },
         { k: 'steady', t: 'Keep the line and let them break on it', d: 'Slower. Fewer of your men are hurt.' },
         { k: 'fire', t: 'Torches and shouting', d: 'They may run from fire. If not, nothing is lost.' }] } : ({ v: 'a', title: 'They are close to breaking.', focus: [], arrow: null, opts: [
         { k: 'press', t: 'Everyone forward, now', d: 'A hard push may break them at once. Tired men charge badly.' },
         { k: 'steady', t: 'Keep the line and let them break on it', d: 'Slower. Fewer of your men are hurt.' },
         { k: 'quarter', t: 'Call on them to throw down their arms', d: 'If they yield, it ends now. If they do not, they take heart.' }] }) },
+  { id: 'breach', when: (S, C) => S.ground && S.ground.open && S.ground.openT != null && S.t - S.ground.openT >= 2 && !S.ground.sallied && S.ground.kind !== 'delve' ? {} : null, build: (S) => S.ground.holder === 0 ? { v: 'in', title: 'The gate is down! They are pouring in.', focus: ['C'], arrow: null, opts: optList(
+        alive(S, 'V') && { k: 'resv', t: 'Reserve into the gap', d: 'Fresh men in the gateway. The best place to hold them.' },
+        { k: 'wall', t: 'Fall back and make a shield wall', d: 'Give up the gate and hold behind it.' },
+        { k: 'all', t: 'Everyone to the gate', d: 'Throw them back out. The wall is left empty.' }) } : { v: 'out', title: 'The gate is down! The way in is open.', focus: [], arrow: null, opts: optList(
+        { k: 'pour', t: 'Everyone through the gate, now', d: 'Into the gap before they close it. Crowded and bloody.' },
+        { k: 'hold', t: 'Take the gateway and wait', d: 'Your centre holds the gate. The rest come in steady.' },
+        alive(S, 'V') && { k: 'resv', t: 'Send the reserve through', d: 'Fresh men into the gap. The rest keep at the wall.' }) } },
   { id: 'bleed', end: true, when: (S, C) => { const b = beastUnit(S); return S.beastLow && b && standing(b) && S.t - S.beastLow >= 4 ? {} : null; }, build: (S) => ({ v: 'a', title: cap1(S.beast.name) + ' is bleeding badly and slowing.', focus: ['eG'], arrow: null, opts: optList(
         { k: 'finish', t: 'Everyone in, finish it', d: 'It is weak, not dead. It can still kill.' },
         { need: 'A', k: 'arch', t: 'Stand back and shoot it', d: 'Safer. It may run before it falls.' },
@@ -411,6 +500,33 @@ function checkMoments(S, C) { if (S.noCalls || S.call || S.end || S.pull || S.nc
     S.call = { id: m.id, v: b.v, ctx: c === true ? {} : c, title: b.title, focus: b.focus || [], arrow: b.arrow || null, mark: b.mark == null ? -1 : b.mark, opts: b.opts, t: S.t }; return; } }
 
 const GO = {
+  'plan.storm.even': S => { for (const id of ['L', 'C', 'R']) set(S, id, 'hold', { tgt: oppo(S, id) }); },
+  'plan.storm.push': S => { S.pushLadders = true; for (const u of S.units) if (u.s === 0 && u.k === 'm') u.df *= 0.9; },
+  'plan.storm.resv': S => { set(S, 'V', 'swing', { wp: [[15, 18.2]], swingThen: 'hold', spd: 0.4 }); S.resvUsed = true; for (const u of S.units) if (u.s === 0 && u.k === 'm' && (u.g === 'L' || u.g === 'R')) u.df *= 0.92; },
+  'plan.ram.shore': S => { S.ground.gate += 14; S.ground.half = S.ground.gate < S.ground.gate0 * 0.5; say(S, 'Beams and carts go up behind the gate.', 3); },
+  'plan.ram.arch': S => { S.groups.A.focus = 'eG'; },
+  'plan.ram.sally': S => { S.sallyT = S.t; for (const u of S.units) if (u.g === 'eG') { u.nv -= 0.25; u.at *= 0.7; u.df *= 0.8; } S.ground.open = true;   /* the crew is caught bunched at the ram, hands on the beam */ S.ground.openT = S.t; S.ground.sallied = true; set(S, 'C', 'swing', { wp: [[15, 14.8], [15, 12.4]], swingTgt: 'eG', tgt: 'eG', swingThen: 'charge', spd: 0.45 }); },
+  'plan.volley.down': S => { S.down = true; S.downT = S.t; },
+  'plan.volley.shootback': S => { S.groups.A.focus = 'eA'; },
+  'plan.volley.out': S => { S.ground.open = true; S.ground.openT = S.t; S.ground.sallied = true; set(S, 'L', 'swing', { wp: [[15, 14.8], [15, 12.4], [11, 9]], swingTgt: 'eA', tgt: 'eA', swingThen: 'charge', spd: 0.45 }); },
+  'plan.siege.ladders': S => { for (const id of ['L', 'C', 'R']) set(S, id, 'charge', { tgt: oppo(S, id), ladders: true }); },
+  'plan.siege.ram': S => { set(S, 'C', 'adv', { tgt: 'eC', ram: true }); say(S, 'Your centre brings up the ram.', 3, 'ramup'); for (const id of ['L', 'R']) set(S, id, 'hold', {}); S.siegeWait = S.t; },
+  'plan.siege.clear': S => { S.groups.A.focus = null; S.groups.A.ay = 13; S.archHold = 0; S.archUp = S.t; for (const id of ['L', 'C', 'R']) set(S, id, 'hold', {}); S.siegeWait = S.t; },
+  'plan.tunnel.wall': S => { for (const id of ['L', 'C', 'R']) set(S, id, 'wall', { tgt: oppo(S, id) }); },
+  'plan.tunnel.charge': S => { for (const id of ['L', 'C', 'R']) set(S, id, 'charge', { tgt: oppo(S, id) }); },
+  'plan.tunnel.arch': S => { S.groups.A.focus = 'eC'; for (const id of ['L', 'C', 'R']) set(S, id, 'hold', {}); },
+  'plan.barricade.rush': S => { for (const id of ['L', 'C', 'R']) set(S, id, 'charge', { tgt: oppo(S, id), ladders: true }); },
+  'plan.barricade.smoke': S => { for (const u of S.units) if (u.s === 1 && u.k !== 'l') { u.nv -= 0.18; u.at *= 0.88; } for (const id of ['L', 'C', 'R']) set(S, id, 'hold', {}); S.siegeWait = S.t; say(S, 'Smoke rolls over the barricade. They are coughing behind it.', 3); },
+  'plan.barricade.arch': S => { S.groups.A.focus = 'eC'; for (const id of ['L', 'C', 'R']) set(S, id, 'hold', {}); S.siegeWait = S.t; },
+  'plan.sidepass.resv': S => { set(S, 'V', 'charge', { tgt: 'eS' }); S.resvUsed = true; },
+  'plan.sidepass.turn': S => { set(S, 'R', 'charge', { tgt: 'eS' }); },
+  'plan.sidepass.fall': S => { S.groups.A.ay = Math.min(S.groups.A.ay, 18.6); S.archUp = S.t; },
+  'breach.in.resv': S => { set(S, 'V', 'charge', { tgt: nearestGroup(S, S.groups.V, 1) || 'eC' }); S.resvUsed = true; },
+  'breach.in.wall': S => { for (const id of ['L', 'C', 'R']) if (S.groups[id].n) set(S, id, 'swing', { wp: [[S.groups[id].cx, clamp(S.groups[id].cy + 2.6, 3, H - 2)]], swingThen: 'wall', spd: 0.4 }); },
+  'breach.in.all': S => { for (const id of ['L', 'C', 'R']) set(S, id, 'charge', { tgt: nearestGroup(S, S.groups[id], 1) || 'eC' }); },
+  'breach.out.pour': S => { for (const id of ['L', 'C', 'R']) set(S, id, 'swing', { wp: [[15, 10.4], [15, 8.2]], swingTgt: oppo(S, id), tgt: oppo(S, id), swingThen: 'charge', spd: 0.45 }); },
+  'breach.out.hold': S => { set(S, 'C', 'swing', { wp: [[15, 9.6]], swingThen: 'wall', spd: 0.4 }); for (const id of ['L', 'R']) set(S, id, 'adv', { tgt: oppo(S, id) }); },
+  'breach.out.resv': S => { set(S, 'V', 'swing', { wp: [[15, 10.4], [15, 8.2]], swingTgt: 'eC', tgt: 'eC', swingThen: 'charge', spd: 0.5 }); S.resvUsed = true; },
   'plan.packrush.wall': S => { for (const id of ['L', 'C', 'R']) set(S, id, 'wall', { tgt: oppo(S, id) }); },
   'plan.packrush.fire': S => { for (const u of S.units) if (u.s === 1 && u.k !== 'l') { u.nv -= 0.22; u.at *= 0.85; } for (const u of S.units) if (u.s === 0 && u.k === 'm') u.at *= 0.92; for (const id of ['L', 'C', 'R']) set(S, id, 'hold', { tgt: oppo(S, id) }); },
   'plan.packrush.charge': S => { for (const id of ['L', 'C', 'R']) set(S, id, 'charge', { tgt: oppo(S, id) }); },
@@ -425,7 +541,7 @@ const GO = {
   'plan.lair.arch': S => { S.groups.A.focus = 'eG'; S.groups.A.ay = Math.min(S.groups.A.ay, 12.5); for (const id of ['L', 'C', 'R']) set(S, id, 'hold', {}); S.archHold = S.t; },
   'bleed.a.finish': S => { for (const id of ['L', 'C', 'R', 'V']) if (S.groups[id].n && S.groups[id].stance !== 'wait') set(S, id, 'charge', { tgt: 'eG' }); },
   'bleed.a.arch': S => { S.groups.A.focus = 'eG'; for (const id of ['L', 'C', 'R']) if (S.groups[id].n) set(S, id, 'back', { then: 'wall' }); },
-  'bleed.a.let': S => { const b = beastUnit(S); if (b) b.fled = true; S.end = 'partial'; S.endWhy = 'let'; S.endT = S.t + 10; for (const id of ['L', 'C', 'R', 'V']) if (S.groups[id].n) set(S, id, 'hold', {}); say(S, 'You let it go. It limps away into the wild.', 5); },
+  'bleed.a.let': S => { const b = beastUnit(S); if (b) b.fled = true; S.end = 'partial'; S.endWhy = 'let'; S.endT = S.t + 10; for (const id of ['L', 'C', 'R', 'V']) if (S.groups[id].n) set(S, id, 'hold', {}); say(S, S.ground && S.ground.kind === 'delve' ? 'You let it go. It limps away into the dark.' : 'You let it go. It limps away into the wild.', 5); },
   'waver.b.press': S => GO['waver.a.press'](S),
   'waver.b.steady': S => GO['waver.a.steady'](S),
   'waver.b.fire': S => { let n = 0; for (const u of S.units) if (u.s === 1 && standing(u)) { u.nv -= 0.14; n++; } say(S, 'The torches go up, and the shouting.', 3); },

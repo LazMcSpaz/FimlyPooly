@@ -287,7 +287,7 @@ $('#sexes').onclick = e => { const b = e.target.closest('[data-s]'); if (b) { op
 saved = store.get();
 if (saved && saved.opts) { $('#cont').innerHTML = `<div class="pn"><div class="row"><div><b>${esc(saved.title || 'Your company')}</b><div class="dim small">${esc(saved.when || '')} · saved on this device</div></div><button class="go" id="resume">Continue</button></div></div>`; $('#begin').textContent = 'Raise a new company (replaces the saved one)'; }
 $('#cont').onclick = e => { if (e.target.id === 'resume') boot(saved.opts, saved.actions || []); };
-$('#begin').onclick = () => { const w = WORLDS.find(x => x.id === opts.world); boot({ seed: w.seed, world: w.id, rv: 7, capPick: { ...opts.capPick }, people: opts.people, sex: opts.sex, name: $('#cname').value.trim() || undefined, company: normCo($('#coname').value) }, []); };
+$('#begin').onclick = () => { const w = WORLDS.find(x => x.id === opts.world); boot({ seed: w.seed, world: w.id, rv: 8, capPick: { ...opts.capPick }, people: opts.people, sex: opts.sex, name: $('#cname').value.trim() || undefined, company: normCo($('#coname').value) }, []); };
 function normCo(s) { s = (s || '').trim() || 'the Red Lantern Company'; if (!/^the /i.test(s)) s = 'the ' + s; return s.replace(/^The /, 'the '); }
 
 // ---- boot: run the island's first hundred years, then replay any saved choices
@@ -1000,7 +1000,28 @@ function makeBg() { bg = document.createElement('canvas'); bg.width = AW; bg.hei
   const ry = 62 + Math.floor(rn() * 14); for (let px = 0; px < AW; px++) { const y = ry + Math.round(Math.sin(px / 23 + sd % 7) * 3 + Math.sin(px / 9) * 1); x.fillStyle = '#7c6c46'; x.fillRect(px, y, 1, 6); x.fillStyle = '#6a5b3a'; if (px % 3) { x.fillRect(px, y + 1, 1, 1); x.fillRect(px, y + 4, 1, 1); } }
   for (let i = 0; i < 150; i++) { x.fillStyle = 'rgba(0,0,0,.13)'; x.fillRect(Math.floor(rn() * AW), Math.floor(rn() * AH), 2, 1); }
   for (let i = 0; i < 70; i++) { x.fillStyle = '#6f8440'; const px = Math.floor(rn() * AW), py = Math.floor(rn() * AH); x.fillRect(px, py, 1, 2); x.fillRect(px + 1, py + 1, 1, 1); }
-  for (let i = 0; i < 9; i++) { const px = Math.floor(rn() * AW), py = Math.floor(rn() * AH); x.fillStyle = '#8d8c7a'; x.fillRect(px, py, 2, 1); x.fillStyle = '#6d6c5c'; x.fillRect(px, py + 1, 2, 1); } }
+  for (let i = 0; i < 9; i++) { const px = Math.floor(rn() * AW), py = Math.floor(rn() * AH); x.fillStyle = '#8d8c7a'; x.fillRect(px, py, 2, 1); x.fillStyle = '#6d6c5c'; x.fillRect(px, py + 1, 2, 1); }
+  const Gd = S && S.ground; if (!Gd) return;
+  if (Gd.band) { x.fillStyle = '#3d372e'; x.fillRect(0, 0, AW, AH); for (let i = 0; i < 60; i++) { x.fillStyle = rn() < 0.5 ? '#453f35' : '#36312a'; x.fillRect(Math.floor(rn() * AW), Math.floor(rn() * AH), 3 + Math.floor(rn() * 6), 2 + Math.floor(rn() * 3)); }   /* stone floor, rock either side */
+    const b0 = Math.round(Gd.band[0] * CELL), b1 = Math.round(Gd.band[1] * CELL); x.fillStyle = '#1c1915'; x.fillRect(0, 0, b0, AH); x.fillRect(b1, 0, AW - b1, AH); x.fillStyle = '#57503f'; x.fillRect(b0 - 1, 0, 1, AH); x.fillRect(b1, 0, 1, AH);
+    for (let y = 0; y < AH; y += 4) { x.fillStyle = '#2a2520'; x.fillRect(b0 - 3 - (y % 8 ? 1 : 0), y, 2, 2); x.fillRect(b1 + 2 + (y % 8 ? 1 : 0), y, 2, 2); } }
+  if (Gd.wy != null) { const wy = Math.round(Gd.wy * CELL); if (Gd.barricade) { const b0 = Math.round(Gd.band[0] * CELL), b1 = Math.round(Gd.band[1] * CELL); for (let px = b0; px < b1; px++) { x.fillStyle = px % 5 < 2 ? '#6b5235' : '#58432b'; x.fillRect(px, wy - 2, 1, 4 - (px % 3 === 0 ? 1 : 0)); } return; }
+    wallArt(x, Gd, wy); } }
+/* a stone wall seen from above: walkway, a front face and crenellations toward the attackers, towers, and a gatehouse */
+function wallArt(x, Gd, wy) { const outN = Gd.holder === 0, T = wy - 4, Bt = wy + 4;   /* outN: the attackers are to the north */
+  x.fillStyle = 'rgba(0,0,0,.22)'; x.fillRect(0, outN ? Bt : T - 3, AW, 3);   /* shadow */
+  x.fillStyle = '#8f8a7a'; x.fillRect(0, T, AW, Bt - T);   /* walkway */
+  for (let px = 0; px < AW; px++) { if ((px + (px % 12 < 6 ? 0 : 3)) % 6 === 0) { x.fillStyle = '#7b7667'; x.fillRect(px, T + 2, 1, Bt - T - 4); } }
+  x.fillStyle = '#7b7667'; x.fillRect(0, wy, AW, 1);
+  const fy = outN ? T : Bt - 2; x.fillStyle = '#625d51'; x.fillRect(0, fy, AW, 2);   /* front face */
+  for (let px = 0; px < AW; px += 4) { x.fillStyle = '#a39d8b'; x.fillRect(px, outN ? T - 2 : Bt, 2, 2); x.fillStyle = '#4f4b42'; x.fillRect(px, outN ? T : Bt + 1, 2, 1); }   /* merlons */
+  const tower = (cx, w) => { const x0 = Math.round(cx - w / 2), y0 = T - 3, h = Bt - T + 6; x.fillStyle = 'rgba(0,0,0,.25)'; x.fillRect(x0 + 2, y0 + 2, w, h); x.fillStyle = '#6f6a5c'; x.fillRect(x0, y0, w, h); x.fillStyle = '#88826f'; x.fillRect(x0 + 2, y0 + 2, w - 4, h - 4);
+    for (let k = 0; k < w; k += 3) { x.fillStyle = '#a39d8b'; x.fillRect(x0 + k, y0, 2, 1); x.fillRect(x0 + k, y0 + h - 1, 2, 1); } x.fillStyle = '#5a5549'; x.fillRect(x0 + Math.floor(w / 2) - 1, y0 + Math.floor(h / 2) - 1, 2, 2); };
+  for (const cx of [Math.round(AW * 0.12), Math.round(AW * 0.88)]) tower(cx, 10);
+  if (Gd.gx0 != null) { const g0 = Math.round(Gd.gx0 * CELL), g1 = Math.round(Gd.gx1 * CELL); tower(g0 - 4, 9); tower(g1 + 4, 9);
+    x.fillStyle = '#231b13'; x.fillRect(g0, T - 1, g1 - g0, Bt - T + 2);   /* the gate passage */
+    x.fillStyle = '#6b4a2b'; x.fillRect(g0 + 1, wy - 2, g1 - g0 - 2, 4); x.fillStyle = '#4b331e'; for (let px = g0 + 1; px < g1 - 1; px += 3) x.fillRect(px, wy - 2, 1, 4);
+    x.fillStyle = '#3c3c3c'; x.fillRect(g0 + 1, wy - 1, g1 - g0 - 2, 1); x.fillRect(g0 + 1, wy + 1, g1 - g0 - 2, 1); } }
 
 const MAPS = {
   our: ['.HHH.', '.HHH.', 'TTTTT', 'TTTTT', '.ttt.', '.L.L.', '.L.L.'],
@@ -1060,7 +1081,12 @@ function arrowLine(a, b, now) { const A = S.groups[a], Bg = S.groups[b]; if (!A 
   ctx.fillStyle = '#ffd34a'; for (let s = 8 + ph; s < d - 8; s += 4) ctx.fillRect(Math.round(x0 + ux * s), Math.round(y0 + uy * s), 1, 1);
   const hx = x1 - ux * 8, hy = y1 - uy * 8; for (let k = 0; k < 4; k++) { ctx.fillRect(Math.round(hx - ux * k - uy * k), Math.round(hy - uy * k + ux * k), 1, 1); ctx.fillRect(Math.round(hx - ux * k + uy * k), Math.round(hy - uy * k - ux * k), 1, 1); } }
 
-function draw(f, now) { ctx.setTransform(K, 0, 0, K, 0, 0); ctx.drawImage(bg, 0, 0);
+function draw(f, now) { ctx.setTransform(K, 0, 0, K, 0, 0); ctx.drawImage(bg, 0, 0); { const Gd = S && S.ground; if (Gd && Gd.gx0 != null) { const wy = Math.round(Gd.wy * CELL), g0 = Math.round(Gd.gx0 * CELL), g1 = Math.round(Gd.gx1 * CELL);
+    if (Gd.open) { ctx.fillStyle = '#5a5236'; ctx.fillRect(g0 + 1, wy - 3, g1 - g0 - 2, 6); ctx.fillStyle = '#6b4a2b'; ctx.fillRect(g0 + 1, wy - 3, 2, 6); ctx.fillRect(g1 - 3, wy - 3, 2, 6); ctx.fillStyle = '#4b331e'; ctx.fillRect(g0 + 1, wy, 2, 1); ctx.fillRect(g1 - 3, wy, 2, 1); }   /* doors hang open */
+    else if (Gd.gate < (Gd.gate0 || 99) * 0.5) { ctx.fillStyle = '#231b13'; ctx.fillRect(g0 + 4, wy - 1, 2, 2); ctx.fillRect(g1 - 6, wy, 1, 2); } }   /* splitting */
+  for (const id of S ? S.gids : []) { const g = S.groups[id]; if (!g.ram || !g.n) continue; const toward = g.side === 1 ? 1 : -1, rx = Math.round(g.cx * CELL), ry = Math.round(g.cy * CELL + toward * 5);   /* the ram, under its roof */
+    ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.fillRect(rx - 4, ry - 6, 10, 13); ctx.fillStyle = '#5b4126'; ctx.fillRect(rx - 1, ry - 7, 3, 14); ctx.fillStyle = '#3d2b19'; ctx.fillRect(rx - 1, toward > 0 ? ry + 6 : ry - 7, 3, 1);
+    ctx.fillStyle = '#7a5c36'; ctx.fillRect(rx - 4, ry - 4, 9, 8); ctx.fillStyle = '#634a2b'; for (let k = 0; k < 8; k += 2) ctx.fillRect(rx - 4, ry - 4 + k, 9, 1); ctx.fillStyle = '#2b2b2b'; ctx.fillRect(rx - 5, ry - 3, 1, 2); ctx.fillRect(rx + 5, ry - 3, 1, 2); ctx.fillRect(rx - 5, ry + 1, 1, 2); ctx.fillRect(rx + 5, ry + 1, 1, 2); } }   /* the gate and the ram */
   const U = S.units; for (const u of U) if (u.hp <= 0) body(u);
   for (const id of S.gids) banner(S.groups[id], now);
   const cap = B.capUnit(S); if (cap && B.standing(cap)) { const x = Math.round(cap.x * CELL) - 6, y = Math.round(cap.y * CELL); ctx.fillStyle = '#2a1a0e'; ctx.fillRect(x, y - 12, 1, 13); ctx.fillStyle = '#e9c14a'; ctx.fillRect(x - 6, y - 12, 6, 4); ctx.fillStyle = '#a02418'; ctx.fillRect(x - 4, y - 11, 2, 2); }
@@ -1096,7 +1122,7 @@ function ticker(now) { if (!tq.length) return; const cur = ticker.cur, hold = (c
     if (c.ans.length || c.pullT != null) while (!(S.end && S.t >= S.endT) && guard++ < 6000) { if (S.call && i < c.ans.length) { B.answer(S, c.ans[i++]); continue; } if (c.pullT != null && S.t >= c.pullT && !S.pull && !S.end) B.pullOut(S); if (S.call) break; if (i >= c.ans.length && c.pullT == null && !S.call) break; B.step(S); }
     logI = S.log.length; tq = []; arrows = []; sparks = []; ticker.cur = null; done = false; paused = false; speed = 1; acc = 0; last = 0; pullArm = 0; lastChips = ''; lastBars = ''; kCap = 99; callOpen = 0;
     prev = S.units.map(u => [u.x, u.y]); if (S.pull) { $('pull').disabled = true; $('pull').textContent = 'Pulling out'; }
-    size(); makeBg(); chips(); bars(); if (!raf) raf = requestAnimationFrame(frame); }
+    size(); makeBg(); { const kw = document.getElementById('kwrap'); if (kw) kw.style.background = S.ground && S.ground.band ? '#1c1915' : ''; } chips(); bars(); if (!raf) raf = requestAnimationFrame(frame); }
   function frame(now) { if (!S || !document.getElementById('kfield') || !g || g.G.state !== 'calls') { raf = 0; return; } raf = requestAnimationFrame(frame); const dt = Math.min(120, now - (last || now)); last = now;
     const ended = S.end && S.t >= S.endT;
     if (!paused && !S.call && !ended) { acc += dt * speed; let n = 0; while (acc >= TICK && n++ < 4) { acc -= TICK; for (const u of S.units) { prev[u.i][0] = u.x; prev[u.i][1] = u.y; } B.step(S); takeFx(); if (S.call || (S.end && S.t >= S.endT)) { acc = TICK; break; } } }
