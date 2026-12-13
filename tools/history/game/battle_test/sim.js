@@ -13,7 +13,7 @@ const P = {
   fleeAt: 0.2, groupBreakNv: 0.3, groupBreakN: 0.67, rout: [{ left: 0.6, soft: 0.85, nv: 0.45 }, { left: 0.45, soft: 0.8, nv: 0.38 }], nvBreak: 0.08, nvBreakNear: 0.14,
   stMelee: 0.0035, stCharge: 0.011, stRest: 0.008,
   deadChance: 0.33, packN: 1.3, climb: 0.006, callGap: 40, maxCalls: 4, maxT: 600,
-  foeAt: 1, foeN: 1, ourDf: 1.15, level: { easy: 0.75, even: 1, hard: 1.2 }, planN: { rush: 1, wing: 1, shoot: 1, reserve: 1, chief: 1, storm: 1.45, ram: 1.5, volley: 1.8, wallhold: 0.75, sally: 0.8, rampart: 0.8, tunnel: 1.25, barricade: 0.95, sidepass: 2.1 },
+  foeAt: 1, foeN: 1, ourDf: 1.15, level: { easy: 0.75, even: 1, hard: 1.2 }, planN: { rush: 1, wing: 1, shoot: 1, reserve: 1, chief: 1, storm: 1.45, ram: 1.5, volley: 1.8, wallhold: 0.75, sally: 0.8, rampart: 0.8, tunnel: 1.25, barricade: 0.95, sidepass: 2.1 }, planN13: { barricade: 1.03, packrush: 1.1 },   /* rules 13: the barricade was too safe */
 };
 const KIND = {
   m: { hp: 2, at: 1.0, df: 1.0 },            // your foot
@@ -52,7 +52,7 @@ function addGroup(S, id, side, role, label, x, y, spec, stance, tgt, extra) {
 
 function beastSetup(S, e, N, Nk, mult) { const pl = S.plan, xs = { L: 6.5, C: 15, R: 23.5 };
   if (S.beast.kind === 'great') { const g = e('eG', 'beast', S.beast.name, xs.C, pl === 'lair' ? 3.4 : 4.6, [['B', 1]], pl === 'lair' ? 'hold' : 'adv', 'C');
-    for (const u of S.units) if (u.k === 'B') { u.hp = u.mx = clamp(Math.round(KIND.B.hp * mult), 4, 40); u.hp = Math.max(2, Math.round(u.mx * clamp(S.beast.hpMul, 0.3, 1))); } return; }
+    for (const u of S.units) if (u.k === 'B') { u.hp = u.mx = clamp(Math.round(KIND.B.hp * (S.rv >= 13 ? 1.3 : 1) * mult), 4, 40); u.hp = Math.max(2, Math.round(u.mx * clamp(S.beast.hpMul, 0.3, 1))); } return; }
   const fast = { fast: true };
   if (pl === 'circle') { e('eC', 'centre', 'the ' + S.beast.noun + ' in the centre', xs.C, 5.5, [['l', 1], ['w', Nk(3 * P.packN)]], 'adv', 'C', fast);
     e('eL', 'left', 'the ' + S.beast.noun + ' on the left', 3.5, 4.2, [['w', N(5 * P.packN)]], 'hold', null, fast); e('eR', 'right', 'the ' + S.beast.noun + ' on the right', W - 3.5, 4.2, [['w', N(5 * P.packN)]], 'hold', null, fast); return; }
@@ -107,7 +107,7 @@ function makeFight(cfg) {
   S.plan = cfg.plan && cfg.plan !== 'random' && ((!S.beast && !S.ground) || plans.includes(cfg.plan)) ? cfg.plan : plans[Math.floor(rnd(S) * plans.length)];
   S.wing = cfg.wing || (rnd(S) < 0.5 ? 'L' : 'R');
   const noV = cfg.company && !(cfg.company.V || []).length;   /* without a reserve the answers that use it are gone, so these two plans would be harder than the rest */
-  const mult = (cfg.mult || (P.level[S.level] || 1) * P.foeN) * (P.planN[S.plan] || 1) * (noV ? ({ reserve: 0.85, shoot: 0.92 }[S.plan] || 1) : 1);
+  const mult = (cfg.mult || (P.level[S.level] || 1) * P.foeN) * ((S.rv >= 13 && P.planN13[S.plan]) || P.planN[S.plan] || 1) * (noV ? ({ reserve: 0.85, shoot: 0.92 }[S.plan] || 1) : 1);
   let carry = 0; const N = n => { const x = n * mult + carry, r = Math.max(cfg.mult ? 0 : 1, Math.round(x)); carry = x - r; return r; }, Nk = n => { const x = n * mult + carry, r = Math.max(1, Math.round(x)); carry = x - r; return r; };   // in a real company's fight a minor group may come out empty; the group the plan rests on never does   // the rounding error is carried on, so the total comes out right
   // your company: the same men every time
   const CO = cfg.company || COMPANY, men = id => [['m', (CO[id] || []).length, CO[id] || []]];
@@ -306,17 +306,17 @@ function strike(S, C, a, d, opt) { const ga = S.groups[a.g], gd = S.groups[d.g];
   const wallOn = gd.stance === 'wall' && S.t - gd.since >= P.wallForm;
   const impact = ga.stance === 'charge' && !a.hit1 && S.t - a.mom <= 3;
   a.hit1 = true; a.cd = (a.k === 'B' ? 6 : P.cd) + Math.floor(rnd(S) * 4) - 1; a.atkT = S.t; a.atkI = d.i;
-  if (impact && wallOn && frontal && a.k === 'B' && gd.brace && !gd.braced) { gd.braced = true; for (let k = 0; k < 6; k++) if (rnd(S) < 0.7 && standing(a)) hurt(S, C, a, d, {}); say(S, 'It runs onto the braced spears.', 4, 'brace'); }   /* braced spears: it pays once, hard */
+  if (impact && wallOn && frontal && a.k === 'B' && gd.brace && !gd.braced) { gd.braced = true; for (let k = 0; k < (S.rv >= 13 ? 9 : 6); k++) if (rnd(S) < 0.7 && standing(a)) hurt(S, C, a, d, {}); say(S, 'It runs onto the braced spears.', 4, 'brace'); }   /* braced spears: it pays once, hard */
   if (impact && wallOn && frontal && a.k !== 'l' && a.k !== 'B') { // a charge that meets a formed shield wall from the front breaks on it (their chief cuts his own way in)
-    ga.brokeOn = (ga.brokeOn || 0) + 1; a.nv -= a.k === 'w' ? 0.04 : gd.post ? 0.22 : 0.1; a.cd += a.k === 'w' ? 3 : gd.post ? 10 : 6; /* a flank attack that meets shields where it expected an open side is shaken worse */ if (a.s === 1) S.stats.chargeBrokeOnUs++; else S.stats.chargeBrokeOnThem++;
+    ga.brokeOn = (ga.brokeOn || 0) + 1; const nar = S.rv >= 13 && ((S.ground && S.ground.kind === 'delve') || a.k === 'w') ? 0.25 : 1;   /* rules 13: wolves dodge back off shields rather than breaking on them */ a.nv -= (a.k === 'w' ? 0.04 : gd.post ? 0.22 : 0.1) * nar; a.cd += Math.round((a.k === 'w' ? 3 : gd.post ? 10 : 6) * nar);   /* rules 13: in a passage they come on one at a time, so a broken charge costs them less */ /* a flank attack that meets shields where it expected an open side is shaken worse */ if (a.s === 1) S.stats.chargeBrokeOnUs++; else S.stats.chargeBrokeOnThem++;
     if (ga.brokeOn === 2) say(S, a.s === 1 ? 'Their charge breaks on your shields.' : 'Your charge breaks on their shields.', 4, 'brk' + a.g + gd.id);
-    if (!S.quiet) S.fx.push({ k: 'block', a: a.i, d: d.i }); if (rnd(S) < (a.k === 'w' ? 0.2 : P.breakCounter)) hurt(S, C, a, d, {}); return; }
+    if (!S.quiet) S.fx.push({ k: 'block', a: a.i, d: d.i }); if (rnd(S) < (a.k === 'w' ? 0.2 * nar : P.breakCounter * nar)) hurt(S, C, a, d, {}); return; }
   const boss = a.s === 1 && a.k !== 'l' && S.plan === 'chief' ? chiefUnit(S) : null; const bossOn = boss && standing(boss) && Math.abs(boss.x - a.x) < 5.5 && Math.abs(boss.y - a.y) < 5.5;
   const A = a.at * (bossOn ? P.chiefAt : 1) * (0.8 + 0.2 * a.st) * (a.hp < a.mx ? 0.88 : 1) * (ga.stance === 'wall' ? P.wallAt : 1) * clamp(0.8 + 0.2 * a.lf / Math.max(1, a.le), 0.75, 1.25);
   const D = d.df * (0.5 + 0.5 * d.st); const flank = !frontal && d.k !== 'l' && d.k !== 'c' && (d.k !== 'B' || !opt.sweep);
   const soft = d.k === 'a' || (gd.stance === 'back' && !gd.room) || gd.stance === 'loose' || gd.stance === 'wait' || gd.stance === 'swing';
   let p = (impact ? P.hitImpact : P.hit) * 2 * A / (A + D);
-  if (wallOn && frontal) p *= 1 - (1 - P.wallCut) * clamp(gd.st, 0, 1);   // a wall loosens as the men tire
+  if (wallOn && frontal) p *= 1 - (1 - (S.rv >= 13 && ((S.ground && S.ground.kind === 'delve') || a.k === 'w') ? 0.8 : P.wallCut)) * clamp(gd.st, 0, 1);   /* rules 13: a passage wall is narrower, so it saves less */   // a wall loosens as the men tire
   if (flank) p *= P.flankMul; if (impact && soft) p *= P.softMul; if (impact && d.k === 'h' && frontal) p *= P.heavyImpact; if (gd.stance === 'back' && !gd.room) p *= P.backMul; if (gd.stance === 'charge') p *= P.recklessMul;
   if (opt.sweep) p *= 0.6; if (across(S, a, d)) p *= d.s === S.ground.holder ? (S.ground.barricade ? 0.6 : 0.44 - 0.05 * S.ground.level) : 1.15;   /* behind a wall */ if (d.saveT) p *= 0.6; if (a.saveI >= 0) p *= 1.3; if (opt.free) p *= P.freeMul;
   if (impact && !S.said['imp' + a.g + d.g]) say(S, a.s === 1 ? (a.k === 'B' ? cap1(S.beast.name) + ' crashes into ' + gd.label + '.' : 'Their charge goes into ' + gd.label + '.') : cap1(ga.label) + (ga.pl ? ' charge into ' : ' charges into ') + gd.label + '.', 3, 'imp' + a.g + d.g);
@@ -513,7 +513,7 @@ const GO = {
   'plan.siege.ladders': S => { for (const id of ['L', 'C', 'R']) set(S, id, 'charge', { tgt: oppo(S, id), ladders: true }); },
   'plan.siege.ram': S => { set(S, 'C', 'adv', { tgt: 'eC', ram: true }); say(S, 'Your centre brings up the ram.', 3, 'ramup'); for (const id of ['L', 'R']) set(S, id, 'hold', {}); S.siegeWait = S.t; },
   'plan.siege.clear': S => { S.groups.A.focus = null; S.groups.A.ay = 13; S.archHold = 0; S.archUp = S.t; for (const id of ['L', 'C', 'R']) set(S, id, 'hold', {}); S.siegeWait = S.t; },
-  'plan.tunnel.wall': S => { for (const id of ['L', 'C', 'R']) set(S, id, 'wall', { tgt: oppo(S, id) }); },
+  'plan.tunnel.wall': S => { for (const id of ['L', 'C', 'R']) set(S, id, 'wall', { tgt: oppo(S, id) }); if (S.rv >= 13) { for (const u of S.units) if (u.s === 0 && u.g !== 'A') u.at *= 0.85; for (const id of ['L', 'C', 'R']) if (S.groups[id]) S.groups[id].since = S.t + 5; } },   /* rules 13: behind shields, fewer blows land */
   'plan.tunnel.charge': S => { for (const id of ['L', 'C', 'R']) set(S, id, 'charge', { tgt: oppo(S, id) }); },
   'plan.tunnel.arch': S => { S.groups.A.focus = 'eC'; for (const id of ['L', 'C', 'R']) set(S, id, 'hold', {}); },
   'plan.barricade.rush': S => { for (const id of ['L', 'C', 'R']) set(S, id, 'charge', { tgt: oppo(S, id), ladders: true }); },
@@ -535,7 +535,7 @@ const GO = {
   'plan.circle.arch': S => { S.groups.A.focus = null; },
   'plan.circle.leader': S => { set(S, 'C', 'charge', { tgt: 'eC' }); const c = chiefUnit(S); if (c) for (const u of S.units) if (u.g === 'C') u.pref = c.i; },
   'plan.brute.brace': S => { set(S, 'C', 'wall', { tgt: 'eG', brace: true }); },
-  'plan.brute.side': S => { set(S, 'C', 'back', { then: 'hold', room: true }); S.groups.C.backLeft = 3.5; for (const id of ['L', 'R']) set(S, id, 'charge', { tgt: 'eG' }); },
+  'plan.brute.side': S => { set(S, 'C', 'back', { then: 'hold', room: true }); S.groups.C.backLeft = 3.5; for (const id of ['L', 'R']) set(S, id, 'charge', { tgt: 'eG' }); if (S.rv >= 13) for (const u of S.units) if (u.s === 0 && (u.g === 'L' || u.g === 'R')) u.at *= 1.6; },   /* rules 13: blows from the flank land where the hide is thin */
   'plan.brute.arch': S => { S.groups.A.focus = 'eG'; },
   'plan.lair.ring': S => { const b = S.groups.eG; for (const [id, x] of [['L', b.cx - 3.2], ['R', b.cx + 3.2]]) if (S.groups[id].n) set(S, id, 'swing', { wp: [[clamp(x, 1.5, W - 1.5), b.cy + 1.2]], swingTgt: 'eG', tgt: 'eG', swingThen: 'charge', spd: 0.4 }); set(S, 'C', 'wall', { tgt: 'eG', wallAdv: true }); },
   'plan.lair.bait': S => { set(S, 'C', 'charge', { tgt: 'eG' }); S.baitT = S.t + 14; },

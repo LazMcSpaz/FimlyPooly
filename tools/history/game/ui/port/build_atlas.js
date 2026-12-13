@@ -28,5 +28,5 @@ const keys = Object.keys(G), COLS = 8; let row = 0; const idx = {};
 for (const k of keys) { idx[k] = [row, G[k].length]; row += Math.ceil(G[k].length / COLS); }
 const A = new P.Buf(COLS * S, row * S);
 keys.forEach(k => G[k].forEach((b, i) => { const ox = (i % COLS) * S, oy = (idx[k][0] + Math.floor(i / COLS)) * S; for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) A.pset(ox + x, oy + y, b.get(x, y)); }));
-P.save(A, '/home/claude/game/ui/port/portraits.png'); fs.writeFileSync('/home/claude/game/ui/port/portraits.json', JSON.stringify({ size: S, cols: COLS, rows: row, groups: idx }));
+P.save(A, '/home/claude/game/ui/port/portraits.png'); execSync(`python3 /home/claude/game/ui/port/clean_uq.py /home/claude/game/ui/port/portraits.png ${idx.U[0]} 12`);   // hand-clean: loose strands on the Tadoro wizard fs.writeFileSync('/home/claude/game/ui/port/portraits.json', JSON.stringify({ size: S, cols: COLS, rows: row, groups: idx }));
 console.log(JSON.stringify(idx), A.w, A.h);
