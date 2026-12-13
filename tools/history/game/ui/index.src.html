@@ -287,7 +287,7 @@ $('#capfaces').onclick = e => { const b = e.target.closest('[data-cf]'); if (b) 
 saved = store.get();
 if (saved && saved.opts) { $('#cont').innerHTML = `<div class="pn"><div class="row"><div><b>${esc(saved.title || 'Your company')}</b><div class="dim small">${esc(saved.when || '')} · saved on this device</div></div><button class="go" id="resume">Continue</button></div></div>`; $('#begin').textContent = 'Raise a new company (replaces the saved one)'; }
 $('#cont').onclick = e => { if (e.target.id === 'resume') boot(saved.opts, saved.actions || []); };
-$('#begin').onclick = () => { const w = WORLDS.find(x => x.id === opts.world); boot({ seed: w.seed, world: w.id, rv: 14, capPick: { ...opts.capPick }, people: opts.people, sex: opts.sex, face: opts.face, name: $('#cname').value.trim() || undefined, company: normCo($('#coname').value) }, []); };
+$('#begin').onclick = () => { const w = WORLDS.find(x => x.id === opts.world); boot({ seed: w.seed, world: w.id, rv: 15, capPick: { ...opts.capPick }, people: opts.people, sex: opts.sex, face: opts.face, name: $('#cname').value.trim() || undefined, company: normCo($('#coname').value) }, []); };
 function normCo(s) { s = (s || '').trim() || 'the Red Lantern Company'; if (!/^the /i.test(s)) s = 'the ' + s; return s.replace(/^The /, 'the '); }
 
 // ---- boot: run the island's first hundred years, then replay any saved choices
@@ -463,7 +463,8 @@ const tile = (icon, title, sub, scr, param, badge, off) => `<button class="tile"
 // ---- render
 const TABS = [['map', 'Map', 'map'], ['town', 'Town', 'town'], ['camp', 'Company', 'company'], ['house', 'House', 'house'], ['news', 'News', 'news']];
 $('#tabs').onclick = e => { const b = e.target.closest('[data-t]'); if (!b) return; if (tab === b.dataset.t) stack[tab] = []; tab = b.dataset.t; if (tab === 'news') pg.news = 0; shrink = {}; render(); $('#view').scrollTop = 0; moreHint(); };
-function render() { try { FCOL = g.view().fcol || {}; } catch (e) {}
+let NOBLES = new Set();
+function render() { try { const v0 = g.view(); FCOL = v0.fcol || {}; NOBLES = new Set(v0.nobles || []); } catch (e) {}
   const v = g.view();
   $('#whereT').textContent = v.at ? v.at.name : cap1(v.terrain); $('#whenT').textContent = v.when;
   const daily = v.wagesDay + v.upkeepDay; const days = daily ? Math.floor(v.coin / daily) : 999;
@@ -813,6 +814,8 @@ function crest(f, px, rel) { if (!f) return ''; px = px || 22; const r = rel ? `
   return `<span class="crest" style="width:${px}px;height:${Math.round(px * 13 / 11)}px"><img src="${crestURL(f)}" alt="" style="width:100%;height:100%;image-rendering:pixelated">${r}</span>`; }
 let CAPFACE = null;
 function face(p, px, opt) { px = px || 56; opt = opt || {}; if (CAPFACE && p && g && g.G && p.id === g.G.founder && PORT.groups[CAPFACE.key] && CAPFACE.n < PORT.groups[CAPFACE.key][1]) { const b = faceAt(CAPFACE.key, CAPFACE.n, px); return b.replace('background-color:#3a2a4a', `background-color:${facColor((p && p.fac) || opt.fac)}`); } if (p && p.uq != null && PORT.groups.U) { const U = PORT.groups.U, n = +p.uq, x = (n % PORT.cols) * px, y = (U[0] + Math.floor(n / PORT.cols)) * px; return `<i class="face" style="width:${px}px;height:${px}px;background-color:#3a2a4a;background-size:${PORT.cols * px}px ${PORT.rows * px}px;background-position:-${x}px -${y}px" aria-hidden="true"></i>`; } const pre = p && PGROUP[p.people]; const key = pre && (pre + (/^f/i.test(p.sex || '') ? (opt.priest && PORT.groups.QP && pre === 'Q' ? 'P' : 'F') : 'M') + (opt.armour && PORT.groups[pre + 'Ma'] && !/^f/i.test(p.sex || '') ? 'a' : ''));
+  const nk = pre && NOBLES.has(p.id) && !opt.armour && PORT.groups[pre + 'N'];
+  if (nk) { const hn = hashId(String(p.id) + '|' + ((typeof g !== 'undefined' && g && g.G && g.G.seed) || '')), fem = /^f/i.test(p.sex || ''), n = fem ? 4 + hn % 4 : pre === 'T' ? hn % 3 : hn % 4, x = (n % PORT.cols) * px, y = (nk[0] + Math.floor(n / PORT.cols)) * px; return `<i class="face" style="width:${px}px;height:${px}px;background-color:${facColor((p && p.fac) || opt.fac)};background-size:${PORT.cols * px}px ${PORT.rows * px}px;background-position:-${x}px -${y}px" aria-hidden="true"></i>`; }
   const grp = key && PORT.groups[key]; const gs = (typeof g !== 'undefined' && g && g.G && g.G.seed) || ''; const box = `width:${px}px;height:${px}px`;
   if (!grp) return `<i class="face sil" style="${box}" aria-hidden="true">${ic('captain', Math.round(px * .6))}</i>`;
   const n = hashId(String(p.id || p.name) + '|' + gs) % grp[1]; const x = (n % PORT.cols) * px, y = (grp[0] + Math.floor(n / PORT.cols)) * px;

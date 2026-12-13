@@ -23,10 +23,11 @@ const G = {
   HM: cut(D + 'horaro_men_8_03.jpg', 4, 2), HF: cut(D + 'horaro_women_8.jpg', 4, 2),
   TM: cut(D + 'tadoro_men_8.jpg', 4, 2), TF: cut(D + 'tadoro_women_8.jpg', 4, 2),
   QMa: cut(D + 'qotiro_men_8_armor_cool.jpg', 4, 2), HMa: cut(D + 'horaro_men_8_armor_final.jpg', 4, 2), TMa: cut(D + 'tadoro_men_8_armor.jpg', 4, 2),
+  RN: cut('/home/claude/noble/roduro_nobles_01.jpg', 4, 2), QN: cut('/home/claude/noble/qotiro_nobles_01.jpg', 4, 2), HN: cut('/home/claude/noble/horaro_nobles_01.jpg', 4, 2), TN: cut('/home/claude/noble/tadoro_nobles_01.jpg', 4, 2),
   U: (() => { const Q = '/home/claude/uniq/'; const r1 = cut(Q + 'unique_recruits_01.jpg', 4, 2, 1), fx = cut(Q + 'fix_automaton_knight_02.jpg', 2, 1, 1); return [...cut(Q + 'roduro_uniques_01.jpg', 2, 2, 1), ...cut(Q + 'qotiro_uniques_01.jpg', 2, 2, 1), ...cut(Q + 'horaro_uniques_01.jpg', 2, 2, 1), ...cut(Q + 'tadoro_uniques_02.jpg', 2, 2, 1), fx[0], r1[1], r1[2], r1[3], r1[4], fx[1], r1[6], r1[7]]; })() };
 const keys = Object.keys(G), COLS = 8; let row = 0; const idx = {};
 for (const k of keys) { idx[k] = [row, G[k].length]; row += Math.ceil(G[k].length / COLS); }
 const A = new P.Buf(COLS * S, row * S);
 keys.forEach(k => G[k].forEach((b, i) => { const ox = (i % COLS) * S, oy = (idx[k][0] + Math.floor(i / COLS)) * S; for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) A.pset(ox + x, oy + y, b.get(x, y)); }));
-P.save(A, '/home/claude/game/ui/port/portraits.png'); execSync(`python3 /home/claude/game/ui/port/clean_uq.py /home/claude/game/ui/port/portraits.png ${idx.U[0]} 12`);   // hand-clean: loose strands on the Tadoro wizard fs.writeFileSync('/home/claude/game/ui/port/portraits.json', JSON.stringify({ size: S, cols: COLS, rows: row, groups: idx }));
+P.save(A, '/home/claude/game/ui/port/portraits.png'); execSync(`python3 /home/claude/game/ui/port/clean_uq.py /home/claude/game/ui/port/portraits.png ${idx.U[0]} 12`); execSync(`python3 /home/claude/game/ui/port/clean_uq.py /home/claude/game/ui/port/portraits.png ${idx.TN[0]} 1`);   /* hand-clean: loose strands on the Tadoro wizard */ fs.writeFileSync('/home/claude/game/ui/port/portraits.json', JSON.stringify({ size: S, cols: COLS, rows: row, groups: idx }));
 console.log(JSON.stringify(idx), A.w, A.h);
