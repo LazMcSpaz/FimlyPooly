@@ -21,7 +21,7 @@
     const a = h2(ix, iy, s), b = h2(ix + 1, iy, s), cc = h2(ix, iy + 1, s), d = h2(ix + 1, iy + 1, s); return a + (b - a) * ux + (cc - a) * uy + (a - b - cc + d) * ux * uy; }
 
   // ---------- terrain bake ----------
-  function bake(land, roads, places, season) {
+  function bake(land, roads, places, season, tracks) {
     const rows = land.rows, NC = rows[0].length, NR = rows.length, PW = NC * CW, PH = NR * CW, cell = land.cell || 1;
     const cv = document.createElement('canvas'); cv.width = PW; cv.height = PH; const g = cv.getContext('2d');
     const img = g.createImageData(PW, PH), px = new Uint32Array(img.data.buffer);
@@ -85,6 +85,11 @@
     for (const r of roads || []) { const P = r.map(([x, y]) => toPx(x, y)); if (P.length < 2) continue;
       for (let k = 0; k < P.length - 1; k++) { const p0 = P[Math.max(0, k - 1)], p1 = P[k], p2 = P[k + 1], p3 = P[Math.min(P.length - 1, k + 2)], L = Math.hypot(p2[0] - p1[0], p2[1] - p1[1]), n = Math.max(2, Math.ceil(L * 3));
         for (let s = 0; s <= n; s++) { const t = s / n, t2 = t * t, t3 = t2 * t; const f = (a, b, cc, d) => 0.5 * (2 * b + (-a + cc) * t + (2 * a - 5 * b + 4 * cc - d) * t2 + (-a + 3 * b - 3 * cc + d) * t3); stamp(f(p0[0], p1[0], p2[0], p3[0]), f(p0[1], p1[1], p2[1], p3[1]), 4, 8); } } }
+    // tracks: one pixel wide, with a shadow below and right (rules 17)
+    const dot = (x, y) => { const X = Math.floor(x), Y = Math.floor(y); if (X < 0 || Y < 0 || X >= PW - 1 || Y >= PH - 1) return; mask[Y * PW + X] |= 4; mask[Y * PW + X + 1] |= 8; mask[(Y + 1) * PW + X] |= 8; };
+    for (const r of tracks || []) { const P = r.map(([x, y]) => toPx(x, y)); if (P.length < 2) continue;
+      for (let k = 0; k < P.length - 1; k++) { const p0 = P[Math.max(0, k - 1)], p1 = P[k], p2 = P[k + 1], p3 = P[Math.min(P.length - 1, k + 2)], L = Math.hypot(p2[0] - p1[0], p2[1] - p1[1]), n = Math.max(2, Math.ceil(L * 3));
+        for (let s = 0; s <= n; s++) { const t = s / n, t2 = t * t, t3 = t2 * t; const f = (a, b, cc, d) => 0.5 * (2 * b + (-a + cc) * t + (2 * a - 5 * b + 4 * cc - d) * t2 + (-a + 3 * b - 3 * cc + d) * t3); dot(f(p0[0], p1[0], p2[0], p3[0]), f(p0[1], p1[1], p2[1], p3[1])); } } }
     // 5. features, cell by cell, top to bottom so lower ones overlap
     const put = (x, y, col, allow) => { x |= 0; y |= 0; if (x < 0 || y < 0 || x >= PW || y >= PH) return; const i = y * PW + x; if (mask[i] || (!allow && (isWater(TP[i]) || dSea[i] <= 2 || dLake[i] <= 1))) return; px[i] = c(col); };
     const nearTown = []; for (const p of places || []) { const [X, Y] = toPx(p.x, p.y); nearTown.push([X / CW - 0.5, Y / CW - 0.5, { great: 7, large: 5, town: 4, village: 2.6 }[p.tier] || 3]); }
@@ -283,7 +288,7 @@
   // ---------- the map object ----------
   function create(canvas) {
     const ctx = canvas.getContext('2d'); canvas.style.touchAction = 'none'; canvas.style.display = 'block';
-    const st = { land: null, roads: [], places: [], sites: [], here: null, dest: null, marks: [], season: 'spring' };
+    const st = { land: null, roads: [], tracks: [], places: [], sites: [], here: null, dest: null, marks: [], season: 'spring' };
     let fogCv = null, fogVer = -1, terr = null, bakeKey = '', graph = null, dpr = 1, cw = 0, ch = 0, view = { x: 0, y: 0, z: 16 }, started = false, anim = 0, labels = [], raf = 0;
     const wm = { onTap: null };
 
@@ -296,8 +301,8 @@
     const mp = q => terr.toPx(q.x, q.y);
     const req = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; draw(); }); };
 
-    function rebake() { if (!st.land || !st.land.rows || !st.land.rows.length) return; const key = [st.land.x0, st.land.y0, st.land.cell, st.land.rows.length, st.land.rows[0].length, st.land.rows[0], st.land.rows[st.land.rows.length >> 1], (st.roads || []).length, st.season, (st.places || []).map(p => p.name + p.x + p.y + p.tier).join('|')].join('/');
-      if (key === bakeKey) return; bakeKey = key; terr = bake(st.land, st.roads, st.places, st.season); buildGraph(); }
+    function rebake() { if (!st.land || !st.land.rows || !st.land.rows.length) return; const key = [st.land.x0, st.land.y0, st.land.cell, st.land.rows.length, st.land.rows[0].length, st.land.rows[0], st.land.rows[st.land.rows.length >> 1], (st.roads || []).length, (st.tracks || []).length, st.season, (st.places || []).map(p => p.name + p.x + p.y + p.tier).join('|')].join('/');
+      if (key === bakeKey) return; bakeKey = key; terr = bake(st.land, st.roads, st.places, st.season, st.tracks); buildGraph(); }
 
     // road network, for routing the planned line along the roads
     function buildGraph() { graph = null; if (!st.roads || !st.roads.length) return; const nodes = [], adj = [], rid = [];
