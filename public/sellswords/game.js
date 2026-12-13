@@ -785,7 +785,7 @@ return API;
         if (!best) break; const pth = findPath(T[best.i], T[best.j]); par[fd(best.i)] = fd(best.j); if (!pth || pth.cells.length > (RV >= 15 ? 400 : 160)) continue; for (const [x, y] of pth.cells) mask[y * NC + x] = 1; lines.push(pth.cells.map(([x, y]) => [x * CELL, y * CELL])); }   // one long road joins otherwise separate road networks
       ROADMASK = mask; ROADLINES = lines; }
     const isLand = q => { const [cx, cy] = cellOf(q); return isFinite(costAt(cx, cy)); };
-    const RV = opts.rv || 1; // rules version saved with the game (2 = live battles; 3 = night writing pass; 4 = play-test rules; 5 = captain's calls battles; 6 = the captain's own kit and wounds; 7 = captain's calls against beasts; 8 = calls on walls, in sieges and underground; 9 = debts, loans, trip pay, foraging and the account book; 10 = odd work on the road, errands, deeper delves and scouting parties; 11 = slower skill growth and capped odds, spells in captain's calls fights, more charms and kit; 12 = unique characters made with the world; 13 = balance pass: tougher great beasts, flank and spear answers, passages and packs, opening choices carry into calls, easier first months; 14 = roads between towns, quicker to march on; 15 = roads ease rough ground by half rather than flattening it, and no road fords the shallows; all Dec 2026)
+    const RV = opts.rv || 1; // rules version saved with the game (2 = live battles; 3 = night writing pass; 4 = play-test rules; 5 = captain's calls battles; 6 = the captain's own kit and wounds; 7 = captain's calls against beasts; 8 = calls on walls, in sieges and underground; 9 = debts, loans, trip pay, foraging and the account book; 10 = odd work on the road, errands, deeper delves and scouting parties; 11 = slower skill growth and capped odds, spells in captain's calls fights, more charms and kit; 12 = unique characters made with the world; 13 = balance pass: tougher great beasts, flank and spear answers, passages and packs, opening choices carry into calls, easier first months; 14 = roads between towns, quicker to march on; 15 = roads ease rough ground by half rather than flattening it, and no road fords the shallows; 16 = caravans keep to the roads, and the planned line on the map is the path the company will take; all Dec 2026)
     // towns swallowed by a cataclysm before the map was drawn have no spot on it: give each one, near a living town and on land
     if (RV >= 2) for (const p of Object.values(W.places).filter(p => p.swallowed && !isFinite(p.x))) { const towns = live().sort((a, b) => a.name < b.name ? -1 : 1); if (!towns.length) break;
       const pref = towns.filter(t => (t.hab || []).some(h => (p.hab || []).includes(h))); const pool = pref.length ? pref : towns;
@@ -794,7 +794,7 @@ return API;
     const terrainName = q => { const [cx, cy] = cellOf(q); return { p: 'open plains', f: 'forest', h: 'hills', b: 'bog', r: 'rocky ground', m: 'mountains', s: 'snowfields', i: 'an islet', v: 'the shallows' }[ch(cx, cy).toLowerCase()] || 'the wilds'; };
     const inTerrain = q => { const [cx, cy] = cellOf(q); return { p: 'on the open plains', f: 'in the forest', h: 'in the hills', b: 'in the bog', r: 'on rocky ground', m: 'in the mountains', s: 'on the snowfields', i: 'on an islet', v: 'in the shallows' }[ch(cx, cy).toLowerCase()] || 'in the wilds'; };
     const theTerrain = q => { const [cx, cy] = cellOf(q); return { p: 'the open plains', f: 'the forest', h: 'the hills', b: 'the bog', r: 'the rocky ground', m: 'the mountains', s: 'the snowfields', i: 'the islet', v: 'the shallows' }[ch(cx, cy).toLowerCase()] || 'the wilds'; };
-    function findPath(a, b) { // A* over the island grid; returns { cells:[[x,y]...], miles } or null
+    function findPath(a, b, road) { // A* over the island grid; returns { cells:[[x,y]...], miles } or null. road: carts keep to the roads (rules 16)
       const [sx, sy] = cellOf(a), [tx, ty] = cellOf(b); if (!isFinite(costAt(tx, ty))) return null;
       const N = NC * NR, g = new Float64Array(N).fill(Infinity), from = new Int32Array(N).fill(-1), done = new Uint8Array(N);
       const heap = []; const push = (i, f) => { heap.push([f, i]); let k = heap.length - 1; while (k) { const p = (k - 1) >> 1; if (heap[p][0] <= heap[k][0]) break; [heap[p], heap[k]] = [heap[k], heap[p]]; k = p; } };
@@ -803,11 +803,14 @@ return API;
       const H = i => Math.hypot(i % NC - tx, (i / NC | 0) - ty);
       while (heap.length) { const [, u] = pop(); if (done[u]) continue; done[u] = 1; if (u === t) break; const ux = u % NC, uy = u / NC | 0;
         for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { if (!dx && !dy) continue; const vx = ux + dx, vy = uy + dy; if (vx < 0 || vy < 0 || vx >= NC || vy >= NR) continue;
-          const c = costAt(vx, vy); if (!isFinite(c)) continue; const v = vy * NC + vx; const nd = g[u] + c * (dx && dy ? 1.414 : 1); if (nd < g[v]) { g[v] = nd; from[v] = u; push(v, nd + H(v)); } } }
+          const c0 = costAt(vx, vy); if (!isFinite(c0)) continue; const v = vy * NC + vx; const c = road && ROADMASK && !ROADMASK[v] ? c0 * 4 : c0; const nd = g[u] + c * (dx && dy ? 1.414 : 1); if (nd < g[v]) { g[v] = nd; from[v] = u; push(v, nd + H(v)); } } }
       if (!isFinite(g[t])) return null; const cells = []; for (let u = t; u >= 0; u = from[u]) cells.push([u % NC, u / NC | 0]); cells.reverse();
       let flat = 0; for (let i = 1; i < cells.length; i++) flat += Math.hypot(cells[i][0] - cells[i - 1][0], cells[i][1] - cells[i - 1][1]);
+      if (road) { let m = 0; for (let i = 1; i < cells.length; i++) m += costAt(cells[i][0], cells[i][1]) * (cells[i][0] !== cells[i - 1][0] && cells[i][1] !== cells[i - 1][1] ? 1.414 : 1); return { cells, miles: m * MILES_PER_CELL, dist: flat * MILES_PER_CELL, road: true }; }   // carts are slowed by the ground they cross, not by the detour penalty
       return { cells, miles: g[t] * MILES_PER_CELL, dist: flat * MILES_PER_CELL }; // miles = effort (rough ground counts more); dist = ground covered
     }
+    const carts = () => RV >= 16 && !LEGACY && G.job && G.job.kind === 'escort';   /* rules 16: a caravan keeps to the roads */
+    const pathLine = p => p.cells.filter((c, i) => i % 2 === 0 || i === p.cells.length - 1).map(([x, y]) => [x * CELL, y * CELL]);
     const speed = (escort) => Math.min(escort ? 12 : 99, (12 + 3 * G.gear.pack) * (RV >= 11 && !LEGACY && charm('swift') ? 1.15 : 1)); // miles a day
     const daysFor = (miles, escort) => Math.max(1, Math.ceil(miles / speed(escort)));
     const estDays = (a, b) => daysFor(du(a, b) / CELL * MILES_PER_CELL * 1.3); // quick guess for the board
@@ -1410,7 +1413,7 @@ return API;
         if (foes.length) { const foe = pick(foes); const E = 8 + A.strength(W.factions[foe]) * .012;
           add({ kind: 'garrison', enemy: 'men', E, place: here, employer: hf.name, foeFac: foe, pay: Math.round(30 * Math.min(Math.max(4, G.men.length), 20) * 16 + E * 40), attack: .35, title: `Hold the walls of ${here} for a month`, desc: joinS(vpick('g' + here + G.T, [`${cap1(hf.name)} fear an attack from ${foe} and want swords on the walls of ${here} for thirty days`, `${cap1(hf.name)} and ${foe} are close to war, and ${here} is where a blow would land first. They want your company on the walls for a month`, `People in ${here} are afraid ${foe} will come for the town. ${cap1(hf.name)} will pay for extra swords on the walls for thirty days`]), causeLine(hf.name, foe, 5), vpick('gp' + here + G.T, ['You are paid whether or not anyone comes', 'The pay is the same whether they attack or not', 'If no one comes, you are paid all the same'])) }); } }
       const dests = shuffle(live().filter(p => p.name !== here && estDays(H, p) <= 8 && estDays(H, p) >= 2)).slice(0, 2);
-      for (const [di, d] of dests.entries()) { const E = 4 + r() * 8; const days = daysFor(du(H, d) / CELL * MILES_PER_CELL * 1.3, true);
+      for (const [di, d] of dests.entries()) { const E = 4 + r() * 8; const rp = RV >= 16 && !LEGACY && ROADMASK ? findPath(H, d, true) : null; const days = rp ? daysFor(rp.miles, true) : daysFor(du(H, d) / CELL * MILES_PER_CELL * 1.3, true);
         add({ kind: 'escort', enemy: 'men', E, place: d.name, employer: hf && hf.coin > 12000 && hf.name !== FN ? hf.name : d.holder, pay: Math.round(250 + days * Math.min(Math.max(4, G.men.length), 12) * 20 + E * 15), ambush: .04,
           ...(RV >= 3 ? cargoJob(here, d, days, di) : {}), ...(RV >= 3 && cargoJob(here, d, days, di).rich ? { E: E * 1.3 } : {}), title: RV >= 3 ? cargoJob(here, d, days, di).title : `Guard a grain train to ${d.name}`, desc: RV >= 3 ? cargoJob(here, d, days, di).desc : vpick('t' + here + G.T, [`Carts from ${here} are going to ${d.name}, about ${days} days away at cart pace. Bandits are known on that road, and the carters will not go without guards. You are paid on arrival.`, `A grain train leaves ${here} for ${d.name}. The road takes about ${days} days at cart pace, and bandits have robbed carts on it before. Get the carts there and you are paid when they arrive.`, `${cap1(d.name)} is waiting on grain from ${here}. The carts need guards for the ${days} days on the road, because there are bandits on the way. The pay comes when the carts arrive.`], di) }); }
       if (hf) { const E = 5 + r() * 8 + (out.filter(c => c.kind !== 'escort').length < 3 ? 0 : 3); const kind = RV >= 3 ? pick(['a Ridgehound pack', 'a band of deserters', 'reivers from the boats', 'cattle thieves', 'the men who have chained off the road', 'a gang that has taken over the mill', 'a pack of wolves', 'grave-robbers']) : pick(['a Ridgehound pack', 'a band of deserters', 'reivers from the boats']);
@@ -1472,9 +1475,9 @@ return API;
       for (const m of W.menaces || []) if (!m.end && m.home && W.places[m.home] && du(W.places[m.home], q) < 12) t += 1; return t; }
     function march(x, y, o) {
       o = o || {}; const to = { x, y }; if (!isLand(to)) { feed('There is no marching over open water.', 'bad'); return false; }
-      const path = findPath(G.pos, to); if (!path) { feed('No way over land from here to there.', 'bad'); return false; }
+      const path = findPath(G.pos, to, carts()); if (!path) { feed('No way over land from here to there.', 'bad'); return false; }
       const escort = G.job && (G.job.kind === 'escort' || G.job.kind === 'smuggle'); const days = daysFor(path.miles, escort);
-      G.lastTrip = { miles: Math.round(path.dist), days }; G.dest = { x, y, name: o.name || placeAt(to) || null };
+      const pl16 = RV >= 16 && !LEGACY ? pathLine(path) : null; G.lastTrip = { miles: Math.round(path.dist), days, ...(pl16 ? { path: pl16 } : {}) }; G.dest = { x, y, name: o.name || placeAt(to) || null, ...(pl16 ? { path: pl16 } : {}) };
       const per = (path.cells.length - 1) / days; let d;
       G.state = 'march';
       for (d = 1; d <= days && !G.over; d++) {
@@ -2632,7 +2635,7 @@ return API;
           add({ kind: 'trouble', wound: wd.key, enemy: P.men ? 'men' : 'beast', foe, E, place: t.name, employer: f.name, pay: payFor(E, estDays(H, t), 1.05), title: `Hunt down ${foe} on the roads near ${t.name}`,
             desc: `${cap1(foe)} has come out of ${wd.zone} onto the roads near ${t.name}. Carters have stopped coming, and a farm was found empty last week. ${cap1(f.name)} will pay to have it hunted down before it reaches the town.` }); }
         if (hereNear && hf && hf.name !== FN && n < cap) { const safe = live().filter(d => d.name !== here && woundDist(wd, d) > NEAR_W * 1.6 && estDays(H, d) >= 2 && estDays(H, d) <= 8).sort((a, b) => estDays(H, a) - estDays(H, b))[0];
-          if (safe) { const days = estDays(H, safe); const E = 4 + r() * 7; n++; add({ kind: 'escort', wound: wd.key, enemy: wd.threat ? 'beast' : 'men', foe: wd.threat ? foe : 'robbers', E, place: safe.name, employer: hf.name, pay: Math.round(220 + days * 160 + E * 15), ambush: .05,
+          if (safe) { const rp16 = RV >= 16 && !LEGACY && ROADMASK ? findPath(H, safe, true) : null; const days = rp16 ? daysFor(rp16.miles, true) : estDays(H, safe); const E = 4 + r() * 7; n++; add({ kind: 'escort', wound: wd.key, enemy: wd.threat ? 'beast' : 'men', foe: wd.threat ? foe : 'robbers', E, place: safe.name, employer: hf.name, pay: Math.round(220 + days * 160 + E * 15), ambush: .05,
             title: `Lead people from ${here} to safety in ${safe.name}`, desc: vpick('we' + here + G.T, [`Families in ${here} have decided they cannot wait for ${wd.name} to reach them. They are walking to ${safe.name}, about ${days} days away, with their children and everything they own on carts. ${cap1(hf.name)} will pay you to see them there alive.`, `A column of people is leaving ${here} for ${safe.name}: old people, children, carts piled with furniture. They are slow and they are frightened, and ${wd.threat ? wd.threat + ' have been seen on the roads' : 'robbers prey on people like them'}. Get them there and ${hf.name} will pay you.`]) }); } }
         const lostNear = wd.lost.map(nm => W.places[nm]).filter(p => p && isFinite(p.x) && estDays(H, p) <= reach()).sort((a, b) => du(a, H) - du(b, H))[0];
         if (lostNear && n < cap) { let st = G.sites.find(s => s.lostTown === lostNear.name); if (!st) { st = { id: 's' + G.nid++, work: null, lostTown: lostNear.name, town: lostNear.name, x: lostNear.x, y: lostNear.y, name: `the ruins of ${lostNear.name}`, what: lostWhy(lostNear), who: wd.threat ? `${cap1(wd.threat)} walk its streets` : 'Nobody has been back in years', beasty: !!wd.threat, E: Math.round(14 + r() * 12) }; G.sites.push(st); }
@@ -2643,7 +2646,7 @@ return API;
         if (wd.cult && n < cap && r() < .45) { const t = pick(live().filter(p => estDays(H, p) <= reach() && W.factions[p.holder] && p.holder !== FN).slice(0, 6)); if (t) { const f = W.factions[t.holder]; const E = 5 + r() * 8; n++;
           add({ kind: 'trouble', wound: wd.key, enemy: 'men', foe: `the ${wd.cult.replace(/^the /, '')} faithful`, E, place: t.name, employer: f.name, pay: payFor(E, estDays(H, t), 1), title: `Break up a cell of ${wd.cult} in ${t.name}`,
             desc: `${cap1(wd.cult)} meet in a cellar in ${t.name}. They welcome ${wd.name}, and lately people who spoke against them have gone missing. ${cap1(f.name)} want the cell broken before it grows.` }); } }
-        if (!hereNear && reachable.length && n < cap && r() < .6) { const t = reachable[0]; const days = estDays(H, t); const E = 4 + r() * 7; n++;
+        if (!hereNear && reachable.length && n < cap && r() < .6) { const t = reachable[0]; const rp16 = RV >= 16 && !LEGACY && ROADMASK ? findPath(H, t, true) : null; const days = rp16 ? daysFor(rp16.miles, true) : estDays(H, t); const E = 4 + r() * 7; n++;
           add({ kind: 'escort', wound: wd.key, enemy: wd.threat ? 'beast' : 'men', foe: wd.threat ? foe : 'robbers', E, place: t.name, employer: W.factions[t.holder].name, pay: Math.round(260 + days * 170 + E * 15), ambush: .05,
             title: `Bring ${P.short} to ${t.name}`, desc: `${cap1(t.name)} is short of ${P.short}, and the price there has tripled. A trader in ${here} has a load ready, if someone will guard it on the road towards ${wd.zone}. You are paid when it arrives.` }); } } }
     // on the road near the wound
@@ -4036,18 +4039,19 @@ return API;
       };
     }
     function plan(x, y) { // how far and how long, before marching
-      const to = { x, y }; if (!isLand(to)) return { water: true }; const p = findPath(G.pos, to); if (!p) return { none: true };
-      const escort = G.job && G.job.kind === 'escort'; return { miles: Math.round(p.dist), days: daysFor(p.miles, escort), terrain: terrainName(to), place: placeAt(to), threat: threatNear(to) };
+      const to = { x, y }; if (!isLand(to)) return { water: true }; const p = findPath(G.pos, to, carts()); if (!p) return { none: true };
+      const escort = G.job && G.job.kind === 'escort'; return { miles: Math.round(p.dist), days: daysFor(p.miles, escort), terrain: terrainName(to), place: placeAt(to), threat: threatNear(to), ...(RV >= 16 && !LEGACY ? { path: pathLine(p), road: !!p.road } : {}) };
     }
 
+    if (RV >= 16 && opts.world) { G.roadT = live().map(p => p.name).sort(); buildRoads(G.roadT); }   // rules 16: roads first, so the first caravan jobs are priced on the road
     board(); pool();
     feed(`${fullN(cap)} raised ${cname} at ${G.at}: eight swords, ${money(pf.coin)}, and no renown yet.`, 'good');
     deed(`${fullN(cap)} raised a company of swords at ${G.at}, ${cname}.`, 3);
     applyTheme(); seenInit(); GRP(); reveal(G.pos, 7); if (G.at) G.kp[G.at] = 'seen';
-    if (RV >= 14 && opts.world) { if (!G.roadT) G.roadT = live().map(p => p.name).sort(); buildRoads(G.roadT); }
+    if (RV >= 14 && RV < 16 && opts.world) { if (!G.roadT) G.roadT = live().map(p => p.name).sort(); buildRoads(G.roadT); }
     return { CALLS, act, view: () => tidyView(view()), rawView: view, plan, G, W, money, _t: opts.test ? { makeCast, uqMeet, startBattle, choose, power, fighters, woundSay, wounds, stanceOf, SP, spJobs, wildWork, siteFrom, lootSite, payOutQuiet, dueChoose, loanChoose, duesTick } : undefined };
   }
-  root.SellswordGame = Game; root.SellswordRules = 15; /* newest rules this file knows, shown on the start screen */
+  root.SellswordGame = Game; root.SellswordRules = 16; /* newest rules this file knows, shown on the start screen */
   root.sellMoney = n => { n = Math.max(0, n); if (n > 0 && n < 1) return Math.round(n * 10) + ' bits'; const c = Math.round(n); return c.toLocaleString('en-US') + (c === 1 ? ' coin' : ' coins'); };
   if (typeof module !== 'undefined') module.exports = Game;
 })(typeof window !== 'undefined' ? window : globalThis);

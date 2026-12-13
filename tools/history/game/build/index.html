@@ -287,7 +287,7 @@ $('#capfaces').onclick = e => { const b = e.target.closest('[data-cf]'); if (b) 
 saved = store.get();
 if (saved && saved.opts) { $('#cont').innerHTML = `<div class="pn"><div class="row"><div><b>${esc(saved.title || 'Your company')}</b><div class="dim small">${esc(saved.when || '')} · saved on this device</div></div><button class="go" id="resume">Continue</button></div></div>`; $('#begin').textContent = 'Raise a new company (replaces the saved one)'; }
 $('#cont').onclick = e => { if (e.target.id === 'resume') boot(saved.opts, saved.actions || []); };
-$('#begin').onclick = () => { const w = WORLDS.find(x => x.id === opts.world); boot({ seed: w.seed, world: w.id, rv: 15, capPick: { ...opts.capPick }, people: opts.people, sex: opts.sex, face: opts.face, name: $('#cname').value.trim() || undefined, company: normCo($('#coname').value) }, []); };
+$('#begin').onclick = () => { const w = WORLDS.find(x => x.id === opts.world); boot({ seed: w.seed, world: w.id, rv: 16, capPick: { ...opts.capPick }, people: opts.people, sex: opts.sex, face: opts.face, name: $('#cname').value.trim() || undefined, company: normCo($('#coname').value) }, []); };
 function normCo(s) { s = (s || '').trim() || 'the Red Lantern Company'; if (!/^the /i.test(s)) s = 'the ' + s; return s.replace(/^The /, 'the '); }
 
 // ---- boot: run the island's first hundred years, then replay any saved choices
@@ -339,7 +339,7 @@ async function playStretch(kind, seg, v0, v) {
     tab = 'map'; $('#mapwrap').style.display = ''; $('#page').style.display = 'none'; $('#modal').style.display = 'none';
     $('#whereT').textContent = 'On the road'; $('#drawer').style.display = 'none'; $('#tabs').innerHTML = TABS.map(([k, t, i]) => `<button class="${k === 'map' ? 'on' : ''}">${ic(i, 32)}<span class="lbl">${t}</span></button>`).join('');
     fx.className = 'march'; fx.innerHTML = `<div class="pn" style="padding:4px 10px"><div class="row"><span class="cap" id="fxCap">On the march</span><span class="small dim">tap to skip</span></div><div class="tick"><span id="fxDay"></span><span id="fxCoin"></span></div></div>`;
-    const base = mapState(v); const dest = v.dest || base.dest; const t0 = performance.now();
+    const base = mapState(v); const lp = v.lastTrip && v.lastTrip.path; const dest = v.dest || base.dest || (lp ? { x: lp[lp.length - 1][0], y: lp[lp.length - 1][1], name: null, path: lp } : null); const t0 = performance.now();
     while (true) { const k = FX.skip ? 1 : Math.min(1, (performance.now() - t0) / ms); const fi = k * (seg.length - 1); const i = Math.floor(fi), fr = fi - i; const a = seg[i], b = seg[Math.min(seg.length - 1, i + 1)];
       const x = a.x + (b.x - a.x) * fr, y = a.y + (b.y - a.y) * fr; wm.set(Object.assign({}, base, { here: { x, y, name: null }, dest: dest || base.dest })); wm.centerOn(x, y);
       const f = k >= 1 ? seg[seg.length - 1] : a; fxTop(f); const dn = Math.min(days, Math.round(k * days)); $('#fxDay').textContent = `Day ${Math.max(1, dn)} of ${days}`; $('#fxCoin').innerHTML = `${ic('coin', 24)} ${fmt(Math.round(seg[0].coin + (seg[seg.length - 1].coin - seg[0].coin) * k))}`;
@@ -411,12 +411,13 @@ if (document.fonts) document.fonts.ready.then(() => { if (g) render(); });
 window.addEventListener('resize', () => { for (const k in shrink) delete shrink[k]; if (g) render(); });
 
 // ---- map
+function jobLine(v) { if (!v.job || v.state !== 'camp' || (v.job.here && v.job.kind !== 'escort')) return null; const p = g.plan(v.job.x, v.job.y); return p && p.path ? { x: v.job.x, y: v.job.y, name: v.job.place, path: p.path } : null; }   /* rules 16: the contract's road shows before you set out */
 function mapState(v) {
   const marks = []; if (v.job) { const s = v.sites.find(s => Math.hypot(s.x - v.job.x, s.y - v.job.y) < .5); marks.push(v.job.kind === 'delve' && s ? s.name : v.job.place); }
   const FC = window.ISLAND_LAND.cell || .875, NCo = window.ISLAND_LAND.rows[0].length, NRo = window.ISLAND_LAND.rows.length, SEEN = g.G.seen;
   const seenXY = q => { if (!SEEN) return true; const cx = Math.max(0, Math.min(NCo - 1, Math.round(q.x / FC))), cy = Math.max(0, Math.min(NRo - 1, Math.round(q.y / FC))); return !!SEEN[cy * NCo + cx]; };
   const known = v.places.filter(p => p.known || p.ours || (v.at && v.at.name === p.name));
-  return { fog: SEEN ? { ver: v.fogVer, cols: NCo, rows: NRo, cell: FC, data: SEEN } : null, land: window.ISLAND_LAND, roads: v.roads || [], places: known.map(p => ({ name: p.name, x: p.x, y: p.y, tier: p.tier, people: p.people, coast: p.coast })), sites: v.sites.filter(x => x.ours || x.small || x.group || x.band || seenXY(x)), here: { x: v.pos.x, y: v.pos.y, name: v.at ? v.at.name : null }, dest: sel ? { x: sel.x, y: sel.y, name: sel.name } : v.dest, marks, season: v.season };
+  return { fog: SEEN ? { ver: v.fogVer, cols: NCo, rows: NRo, cell: FC, data: SEEN } : null, land: window.ISLAND_LAND, roads: v.roads || [], places: known.map(p => ({ name: p.name, x: p.x, y: p.y, tier: p.tier, people: p.people, coast: p.coast })), sites: v.sites.filter(x => x.ours || x.small || x.group || x.band || seenXY(x)), here: { x: v.pos.x, y: v.pos.y, name: v.at ? v.at.name : null }, dest: sel ? { x: sel.x, y: sel.y, name: sel.name, path: sel.plan && sel.plan.path } : (v.dest && v.dest.path ? v.dest : (jobLine(v) || v.dest)), marks, season: v.season };
 }
 function onMapTap(hit, pt) {
   const v = g.view(); if (v.state !== 'camp') return;
