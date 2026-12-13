@@ -50,7 +50,7 @@ function addGroup(S, id, side, role, label, x, y, spec, stance, tgt, extra) {
 function makeFight(cfg) {
   cfg = cfg || {};
   const S = { seed: ((cfg.seed | 0) ^ 0x9E3779B9) | 0, seed0: cfg.seed | 0, t: 0, units: [], groups: {}, gids: [], log: [], fx: [], call: null, hist: [], ncalls: 0, mid: 0, lastCall: -99, used: {}, said: {}, end: null, endT: 0,
-    level: cfg.level || 'even', quiet: !!cfg.quiet, outMul: cfg.out || 1, foeAt: cfg.foeAt || 1, noCalls: !!cfg.noCalls, resvUsed: false, pull: 0, react: {}, capIn: false,
+    level: cfg.level || 'even', quiet: !!cfg.quiet, outMul: cfg.out || 1, foeAt: cfg.foeAt || 1, noCalls: !!cfg.noCalls, resvUsed: false, pull: 0, react: {}, capIn: false, capHarm: !!cfg.capHarm, rv: cfg.rv | 0,
     stats: { ourDead: [], ourHurt: [], ourSaved: [], theirDown: 0, chargeBrokeOnUs: 0, chargeBrokeOnThem: 0, flankUs: 0, flankThem: 0, chiefDown: 0, firstBreak: null } };
   for (let i = 0; i < 4; i++) rnd(S);
   const plans = ['rush', 'wing', 'shoot', 'reserve', 'chief'];
@@ -66,7 +66,7 @@ function makeFight(cfg) {
   addGroup(S, 'R', 0, 'right', 'your right', 23.5, 17.5, men('R'), 'adv', 'eR');
   addGroup(S, 'A', 0, 'archers', 'your archers', 15, 19.6, [['a', (CO.A || []).length, CO.A || []]], 'loose', null, { cols: Math.min(6, Math.max(4, Math.ceil((CO.A || []).length / 2))) });
   addGroup(S, 'V', 0, 'reserve', 'your reserve', 15, 22.9, men('V'), 'wait', null);
-  addGroup(S, 'K', 0, 'cap', 'your captain', 15, 21.2, [['c', cfg.cap === false ? 0 : 1, [[cfg.capName || 'The captain', 3]]]], 'follow', null, { follow: 'C', gap: 3.7, side2: 0 });
+  addGroup(S, 'K', 0, 'cap', 'your captain', 15, 21.2, [['c', cfg.cap === false ? 0 : 1, [cfg.capUnit || [cfg.capName || 'The captain', 3]]]], 'follow', null, { follow: 'C', gap: 3.7, side2: 0 });
   // the enemy, by the plan they have chosen
   const e = (id, role, label, x, y, spec, stance, tgt, extra) => addGroup(S, id, 1, role, label, x, y, spec, stance, tgt, extra);
   const pl = S.plan, strong = S.wing, weak = strong === 'L' ? 'R' : 'L';
@@ -254,7 +254,9 @@ function hurt(S, C, d, by, o) { d.hp -= 1; d.hitT = S.t; d.nv -= P.nvHit + (o.fl
   const G = S.groups, g = G[d.g]; for (const u of C.st[d.s]) { if (u === d || !standing(u)) continue; const q = Math.hypot(u.x - d.x, u.y - d.y); if (q <= 3.5) u.nv -= P.nvFall * (u.g === d.g ? 1 : 0.6); }
   for (const u of C.st[1 - d.s]) if (standing(u) && Math.hypot(u.x - d.x, u.y - d.y) <= 3.5) u.nv = Math.min(u.nv0 + 0.1, u.nv + P.nvHeart);
   if (d.s === 1) { S.stats.theirDown++; if (d.k === 'l') { S.stats.chiefDown = S.t; for (const u of C.st[1]) u.nv -= P.nvChief; say(S, 'Their chief is down! The fight goes out of his men.', 5, 'chief'); } }
-  else if (d.k === 'c') { for (const u of C.st[0]) u.nv -= 0.15; say(S, 'Your captain is down! He is carried out of the fight.', 5, 'capdown'); S.stats.capDown = true; }
+  else if (d.k === 'c') { for (const u of C.st[0]) u.nv -= 0.15; S.stats.capDown = true;
+    if (!S.capHarm) say(S, 'Your captain is down! He is carried out of the fight.', 5, 'capdown');
+    else { d.dead = rnd(S) < P.deadChance * 0.75; if (d.dead) { for (const u of C.st[0]) u.nv -= 0.1; say(S, 'Your captain is cut down and killed!', 6, 'capdown'); } else say(S, 'Your captain is down, badly hurt, and the men carry the captain out of the fight.', 5, 'capdown'); } }
   else { const dead = rnd(S) < P.deadChance; d.dead = dead; (dead ? S.stats.ourDead : S.stats.ourHurt).push(d.name); say(S, dead ? d.name + ' is killed.' : d.name + ' goes down, badly hurt.', 2); }
 }
 function shoot(S, C, u, g) { if (u.cd > 0) return; const foes = C.st[1 - u.s]; let pool = [], fg = null;
@@ -328,7 +330,7 @@ const MOM = [
         { need: 'A', k: 'arch', t: 'Turn the archers on them', d: 'Arrows thin them before they arrive. They still arrive.' },
         { k: 'push', t: 'Leave them. Break their line first', d: 'Everyone charges what is in front of them. It is a race.' }) }) },
   { id: 'chiefopen', mid: true, when: (S, C) => { const c = chiefUnit(S); if (!c || !standing(c) || S.t < 45) return null; const g = S.groups[c.g]; if (S.plan === 'chief' && g.role === 'guard' && g.n > 2) return null; return c.eng ? {} : null; }, build: (S) => ({ v: 'a', title: 'Their chief is in the front rank now, with few of his men left round him.', focus: [chiefUnit(S).g], arrow: null, opts: optList(
-        capUp(S) && { k: 'duel', t: 'Go for him yourself', d: 'If he falls, the fight goes out of his men. If your captain goes down, he is carried out and the men lose heart.' },
+        capUp(S) && { k: 'duel', t: 'Go for him yourself', d: 'If he falls, the fight goes out of his men. ' + (S.capHarm ? 'Your captain could be wounded, or killed.' : 'If your captain goes down, he is carried out and the men lose heart.') },
         { need: 'A', k: 'arch', t: 'Every archer on the chief', d: 'Safer, and slower. He is well armoured.' },
         { k: 'leave', t: 'Leave him. Keep the line', d: 'Nothing changes.' }) }) },
   { id: 'giving', mid: true, when: (S, C) => { for (const id of ['L', 'C', 'R']) { const g = S.groups[id]; if (!g.n || !g.eng || g.broke || S.t - (g.engT || S.t) < 12) continue; const o = S.groups[g.main]; if (!o || o.n < Math.max(2, g.n)) continue; if (g.n <= g.n0 * 0.5 || g.nv < 0.38) return { g: id }; } return null; },
@@ -347,7 +349,7 @@ const MOM = [
         { k: 'leave', t: 'Hold the line', d: 'He must get out by himself, or not at all.' }] }) },
   { id: 'losing', end: true, gap: 20, when: (S, C) => { const us = sideCount(S, C, 0), them = sideCount(S, C, 1); return S.metT && us.f <= 0.8 && them.f >= 0.5 && (them.f - us.f >= 0.12 || us.nv < 0.5) ? {} : null; }, build: (S) => ({ v: 'a', title: 'The fight is going against you.', focus: [], arrow: null, opts: optList(
         { k: 'out', t: 'Pull the company out', d: 'The fight is lost, but most of the men walk away.' },
-        capUp(S) && { k: 'cap', t: 'Go into the line yourself', d: 'The men take heart. If your captain goes down, he is carried out and the men lose heart.' },
+        capUp(S) && { k: 'cap', t: 'Go into the line yourself', d: 'The men take heart. ' + (S.capHarm ? 'Your captain could be wounded, or killed.' : 'If your captain goes down, he is carried out and the men lose heart.') },
         { k: 'stand', t: 'Stand and fight on', d: 'It may still turn.' }) }) },
   { id: 'waver', end: true, when: (S, C) => { const them = sideCount(S, C, 1), us = sideCount(S, C, 0); return S.metT && them.f <= 0.72 && them.nv < 0.5 && us.f > them.f ? {} : null; }, build: (S) => ({ v: 'a', title: 'They are close to breaking.', focus: [], arrow: null, opts: [
         { k: 'press', t: 'Everyone forward, now', d: 'A hard push may break them at once. Tired men charge badly.' },
@@ -402,7 +404,7 @@ const GO = {
   'waver.a.press': S => { for (const id of ['L', 'C', 'R', 'V']) if (S.groups[id].n && S.groups[id].stance !== 'wait') set(S, id, 'charge', {}); for (const u of S.units) if (u.s === 1 && standing(u)) u.nv -= 0.03; },
   'waver.a.steady': S => { for (const id of ['L', 'C', 'R']) if (S.groups[id].n && S.groups[id].eng) set(S, id, 'wall', {}); },
   'waver.a.quarter': S => { let n = 0, nv = 0; for (const u of S.units) if (u.s === 1 && standing(u)) { n++; nv += u.nv; } nv = n ? nv / n : 0; const p = clamp(0.95 - nv * 1.5 + (1 - n / S.n0[1]) * 0.2, 0.08, 0.85);
-    if (rnd(S) < p) { S.end = 'yield'; S.endT = S.t + 6; say(S, 'They throw down their arms.', 5); } else { for (const u of S.units) if (u.s === 1 && standing(u)) u.nv = Math.min(u.nv0 + 0.1, u.nv + 0.12); say(S, 'They take it for weakness, and come on.', 4); } },
+    if (rnd(S) < p) { S.end = 'yield'; S.endT = S.t + 6; say(S, 'They throw down their arms.', 5); } else { for (const u of S.units) if (u.s === 1 && standing(u)) u.nv = Math.min(u.nv0 + 0.1, u.nv + 0.12); say(S, S.rv >= 6 ? 'They refuse your offer of quarter, and come on.' : 'They take it for weakness, and come on.', 4); } },
 };
 function nearestOur(S, c) { let b = null, bd = 1e9; for (const id of ['L', 'C', 'R']) { const g = S.groups[id]; if (!g.n) continue; const d = Math.hypot(g.cx - c.x, g.cy - c.y); if (d < bd) { bd = d; b = id; } } return b; }
 function capUp(S) { const k = capUnit(S); return !!(k && standing(k)); }

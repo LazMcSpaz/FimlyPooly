@@ -66,7 +66,7 @@ function addGroup(S, id, side, role, label, x, y, spec, stance, tgt, extra) {
 function makeFight(cfg) {
   cfg = cfg || {};
   const S = { seed: ((cfg.seed | 0) ^ 0x9E3779B9) | 0, seed0: cfg.seed | 0, t: 0, units: [], groups: {}, gids: [], log: [], fx: [], call: null, hist: [], ncalls: 0, mid: 0, lastCall: -99, used: {}, said: {}, end: null, endT: 0,
-    level: cfg.level || 'even', quiet: !!cfg.quiet, outMul: cfg.out || 1, foeAt: cfg.foeAt || 1, noCalls: !!cfg.noCalls, resvUsed: false, pull: 0, react: {}, capIn: false,
+    level: cfg.level || 'even', quiet: !!cfg.quiet, outMul: cfg.out || 1, foeAt: cfg.foeAt || 1, noCalls: !!cfg.noCalls, resvUsed: false, pull: 0, react: {}, capIn: false, capHarm: !!cfg.capHarm, rv: cfg.rv | 0,
     stats: { ourDead: [], ourHurt: [], ourSaved: [], theirDown: 0, chargeBrokeOnUs: 0, chargeBrokeOnThem: 0, flankUs: 0, flankThem: 0, chiefDown: 0, firstBreak: null } };
   for (let i = 0; i < 4; i++) rnd(S);
   const plans = ['rush', 'wing', 'shoot', 'reserve', 'chief'];
@@ -82,7 +82,7 @@ function makeFight(cfg) {
   addGroup(S, 'R', 0, 'right', 'your right', 23.5, 17.5, men('R'), 'adv', 'eR');
   addGroup(S, 'A', 0, 'archers', 'your archers', 15, 19.6, [['a', (CO.A || []).length, CO.A || []]], 'loose', null, { cols: Math.min(6, Math.max(4, Math.ceil((CO.A || []).length / 2))) });
   addGroup(S, 'V', 0, 'reserve', 'your reserve', 15, 22.9, men('V'), 'wait', null);
-  addGroup(S, 'K', 0, 'cap', 'your captain', 15, 21.2, [['c', cfg.cap === false ? 0 : 1, [[cfg.capName || 'The captain', 3]]]], 'follow', null, { follow: 'C', gap: 3.7, side2: 0 });
+  addGroup(S, 'K', 0, 'cap', 'your captain', 15, 21.2, [['c', cfg.cap === false ? 0 : 1, [cfg.capUnit || [cfg.capName || 'The captain', 3]]]], 'follow', null, { follow: 'C', gap: 3.7, side2: 0 });
   // the enemy, by the plan they have chosen
   const e = (id, role, label, x, y, spec, stance, tgt, extra) => addGroup(S, id, 1, role, label, x, y, spec, stance, tgt, extra);
   const pl = S.plan, strong = S.wing, weak = strong === 'L' ? 'R' : 'L';
@@ -270,7 +270,9 @@ function hurt(S, C, d, by, o) { d.hp -= 1; d.hitT = S.t; d.nv -= P.nvHit + (o.fl
   const G = S.groups, g = G[d.g]; for (const u of C.st[d.s]) { if (u === d || !standing(u)) continue; const q = Math.hypot(u.x - d.x, u.y - d.y); if (q <= 3.5) u.nv -= P.nvFall * (u.g === d.g ? 1 : 0.6); }
   for (const u of C.st[1 - d.s]) if (standing(u) && Math.hypot(u.x - d.x, u.y - d.y) <= 3.5) u.nv = Math.min(u.nv0 + 0.1, u.nv + P.nvHeart);
   if (d.s === 1) { S.stats.theirDown++; if (d.k === 'l') { S.stats.chiefDown = S.t; for (const u of C.st[1]) u.nv -= P.nvChief; say(S, 'Their chief is down! The fight goes out of his men.', 5, 'chief'); } }
-  else if (d.k === 'c') { for (const u of C.st[0]) u.nv -= 0.15; say(S, 'Your captain is down! He is carried out of the fight.', 5, 'capdown'); S.stats.capDown = true; }
+  else if (d.k === 'c') { for (const u of C.st[0]) u.nv -= 0.15; S.stats.capDown = true;
+    if (!S.capHarm) say(S, 'Your captain is down! He is carried out of the fight.', 5, 'capdown');
+    else { d.dead = rnd(S) < P.deadChance * 0.75; if (d.dead) { for (const u of C.st[0]) u.nv -= 0.1; say(S, 'Your captain is cut down and killed!', 6, 'capdown'); } else say(S, 'Your captain is down, badly hurt, and the men carry the captain out of the fight.', 5, 'capdown'); } }
   else { const dead = rnd(S) < P.deadChance; d.dead = dead; (dead ? S.stats.ourDead : S.stats.ourHurt).push(d.name); say(S, dead ? d.name + ' is killed.' : d.name + ' goes down, badly hurt.', 2); }
 }
 function shoot(S, C, u, g) { if (u.cd > 0) return; const foes = C.st[1 - u.s]; let pool = [], fg = null;
@@ -344,7 +346,7 @@ const MOM = [
         { need: 'A', k: 'arch', t: 'Turn the archers on them', d: 'Arrows thin them before they arrive. They still arrive.' },
         { k: 'push', t: 'Leave them. Break their line first', d: 'Everyone charges what is in front of them. It is a race.' }) }) },
   { id: 'chiefopen', mid: true, when: (S, C) => { const c = chiefUnit(S); if (!c || !standing(c) || S.t < 45) return null; const g = S.groups[c.g]; if (S.plan === 'chief' && g.role === 'guard' && g.n > 2) return null; return c.eng ? {} : null; }, build: (S) => ({ v: 'a', title: 'Their chief is in the front rank now, with few of his men left round him.', focus: [chiefUnit(S).g], arrow: null, opts: optList(
-        capUp(S) && { k: 'duel', t: 'Go for him yourself', d: 'If he falls, the fight goes out of his men. If your captain goes down, he is carried out and the men lose heart.' },
+        capUp(S) && { k: 'duel', t: 'Go for him yourself', d: 'If he falls, the fight goes out of his men. ' + (S.capHarm ? 'Your captain could be wounded, or killed.' : 'If your captain goes down, he is carried out and the men lose heart.') },
         { need: 'A', k: 'arch', t: 'Every archer on the chief', d: 'Safer, and slower. He is well armoured.' },
         { k: 'leave', t: 'Leave him. Keep the line', d: 'Nothing changes.' }) }) },
   { id: 'giving', mid: true, when: (S, C) => { for (const id of ['L', 'C', 'R']) { const g = S.groups[id]; if (!g.n || !g.eng || g.broke || S.t - (g.engT || S.t) < 12) continue; const o = S.groups[g.main]; if (!o || o.n < Math.max(2, g.n)) continue; if (g.n <= g.n0 * 0.5 || g.nv < 0.38) return { g: id }; } return null; },
@@ -363,7 +365,7 @@ const MOM = [
         { k: 'leave', t: 'Hold the line', d: 'He must get out by himself, or not at all.' }] }) },
   { id: 'losing', end: true, gap: 20, when: (S, C) => { const us = sideCount(S, C, 0), them = sideCount(S, C, 1); return S.metT && us.f <= 0.8 && them.f >= 0.5 && (them.f - us.f >= 0.12 || us.nv < 0.5) ? {} : null; }, build: (S) => ({ v: 'a', title: 'The fight is going against you.', focus: [], arrow: null, opts: optList(
         { k: 'out', t: 'Pull the company out', d: 'The fight is lost, but most of the men walk away.' },
-        capUp(S) && { k: 'cap', t: 'Go into the line yourself', d: 'The men take heart. If your captain goes down, he is carried out and the men lose heart.' },
+        capUp(S) && { k: 'cap', t: 'Go into the line yourself', d: 'The men take heart. ' + (S.capHarm ? 'Your captain could be wounded, or killed.' : 'If your captain goes down, he is carried out and the men lose heart.') },
         { k: 'stand', t: 'Stand and fight on', d: 'It may still turn.' }) }) },
   { id: 'waver', end: true, when: (S, C) => { const them = sideCount(S, C, 1), us = sideCount(S, C, 0); return S.metT && them.f <= 0.72 && them.nv < 0.5 && us.f > them.f ? {} : null; }, build: (S) => ({ v: 'a', title: 'They are close to breaking.', focus: [], arrow: null, opts: [
         { k: 'press', t: 'Everyone forward, now', d: 'A hard push may break them at once. Tired men charge badly.' },
@@ -418,7 +420,7 @@ const GO = {
   'waver.a.press': S => { for (const id of ['L', 'C', 'R', 'V']) if (S.groups[id].n && S.groups[id].stance !== 'wait') set(S, id, 'charge', {}); for (const u of S.units) if (u.s === 1 && standing(u)) u.nv -= 0.03; },
   'waver.a.steady': S => { for (const id of ['L', 'C', 'R']) if (S.groups[id].n && S.groups[id].eng) set(S, id, 'wall', {}); },
   'waver.a.quarter': S => { let n = 0, nv = 0; for (const u of S.units) if (u.s === 1 && standing(u)) { n++; nv += u.nv; } nv = n ? nv / n : 0; const p = clamp(0.95 - nv * 1.5 + (1 - n / S.n0[1]) * 0.2, 0.08, 0.85);
-    if (rnd(S) < p) { S.end = 'yield'; S.endT = S.t + 6; say(S, 'They throw down their arms.', 5); } else { for (const u of S.units) if (u.s === 1 && standing(u)) u.nv = Math.min(u.nv0 + 0.1, u.nv + 0.12); say(S, 'They take it for weakness, and come on.', 4); } },
+    if (rnd(S) < p) { S.end = 'yield'; S.endT = S.t + 6; say(S, 'They throw down their arms.', 5); } else { for (const u of S.units) if (u.s === 1 && standing(u)) u.nv = Math.min(u.nv0 + 0.1, u.nv + 0.12); say(S, S.rv >= 6 ? 'They refuse your offer of quarter, and come on.' : 'They take it for weakness, and come on.', 4); } },
 };
 function nearestOur(S, c) { let b = null, bd = 1e9; for (const id of ['L', 'C', 'R']) { const g = S.groups[id]; if (!g.n) continue; const d = Math.hypot(g.cx - c.x, g.cy - c.y); if (d < bd) { bd = d; b = id; } } return b; }
 function capUp(S) { const k = capUnit(S); return !!(k && standing(k)); }
@@ -586,7 +588,7 @@ return API;
     const ch = (cx, cy) => LAND.rows[cy] ? LAND.rows[cy][cx] || 'w' : 'w';
     const costAt = (cx, cy) => { const c = ch(cx, cy); const b = COST[c.toLowerCase()] ?? 2; return /[A-Z]/.test(c) ? b + .6 : b; };
     const isLand = q => { const [cx, cy] = cellOf(q); return isFinite(costAt(cx, cy)); };
-    const RV = opts.rv || 1; // rules version saved with the game (2 = live battles; 3 = night writing pass; 4 = play-test rules; 5 = captain's calls battles; all Dec 12, 2026)
+    const RV = opts.rv || 1; // rules version saved with the game (2 = live battles; 3 = night writing pass; 4 = play-test rules; 5 = captain's calls battles; 6 = the captain's own kit and wounds; all Dec 12, 2026)
     // towns swallowed by a cataclysm before the map was drawn have no spot on it: give each one, near a living town and on land
     if (RV >= 2) for (const p of Object.values(W.places).filter(p => p.swallowed && !isFinite(p.x))) { const towns = live().sort((a, b) => a.name < b.name ? -1 : 1); if (!towns.length) break;
       const pref = towns.filter(t => (t.hab || []).some(h => (p.hab || []).includes(h))); const pool = pref.length ? pref : towns;
@@ -692,6 +694,7 @@ return API;
     function heal(d, resting) {
       const pm = (1 / 10) * (1 + (has('medic') ? .3 : 0) + .25 * G.gear.surgeon + (resting ? .8 : 0) + (charm('mend') ? .5 : 0) + (LEGACY ? 0 : .1 * Math.min(3, kitCount('medkit')))), pb = pm / 1.8; // a cut mends in a week or two; a bad wound in a few weeks
       for (const m of G.men) { const k = m.atCamp && G.camp && G.camp.b.infirmary ? 3 : 1; if (m.wound === 2 && r() < 1 - Math.pow(1 - Math.min(.9, pb * k), d)) m.wound = 1; else if (m.wound === 1 && r() < 1 - Math.pow(1 - Math.min(.9, pm * k), d)) m.wound = 0; }
+      if (RV >= 6 && G.capWound) { const was = G.capWound; if (G.capWound === 2 && r() < 1 - Math.pow(1 - Math.min(.9, pb), d)) G.capWound = 1; else if (G.capWound === 1 && r() < 1 - Math.pow(1 - Math.min(.9, pm), d)) G.capWound = 0; if (!G.capWound && was) feed('Your captain\'s wounds have healed.', 'company'); }
     }
     const crosses = d => G.day + d >= SEASON_DAYS;
     function lettersDue() { if (!G.letters.length) return false; G.halted = true; if (!G.events.some(e => e.kind === 'due')) G.events.push({ kind: 'due', title: 'The season is turning', text: `You have ${G.letters.length} letter${G.letters.length > 1 ? 's' : ''} to answer before the season turns. Read ${G.letters.length > 1 ? 'them' : 'it'} under House; look around first if you like.`, choices: [{ label: 'Read the letters', no: true }] }); return true; }
@@ -786,7 +789,7 @@ return API;
       if (ch.heir) { n = P(ch.heir); n.faction = FN; n.outlaw = false; }
       else { const m = G.men.find(x => x.id === ch.lt); G.men = G.men.filter(x => x !== m);
         n = A.makePerson({ people: m.people, faction: FN, place: G.at || nearestTown(G.pos).name, house: 'of the ' + short, sex: r() < .5 ? 'F' : 'M', born: W.year - A.PEOPLES[m.people].adult - 6 - Math.floor(r() * 10), name: m.name, role: 'head', coin: 0, estate: 0, retainers: 0 }); }
-      const old = capP(); if (old) old.offices = old.offices.filter(o => o !== 'leader');
+      const old = capP(); if (old) old.offices = old.offices.filter(o => o !== 'leader'); if (RV >= 6) capKitOff('new');
       G.cap = n.id; f.leader = n.id; n.offices.push('leader'); n.role = 'head';
       G.renown = Math.round(G.renown * (ch.heir ? .8 : .6)); G.generation = (G.generation || 1) + (ch.heir ? 1 : 0);
       if (ch.heir) G.milestones.heir = G.milestones.heir || when();
@@ -2107,9 +2110,12 @@ return API;
       const top = Math.min(3, 1 + ((t.size || 0) > 1200 ? 1 : 0) + ((t.size || 0) > 3000 || forge ? 1 : 0)); const kits = Object.keys(KITS).filter((k, i) => i === 0 || h01(pn + k, 'kit') < .6); return { top, kits }; }
     const itemName = it => it.t === 'w' ? WPN[it.v] : it.t === 'a' ? ARM[it.v] : KITS[it.v].name;
     const itemPrice = it => it.t === 'w' ? WPN_P[it.v] : it.t === 'a' ? ARM_P[it.v] : KITS[it.v].price;
-    const kitCount = k => fighters().filter(m => m.gear && m.gear.k === k && !(m.trainT > G.T)).length;
+    const kitCount = k => fighters().filter(m => m.gear && m.gear.k === k && !(m.trainT > G.T)).length + (RV >= 6 && G.capKit && G.capKit.k === k ? 1 : 0);
     function toStores(it, from) { if (!it || (it.t !== 'k' && !it.v)) return; (G.stores = G.stores || []).push({ id: 'it' + G.nid++, t: it.t, v: it.v, from }); }
-    function equip(arg) { if (LEGACY || G.state !== 'camp') return; const [id, slot, how, val] = String(arg).split('|'); const m = G.men.find(x => x.id === id); if (!m || !['w', 'a', 'k'].includes(slot)) return; const gr = gearOf(m);
+    const capGear = () => G.capKit || (G.capKit = { w: 0, a: 0, k: null });   /* rules 6: the captain carries kit like any sword */
+    const capMan = () => { const c = capP(); return c ? { id: 'cap', name: first(c), gear: capGear() } : null; };
+    function capKitOff(why) { const k = G.capKit, c = capP(); if (!k) return; const nm = c ? first(c) : 'the captain'; if (k.w) toStores({ t: 'w', v: k.w }, nm); if (k.a) toStores({ t: 'a', v: k.a }, nm); if (k.k) toStores({ t: 'k', v: k.k }, nm); G.capKit = null; G.capWound = 0; }
+    function equip(arg) { if (LEGACY || G.state !== 'camp') return; const [id, slot, how, val] = String(arg).split('|'); if (id === 'cap' && (RV < 6 || (how === 'buy' && val === 'bow') || (how === 'store' && (G.stores || []).some(x => x.id === val && x.v === 'bow')))) return; const m = id === 'cap' ? capMan() : G.men.find(x => x.id === id); if (!m || !['w', 'a', 'k'].includes(slot)) return; const gr = gearOf(m);
       const cur = slot === 'k' ? (gr.k ? { t: 'k', v: gr.k } : null) : { t: slot, v: gr[slot] }; const set = it => { if (slot === 'k') gr.k = it ? it.v : null; else gr[slot] = it ? it.v : 0; };
       if (how === 'off') { if (!cur || (slot !== 'k' && !cur.v)) return; toStores(cur, m.name); set(null); feed(`${m.name} handed in ${itemName(cur)}. It goes into the company's stores.`, 'company'); return; }
       if (how === 'store') { const i = (G.stores || []).findIndex(x => x.id === val && x.t === slot); if (i < 0) return; const it = G.stores.splice(i, 1)[0]; toStores(cur, m.name); set(it); feed(`${m.name} now carries ${itemName(it)}${it.from ? `, that once belonged to ${it.from}` : ''}.`, 'company'); return; }
@@ -2136,7 +2142,7 @@ return API;
       const line = rite === 'leave' ? `${q.name} was left where he fell${kitWith ? ', with his weapons and armour' : ''}.` : rite === 'road' ? `${q.name} was buried by the road${kitWith ? ', with his weapons and armour' : ''}.` : rite === 'temple' ? `${q.name} was given rites at the temple${kitWith ? ' and buried with his weapons and armour' : ''}, for ${money(cost)}.` : `The company held a funeral for ${q.name}${kitWith ? ' and buried him with his weapons and armour' : ''}, for ${money(cost)}.`;
       feed(`${line}${has && !kitWith ? ' His kit was taken back for the living.' : ''}${heart ? ` The company's heart ${heart > 0 ? 'rose' : 'fell'} by ${Math.abs(heart)}.` : ''}`, 'company'); }
     function mournDefaults() { for (const q of (G.mourn || []).slice()) mourn(`${q.id}|bury|road`); }
-    function kitView() { return LEGACY ? null : { WPN, ARM, WPN_P, ARM_P, KITS, shop: G.at ? shopAt(G.at) : null, stores: (G.stores || []).map(x => ({ id: x.id, t: x.t, v: x.v, name: itemName(x), from: x.from })),
+    function kitView() { return LEGACY ? null : { cap: RV >= 6 && capP() ? { id: 'cap', name: first(capP()), gear: { ...capGear() }, wound: G.capWound || 0 } : null, WPN, ARM, WPN_P, ARM_P, KITS, shop: G.at ? shopAt(G.at) : null, stores: (G.stores || []).map(x => ({ id: x.id, t: x.t, v: x.v, name: itemName(x), from: x.from })),
       mourn: (G.mourn || []).map(q => ({ ...q, rites: Object.fromEntries(Object.entries(RITES).map(([k, R]) => [k, { t: R.t, d: R.d, cost: R.cost(q), heart: R.heart(q) + ((q.bond || 0) >= 3 ? (k === 'temple' || k === 'funeral' ? 1 : k === 'leave' ? -2 : 0) : 0) }])), hasGear: !!(q.gear.w || q.gear.a || q.gear.k), gearText: [q.gear.w ? WPN[q.gear.w] : null, q.gear.a ? ARM[q.gear.a] : null, q.gear.k ? KITS[q.gear.k].name : null].filter(Boolean).join(', ') })) }; }
 
     // ==== THE WORLD'S WOUND: cataclysms and spreading lands, in talk and in work
@@ -2768,7 +2774,9 @@ return API;
       if (mult > 2.3) { foeAt *= mult / 2.3; mult = 2.3; }
       const pl = CALLPLANS[B.ctx] || CALLPLANS.field, cap = capP();
       return { seed: Math.floor(h01(B.n + ':' + G.T + ':' + B.c.id, 'calls') * 2147483647), plan: pl[Math.floor(h01(B.n + ':' + B.c.id, 'cplan') * pl.length)], company: co, mult: +mult.toFixed(4), foeAt: +foeAt.toFixed(4),
-        out: +(B.mods.out * (B.blessed ? 1.1 : 1) * (has('archer') ? 1.05 : 1)).toFixed(4), cap: !!(cap && !cap.died), capName: cap ? 'Your captain' : null }; }
+        out: +(B.mods.out * (B.blessed ? 1.1 : 1) * (has('archer') ? 1.05 : 1)).toFixed(4), cap: !!(cap && !cap.died), capName: cap ? 'Your captain' : null, ...(RV >= 6 && cap && !cap.died ? capCfg() : {}) }; }
+    function capCfg() { const k = capGear(), wd = G.capWound || 0;   /* level-3 captain as before, plus his own weapon, armour and shield */
+      return { rv: RV, capHarm: true, capUnit: { id: 'cap', name: 'Your captain', at: +(1.24 * (1 + .15 * k.w)).toFixed(3), df: +(1.16 / (1 - .12 * k.a) * (k.k === 'shield' ? 1.25 : 1)).toFixed(3), w: wd ? 1 : 0 } }; }
     function callsStart(B) { B.K = { cfg: callsCfg(B), ans: [], pullT: null }; B.mods = { out: 1, inn: 1 }; G.state = 'calls'; }
     function callsSim(B) { const K = B.K, key = K.ans.join(',') + '|' + K.pullT, hit = callsCache.get(K); if (hit && hit.key === key) return hit.S;
       const S = CALLS.makeFight(K.cfg); let i = 0, guard = 0;
@@ -2782,6 +2790,7 @@ return API;
       for (const u of S.units) { if (!u.id) continue; const m = G.men.find(x => x.id === u.id); if (!m) continue;
         if (u.hp <= 0 && u.dead) dead.push(m); else if (u.hp <= 0) { if (m.wound < 2) { m.wound = 2; hurt++; } } else if (u.hp < u.mx && m.wound < 1) { m.wound = 1; hurt++; } }
       B.hurt += hurt; for (const m of dead) { G.men = G.men.filter(x => x !== m); B.dead.push(m.name); markFallen(B, m); }
+      if (RV >= 6) { const cu = S.units.find(u => u.id === 'cap'); if (cu) { if (cu.dead) { B.capDied = true; capKitOff('fell'); } else if (cu.hp <= 0) G.capWound = 2; else if (cu.hp < cu.mx) G.capWound = Math.max(1, G.capWound || 0); } }
       let th = 0; for (const u of S.units) if (u.s === 1 && CALLS.standing(u)) th++; B.EH = S.end === 'win' || S.end === 'yield' ? 0 : B.EH0 * th / Math.max(1, S.n0[1]); B.routed = S.end === 'loss'; B.round = 1;
       for (const l of S.log.filter(l => l.w >= 4 && !/^Your order/.test(l.s)).slice(-3)) B.log.push(l.s);
       B.log.push(`${lossLine(dead.length, hurt)}${foeState(B.foe, B.EH <= 0 ? 0 : B.EH / B.EH0)}`);
@@ -3533,7 +3542,7 @@ return API;
     applyTheme(); seenInit(); GRP(); reveal(G.pos, 7); if (G.at) G.kp[G.at] = 'seen';
     return { CALLS, act, view: () => tidyView(view()), rawView: view, plan, G, W, money, _t: opts.test ? { startBattle, choose, power, fighters, woundSay, wounds, stanceOf } : undefined };
   }
-  root.SellswordGame = Game; root.SellswordRules = 5; /* newest rules this file knows, shown on the start screen */
+  root.SellswordGame = Game; root.SellswordRules = 6; /* newest rules this file knows, shown on the start screen */
   root.sellMoney = n => { n = Math.max(0, n); if (n > 0 && n < 1) return Math.round(n * 10) + ' bits'; const c = Math.round(n); return c.toLocaleString('en-US') + (c === 1 ? ' coin' : ' coins'); };
   if (typeof module !== 'undefined') module.exports = Game;
 })(typeof window !== 'undefined' ? window : globalThis);
