@@ -975,7 +975,9 @@ const grpRow = m => `<div class="row" style="gap:2px;margin:2px 0;align-items:ce
 
 // ---- captain's calls: the fight plays here from the same rules the game uses (g.CALLS), so the screen and the game agree
 const BATTLEART = %%BATTLEART%%;   /* painted scenes, pixelized: generic so they fit any company, people or size */
-const bart = (b, k) => b && !b.beast && b.ctx !== 'beast' && BATTLEART[k] ? `<img class="bart" src="${BATTLEART[k]}" alt="">` : '';
+const bart = (b, k) => { if (!b) return ''; if (b.beast || b.ctx === 'beast') { const bc = (b.callsNext || (b.callsDone && b.callsDone.cfg) || {}).beast, great = bc ? bc.kind === 'great' : false;   /* beasts get their own scenes */
+    k = k === 'start' || k === 'skirmish' ? (great ? 'b_great' : 'b_pack') : k === 'victory' ? (b.beastFled || b.result === 'partial' ? 'b_escape' : 'b_kill') : k === 'defeat' ? 'b_defeat' : k; }
+  return BATTLEART[k] ? `<img class="bart" src="${BATTLEART[k]}" alt="">` : ''; };
 const KV = (function () {
   const $ = id => document.getElementById('k' + id), CELL = 6; let B = null, AW = 0, AH = 0, cv = null, ctx = null;
   let S = null, cfg = {}, bid = null, speed = 1, paused = false, acc = 0, last = 0, K = 2, raf = 0, done = false, kCap = 99;
