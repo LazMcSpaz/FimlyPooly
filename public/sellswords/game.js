@@ -700,7 +700,7 @@ return API;
     function tidyView(v) { groupRe(); return tidyWalk(v, '', 0); }
     const feed = (text, kind) => { text = tidy(text); G.feedSeq = (G.feedSeq || 0) + 1; const base = String(text).replace(/[\d,]+/g, '#'), top = G.feed[0];
       if ((opts.rv || 1) >= 3 && top && top.base === base && top.kind === (kind || 'company')) { top.n = (top.n || 1) + 1; top.text = `${text} (${top.n} times)`; top.when = when(); return; }
-      G.feed.unshift({ when: when(), text, kind: kind || 'company', base }); if (G.feed.length > 200) G.feed.length = 200; };
+      G.feed.unshift({ when: when(), text, kind: kind || 'company', base }); if (G.feed.length > 200) G.feed.length = 200; noteDeals(text, kind); };
     const deed = (text, size) => { A.fact({ verb: 'companyDeed', text, fac: FN, actor: G.cap, place: G.at || nearestTown(G.pos).name, size: size || 3 }); };
     const live = () => Object.values(W.places).filter(p => p.holder && W.factions[p.holder] && !W.factions[p.holder].gone && isFinite(p.x));
     const facOf = pn => W.places[pn] && W.factions[W.places[pn].holder];
@@ -734,6 +734,52 @@ return API;
     // each house keeps one backdrop colour for its portraits, handed out in the order the houses were founded
     let FCOLS = null; function facCols() { if (!FCOLS) { FCOLS = {}; let i = 0; for (const k of Object.keys(W.factions)) if (k !== FN) FCOLS[k] = i++; } else { let i = Object.keys(FCOLS).length; for (const k of Object.keys(W.factions)) if (k !== FN && !(k in FCOLS)) FCOLS[k] = i++; } return FCOLS; }
     // how a house stands with the company, for crests and warnings on the board
+    // ---- who's who (Dec 2026, Laz): names in news and talk open a card on that person, power, place or guild, with what the
+    // company has had to do with them. Built from the news as it is written, so it is rebuilt exactly when a save replays and
+    // never touches game state.
+    const DEAL = new Map(); let ENTI = null, ENTK = '';
+    function entIndex() {
+      const k = W.year + '|' + W.season + '|' + W.persons.size + '|' + Object.keys(W.factions).length + '|' + Object.keys(W.places).length + '|' + ((G && G.uqs) || []).filter(u => u.known || u.state !== 'free').length; if (ENTI && ENTK === k) return ENTI; ENTK = k;
+      const m = new Map(), put = (n, e) => { if (n && n.length >= 4 && !m.has(n)) m.set(n, e); };
+      for (const u of (G && G.uqs) || []) if (u.known || u.state !== 'free') put(cap1(u.name), { kind: 'unique', key: u.id });
+      for (const p of W.persons.values()) { if (p.faction === FN && !p.risen) continue; const n = fullN(p); if (n && / /.test(n)) put(n, { kind: 'person', key: p.id }); }
+      for (const f of Object.values(W.factions)) if (f.name !== FN) put(f.name.replace(/^the /, ''), { kind: 'faction', key: f.name });
+      for (const x of W.guilds || []) if (x.name) put(x.name.replace(/^the /, ''), { kind: 'guild', key: x.name });
+      for (const p of Object.values(W.places)) put(p.name, { kind: 'place', key: p.name });
+      const names = [...m.keys()].sort((a, b) => b.length - a.length).map(n => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+      ENTI = { m, re: null, src: names.length ? `(?<![\\p{L}ʻ'-])(${names.join('|')})(?![\\p{L}ʻ-])` : null }; return ENTI;
+    }
+    function noteDeals(text, kind) { const ix = entIndex(); if (!ix.src) return; ix.re = ix.re || new RegExp(ix.src, 'gu'); ix.re.lastIndex = 0; const seen = new Set(); for (const mt of String(text).matchAll(ix.re)) { const e = ix.m.get(mt[1]); if (!e || seen.has(e.key)) continue; seen.add(e.key);
+      const L = DEAL.get(e.key) || DEAL.set(e.key, []).get(e.key); L.push({ when: when(), y: W.year, text: String(text), kind: kind || 'company' }); if (L.length > 40) L.shift(); } }
+    function who(name) {
+      const ix = entIndex(), e = ix.m.get(String(name).replace(/^the /, '')) || ix.m.get(String(name)); if (!e) return null;
+      const all = DEAL.get(e.key) || [], good = all.filter(d => d.kind === 'good').length, bad = all.filter(d => d.kind === 'bad').length;
+      const dealt = all.length ? `${all.length === 1 ? 'Once' : all.length + ' times'} in your news${all.length > 1 ? ` since ${all[0].y}` : `, in ${all[0].y}`}${bad ? (all.length === 1 ? ' (bad news)' : `; ${bad} of them bad news`) : ''}` : 'not yet in your news';
+      const out = { kind: e.kind, name, lines: [], feel: null, why: [], deals: all.slice(-5).reverse().map(d => ({ when: d.when, text: d.text, kind: d.kind })), dealt };
+      const feelOf = fn => { const r = relTo(fn); return r ? { friend: 'a friend', friendly: 'friendly', neutral: 'neither friend nor foe', wary: 'wary of you', enemy: 'they hold a grudge against you' }[r] : null; }; const standing = fn => { const fe = feelOf(fn); return fe ? `Standing with ${fn}: ${fe}.` : null; };
+      const payNote = fn => { const P0 = (G.payers || {})[fn]; return P0 && P0.jobs ? `${P0.jobs} job${P0.jobs > 1 ? 's' : ''} for them; paid ${money(Math.round(P0.paid))} of ${money(Math.round(P0.promised))} promised` : null; };
+      const owes = fn => (G.dues || []).filter(d => !d.how && d.who === fn).reduce((a, d) => a + (d.amt || 0), 0);
+      if (e.kind === 'person') { const p = A.P(e.key); if (!p) return null; const f = W.factions[p.faction]; out.name = fullN(p);
+        out.lines.push(p.died ? `Died in ${p.died}.` : `${A.PEOPLES[p.people] ? PEOPLE_NAME[p.people] || p.people : p.people}, ${A.age(p)} years old.`);
+        const roles = []; if (f && f.leader === p.id) roles.push(`rules ${f.name}`); else if (f && f.heir === p.id) roles.push(`heir of ${f.name}`); else if (f && (f.council || []).includes(p.id)) roles.push(`sits on the council of ${f.name}`); else if (f && f.name !== FN) roles.push(`of ${f.name}`);
+        const lordOf = Object.values(W.places).filter(pl => pl.lord === p.id).map(pl => pl.name); if (lordOf.length) roles.push(`lord of ${lordOf.join(', ')}`);
+        const sp = p.spouse && A.P(p.spouse); if (sp && !sp.died) roles.push(`married to ${fullN(sp)}`); if (p.risen || (W.menaces || []).some(m => m.id === p.id && !m.end)) roles.push('an outlaw the roads talk about');
+        if (roles.length && !p.died) out.lines.push(cap1(roles.join('; ')) + '.');
+        if (p.place && !p.died && W.places[p.place]) out.lines.push(`Last heard of in ${p.place}.`);
+        out.known = W.facts.filter(x => x.actor === p.id || x.target === p.id).slice(-3).reverse().map(x => { try { return R(x); } catch (err) { return null; } }).filter(Boolean);
+        if (f && f.name !== FN) { out.feel = standing(f.name); const pn = payNote(f.name); if (pn) out.why.push(cap1(pn) + '.'); } }
+      else if (e.kind === 'faction') { const f = W.factions[e.key]; if (!f) return null; out.name = f.name; const L0 = f.leader && A.P(f.leader);
+        out.lines.push(f.gone ? 'No longer a power on the island.' : `${PEOPLE_NAME[f.people] || f.people}. ${f.places.length ? `Holds ${f.places.length > 3 ? f.places.length + ' towns, ' + f.places.slice(0, 3).join(', ') + ' among them' : f.places.join(', ')}.` : 'Holds no town.'}`);
+        if (L0 && !L0.died) out.lines.push(`Ruled by ${fullN(L0)}.`); if (f.wars && f.wars.size) { const ow = [...f.wars].filter(x => x !== FN).slice(0, 3); out.lines.push(ow.length ? `At war with ${ow.join(', ')}${f.wars.has(FN) ? ', and with you' : ''}.` : 'At war with you.'); }
+        out.feel = standing(f.name); const pn = payNote(f.name); if (pn) out.why.push(cap1(pn) + '.'); const ow = owes(f.name); if (ow) out.why.push(`They still owe you ${money(ow)}.`);
+        const l = A.peek(f.name, FN) || {}; if ((l.griev || 0) >= 1) out.why.push(`Grievances against you: ${Math.round(l.griev)}.`); }
+      else if (e.kind === 'place') { const pl = W.places[e.key]; if (!pl) return null; out.lines.push(pl.holder ? `${pl.size >= 6000 ? 'A city' : pl.size >= 2500 ? 'A town' : 'A small town'} held by ${pl.holder === FN ? 'you' : pl.holder}.` : 'Empty now.');
+        const lord = pl.lord && A.P(pl.lord); if (lord && !lord.died) out.lines.push(`Its lord is ${fullN(lord)}.`); const hs = (W.guilds || []).filter(x => !x.gone && (x.halls || []).includes(pl.name)).map(x => x.name); if (hs.length) out.lines.push(`Halls here: ${hs.join(', ')}.`);
+        if (shutTo(pl.name)) out.feel = 'Its gates are shut to you.'; else if (pl.holder && pl.holder !== FN) out.feel = standing(pl.holder); }
+      else if (e.kind === 'guild') { const x = (W.guilds || []).find(y => y.name === e.key); if (!x) return null; out.lines.push(`${cap1(x.kind === 'swords' ? 'a sword company' : x.kind === 'magic' ? 'a guild of mages' : x.kind === 'crime' ? 'a criminal guild' : 'a guild')}${x.hq ? `, based in ${x.hq}` : ''}.${x.gone ? ' Gone now.' : ''}`); const pn = payNote(x.name); if (pn) out.why.push(cap1(pn) + '.'); }
+      else if (e.kind === 'unique') { const u = (G.uqs || []).find(y => y.id === e.key); if (!u) return null; out.name = cap1(u.name); try { out.lines.push(uqStory(u).split('. ')[0].replace(/\.?$/, '.')); } catch (err) {} out.lines.push(u.state === 'joined' ? 'Rides with your company.' : u.state === 'taken' ? 'Rides with another company now.' : u.at ? `Last heard of around ${u.at}.` : 'Whereabouts unknown.'); }
+      return out;
+    }
     function relTo(fn) { if (!fn || !W.factions[fn] || fn === FN) return null; const l = A.peek(fn, FN) || {}; const t = l.trust == null ? 3 : l.trust; return (l.griev || 0) >= 3 ? 'enemy' : t >= 5 ? 'friend' : t >= 3.8 ? 'friendly' : t < 2.2 ? 'wary' : 'neutral'; } // everyone starts at trust 3
     // what the payer could hand over today. Read only: it never touches a purse (the screen may ask at any time)
     const purseNow = gd => gd.coin === undefined ? Math.max(3000, (gd.members || []).length * 1500) : gd.coin;
@@ -4076,7 +4122,7 @@ return API;
     deed(`${fullN(cap)} raised a company of swords at ${G.at}, ${cname}.`, 3);
     applyTheme(); seenInit(); GRP(); reveal(G.pos, 7); if (G.at) G.kp[G.at] = 'seen';
     if (RV >= 14 && RV < 16 && opts.world) { if (!G.roadT) G.roadT = live().map(p => p.name).sort(); buildRoads(G.roadT); }
-    return { CALLS, act, view: () => tidyView(view()), rawView: view, plan, G, W, money, _t: opts.test ? { makeCast, uqMeet, startBattle, choose, power, fighters, woundSay, wounds, stanceOf, SP, spJobs, wildWork, siteFrom, lootSite, payOutQuiet, dueChoose, loanChoose, duesTick } : undefined };
+    return { CALLS, act, view: () => tidyView(view()), rawView: view, plan, G, W, money, who, entRe: () => entIndex().src, _t: opts.test ? { makeCast, uqMeet, startBattle, choose, power, fighters, woundSay, wounds, stanceOf, SP, spJobs, wildWork, siteFrom, lootSite, payOutQuiet, dueChoose, loanChoose, duesTick } : undefined };
   }
   root.SellswordGame = Game; root.SellswordRules = 17; /* newest rules this file knows, shown on the start screen */
   root.sellMoney = n => { n = Math.max(0, n); if (n > 0 && n < 1) return Math.round(n * 10) + ' bits'; const c = Math.round(n); return c.toLocaleString('en-US') + (c === 1 ? ' coin' : ' coins'); };
