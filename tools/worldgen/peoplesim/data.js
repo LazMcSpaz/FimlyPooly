@@ -185,4 +185,21 @@ let BROAD = null;
 if (process.env.BROAD) { BROAD = require('./broad_world.js').build(+(process.argv[2] || 1));
   for (const arr of [PLACES, FACTIONS, ARRIVALS, NEIGHBOURS, ZONE_BORDER]) arr.length = 0;
   PLACES.push(...BROAD.PLACES); FACTIONS.push(...BROAD.FACTIONS); ARRIVALS.push(...BROAD.ARRIVALS); NEIGHBOURS.push(...BROAD.NEIGHBOURS); ZONE_BORDER.push(...BROAD.ZONE_BORDER); }
+
+// Dec 2026, fuller worlds: more house names, made the way the hand-written ones are (fixed order, no dice), so keeps and
+// sworn lesser houses never run out. The hand-written names stay first.
+{ const more = (pp, list) => { for (const h of list) if (!pp.houses.includes(h)) pp.houses.push(h); };
+  const RA = ['Grey', 'Long', 'Deep', 'Broad', 'Old', 'High', 'Black', 'Moss', 'Iron', 'Cold', 'Hollow', 'Elder', 'Low', 'Ash', 'Stone', 'Red', 'White', 'Ninth', 'Root', 'Lichen'], RB = ['Stone', 'Wall', 'Hearth', 'Ring', 'Cairn', 'Gate', 'Door', 'Arch', 'Step', 'Well', 'Stair', 'Lintel', 'Root', 'Pillar', 'Spring', 'Roof'];
+  const rod = []; for (let i = 0; i < RB.length; i++) for (let j = 0; j < RA.length; j++) { const a = RA[(j + i * 7) % RA.length], b = RB[i]; if (a !== b) rod.push(a + '-' + b); } more(PEOPLES.Roduro, rod);
+  const HA = ['Tide', 'Shell', 'Reef', 'Gull', 'Kelp', 'Pearl', 'Heron', 'Seal', 'Driftwood', 'Mist', 'Coral', 'Tern', 'Eel', 'Crab', 'Shoal', 'Foam', 'Sand', 'Squall', 'Lagoon', 'Oyster', 'Cormorant', 'Wave', 'Anchor', 'Sail', 'Swell', 'Mullet', 'Sponge', 'Urchin', 'Whelk', 'Ray'];
+  more(PEOPLES.Horaro, HA.map(x => x + ' Line'));
+  const QA = ['Shield', 'Sun', 'Ash', 'Bronze', 'Red', 'Bell', 'Spear', 'Blood', 'Fire', 'Stone', 'Jaguar', 'Obsidian', 'Feather', 'Skull', 'Smoke', 'Iron'], QB = ['splitter', 'born', 'hand', 'eye', 'step', 'keeper', 'breaker', 'singer', 'walker', 'brand', 'cleaver', 'caller'];
+  const qot = []; for (let i = 0; i < QB.length; i++) for (let j = 0; j < QA.length; j++) qot.push(QA[(j + i * 5) % QA.length] + '-' + QB[i]); more(PEOPLES.Qotiro, qot);
+  more(PEOPLES.Tadoro, ['of the Ledger', 'of the Lamp', 'of the Scales', 'of the Quill', 'of the Index', 'of the Long Count', 'of the Second Copy', 'of the Archive', 'of the Map', 'of the Bound Book', 'of the Witness', 'of the Abacus', 'of the Clear Hand', 'of the Red Ink', 'of the Tally', 'of the Covenant']);
+}
+// Dec 2026: given names from the canon list (names_canon.json: 160 male, 160 female and 56 either per people, each with a meaning).
+// Five names per people and sex are common, like Johns and Michaels: anyone may share them. All others are unique among the living.
+{ const CN = require('./names_canon.json'); const up = n => n.replace(/\p{L}/u, c => c.toUpperCase());
+  for (const [k, list] of Object.entries(CN)) { if (!PEOPLES[k]) continue; const by = { M: [], F: [] }; for (const x of list) { const n = up(x.n); if (x.g === 'Male' || x.g === 'Either') by.M.push(n); if (x.g === 'Female' || x.g === 'Either') by.F.push(n); }
+    const short = a => { const s5 = a.filter(n => n.length <= 5); return [0, 1, 2, 3, 4].map(i => s5[Math.floor(i * s5.length / 5)]); }; PEOPLES[k].given = { M: by.M, F: by.F, commonM: short(list.filter(x => x.g === 'Male').map(x => up(x.n))), commonF: short(list.filter(x => x.g === 'Female').map(x => up(x.n))), meaning: Object.fromEntries(list.map(x => [up(x.n), x.m])) }; } }
 module.exports = { CALAMITIES, ZONE_BORDER, BEASTS, MONEY, PEOPLES, TAGS, LEAN, PLACES, FACTIONS, ARRIVALS, NEIGHBOURS, INCIDENTS, BROAD };

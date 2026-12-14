@@ -103,6 +103,6 @@ function build(seed) {
   const CUSTOMS = Object.fromEntries(live.map(g => [g.name, g.customs || []]));
   const REALMS = (B.realms || []).filter(r => !r.ended && G(r.group) && !G(r.group).gone).map(r => ({ name: r.name, form: r.form, title: r.title, how: r.how, overlord: G(r.group).name, capital: r.capital, y: r.y, founder: r.founder, rival: r.rival || null }));
   const FEALTY = live.filter(g => g.lord != null && G(g.lord) && !G(g.lord).gone).map(g => ({ from: g.name, to: G(g.lord).name }));
-  return { GUILDS: B.guilds || [], WORKS: B.works || [], REALMS, FEALTY, OPEN, STORIES, CUSTOMS, PLACES, FACTIONS: FACS, NEIGHBOURS, ZONE_BORDER, ARRIVALS, REL, PREHISTORY, landing, college: college && college.name };
+  return { VILLAGES: (B.villages || []).filter(v => !v.gone), GUILDS: B.guilds || [], WORKS: B.works || [], REALMS, FEALTY, OPEN, STORIES, CUSTOMS, PLACES, FACTIONS: FACS, NEIGHBOURS, ZONE_BORDER, ARRIVALS, REL, PREHISTORY, landing, college: college && college.name };
 }
 module.exports = { build };

@@ -28,7 +28,7 @@ BROAD=1 WATCH=1 node sim.js 3      # detailed history, years 300-450
   - `state_3.json`: the end state, with people, factions, places, ruins and the settlement ledger.
 - **Time:** about 5 seconds per world.
 - **Other worlds:** use another seed number in place of 3 for both `broad.js` and `sim.js`.
-- **Check your copy:** from a clean copy (Dec 14 2026), seed 3 prints "seed 3: 2003 facts, 63 alive, 205 ever lived".
+- **Check your copy:** from a clean copy (Dec 14 2026), seed 3 prints a line like "seed 3: … alive, … ever lived" (worlds got bigger on Dec 14 2026: about 20 towns, 15 keeps, 60 villages, 250 living named people; 35-60 seconds a world).
 
 ## Switches
 

@@ -176,7 +176,7 @@ function steadings(o, M, ST, LOG) {
     for (const x of s.named) { if (!x.sim && (!NAMES[x.people] || !NAMES[x.people].some(n => n.n.toLowerCase() === x.name.toLowerCase()))) problems.push(`${x.full} has a name not from the ${x.people} list`);
       if (x.sim && (!P[x.sim] || P[x.sim].died)) problems.push(`${x.full} at ${s.name} is not alive in the history`); if (x.age > (LIFE[x.people] || 100) * .92) problems.push(`${x.full} at ${s.name} is ${x.age}`); }
     for (const t of steads) if (t !== s && miles(t.cell, s.cell) < 1.5 * MI) problems.push(`${s.name} and ${t.name} sit on top of each other`); }
-  for (const t of live) { const n = steads.filter(s => s.nearTown === t.name && !s.bound).length; if (n < 1) problems.push(`${t.name} has no small places`); }
+  for (const t of live) { const n = steads.filter(s => s.nearTown === t.name && !s.bound).length; if (n < 1 && !(ST.villages || []).some(v => !v.gone && v.town === t.name)) problems.push(`${t.name} has no small places`); } // Dec 2026: a town with villages of its own is not bare
   o.steads = steads; o.steadCount = { places: steads.length, named: steads.reduce((a, s) => a + s.named.length, 0), people: steads.reduce((a, s) => a + s.named.length + s.crowd, 0) };
   return [...new Set(problems)];
 }

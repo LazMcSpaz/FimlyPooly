@@ -59,6 +59,30 @@
    "what": "broken ground at the mountain foot"
   },
   {
+   "kind": "ore",
+   "x": 108,
+   "y": 99,
+   "c": 25452,
+   "score": 0.339,
+   "what": "broken ground at the mountain foot"
+  },
+  {
+   "kind": "ore",
+   "x": 120,
+   "y": 40,
+   "c": 10360,
+   "score": 0.316,
+   "what": "mountain flank"
+  },
+  {
+   "kind": "ore",
+   "x": 162,
+   "y": 125,
+   "c": 32162,
+   "score": 0.215,
+   "what": "broken ground at the mountain foot"
+  },
+  {
    "kind": "valley",
    "x": 82,
    "y": 202,
@@ -72,6 +96,14 @@
    "y": 112,
    "c": 28874,
    "score": 0.763,
+   "what": "river valley"
+  },
+  {
+   "kind": "valley",
+   "x": 61,
+   "y": 204,
+   "c": 52285,
+   "score": 0.746,
    "what": "river valley"
   },
   {
@@ -92,11 +124,11 @@
   },
   {
    "kind": "valley",
-   "x": 84,
-   "y": 164,
-   "c": 42068,
-   "score": 0.695,
-   "what": "river valley"
+   "x": 90,
+   "y": 181,
+   "c": 46426,
+   "score": 0.697,
+   "what": "lowland farmland"
   },
   {
    "kind": "valley",
@@ -108,10 +140,42 @@
   },
   {
    "kind": "valley",
+   "x": 82,
+   "y": 162,
+   "c": 41554,
+   "score": 0.669,
+   "what": "lowland farmland"
+  },
+  {
+   "kind": "valley",
    "x": 193,
    "y": 140,
    "c": 36033,
    "score": 0.655,
+   "what": "lowland farmland"
+  },
+  {
+   "kind": "valley",
+   "x": 141,
+   "y": 23,
+   "c": 6029,
+   "score": 0.631,
+   "what": "lowland farmland"
+  },
+  {
+   "kind": "valley",
+   "x": 213,
+   "y": 130,
+   "c": 33493,
+   "score": 0.628,
+   "what": "lowland farmland"
+  },
+  {
+   "kind": "valley",
+   "x": 155,
+   "y": 185,
+   "c": 47515,
+   "score": 0.617,
    "what": "lowland farmland"
   },
   {
@@ -148,10 +212,10 @@
   },
   {
    "kind": "fishing",
-   "x": 109,
-   "y": 96,
-   "c": 24685,
-   "score": 0.632,
+   "x": 93,
+   "y": 102,
+   "c": 26205,
+   "score": 0.627,
    "what": "river mouth"
   },
   {
@@ -171,6 +235,46 @@
    "what": "river mouth"
   },
   {
+   "kind": "fishing",
+   "x": 102,
+   "y": 61,
+   "c": 15718,
+   "score": 0.576,
+   "what": "river mouth"
+  },
+  {
+   "kind": "fishing",
+   "x": 200,
+   "y": 34,
+   "c": 8904,
+   "score": 0.561,
+   "what": "river mouth"
+  },
+  {
+   "kind": "fishing",
+   "x": 113,
+   "y": 192,
+   "c": 49265,
+   "score": 0.542,
+   "what": "river mouth"
+  },
+  {
+   "kind": "fishing",
+   "x": 219,
+   "y": 123,
+   "c": 31707,
+   "score": 0.523,
+   "what": "river mouth"
+  },
+  {
+   "kind": "fishing",
+   "x": 130,
+   "y": 213,
+   "c": 54658,
+   "score": 0.522,
+   "what": "river mouth"
+  },
+  {
    "kind": "lakefish",
    "x": 122,
    "y": 104,
@@ -184,6 +288,14 @@
    "y": 143,
    "c": 36711,
    "score": 0.462,
+   "what": "lake shore"
+  },
+  {
+   "kind": "lakefish",
+   "x": 114,
+   "y": 158,
+   "c": 40562,
+   "score": 0.276,
    "what": "lake shore"
   },
   {
@@ -220,9 +332,41 @@
   },
   {
    "kind": "grain",
-   "x": 144,
-   "y": 152,
-   "c": 39056,
+   "x": 151,
+   "y": 147,
+   "c": 37783,
+   "score": 1.1,
+   "what": "open grain plain"
+  },
+  {
+   "kind": "grain",
+   "x": 139,
+   "y": 169,
+   "c": 43403,
+   "score": 1.1,
+   "what": "open grain plain"
+  },
+  {
+   "kind": "grain",
+   "x": 97,
+   "y": 171,
+   "c": 43873,
+   "score": 1.1,
+   "what": "open grain plain"
+  },
+  {
+   "kind": "grain",
+   "x": 121,
+   "y": 184,
+   "c": 47225,
+   "score": 1.1,
+   "what": "open grain plain"
+  },
+  {
+   "kind": "grain",
+   "x": 98,
+   "y": 199,
+   "c": 51042,
    "score": 1.1,
    "what": "open grain plain"
   },
@@ -236,17 +380,17 @@
   },
   {
    "kind": "timber",
-   "x": 106,
-   "y": 62,
-   "c": 15978,
+   "x": 109,
+   "y": 63,
+   "c": 16237,
    "score": 1,
    "what": "old forest"
   },
   {
    "kind": "timber",
    "x": 187,
-   "y": 73,
-   "c": 18875,
+   "y": 72,
+   "c": 18619,
    "score": 1,
    "what": "old forest"
   },
@@ -260,9 +404,33 @@
   },
   {
    "kind": "timber",
-   "x": 90,
+   "x": 89,
    "y": 160,
-   "c": 41050,
+   "c": 41049,
+   "score": 1,
+   "what": "old forest"
+  },
+  {
+   "kind": "timber",
+   "x": 57,
+   "y": 180,
+   "c": 46137,
+   "score": 1,
+   "what": "old forest"
+  },
+  {
+   "kind": "timber",
+   "x": 77,
+   "y": 186,
+   "c": 47693,
+   "score": 1,
+   "what": "old forest"
+  },
+  {
+   "kind": "timber",
+   "x": 82,
+   "y": 209,
+   "c": 53586,
    "score": 1,
    "what": "old forest"
   },
@@ -277,9 +445,9 @@
   {
    "kind": "stone",
    "x": 115,
-   "y": 42,
-   "c": 10867,
-   "score": 1.213,
+   "y": 46,
+   "c": 11891,
+   "score": 1.173,
    "what": "quarry hills by a river"
   },
   {
@@ -292,10 +460,26 @@
   },
   {
    "kind": "stone",
-   "x": 20,
-   "y": 113,
-   "c": 28948,
-   "score": 0.982,
+   "x": 31,
+   "y": 118,
+   "c": 30239,
+   "score": 1.003,
+   "what": "quarry hills by a river"
+  },
+  {
+   "kind": "stone",
+   "x": 186,
+   "y": 30,
+   "c": 7866,
+   "score": 0.61,
+   "what": "quarry hills by a river"
+  },
+  {
+   "kind": "stone",
+   "x": 66,
+   "y": 127,
+   "c": 32578,
+   "score": 0.41,
    "what": "quarry hills by a river"
   },
   {
@@ -324,18 +508,50 @@
   },
   {
    "kind": "pasture",
-   "x": 190,
-   "y": 49,
-   "c": 12734,
-   "score": 0.959,
+   "x": 188,
+   "y": 44,
+   "c": 11452,
+   "score": 0.968,
    "what": "upland grazing"
   },
   {
    "kind": "pasture",
-   "x": 180,
-   "y": 103,
-   "c": 26548,
-   "score": 0.924,
+   "x": 174,
+   "y": 94,
+   "c": 24238,
+   "score": 0.933,
+   "what": "upland grazing"
+  },
+  {
+   "kind": "pasture",
+   "x": 83,
+   "y": 151,
+   "c": 38739,
+   "score": 0.905,
+   "what": "upland grazing"
+  },
+  {
+   "kind": "pasture",
+   "x": 116,
+   "y": 128,
+   "c": 32884,
+   "score": 0.902,
+   "what": "upland grazing"
+  },
+  {
+   "kind": "pasture",
+   "x": 160,
+   "y": 55,
+   "c": 14240,
+   "score": 0.892,
+   "what": "upland grazing"
+  },
+  {
+   "kind": "pasture",
+   "x": 51,
+   "y": 156,
+   "c": 39987,
+   "score": 0.89,
    "what": "upland grazing"
   },
   {
@@ -352,6 +568,14 @@
    "y": 76,
    "c": 19559,
    "score": 1.878,
+   "what": "salt marsh"
+  },
+  {
+   "kind": "salt",
+   "x": 49,
+   "y": 186,
+   "c": 47665,
+   "score": 1.796,
    "what": "salt marsh"
   },
   {
@@ -400,6 +624,38 @@
    "y": 114,
    "c": 29406,
    "score": 0.95,
+   "what": "sheltered harbour"
+  },
+  {
+   "kind": "harbour",
+   "x": 141,
+   "y": 197,
+   "c": 50573,
+   "score": 0.92,
+   "what": "sheltered harbour"
+  },
+  {
+   "kind": "harbour",
+   "x": 206,
+   "y": 46,
+   "c": 11982,
+   "score": 0.75,
+   "what": "sheltered harbour"
+  },
+  {
+   "kind": "harbour",
+   "x": 101,
+   "y": 75,
+   "c": 19301,
+   "score": 0.71,
+   "what": "sheltered harbour"
+  },
+  {
+   "kind": "harbour",
+   "x": 43,
+   "y": 206,
+   "c": 52779,
+   "score": 0.71,
    "what": "sheltered harbour"
   },
   {
@@ -459,6 +715,1118 @@
    "y": 44,
    "c": 11433,
    "what": "waterfall"
+  },
+  {
+   "kind": "height",
+   "x": 211,
+   "y": 100,
+   "c": 25811,
+   "score": 1.666,
+   "what": "a rise above the plain"
+  },
+  {
+   "kind": "height",
+   "x": 127,
+   "y": 205,
+   "c": 52607,
+   "score": 1.628,
+   "what": "a rise above the plain"
+  },
+  {
+   "kind": "height",
+   "x": 174,
+   "y": 37,
+   "c": 9646,
+   "score": 1.543,
+   "what": "a hilltop over the valley"
+  },
+  {
+   "kind": "height",
+   "x": 42,
+   "y": 195,
+   "c": 49962,
+   "score": 1.48,
+   "what": "a rise above the plain"
+  },
+  {
+   "kind": "height",
+   "x": 164,
+   "y": 185,
+   "c": 47524,
+   "score": 1.42,
+   "what": "a rise above the plain"
+  },
+  {
+   "kind": "height",
+   "x": 133,
+   "y": 148,
+   "c": 38021,
+   "score": 1.408,
+   "what": "a hilltop over the valley"
+  },
+  {
+   "kind": "height",
+   "x": 177,
+   "y": 119,
+   "c": 30641,
+   "score": 1.407,
+   "what": "a hilltop over the valley"
+  },
+  {
+   "kind": "height",
+   "x": 180,
+   "y": 100,
+   "c": 25780,
+   "score": 1.378,
+   "what": "a hilltop over the valley"
+  },
+  {
+   "kind": "height",
+   "x": 123,
+   "y": 128,
+   "c": 32891,
+   "score": 1.36,
+   "what": "a hilltop over the valley"
+  },
+  {
+   "kind": "height",
+   "x": 86,
+   "y": 218,
+   "c": 55894,
+   "score": 1.351,
+   "what": "a rise above the plain"
+  },
+  {
+   "kind": "height",
+   "x": 106,
+   "y": 165,
+   "c": 42346,
+   "score": 1.348,
+   "what": "a hilltop over the valley"
+  },
+  {
+   "kind": "height",
+   "x": 191,
+   "y": 60,
+   "c": 15551,
+   "score": 1.325,
+   "what": "a hilltop over the valley"
+  },
+  {
+   "kind": "height",
+   "x": 178,
+   "y": 70,
+   "c": 18098,
+   "score": 1.314,
+   "what": "a hilltop over the valley"
+  },
+  {
+   "kind": "height",
+   "x": 128,
+   "y": 176,
+   "c": 45184,
+   "score": 1.305,
+   "what": "a hilltop over the valley"
+  },
+  {
+   "kind": "height",
+   "x": 67,
+   "y": 182,
+   "c": 46659,
+   "score": 1.299,
+   "what": "a hilltop over the valley"
+  },
+  {
+   "kind": "height",
+   "x": 161,
+   "y": 146,
+   "c": 37537,
+   "score": 1.293,
+   "what": "a hilltop over the valley"
+  },
+  {
+   "kind": "height",
+   "x": 148,
+   "y": 182,
+   "c": 46740,
+   "score": 1.278,
+   "what": "a rise above the plain"
+  },
+  {
+   "kind": "height",
+   "x": 110,
+   "y": 107,
+   "c": 27502,
+   "score": 1.277,
+   "what": "a hilltop over the valley"
+  },
+  {
+   "kind": "height",
+   "x": 97,
+   "y": 148,
+   "c": 37985,
+   "score": 1.256,
+   "what": "a rise above the plain"
+  },
+  {
+   "kind": "height",
+   "x": 159,
+   "y": 20,
+   "c": 5279,
+   "score": 1.244,
+   "what": "a rise above the plain"
+  },
+  {
+   "kind": "height",
+   "x": 182,
+   "y": 157,
+   "c": 40374,
+   "score": 1.23,
+   "what": "a hilltop over the valley"
+  },
+  {
+   "kind": "height",
+   "x": 82,
+   "y": 175,
+   "c": 44882,
+   "score": 1.228,
+   "what": "a rise above the plain"
+  },
+  {
+   "kind": "height",
+   "x": 194,
+   "y": 84,
+   "c": 21698,
+   "score": 1.202,
+   "what": "a rise above the plain"
+  },
+  {
+   "kind": "height",
+   "x": 106,
+   "y": 191,
+   "c": 49002,
+   "score": 1.183,
+   "what": "a rise above the plain"
+  },
+  {
+   "kind": "farm",
+   "x": 77,
+   "y": 220,
+   "c": 56397,
+   "score": 1.011,
+   "what": "farmland by the river"
+  },
+  {
+   "kind": "farm",
+   "x": 72,
+   "y": 200,
+   "c": 51272,
+   "score": 0.981,
+   "what": "farmland by the river"
+  },
+  {
+   "kind": "farm",
+   "x": 84,
+   "y": 195,
+   "c": 50004,
+   "score": 0.918,
+   "what": "farmland by the river"
+  },
+  {
+   "kind": "farm",
+   "x": 198,
+   "y": 101,
+   "c": 26054,
+   "score": 0.897,
+   "what": "farmland by the river"
+  },
+  {
+   "kind": "farm",
+   "x": 208,
+   "y": 107,
+   "c": 27600,
+   "score": 0.871,
+   "what": "farmland by the river"
+  },
+  {
+   "kind": "farm",
+   "x": 81,
+   "y": 116,
+   "c": 29777,
+   "score": 0.847,
+   "what": "farmland by the river"
+  },
+  {
+   "kind": "farm",
+   "x": 192,
+   "y": 92,
+   "c": 23744,
+   "score": 0.845,
+   "what": "farmland by the river"
+  },
+  {
+   "kind": "farm",
+   "x": 73,
+   "y": 192,
+   "c": 49225,
+   "score": 0.829,
+   "what": "farmland by the river"
+  },
+  {
+   "kind": "farm",
+   "x": 74,
+   "y": 174,
+   "c": 44618,
+   "score": 0.826,
+   "what": "farmland by the river"
+  },
+  {
+   "kind": "farm",
+   "x": 89,
+   "y": 167,
+   "c": 42841,
+   "score": 0.824,
+   "what": "farmland by the river"
+  },
+  {
+   "kind": "farm",
+   "x": 92,
+   "y": 206,
+   "c": 52828,
+   "score": 0.821,
+   "what": "farmland by the river"
+  },
+  {
+   "kind": "farm",
+   "x": 90,
+   "y": 188,
+   "c": 48218,
+   "score": 0.81,
+   "what": "farmland by the river"
+  },
+  {
+   "kind": "farm",
+   "x": 195,
+   "y": 111,
+   "c": 28611,
+   "score": 0.794,
+   "what": "farmland by the river"
+  },
+  {
+   "kind": "farm",
+   "x": 70,
+   "y": 165,
+   "c": 42310,
+   "score": 0.77,
+   "what": "farmland by the river"
+  },
+  {
+   "kind": "farm",
+   "x": 115,
+   "y": 150,
+   "c": 38515,
+   "score": 0.768,
+   "what": "farmland by the river"
+  },
+  {
+   "kind": "farm",
+   "x": 65,
+   "y": 195,
+   "c": 49985,
+   "score": 0.76,
+   "what": "farmland by the river"
+  },
+  {
+   "kind": "farm",
+   "x": 209,
+   "y": 141,
+   "c": 36305,
+   "score": 0.756,
+   "what": "farmland by the river"
+  },
+  {
+   "kind": "farm",
+   "x": 123,
+   "y": 149,
+   "c": 38267,
+   "score": 0.747,
+   "what": "farmland by the river"
+  },
+  {
+   "kind": "farm",
+   "x": 100,
+   "y": 110,
+   "c": 28260,
+   "score": 0.744,
+   "what": "farmland by the river"
+  },
+  {
+   "kind": "farm",
+   "x": 98,
+   "y": 120,
+   "c": 30818,
+   "score": 0.738,
+   "what": "farmland by the river"
+  },
+  {
+   "kind": "farm",
+   "x": 184,
+   "y": 94,
+   "c": 24248,
+   "score": 0.732,
+   "what": "farmland by the river"
+  },
+  {
+   "kind": "farm",
+   "x": 146,
+   "y": 170,
+   "c": 43666,
+   "score": 0.714,
+   "what": "farmland by the river"
+  },
+  {
+   "kind": "farm",
+   "x": 105,
+   "y": 203,
+   "c": 52073,
+   "score": 0.711,
+   "what": "farmland by the river"
+  },
+  {
+   "kind": "farm",
+   "x": 143,
+   "y": 187,
+   "c": 48015,
+   "score": 0.705,
+   "what": "farmland by the river"
+  },
+  {
+   "kind": "farm",
+   "x": 193,
+   "y": 133,
+   "c": 34241,
+   "score": 0.704,
+   "what": "farmland by the river"
+  },
+  {
+   "kind": "farm",
+   "x": 92,
+   "y": 214,
+   "c": 54876,
+   "score": 0.7,
+   "what": "open farmland"
+  },
+  {
+   "kind": "farm",
+   "x": 180,
+   "y": 82,
+   "c": 21172,
+   "score": 0.696,
+   "what": "farmland by the river"
+  },
+  {
+   "kind": "farm",
+   "x": 56,
+   "y": 167,
+   "c": 42808,
+   "score": 0.695,
+   "what": "farmland by the river"
+  },
+  {
+   "kind": "farm",
+   "x": 183,
+   "y": 63,
+   "c": 16311,
+   "score": 0.691,
+   "what": "farmland by the river"
+  },
+  {
+   "kind": "farm",
+   "x": 213,
+   "y": 119,
+   "c": 30677,
+   "score": 0.687,
+   "what": "open farmland"
+  },
+  {
+   "kind": "farm",
+   "x": 45,
+   "y": 166,
+   "c": 42541,
+   "score": 0.677,
+   "what": "farmland by the river"
+  },
+  {
+   "kind": "farm",
+   "x": 106,
+   "y": 123,
+   "c": 31594,
+   "score": 0.671,
+   "what": "farmland by the river"
+  },
+  {
+   "kind": "farm",
+   "x": 104,
+   "y": 68,
+   "c": 17512,
+   "score": 0.669,
+   "what": "farmland by the river"
+  },
+  {
+   "kind": "farm",
+   "x": 189,
+   "y": 79,
+   "c": 20413,
+   "score": 0.664,
+   "what": "a forest clearing"
+  },
+  {
+   "kind": "farm",
+   "x": 102,
+   "y": 176,
+   "c": 45158,
+   "score": 0.662,
+   "what": "farmland by the river"
+  },
+  {
+   "kind": "farm",
+   "x": 133,
+   "y": 101,
+   "c": 25989,
+   "score": 0.661,
+   "what": "farmland by the river"
+  },
+  {
+   "kind": "farm",
+   "x": 67,
+   "y": 208,
+   "c": 53315,
+   "score": 0.659,
+   "what": "a forest clearing"
+  },
+  {
+   "kind": "farm",
+   "x": 41,
+   "y": 157,
+   "c": 40233,
+   "score": 0.659,
+   "what": "farmland by the river"
+  },
+  {
+   "kind": "farm",
+   "x": 97,
+   "y": 224,
+   "c": 57441,
+   "score": 0.657,
+   "what": "a forest clearing"
+  },
+  {
+   "kind": "farm",
+   "x": 186,
+   "y": 129,
+   "c": 33210,
+   "score": 0.655,
+   "what": "farmland by the river"
+  },
+  {
+   "kind": "farm",
+   "x": 187,
+   "y": 146,
+   "c": 37563,
+   "score": 0.653,
+   "what": "open farmland"
+  },
+  {
+   "kind": "farm",
+   "x": 91,
+   "y": 128,
+   "c": 32859,
+   "score": 0.65,
+   "what": "farmland by the river"
+  },
+  {
+   "kind": "farm",
+   "x": 178,
+   "y": 111,
+   "c": 28594,
+   "score": 0.635,
+   "what": "farmland by the river"
+  },
+  {
+   "kind": "farm",
+   "x": 195,
+   "y": 72,
+   "c": 18627,
+   "score": 0.629,
+   "what": "farmland by the river"
+  },
+  {
+   "kind": "farm",
+   "x": 165,
+   "y": 178,
+   "c": 45733,
+   "score": 0.625,
+   "what": "farmland by the river"
+  },
+  {
+   "kind": "farm",
+   "x": 141,
+   "y": 161,
+   "c": 41357,
+   "score": 0.618,
+   "what": "farmland by the river"
+  },
+  {
+   "kind": "farm",
+   "x": 196,
+   "y": 54,
+   "c": 14020,
+   "score": 0.613,
+   "what": "farmland by the river"
+  },
+  {
+   "kind": "farm",
+   "x": 187,
+   "y": 114,
+   "c": 29371,
+   "score": 0.611,
+   "what": "farmland by the river"
+  },
+  {
+   "kind": "farm",
+   "x": 175,
+   "y": 150,
+   "c": 38575,
+   "score": 0.609,
+   "what": "farmland by the river"
+  },
+  {
+   "kind": "farm",
+   "x": 112,
+   "y": 76,
+   "c": 19568,
+   "score": 0.601,
+   "what": "farmland by the river"
+  },
+  {
+   "kind": "farm",
+   "x": 124,
+   "y": 120,
+   "c": 30844,
+   "score": 0.598,
+   "what": "farmland by the river"
+  },
+  {
+   "kind": "farm",
+   "x": 182,
+   "y": 164,
+   "c": 42166,
+   "score": 0.594,
+   "what": "farmland by the river"
+  },
+  {
+   "kind": "farm",
+   "x": 149,
+   "y": 161,
+   "c": 41365,
+   "score": 0.594,
+   "what": "farmland by the river"
+  },
+  {
+   "kind": "farm",
+   "x": 112,
+   "y": 177,
+   "c": 45424,
+   "score": 0.591,
+   "what": "farmland by the river"
+  },
+  {
+   "kind": "farm",
+   "x": 123,
+   "y": 141,
+   "c": 36219,
+   "score": 0.591,
+   "what": "farmland by the river"
+  },
+  {
+   "kind": "farm",
+   "x": 92,
+   "y": 143,
+   "c": 36700,
+   "score": 0.59,
+   "what": "farmland by the river"
+  },
+  {
+   "kind": "farm",
+   "x": 205,
+   "y": 119,
+   "c": 30669,
+   "score": 0.589,
+   "what": "open farmland"
+  },
+  {
+   "kind": "farm",
+   "x": 143,
+   "y": 153,
+   "c": 39311,
+   "score": 0.588,
+   "what": "farmland by the river"
+  },
+  {
+   "kind": "farm",
+   "x": 133,
+   "y": 197,
+   "c": 50565,
+   "score": 0.582,
+   "what": "farmland by the river"
+  },
+  {
+   "kind": "farm",
+   "x": 173,
+   "y": 103,
+   "c": 26541,
+   "score": 0.579,
+   "what": "farmland by the river"
+  },
+  {
+   "kind": "farm",
+   "x": 182,
+   "y": 55,
+   "c": 14262,
+   "score": 0.578,
+   "what": "farmland by the river"
+  },
+  {
+   "kind": "farm",
+   "x": 138,
+   "y": 15,
+   "c": 3978,
+   "score": 0.562,
+   "what": "open farmland"
+  },
+  {
+   "kind": "farm",
+   "x": 112,
+   "y": 185,
+   "c": 47472,
+   "score": 0.562,
+   "what": "farmland by the river"
+  },
+  {
+   "kind": "farm",
+   "x": 111,
+   "y": 143,
+   "c": 36719,
+   "score": 0.558,
+   "what": "open farmland"
+  },
+  {
+   "kind": "farm",
+   "x": 154,
+   "y": 15,
+   "c": 3994,
+   "score": 0.557,
+   "what": "a forest clearing"
+  },
+  {
+   "kind": "farm",
+   "x": 133,
+   "y": 161,
+   "c": 41349,
+   "score": 0.557,
+   "what": "farmland by the river"
+  },
+  {
+   "kind": "farm",
+   "x": 172,
+   "y": 82,
+   "c": 21164,
+   "score": 0.547,
+   "what": "farmland by the river"
+  },
+  {
+   "kind": "farm",
+   "x": 142,
+   "y": 177,
+   "c": 45454,
+   "score": 0.544,
+   "what": "open farmland"
+  },
+  {
+   "kind": "farm",
+   "x": 124,
+   "y": 198,
+   "c": 50812,
+   "score": 0.544,
+   "what": "open farmland"
+  },
+  {
+   "kind": "farm",
+   "x": 139,
+   "y": 204,
+   "c": 52363,
+   "score": 0.541,
+   "what": "open farmland"
+  },
+  {
+   "kind": "farm",
+   "x": 190,
+   "y": 100,
+   "c": 25790,
+   "score": 0.531,
+   "what": "open farmland"
+  },
+  {
+   "kind": "farm",
+   "x": 195,
+   "y": 39,
+   "c": 10179,
+   "score": 0.531,
+   "what": "farmland by the river"
+  },
+  {
+   "kind": "farm",
+   "x": 157,
+   "y": 155,
+   "c": 39837,
+   "score": 0.527,
+   "what": "farmland by the river"
+  },
+  {
+   "kind": "farm",
+   "x": 167,
+   "y": 54,
+   "c": 13991,
+   "score": 0.526,
+   "what": "open farmland"
+  },
+  {
+   "kind": "farm",
+   "x": 200,
+   "y": 138,
+   "c": 35528,
+   "score": 0.525,
+   "what": "open farmland"
+  },
+  {
+   "kind": "farm",
+   "x": 177,
+   "y": 138,
+   "c": 35505,
+   "score": 0.524,
+   "what": "farmland by the river"
+  },
+  {
+   "kind": "farm",
+   "x": 165,
+   "y": 68,
+   "c": 17573,
+   "score": 0.524,
+   "what": "farmland by the river"
+  },
+  {
+   "kind": "farm",
+   "x": 204,
+   "y": 69,
+   "c": 17868,
+   "score": 0.517,
+   "what": "farmland by the river"
+  },
+  {
+   "kind": "farm",
+   "x": 197,
+   "y": 146,
+   "c": 37573,
+   "score": 0.516,
+   "what": "a forest clearing"
+  },
+  {
+   "kind": "farm",
+   "x": 61,
+   "y": 174,
+   "c": 44605,
+   "score": 0.514,
+   "what": "open farmland"
+  },
+  {
+   "kind": "farm",
+   "x": 56,
+   "y": 199,
+   "c": 51000,
+   "score": 0.509,
+   "what": "a forest clearing"
+  },
+  {
+   "kind": "farm",
+   "x": 127,
+   "y": 92,
+   "c": 23679,
+   "score": 0.505,
+   "what": "farmland by the river"
+  },
+  {
+   "kind": "farm",
+   "x": 59,
+   "y": 115,
+   "c": 29499,
+   "score": 0.504,
+   "what": "open farmland"
+  },
+  {
+   "kind": "farm",
+   "x": 210,
+   "y": 89,
+   "c": 22994,
+   "score": 0.504,
+   "what": "open farmland"
+  },
+  {
+   "kind": "farm",
+   "x": 107,
+   "y": 158,
+   "c": 40555,
+   "score": 0.503,
+   "what": "open farmland"
+  },
+  {
+   "kind": "farm",
+   "x": 107,
+   "y": 115,
+   "c": 29547,
+   "score": 0.502,
+   "what": "open farmland"
+  },
+  {
+   "kind": "farm",
+   "x": 163,
+   "y": 170,
+   "c": 43683,
+   "score": 0.5,
+   "what": "farmland by the river"
+  },
+  {
+   "kind": "farm",
+   "x": 62,
+   "y": 187,
+   "c": 47934,
+   "score": 0.496,
+   "what": "open farmland"
+  },
+  {
+   "kind": "farm",
+   "x": 169,
+   "y": 156,
+   "c": 40105,
+   "score": 0.494,
+   "what": "farmland by the river"
+  },
+  {
+   "kind": "farm",
+   "x": 100,
+   "y": 100,
+   "c": 25700,
+   "score": 0.492,
+   "what": "hill farms"
+  },
+  {
+   "kind": "farm",
+   "x": 76,
+   "y": 158,
+   "c": 40524,
+   "score": 0.492,
+   "what": "a forest clearing"
+  },
+  {
+   "kind": "farm",
+   "x": 199,
+   "y": 46,
+   "c": 11975,
+   "score": 0.487,
+   "what": "a forest clearing"
+  },
+  {
+   "kind": "farm",
+   "x": 215,
+   "y": 111,
+   "c": 28631,
+   "score": 0.485,
+   "what": "open farmland"
+  },
+  {
+   "kind": "farm",
+   "x": 226,
+   "y": 120,
+   "c": 30946,
+   "score": 0.481,
+   "what": "open farmland"
+  },
+  {
+   "kind": "farm",
+   "x": 160,
+   "y": 48,
+   "c": 12448,
+   "score": 0.481,
+   "what": "farmland by the river"
+  },
+  {
+   "kind": "farm",
+   "x": 54,
+   "y": 191,
+   "c": 48950,
+   "score": 0.465,
+   "what": "a forest clearing"
+  },
+  {
+   "kind": "farm",
+   "x": 83,
+   "y": 182,
+   "c": 46675,
+   "score": 0.464,
+   "what": "open farmland"
+  },
+  {
+   "kind": "farm",
+   "x": 115,
+   "y": 92,
+   "c": 23667,
+   "score": 0.464,
+   "what": "open farmland"
+  },
+  {
+   "kind": "farm",
+   "x": 42,
+   "y": 187,
+   "c": 47914,
+   "score": 0.462,
+   "what": "a forest clearing"
+  },
+  {
+   "kind": "farm",
+   "x": 99,
+   "y": 128,
+   "c": 32867,
+   "score": 0.458,
+   "what": "open farmland"
+  },
+  {
+   "kind": "farm",
+   "x": 169,
+   "y": 110,
+   "c": 28329,
+   "score": 0.45,
+   "what": "hill farms"
+  },
+  {
+   "kind": "farm",
+   "x": 121,
+   "y": 177,
+   "c": 45433,
+   "score": 0.449,
+   "what": "open farmland"
+  },
+  {
+   "kind": "farm",
+   "x": 91,
+   "y": 152,
+   "c": 39003,
+   "score": 0.448,
+   "what": "hill farms"
+  },
+  {
+   "kind": "farm",
+   "x": 193,
+   "y": 125,
+   "c": 32193,
+   "score": 0.448,
+   "what": "open farmland"
+  },
+  {
+   "kind": "farm",
+   "x": 47,
+   "y": 108,
+   "c": 27695,
+   "score": 0.447,
+   "what": "a forest clearing"
+  },
+  {
+   "kind": "farm",
+   "x": 152,
+   "y": 176,
+   "c": 45208,
+   "score": 0.446,
+   "what": "open farmland"
+  },
+  {
+   "kind": "farm",
+   "x": 120,
+   "y": 191,
+   "c": 49016,
+   "score": 0.445,
+   "what": "open farmland"
+  },
+  {
+   "kind": "farm",
+   "x": 84,
+   "y": 132,
+   "c": 33876,
+   "score": 0.442,
+   "what": "farmland by the river"
+  },
+  {
+   "kind": "farm",
+   "x": 189,
+   "y": 160,
+   "c": 41149,
+   "score": 0.442,
+   "what": "open farmland"
+  },
+  {
+   "kind": "farm",
+   "x": 206,
+   "y": 132,
+   "c": 33998,
+   "score": 0.436,
+   "what": "hill farms"
+  },
+  {
+   "kind": "farm",
+   "x": 97,
+   "y": 164,
+   "c": 42081,
+   "score": 0.435,
+   "what": "open farmland"
+  },
+  {
+   "kind": "farm",
+   "x": 97,
+   "y": 183,
+   "c": 46945,
+   "score": 0.432,
+   "what": "open farmland"
+  },
+  {
+   "kind": "farm",
+   "x": 222,
+   "y": 107,
+   "c": 27614,
+   "score": 0.431,
+   "what": "open farmland"
+  },
+  {
+   "kind": "farm",
+   "x": 56,
+   "y": 217,
+   "c": 55608,
+   "score": 0.429,
+   "what": "farmland by the river"
+  },
+  {
+   "kind": "farm",
+   "x": 140,
+   "y": 145,
+   "c": 37260,
+   "score": 0.427,
+   "what": "open farmland"
   }
  ]
 }

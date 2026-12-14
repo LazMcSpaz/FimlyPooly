@@ -31,20 +31,25 @@ const members = f => alive().filter(p => p.faction === f.name);
 const adults = f => members(f).filter(p => age(p) >= PEOPLES[p.people].adult);
 
 const USED = new Set(['Roduro', 'Horaro', 'Qotiro', 'Tadoro', 'Ṭaḍoro'].flatMap(x => ['Roduro', 'Horaro', 'Qotiro', 'Tadoro'].map(p => p + x)));
-function newName(people) { const n = PEOPLES[people].names; let x; for (let i = 0; i < 40; i++) { x = pick(n.a) + pick(n.b) + (rnd() < .6 ? pick(n.c) : ''); if (!USED.has(people + x)) break; x = pick(n.a) + pick(n.b) + pick(n.b) + pick(n.c); if (!USED.has(people + x)) break; } USED.add(people + x); return x; }
+function newName(people, sex) { // Dec 2026: canon given names by sex; a few common ones anyone may share, the rest unique among the living; dead names come back (namesakes)
+  const G = PEOPLES[people].given; if (G && sex) { const common = sex === 'F' ? G.commonF : G.commonM; if (rnd() < .18) return pick(common);
+    const living = new Set(alive().filter(p => p.people === people).map(p => p.name)); const free = (sex === 'F' ? G.F : G.M).filter(n => !living.has(n) && !common.includes(n)); if (free.length) return pick(free); }
+  return oldName(people); }
+function oldName(people) { const n = PEOPLES[people].names; let x; for (let i = 0; i < 40; i++) { x = pick(n.a) + pick(n.b) + (rnd() < .6 ? pick(n.c) : ''); if (!USED.has(people + x)) break; x = pick(n.a) + pick(n.b) + pick(n.b) + pick(n.c); if (!USED.has(people + x)) break; } USED.add(people + x); return x; }
 function dev() { return rnd() < .85 ? (rnd() * .4 - .2) : (rnd() * .8 - .4); }
 function makePerson(o) {
   const pp = PEOPLES[o.people];
   const p = {
-    id: 'p' + W.nid++, name: o.name || newName(o.people), people: o.people, sex: o.sex || (rnd() < .5 ? 'F' : 'M'),
+    id: 'p' + W.nid++, sex: o.sex || (rnd() < .5 ? 'F' : 'M'), people: o.people,
     born: o.born, died: null, faction: o.faction, place: o.place, house: o.house,
+  }; p.name = o.name || newName(o.people, p.sex); Object.assign(p, {
     faiths: [{ faith: pp.faith, dev: clamp(1 + dev(), .5, 1.5) }],
     vals: Object.fromEntries(Object.entries(pp.values).map(([k, v]) => [k, clamp(+(v + dev()).toFixed(2), .4, 1.8)])),
     charisma: clamp(1 + dev(), .5, 1.5), defiance: clamp(1 + dev() * 1.5, .4, 1.8),
     temper: wpick(Object.entries(pp.temper).map(([k, w]) => ({ k, w }))).k,
     coin: o.coin || 10, estate: o.estate || 10, retainers: o.retainers || 0, needs: { standing: 3 },
     offices: [], legit: 1, spouse: null, parents: o.parents || [], children: [], rep: {}, goals: [], knows: new Set(), role: o.role || '',
-  };
+  });
   W.persons.set(p.id, p); ALIVE = null; return p;
 }
 const QH = new Set(PEOPLES.Qotiro.houses);
@@ -93,6 +98,7 @@ function landEffects(f, place) {
 function kin(p) { const ids = new Set([...p.parents, ...p.children, p.spouse].filter(Boolean)); for (const par of p.parents) for (const c of (P(par) || { children: [] }).children) ids.add(c); ids.delete(p.id); return [...ids].map(P).filter(k => k && !k.died); }
 
 // ---------------- setup ----------------
+W.villages = BROAD && BROAD.VILLAGES ? BROAD.VILLAGES.map(v => ({ ...v, notes: [...(v.notes || [])] })) : [];   // Dec 2026: the villages that feed each town (goals_9zzw3_domains.js)
 for (const pl of PLACES) W.places[pl.name] = { ...pl, holder: null, lord: null, food: 3, size: pl.empty ? 0 : (pl.size || 4000), base: pl.empty ? 3000 : (pl.size || 4000) };
 const DAY = MONEY.DAY, GRAIN = MONEY.GRAIN;
 const taxYear = f => f.size * MONEY.ADULTS * (f.tax || 6) * DAY * (f.taxBonus || 1) * ((f.taxHike || 0) > W.year ? 1.3 : 1); // coin a year from the faction's own people (holdings and hard taxing raise it)
@@ -104,7 +110,7 @@ function addFaction(def, year) {
   for (const pn of def.places) { W.places[pn].holder = f.name; W.places[pn].people = def.people; f.size += W.places[pn].size; }
   f.coin = Math.round(taxYear(f) * (def.refugees ? .15 : .5)); f.grain = f.size * (def.refugees ? 3 : 9);
   const pp = PEOPLES[def.people];
-  const taken = new Set(alive().map(p => p.house)); const houses = [...(def.houses || []), ...pp.houses].filter((h, i, a) => !taken.has(h) && a.indexOf(h) === i).slice(0, def.places.length > 2 ? 4 : 3);
+  const taken = new Set(alive().map(p => p.house)); const houses = [...(def.houses || []), ...pp.houses].filter((h, i, a) => !taken.has(h) && a.indexOf(h) === i).slice(0, def.places.length > 2 ? 5 : 4); // Dec 2026: one more house each
   // each house: a head, spouse, 1-3 adult children; heads hold the leading seats
   for (const h of houses) {
     const home = def.places.length ? pick(def.places) : null;
@@ -127,7 +133,7 @@ function seatLeader(f, quiet) {
   let cand = adults(f).filter(p => (!pp.leaderSex || p.sex === pp.leaderSex) && !p.captive && !p.outlaw && !p.away && !(EXT.unfit && EXT.unfit(p)));
   const own = cand.filter(p => p.people === f.people); if (own.length) cand = own; else if (f.size > 500 || f.places.length) cand = [];
   if (!cand.length && !(f.size > 500 || f.places.length)) { cand = adults(f).filter(p => !(EXT.unfit && EXT.unfit(p))); if (!cand.length) cand = adults(f); }
-  if (!cand.length) cand = members(f).filter(p => !(EXT.unfit && EXT.unfit(p)) && !p.captive).sort((a, b) => a.born - b.born).slice(0, 1);
+  if (!cand.length) cand = members(f).filter(p => !(EXT.unfit && EXT.unfit(p)) && !p.captive && age(p) >= PEOPLES[p.people].adult).sort((a, b) => a.born - b.born).slice(0, 1); // Dec 2026: never a small child; a held town raises a new house below
   if (!cand.length && !(f.size > 500 || f.places.length)) cand = members(f).sort((a, b) => a.born - b.born).slice(0, 1);
   if (!cand.length && (f.size > 500 || f.places.length)) { const pp = PEOPLES[f.people]; const home = f.places[0] || null; const used = new Set(alive().map(p => p.house)); const house = pp.houses.find(h => !used.has(h)) || pick(pp.houses); const head = makePerson({ people: f.people, faction: f.name, place: home, house, sex: pp.leaderSex || (rnd() < .5 ? 'F' : 'M'), born: W.year - pp.adult - Math.floor(rnd() * pp.life * .3), coin: 30, estate: 30, retainers: 8, role: 'head' }); const sp = makePerson({ people: f.people, faction: f.name, place: home, house, sex: head.sex === 'F' ? 'M' : 'F', born: head.born }); head.spouse = sp.id; sp.spouse = head.id; fact({ verb: 'rise', actor: head.id, fac: f.name, place: home, size: 3 }); cand = [head]; }
   if (!cand.length) { if (!f.gone) { f.gone = true; for (const pn of f.places) { W.places[pn].lastHolder = f.name; W.places[pn].emptiedY = W.year; W.places[pn].holder = null; } f.places = []; f.coin = 0; fact({ verb: 'gone', fac: f.name, place: null, size: 6 }); } return; }
@@ -761,6 +767,9 @@ function act() {
 }
 // news: each season, each knower may tell someone close; once a fact reaches a place it is public there unless hushed
 function gossip() {
+  // indexes over the living for this season (people do not move or die while news spreads); same order as alive(), so the dice fall as before
+  const AL = alive(), IX = new Map(), BYP = new Map(), BYF = new Map(), SPO = new Map(); AL.forEach((p, i) => { IX.set(p, i); (BYP.get(p.place) || BYP.set(p.place, []).get(p.place)).push(p); (BYF.get(p.faction) || BYF.set(p.faction, []).get(p.faction)).push(p); if (p.spouse != null) (SPO.get(p.spouse) || SPO.set(p.spouse, []).get(p.spouse)).push(p); });
+  const poolOf = k => { const seen = new Set(), out = []; for (const arr of [BYP.get(k.place), BYF.get(k.faction), SPO.get(k.id)]) if (arr) for (const p of arr) if (p.id !== k.id && !seen.has(p)) { seen.add(p); out.push(p); } return out.sort((a, b) => IX.get(a) - IX.get(b)); };
   for (const f of W.facts.slice(-400)) {
     if (f.revealed || (W.year - f.y) > 30) continue;
     const knowers = [...f.knowers].map(P).filter(p => p && !p.died);
@@ -771,14 +780,14 @@ function gossip() {
       if (f.order && k.orders && k.orders.includes(f.order)) ch *= (1 - (W.orders.find(o => o.name === f.order) || { discipline: 0 }).discipline); // sworn oaths keep order business quiet
       if (doer) ch *= mult(1 + peek(k.id, doer.id).griev / 5, 1 / (1 + peek(k.id, doer.id).fear / 4), doer.faction === k.faction ? .6 : 1);
       if (rnd() > ch) continue;
-      const pool = alive().filter(p => p.id !== k.id && (p.place === k.place || p.faction === k.faction || p.spouse === k.id));
+      const pool = poolOf(k);
       if (!pool.length) continue;
       const to = pick(pool);
       if (!f.knowers.has(to.id)) { f.knowers.add(to.id); to.knows.add(f.id); }
       if (f.truthKnowers.has(k.id) && f.shown !== f.actor && rnd() < .35) f.truthKnowers.add(to.id);
       // reaching a place: public there, unless a small or medium fact is hushed
       const pl = to.place;
-      if (pl && !f.publicIn.has(pl) && (f.vis === 'public' || f.verb === 'killHidden' || f.verb === 'attackFail')) { const h = f.hushed[pl] || 0; if (f.size >= 6 || rnd() > h / 6) { f.publicIn.add(pl); for (const p of alive()) if (p.place === pl) { f.knowers.add(p.id); p.knows.add(f.id); } landEffects(f, pl); } }
+      if (pl && !f.publicIn.has(pl) && (f.vis === 'public' || f.verb === 'killHidden' || f.verb === 'attackFail')) { const h = f.hushed[pl] || 0; if (f.size >= 6 || rnd() > h / 6) { f.publicIn.add(pl); for (const p of (BYP.get(pl) || [])) { f.knowers.add(p.id); p.knows.add(f.id); } landEffects(f, pl); } }
     }
     for (const k of Object.keys(f.hushed)) f.hushed[k] = Math.max(0, f.hushed[k] - .5);
   }
@@ -835,6 +844,7 @@ if (BROAD) { // end state for the game export
   const st = { seed: SEED, knobs: K, year: W.year, zone: W.zone ? W.zone.zone || null : null, zoneThreat: !!(W.zone && W.zone.rate), factions: Object.values(W.factions).map(f => ({ seatName: f.seat || null, name: f.name, people: f.people, gone: !!f.gone, size: Math.round(f.size || 0), places: f.places || [], leader: nm(f.leader), gov: f.gov, armed: Math.round(f.armed || 0), coin: Math.round(f.coin || 0), college: !!f.college })),
     places: Object.values(W.places).map(p => ({ ledger: (W.ledger || {})[p.name] || null, name: p.name, holder: p.holder, lastHolder: p.lastHolder || null, emptiedY: p.emptiedY || null, swallowedY: p.swallowedY || null, people: p.people, size: Math.round(p.size || 0), walls: p.walls || 0, lord: nm(p.lord), held: p.held || [], coast: !!p.coast, x: p.x, y: p.y, id: p.id, founded: p.founded, swallowed: p.swallowed || null, swallowedBy: p.swallowedBy || null, near: p.x == null ? ((NEIGHBOURS.find(n => n[0] === p.name) || [])[1] || null) : null })),
     wrongs: W.wrongs.filter(w => !w.closedHow).map(w => ({ kind: w.kind, size: w.size, by: w.by, to: w.to, y: w.y, text: (() => { try { return wrongText(w); } catch (e) { return null; } })() || (W.facts[w.factId] && (W.facts[w.factId].wtext || W.facts[w.factId].text)) || null, verb: W.facts[w.factId] && W.facts[w.factId].verb, place: W.facts[w.factId] && W.facts[w.factId].place })),
+    villages: W.villages || [], keeps: W.keeps || [], bands: W.bands || [],
     calamities: W.calamities || [], wrecks: W.wrecks || [],
     cata: W.cata ? { kind: W.cata.kind, name: W.cata.name, zone: W.cata.zone, creature: W.cata.creature, y: W.cata.y, at: W.cata.at, by: W.cata.by, active: !!W.cata.active, ended: W.cata.ended, endHow: W.cata.endHow, lost: W.cata.lost, edge: Object.fromEntries(Object.entries(W.cata.edge || {}).filter(([pn]) => W.places[pn] && !W.places[pn].swallowed).map(([k, v]) => [k, +v.toFixed(1)])), order: W.cata.order && W.cata.order.name, cult: W.cata.cult && W.cata.cult.name, map: W.cata.map || null, invader: W.cata.invader || null, theocracy: W.cata.theocracy || null, changedFac: W.cata.changedFac || null, changed: W.cata.changed || null, beastAt: W.cata.beastAt || null, cause: W.cata.cause } : null,
     landmarks: (W.landmarks || []).map(l => ({ id: l.id, kind: l.kind, place: l.place, name: l.name, grand: !!l.grand, natural: !!l.natural, strange: !!l.strange, text: l.text || null, built: l.built, by: l.by, invest: Math.round(l.invest || 0), state: l.state, history: l.history })),

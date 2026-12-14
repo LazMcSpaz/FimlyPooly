@@ -30,6 +30,7 @@
     return f;
   }
   const nameFor = (people, place, kind) => { const opts = kind === 'claim' ? [`the Claimants of ${place}`, `the Second Seat of ${place}`] : people === 'Horaro' ? [`the Free Lines of ${place}`, `the Risen Lines of ${place}`] : people === 'Qotiro' ? [`the Free Band of ${place}`] : [`the Free Hearths of ${place}`, `the Unbowed Houses of ${place}`, `the Free Houses of ${place}`]; return opts.find(n => !W.factions[n]) || `the Free Folk of ${place} ${W.year}`; };
+  EXT.carve = carve; EXT.nameFor = nameFor; // also used by the domains (goals_9zzw3_domains.js) when a sworn house breaks away
 
   function end(r, why) { r.ended = W.year; const f = fact({ verb: 'realmEnded', fac: r.overlord, place: r.capital, size: 6, what: r.name, reason: why, title: r.title });
     for (const t of W.tribute.filter(t => t.active && t.to === r.overlord && t.kind === 'fealty')) t.active = false;

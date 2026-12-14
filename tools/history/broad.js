@@ -69,10 +69,10 @@ const freeSites = (kinds, near, maxMi, minGap = 7) => SITES.filter(s => !s.used 
 
 // ---------- the opening state ----------
 function setup() {
-  const nR = 2 + Math.floor(rnd() * 4); // 2-5 Roduro groups
+  const nR = 3 + Math.floor(rnd() * 4); // 3-6 Roduro groups (Dec 2026: fuller worlds)
   const valleys = shuffle(SITES.filter(s => ['valley', 'grain', 'crossing'].includes(s.kind)));
   const seats = [];
-  for (const v of valleys) { if (seats.length >= nR) break; if (seats.some(o => dist(o, v) < 35)) continue; seats.push(v); }
+  for (const v of valleys) { if (seats.length >= nR) break; if (seats.some(o => dist(o, v) < 30)) continue; seats.push(v); }
   const patterns = shuffle(['Houses', 'Elders', 'Hearths', 'Stone']);
   seats.forEach((st, i) => {
     const hs = [takeHouse('Roduro'), takeHouse('Roduro'), takeHouse('Roduro')]; const g = { id: 'g' + W.groups.length, people: 'Roduro', pop: 3 + Math.floor(rnd() * 4), wealth: 2, customs: [], ties: [], houses: hs, house: hs[0] }; g.founder = person('Roduro', hs[0]);
@@ -80,14 +80,14 @@ function setup() {
     const t = found(st, g, 'the old seat'); g.seat = t.id;
     const pat = patterns[i % patterns.length];
     g.name = named(pat === 'Houses' ? `the Houses of ${t.name}` : pat === 'Elders' ? `the Elders of ${t.name}` : pat === 'Hearths' ? `the Hearths of ${t.name}` : `the ${g.house} Kin`);
-    const minors = 1 + Math.floor(rnd() * 2);
+    const minors = Math.floor(rnd() * 2);
     for (const m of shuffle(freeSites(['ore', 'stone', 'pasture', 'timber', 'grain', 'valley', 'lakefish'], st, 28)).slice(0, minors)) found(m, g, 'an old daughter village');
   });
   // Horaro: some bound to a Roduro group's shore, 1-2 groups of their own
   for (const g of W.groups.slice()) {
     if (rnd() < .55) { const h = freeSites(['harbour', 'fishing', 'lakefish'], seat(g), 30)[0]; if (h) { const t = found(h, g, 'Horaro stilt houses on the shore, bound to ' + g.name, null, true); t.peoples = ['Horaro']; t.bound = true; g.horaro = t.id; g.ties.push('Horaro boat families share their shore'); } }
   }
-  const nH = 1 + Math.floor(rnd() * 2);
+  const nH = 2 + Math.floor(rnd() * 2); // 2-3 Horaro groups of their own
   const hpats = shuffle(['Lines', 'Boat-Folk']);
   for (let i = 0; i < nH; i++) {
     const coast = shuffle(SITES.filter(s => !s.used && ['harbour', 'fishing'].includes(s.kind) && !W.towns.some(t => !t.ruin && dist(t, s) < 22)))[0]; if (!coast) break;
@@ -1056,6 +1056,34 @@ function realmWorks() {
 // ---------- run ----------
 setup();
 const start = { groups: W.groups.map(g => ({ name: g.name, people: g.people, towns: townsOf(g).map(t => t.name) })), quarrels: W.legacy.filter(l => l.kind === 'grudge').map(l => l.text) };
+// ---------- villages (Dec 2026): the farms, fishing hamlets and herding villages that feed each town ----------
+// Not towns: each belongs to the town it feeds and to whoever holds that town. A town grows villages as it ages; fights at a town
+// can burn one; burned ones are often settled again a generation later; a town left empty takes its villages with it.
+W.villages = [];
+const VPRE = ['Ash', 'Birch', 'Bram', 'Crow', 'Dun', 'Elm', 'Fern', 'Fox', 'Hart', 'Hazel', 'Hen', 'Kettle', 'Lark', 'Lea', 'Mill', 'Moss', 'Nether', 'Oat', 'Pen', 'Rook', 'Sedge', 'Sorrel', 'Thorn', 'Wren', 'Yarrow', 'Clay', 'Cress', 'Dock', 'Flax', 'Gorse', 'Hay', 'Marl', 'Nut', 'Pease', 'Rush', 'Sallow', 'Tansy', 'Whin', 'Barrow', 'Bent', 'Brook', 'Ditch', 'Goose', 'Hollin', 'Kine', 'Linden', 'Mallow', 'Orchard', 'Plover', 'Quern', 'Ridge', 'Swallow', 'Teasel', 'Withy', 'Bracken', 'Cowl', 'Ember', 'Furrow', 'Gleaning', 'Harrow'];
+const VSUF = ['ley', 'by', 'thorpe', 'ton', 'cote', 'hope', 'low', 'worth', 'hay', 'stoke', 'den', 'well', 'bury', 'croft', 'hithe', 'more', 'side', 'end', 'stow', 'wold'];
+const villageName = horaro => { if (horaro) return horaroTown(); for (let i = 0; i < 200; i++) { const p = pick(VPRE), q = pick(VSUF), n = p + q; if (p.toLowerCase().endsWith(q[0]) && q.length < 3) continue; if (!usedNames.has(n) && !ENGLISH.has(n)) { usedNames.add(n); return n; } } return pick(VPRE) + pick(VSUF) + ' Green'; };
+const VSITES = () => SITES.filter(s => s.kind === 'farm' && !s.used);
+function growVillages() {
+  for (const t of W.towns) { if (t.ruin) continue; const mine = W.villages.filter(v => v.town === t.id && !v.gone);
+    const want = Math.min(4, 1 + Math.floor((W.y - t.founded) / 50) + (t.market ? 1 : 0)); if (mine.length >= want || rnd() >= .14) continue;
+    const g = W.groups.find(x => x.id === t.holder); const hor = (t.peoples || []).includes('Horaro') && !(t.peoples || []).includes('Roduro');
+    const s = shuffle(VSITES().filter(s => dist(s, t) <= 15 && dist(s, t) >= 3 && !W.towns.some(o => !o.ruin && dist(o, s) < 4) && !W.villages.some(v => !v.gone && dist(v, s) < 4)))[0]; if (!s) continue;
+    s.used = true; const v = { id: 'v' + W.villages.length, name: villageName(hor), x: s.x, y: s.y, what: s.what, town: t.id, holder: t.holder, founded: W.y, notes: [], gone: false, burned: null };
+    W.villages.push(v); if (rnd() < .35) say(pick([`Families from ${t.name} cleared ${s.what} nearby and called the new village ${v.name}.`, `${v.name} was settled from ${t.name}, on ${s.what}.`, `A new village, ${v.name}, grew up on ${s.what} to feed ${t.name}.`]), 'place'); }
+  // fights burn villages; burned villages come back; a town left empty takes its villages with it
+  const fights = W.log.filter(l => l.y === W.y && (l.kind === 'fight' || l.kind === 'loss' || (l.kind === 'arc' && /\b(raid|burn|attack|war|sack|torch)/i.test(l.text))));
+  for (const f of fights) { const named = live().filter(g => f.text.includes(g.name.replace(/^the /, ''))); let t = W.towns.find(x => !x.ruin && (x.name === f.place || f.text.includes(x.name)));
+    if (!t && named.length >= 2) { const [a, b] = shuffle(named); t = townsOf(b).sort((x, y) => dist(x, seat(a)) - dist(y, seat(a)))[0]; } if (!t) continue; const v = shuffle(W.villages.filter(v => v.town === t.id && !v.gone && !v.burned))[0]; if (v && rnd() < .4) { v.burned = W.y; v.notes.push(`burned in ${W.y}`); say(`In the trouble at ${t.name}, the village of ${v.name} was burned.`, 'place'); } }
+  for (const v of W.villages) { if (v.gone) continue; const t = W.towns[v.town]; if (t.ruin) { const n = W.towns.filter(o => !o.ruin && o.holder === t.holder && dist(o, v) < 18).sort((a, b) => dist(a, v) - dist(b, v))[0]; if (n) { v.town = n.id; v.notes.push(`fed ${n.name} after ${t.name} was left in ${W.y}`); } else { v.gone = true; v.notes.push(`emptied in ${W.y} with ${t.name}`); } continue; }
+    v.holder = t.holder; if (v.burned && W.y - v.burned >= 10 && rnd() < .2) { v.notes.push(`settled again in ${W.y}`); v.burned = null; } }
+}
+// towns grow too: a group with people to spare sends them out to found a new town
+function growTowns() { const nT = W.towns.filter(t => !t.ruin).length, ch = nT < 16 ? .04 : nT < 21 ? .018 : nT < 26 ? .008 : 0; /* the island fills toward about twenty towns by the time the record begins */
+  for (const g of live()) { if (g.pop < 5 || townsOf(g).length >= 1 + Math.floor(g.pop / 2) || rnd() >= ch) continue;
+  const s = freeSites(['valley', 'grain', 'pasture', 'timber', 'lakefish', 'fishing', 'harbour', 'stone', 'ore', 'salt'].filter(k => g.people === 'Horaro' ? ['fishing', 'harbour', 'lakefish', 'salt'].includes(k) : true), seat(g), 40).filter(s => !W.villages.some(v => !v.gone && dist(v, s) < 4))[0]; if (!s) continue;
+  const t = found(s, g, 'founded by families from ' + seat(g).name); g.pop -= 1; say(pick([`${cap(g.name)} sent families out from ${seat(g).name} to found ${t.name}.`, `Younger households of ${g.name} built a new town at ${t.name}.`]), 'place'); } }
+
 for (W.y = 5; W.y <= 300; W.y += 5) {
   for (const g of live()) if (rnd() < .25) g.pop = Math.min(9, g.pop + 1);
   let n = 0;
@@ -1065,6 +1093,7 @@ for (W.y = 5; W.y <= 300; W.y += 5) {
   crudeWorks();
   realmFates();
   realmWorks();
+  growTowns(); growVillages();
   for (const k in W.rel) for (const id in W.rel[k].griev) W.rel[k].griev[id] *= .985; // old grudges fade slowly unless fed
 }
 
@@ -1103,6 +1132,6 @@ fs.writeFileSync(`${__dirname}/out/broad_${SEED}.md`, md.join('\n'));
 const GKEYS = ['a', 'b', 'host', 'guest', 'hoard', 'share', 'h', 'r', 'g', 'n'];
 const storyOut = W.stories.map(x => ({ id: x.id, y: x.y, title: x.def.title(x.st), lesson: typeof x.def.lesson === 'function' ? x.def.lesson(x.st) : x.def.lesson, groups: [...new Set(GKEYS.map(k => x.st[k]).filter(v => typeof v === 'string' && G(v)).map(v => G(v).name))] }));
 const GOPEN = W.arcs.filter(a => a.active && a.step > 0).map(a => a.id);
-fs.writeFileSync(`${__dirname}/out/world300_${SEED}.json`, JSON.stringify({ seed: SEED, guilds: W.guilds.map(g => ({ ...g, hq: T(g.hq).name, halls: g.halls.map(h => T(h).name), rep: Object.fromEntries(Object.entries(g.rep).filter(([k]) => G(k)).map(([k, v]) => [G(k).name, v])) })), stories: storyOut, openArcs: GOPEN, threads: W.threads, groups: W.groups, towns: W.towns, rel: Object.fromEntries(Object.entries(W.rel).map(([k, v]) => [k, { ...v, ties: [...v.ties] }])), legacy: W.legacy, qotiro: W.qotiro, tadoro: W.tadoro, island: W.island, figures: W.figures, works: W.works, realms: W.realms.map(r => ({ ...r, vassals: r.ended ? r.vassals : live().filter(v => v.lord === r.group).map(v => v.name) })), fateMoves: W.fateMoves || [] }, null, 1));
+fs.writeFileSync(`${__dirname}/out/world300_${SEED}.json`, JSON.stringify({ seed: SEED, guilds: W.guilds.map(g => ({ ...g, hq: T(g.hq).name, halls: g.halls.map(h => T(h).name), rep: Object.fromEntries(Object.entries(g.rep).filter(([k]) => G(k)).map(([k, v]) => [G(k).name, v])) })), stories: storyOut, openArcs: GOPEN, threads: W.threads, groups: W.groups, towns: W.towns, rel: Object.fromEntries(Object.entries(W.rel).map(([k, v]) => [k, { ...v, ties: [...v.ties] }])), legacy: W.legacy, qotiro: W.qotiro, tadoro: W.tadoro, island: W.island, figures: W.figures, works: W.works, realms: W.realms.map(r => ({ ...r, vassals: r.ended ? r.vassals : live().filter(v => v.lord === r.group).map(v => v.name) })), fateMoves: W.fateMoves || [], villages: W.villages.map(v => ({ ...v, town: W.towns[v.town].name, holder: (W.groups.find(g => g.id === v.holder) || {}).name || null })) }, null, 1));
 const kinds = {}; for (const l of W.log) kinds[l.kind] = (kinds[l.kind] || 0) + 1;
 console.log(`seed ${SEED}: ${W.log.length} events`, JSON.stringify(kinds), `groups ${live().length}, towns ${W.towns.filter(t => !t.ruin).length}, ruins ${W.towns.filter(t => t.ruin).length}`);

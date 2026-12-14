@@ -482,6 +482,7 @@ module.exports = {
   banditDefiant: (f, x) => `${C(f.fac)} offered the outlaw ${x.t} a pardon for service; it was refused.`,
   prophetPreached: (f, x) => `${x.a} preached that ${f.faith} had turned from ${x.t}, and the people of ${f.fac} listened.`,
   oldThread: f => f.text,
+  keepRaised: f => f.text, keepRebuilt: f => f.text, keepTurned: f => f.text, keepTaken: f => f.text, keepBurned: f => f.text, keepHeld: f => f.text, villageBurned: f => f.text, villageFounded: f => f.text, bandFormed: f => f.text, brokeAway: f => f.text, // domains (goals_9zzw3_domains.js)
   boundsWalk: f => f.moved ? [`When ${f.fac} walked their bounds in the spring, they found a boundary stone moved toward ${f.tfac}'s land, and said so loudly.`, `${C(f.fac)}'s spring walk of the bounds turned up a stone shifted a field's width onto their side of the line; they blamed ${f.tfac}.`, `At the walking of the bounds, the elders of ${f.fac} counted one stone short on the side facing ${f.tfac}.`][f.id % 3] : `${C(f.fac)} walked their bounds in the spring, as their custom is; every stone was where it should be.`,
   omen: (f, x) => `The priestesses read the hunger among ${f.fac} as an omen against ${x.a}.`,
 };

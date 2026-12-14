@@ -325,6 +325,7 @@ const out = { guilds: (ST.guilds || []).filter(g => !g.gone).map(g => ({ name: g
 { const tp = require('./towns.js').detail(out, M); out.checks['towns hang together'] = tp.join('; ') || 'yes'; }
 { const pp = require('./people.js').people(out); out.checks['people hang together'] = pp.join('; ') || 'yes'; }
 { const sp = require('./steadings.js').steadings(out, M, ST, LOG); out.checks['small places hang together'] = sp.join('; ') || 'yes'; }
+{ const dp = require('./domains_export.js').domains(out, ST); out.checks['keeps, villages, houses and hideouts hang together'] = dp.join('; ') || 'yes'; }
 { const rp = require('./ruins.js').ruins(out, M, ST); out.checks['ruins placed'] = rp.join('; ') || 'yes'; }
 { out.cataclysm = require('./cataexport.js').describe(out, ST, LOG, { X, Y, MI, M }); if (out.cataclysm && CATAMAP) out.cataclysm.mapChange = CATAMAP; }
 { const ep = require('./economy.js').economy(out, M); out.checks['economy hangs together'] = ep.join('; ') || 'yes'; }
