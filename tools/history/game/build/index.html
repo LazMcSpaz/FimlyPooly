@@ -303,7 +303,7 @@ $('#capfaces').onclick = e => { const b = e.target.closest('[data-cf]'); if (b) 
 saved = store.get();
 if (saved && saved.opts) { $('#cont').innerHTML = `<div class="pn"><div class="row"><div><b>${esc(saved.title || 'Your company')}</b><div class="dim small">${esc(saved.when || '')} · saved on this device</div></div><button class="go" id="resume">Continue</button></div></div>`; $('#begin').textContent = 'Raise a new company (replaces the saved one)'; }
 $('#cont').onclick = e => { if (e.target.id === 'resume') boot(saved.opts, saved.actions || []); };
-$('#begin').onclick = () => { const w = WORLDS.find(x => x.id === opts.world); boot({ seed: w.seed, world: w.id, rv: 24, capPick: { ...opts.capPick }, people: opts.people, sex: opts.sex, face: opts.face, name: $('#cname').value.trim() || undefined, company: normCo($('#coname').value) }, []); };
+$('#begin').onclick = () => { const w = WORLDS.find(x => x.id === opts.world); boot({ seed: w.seed, world: w.id, rv: 25, capPick: { ...opts.capPick }, people: opts.people, sex: opts.sex, face: opts.face, name: $('#cname').value.trim() || undefined, company: normCo($('#coname').value) }, []); };
 function normCo(s) { s = (s || '').trim() || 'the Red Lantern Company'; if (!/^the /i.test(s)) s = 'the ' + s; return s.replace(/^The /, 'the '); }
 
 // ---- boot: run the island's first hundred years, then replay any saved choices
@@ -334,7 +334,8 @@ function act(t, a) { if (FX.busy) return; sel = null; const v0 = g.view(); g.act
 const FX = { on: (() => { try { return localStorage.getItem('ss-anim') !== 'off'; } catch (e) { return true; } })(), busy: false, skip: false };
 function animKind(t, a, v0, v) { const tl = v.tl || []; if (tl.length < 2) return null; const days = tl.reduce((n, f) => n + (f.days || 0), 0); const seasons = tl.some(f => f.season);
   if (!days && !seasons) return null;
-  if (t === 'march' || (t === 'scene' && v0.scene && v0.scene.kind === 'road')) return 'march';
+  const moved = tl.some((f, i) => i && Math.hypot(f.x - tl[i - 1].x, f.y - tl[i - 1].y) > .5);
+  if (t === 'march' || (t === 'scene' && v0.scene && v0.scene.kind === 'road') || (moved && t !== 'explore' && t !== 'scoutparty')) return 'march';
   if (t === 'scene' && a === 'scout') return 'scout';
   if (t === 'rest') return a === 'heal' ? 'mend' : 'camp';
   if (t === 'labour') return 'town'; if (t === 'drill') return 'drill'; if (t === 'explore' || t === 'scoutparty') return 'scout';
@@ -540,6 +541,7 @@ function drawer(v) {
     h += `<div class="pn"><div class="row"><h3>${esc(cap1(nm))}</h3><button data-unsel="1" class="small">Close</button></div>`;
     if (sel.place) { const f = v.factions.find(x => x.name === sel.place.holder); h += `<div class="meta"><span>${T(sel.place.holder)}</span><span>${fmt(sel.place.size)} people</span>${f ? `<span>trust ${f.trust}</span>${f.griev ? `<span class="bad">grudge ${f.griev}</span>` : ''}` : sel.place.ours ? '<span class="gold">yours</span>' : ''}</div>`; }
     if (sel.site && sel.site.band) { const b = v.bands.find(x => x.name === sel.site.name); if (b) h += `<p class="small">${b.men.length + 1} swords; ${b.task === 'job' ? 'on a contract: ' + esc(b.job) : b.task === 'roam' ? 'looking for work' : b.task === 'home' ? 'marching home' : 'resting'}.</p>`; }
+    else if (sel.site && (sel.site.keep || sel.site.party)) { h += `<p class="small">${esc(sel.site.about || '')}</p>`; if (sel.site.keep && sel.site.near && !sel.site.cleared) h += `<button class="go" style="width:100%;margin:4px 0" data-audience="${esc(sel.site.keep)}">Ride up and ask for an audience</button>`; if (sel.site.party && sel.site.near && v.state === 'camp' && !v.job) h += `<button class="go" style="width:100%;margin:4px 0" data-party="${esc(sel.site.party)}">Fall on the war party</button>`; else if (sel.site.party) h += `<p class="dim small">Get within a few miles of it to fall on it.</p>`; }
     else if (sel.site) h += `${sel.site.about && !sel.site.cleared ? `<p class="small">${esc(sel.site.about)}</p>` : ''}<p class="small">${sel.site.ours ? (sel.site.cleared ? 'You cleared it.' : v.siteHere && v.siteHere.name === sel.name ? 'You are standing at it.' : 'Your company found it. March there, then go in.') : sel.site.beast ? `A ${esc(sel.site.beast)} beast's lair.` : sel.site.menace ? `A villain's camp (${esc(sel.site.menace)}).` : ''}</p>`;
     if (p.water) h += `<p class="dim small">Open water. You cannot march there.</p>`;
     else if (p.none) h += `<p class="dim small">No way over land from here.</p>`;
@@ -1332,6 +1334,8 @@ document.addEventListener('click', e => {
   if (d.anim) { FX.on = !FX.on; try { localStorage.setItem('ss-anim', FX.on ? 'on' : 'off'); } catch (e) {} render(); return; }
   if (d.amb) { act('ambition', d.amb); return; }
   if (d.renounce) { if (window.__ren) { window.__ren = 0; act('renounce'); } else { window.__ren = 1; t.textContent = 'Tap again to renounce your oath'; } return; }
+  if (d.audience) { sel = null; act('lord', d.audience); return; }
+  if (d.party) { sel = null; act('hitParty', d.party); return; }
   if (d.cgift) { const [id, m] = d.cgift.split('|'); act('coalGift', [+id, m]); return; }
   if (d.cyc) { const st = stack[tab], top = st[st.length - 1]; if (top) { const v0 = g.view(), [id0, rest] = String(top[1]).split(/:(.*)/s), R0 = v0.roster, i = R0.findIndex(x => String(x.id) === String(id0)); if (i >= 0) { const nx = R0[(i + (+d.cyc) + R0.length) % R0.length]; top[1] = rest !== undefined && top[0] === 'slot' ? nx.id + ':' + rest : nx.id; shrink = {}; render(); } } return; }
   if (d.kitall) { if (FX.busy) return; const [sl, how, val] = d.kitall.split('|'); const v0 = g.view(); const plan = kitPlan(v0, sl, how, how === 'buy' && sl !== 'k' ? +val : val); for (const p of plan) g.act('equip', p.arg); store.set({ opts: saveMeta, actions: g.G.actions, title: `${v0.company} — ${v0.cap ? v0.cap.name : ''}`, when: v0.when }); render(); return; }
