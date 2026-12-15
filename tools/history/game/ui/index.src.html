@@ -303,14 +303,18 @@ $('#capfaces').onclick = e => { const b = e.target.closest('[data-cf]'); if (b) 
 saved = store.get();
 if (saved && saved.opts) { $('#cont').innerHTML = `<div class="pn"><div class="row"><div><b>${esc(saved.title || 'Your company')}</b><div class="dim small">${esc(saved.when || '')} · saved on this device</div></div><button class="go" id="resume">Continue</button></div></div>`; $('#begin').textContent = 'Raise a new company (replaces the saved one)'; }
 $('#cont').onclick = e => { if (e.target.id === 'resume') boot(saved.opts, saved.actions || []); };
-$('#begin').onclick = () => { const w = WORLDS.find(x => x.id === opts.world); boot({ seed: w.seed, world: w.id, rv: 23, capPick: { ...opts.capPick }, people: opts.people, sex: opts.sex, face: opts.face, name: $('#cname').value.trim() || undefined, company: normCo($('#coname').value) }, []); };
+$('#begin').onclick = () => { const w = WORLDS.find(x => x.id === opts.world); boot({ seed: w.seed, world: w.id, rv: 24, capPick: { ...opts.capPick }, people: opts.people, sex: opts.sex, face: opts.face, name: $('#cname').value.trim() || undefined, company: normCo($('#coname').value) }, []); };
 function normCo(s) { s = (s || '').trim() || 'the Red Lantern Company'; if (!/^the /i.test(s)) s = 'the ' + s; return s.replace(/^The /, 'the '); }
 
 // ---- boot: run the island's first hundred years, then replay any saved choices
 function boot(o, actions) {
   CAPFACE = o.face != null ? { key: capFaceKey(o.people, o.sex), n: +o.face } : null;
   $('#start').style.display = 'none'; $('#load').style.display = 'block';
-  const wo = worldOf(o); A = window.bootSim(o.seed, wo && wo.env); const W = A.W; const total = 400 - W.year;
+  // rules 24: new games run on the fuller-worlds generator, loaded on demand; older saves keep the world they began in
+  if ((o.rv || 0) >= 24 && !window.bootSim2) { const fail = () => { $('#loadT').innerHTML = 'Could not fetch the island. Check your connection, then <a href="#" onclick="location.reload();return false">try again</a>.'; };
+    if (window.__sim2Tried) return fail(); window.__sim2Tried = 1; $('#loadT').textContent = 'Fetching the island…'; const sc = document.createElement('script'); sc.src = 'sim2.bundle.js'; sc.onload = () => boot(o, actions); sc.onerror = fail; document.head.appendChild(sc); return; }
+  $('#loadT').textContent = 'Writing the island\'s last hundred years…';
+  const wo = worldOf(o); A = ((o.rv || 0) >= 24 ? window.bootSim2 : window.bootSim)(o.seed, wo && wo.env); const W = A.W; const total = 400 - W.year;
   const step = () => {
     const t0 = performance.now(); while (W.year < 400 && performance.now() - t0 < 40) A.tick();
     $('#loadBar').style.width = Math.round(100 * (1 - (400 - W.year) / total)) + '%'; $('#loadY').textContent = 'Year ' + W.year;
@@ -568,7 +572,7 @@ function townHub(v) {
     if (v.shut) return `<div class="pn" style="text-align:center">${ic('town', 64)}<h2 style="margin:6px 0">The gates of ${esc(v.shut.name)} are shut</h2><p>${esc(cap1(v.shut.holder))} hold this town, and they will not let the company in. ${lx(v.shut.why)}</p><p class="dim small">No work, market, recruits or beds here until their anger cools. It cools a little each season, and faster if you send them a gift.</p><button data-envoy="1" ${v.coin < v.shut.envoy ? 'disabled' : ''}>Send an envoy with a gift (${money(v.shut.envoy)})</button>${t2 ? `<button class="go" data-march="${t2.x}|${t2.y}|${esc(t2.name)}">March to ${esc(t2.name)}</button>` : ''}</div>`;
     return `<div class="pn" style="text-align:center">${ic('rest', 64)}<h2 style="margin:6px 0">Camped ${esc(v.terrainIn || 'in ' + v.terrain)}</h2><p>Work, recruits and markets are in the towns.</p>${t ? `<button class="go" data-march="${t.x}|${t.y}|${esc(t.name)}">March to ${esc(t.name)}, the nearest</button>` : ''}</div>`; }
   const a = v.at;
-  let h = `<div class="pn"><div class="hubhead">${ic(a.ours ? 'land' : 'town', 48)}<div><h2>${esc(a.name)}</h2><div class="meta"><span>${T(a.holder)}${a.ours ? ' (yours)' : ''}</span>${a.leader ? `<span>${esc(a.leader)}</span>` : ''}<span>${fmt(a.size)} people</span>${a.walls ? `<span>walls ${a.walls}</span>` : ''}</div></div></div>${a.cond ? `<p class="small" style="margin:2px 0 0">${esc(cap1(a.cond))}.</p>` : ''}${a.landmarks.length ? `<p class="dim small" style="margin:2px 0 0">${esc(a.landmarks.join(' · '))}</p>` : ''}</div>`;
+  let h = `<div class="pn"><div class="hubhead">${ic(a.ours ? 'land' : 'town', 48)}<div><h2>${esc(a.name)}</h2><div class="meta"><span>${T(a.holder)}${a.ours ? ' (yours)' : ''}</span>${a.leader ? `<span>${esc(a.leader)}</span>` : ''}<span>${fmt(a.size)} people</span>${a.walls ? `<span>walls ${a.walls}</span>` : ''}</div></div></div>${a.cond ? `<p class="small" style="margin:2px 0 0">${esc(cap1(a.cond))}.</p>` : ''}${(a.keeps || []).length || a.villages ? `<p class="dim small" style="margin:2px 0 0">${a.villages ? `${a.villages} village${a.villages > 1 ? 's' : ''} feed${a.villages > 1 ? '' : 's'} the town` : ''}${(a.keeps || []).length && a.villages ? '; ' : ''}${(a.keeps || []).length ? `guarded by ${a.keeps.map(esc).join(', ')}` : ''}.</p>` : ''}${a.landmarks.length ? `<p class="dim small" style="margin:2px 0 0">${esc(a.landmarks.join(' · '))}</p>` : ''}</div>`;
   const healOk = v.wounded > 0;
   h += `<div class="tiles">
     ${tile('board', 'Notice board', v.job ? 'you hold a contract' : `${v.board.length} contract${v.board.length === 1 ? '' : 's'} posted`, 'board', '', v.job ? 0 : v.board.length)}
