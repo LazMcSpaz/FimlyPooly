@@ -842,7 +842,7 @@ return API;
         TRACKMASK = tmask; TRACKLINES = tl; }
       ROADMASK = mask; ROADLINES = lines; }
     const isLand = q => { const [cx, cy] = cellOf(q); return isFinite(costAt(cx, cy)); };
-    const RV = opts.rv || 1; // rules version saved with the game (2 = live battles; 3 = night writing pass; 4 = play-test rules; 5 = captain's calls battles; 6 = the captain's own kit and wounds; 7 = captain's calls against beasts; 8 = calls on walls, in sieges and underground; 9 = debts, loans, trip pay, foraging and the account book; 10 = odd work on the road, errands, deeper delves and scouting parties; 11 = slower skill growth and capped odds, spells in captain's calls fights, more charms and kit; 12 = unique characters made with the world; 13 = balance pass: tougher great beasts, flank and spear answers, passages and packs, opening choices carry into calls, easier first months; 14 = roads between towns, quicker to march on; 15 = roads ease rough ground by half rather than flattening it, and no road fords the shallows; 16 = caravans keep to the roads, and the planned line on the map is the path the company will take; 20 = stories: chains of chapters (jobs, letters, waits) cast from people you have worked for, which go on without you if you let them; 19 = hunts and manhunts are a search: signs rule out places, you choose where to strike, the right bait matters, deadlines on manhunts too; 18 = a rank ladder, ambitions with lasting perks, land only after a hard job for the patron, deadlines on urgent jobs, prep that only helps where it fits; 17 = caravans with several stops paid by the day, and tracks between near towns the roads go round; all Dec 2026)
+    const RV = opts.rv || 1; // rules version saved with the game (2 = live battles; 3 = night writing pass; 4 = play-test rules; 5 = captain's calls battles; 6 = the captain's own kit and wounds; 7 = captain's calls against beasts; 8 = calls on walls, in sieges and underground; 9 = debts, loans, trip pay, foraging and the account book; 10 = odd work on the road, errands, deeper delves and scouting parties; 11 = slower skill growth and capped odds, spells in captain's calls fights, more charms and kit; 12 = unique characters made with the world; 13 = balance pass: tougher great beasts, flank and spear answers, passages and packs, opening choices carry into calls, easier first months; 14 = roads between towns, quicker to march on; 15 = roads ease rough ground by half rather than flattening it, and no road fords the shallows; 16 = caravans keep to the roads, and the planned line on the map is the path the company will take; 21 = towns wear down (guard, stores), can be taken, sacked or burned to a ruin; 20 = stories: chains of chapters (jobs, letters, waits) cast from people you have worked for, which go on without you if you let them; 19 = hunts and manhunts are a search: signs rule out places, you choose where to strike, the right bait matters, deadlines on manhunts too; 18 = a rank ladder, ambitions with lasting perks, land only after a hard job for the patron, deadlines on urgent jobs, prep that only helps where it fits; 17 = caravans with several stops paid by the day, and tracks between near towns the roads go round; all Dec 2026)
     // towns swallowed by a cataclysm before the map was drawn have no spot on it: give each one, near a living town and on land
     if (RV >= 2) for (const p of Object.values(W.places).filter(p => p.swallowed && !isFinite(p.x))) { const towns = live().sort((a, b) => a.name < b.name ? -1 : 1); if (!towns.length) break;
       const pref = towns.filter(t => (t.hab || []).some(h => (p.hab || []).includes(h))); const pool = pref.length ? pref : towns;
@@ -940,6 +940,43 @@ return API;
       if (c.kind === 'beast' && (c.min || 0) >= 20) T0.great = (T0.great || 0) + 1; if (c.kind === 'delve') T0.delves = (T0.delves || 0) + 1; if (c.kind === 'menace') T0.villains = (T0.villains || 0) + 1;
       if (!c.own && !c.self && c.employer && W.factions[c.employer] && (q >= 1 || c.risk === 'hard' || c.risk === 'deadly')) { const D = G.deeds18 = G.deeds18 || {}; D[c.employer] = (D[c.employer] || 0) + 1; } }
     const jobDone18 = () => { if (RV >= 18 && !LEGACY) { const T0 = G.tally = G.tally || {}; T0.jobs = (T0.jobs || 0) + 1; } };
+    // ==== TOWNS WEAR DOWN, CHANGE HANDS, BURN (rules 21, Dec 2026) ====
+    // Laz: raiding a place again and again should tell on it, and towns should be able to change hands or be wiped out.
+    // Rulings 15 Dec: a town taken for a house goes to that house, but you may keep it and break with them; razing is
+    // possible but rare and costly; houses take and lose towns on their own (the sim already does); recovery takes years.
+    // Each town has a guard and a wealth (0 to 100) kept by the game; people and walls stay in the world sim.
+    const TC_ON = () => RV >= 21 && !LEGACY;
+    function tcCalc(pn, T0) { const pl = W.places[pn]; const T = (G.towns || {})[pn]; const base = T ? { ...T } : { guard: 100, wealth: 100, t: G.T, holder: pl && pl.holder };
+      if (pl && base.holder !== pl.holder) { base.guard = Math.min(base.guard, 40); base.wealth = Math.min(base.wealth, 70); base.holder = pl.holder; }
+      const d = Math.max(0, G.T - base.t) / 30; base.guard = Math.min(100, base.guard + d * 7); base.wealth = Math.min(100, base.wealth + d * 3); base.t = G.T; return base; }
+    const tcPeek = pn => tcCalc(pn);
+    function tcGet(pn) { const T = G.towns = G.towns || {}; return T[pn] = tcCalc(pn); }
+    const tcWord = t => `its guard ${t.guard >= 80 ? 'at full strength' : t.guard >= 55 ? 'thinned' : t.guard >= 30 ? 'badly weakened' : 'all but broken'}, its stores ${t.wealth >= 80 ? 'full' : t.wealth >= 50 ? 'lighter than they were' : t.wealth >= 25 ? 'stripped' : 'bare'}`;
+    function tcHit(pn, guard, wealth) { if (!TC_ON() || !W.places[pn]) return null; const t = tcGet(pn); t.guard = Math.max(0, t.guard - guard); t.wealth = Math.max(0, t.wealth - wealth); return t; }
+    // after a town is taken: hand it over, keep it, sack it, or burn it
+    function takenEvent(c) { const pl = W.places[c.place]; if (!pl) return; const t = tcGet(c.place); const sackLoot = Math.round(t.wealth / 100 * Math.min(pl.size, 12000) * .35 + 400);
+      G.events.push({ kind: 'taken', place: c.place, emp: c.employer, from: c.target, sid: c.sid, loot: sackLoot, title: `${c.place} is yours to give`, text: `The gate of ${c.place} is open and ${c.target} are beaten. You took it for ${c.employer}. What happens to it now is your choice, and every house on the island will hear what you chose.`,
+        choices: [{ label: `Hand ${c.place} to ${c.employer}, as agreed`, k: 'give' }, ...(pf$().liege === c.employer ? [] : [{ label: `Keep ${c.place} for the company (${c.employer} will call it theft)`, k: 'keep' }]),
+          { label: `Sack it first, then hand it over (about ${money(sackLoot)}; its people flee)`, k: 'sack' }, { label: `Burn it to the ground (it will be a ruin, and the company will be hated)`, k: 'raze' }] }); }
+    function takenResolve(ev, ch) { const pl = W.places[ev.place]; const from = W.factions[ev.from], emp = W.factions[ev.emp], f = pf$();
+      if (!pl || !from || pl.holder !== from.name) { feed(`${ev.place} changed hands before you could settle it. There is nothing left for you to decide.`, 'company'); return; }
+      const t = tcGet(ev.place); const nb = isFinite(pl.x) ? live().filter(q => q.name !== ev.place && isFinite(q.x)).sort((a, b) => du(a, pl) - du(b, pl)).slice(0, 3).map(q => q.name) : [];
+      const flee = k => { const n = Math.round(pl.size * k); pl.size = Math.max(100, pl.size - n); if (from) from.size = Math.max(0, from.size - n); if (nb.length) for (const q of nb) W.places[q].size += Math.round(n * .6 / nb.length); return n; };
+      if (ch.k === 'keep' && pf$().liege === ev.emp) ch = { k: 'give' };
+      if (ch.k === 'give' || ch.k === 'sack') { if (emp) A.giveLand(from, emp, ev.place, 'taken'); A.L(ev.emp, FN).trust += 1.5; warmFaction(ev.emp, 2); A.L(ev.from, FN).griev += 5;
+        if (ch.k === 'give') { t.guard = 35; deed(`${cname} took ${ev.place} from ${ev.from} and handed it to ${ev.emp}.`, 6); feed(`${ev.place} belongs to ${ev.emp} now.`, 'good'); }
+        else { const n = flee(.4); const fromC = Math.min(Math.round(ev.loot * .5), Math.max(0, from.coin)); from.coin -= fromC; f.coin += ev.loot; book(ev.loot, 'Sack of ' + ev.place); t.guard = 10; t.wealth = 0; G.morale = clamp(G.morale + 6, 0, 100); repAdd('raider', 6, `sacking ${ev.place}`); repAdd('hero', -4); A.L(ev.from, FN).griev += 4; for (const fn of Object.keys(W.factions)) if (fn !== FN && fn !== ev.emp && !W.factions[fn].gone) A.L(fn, FN).trust -= .2;
+          deed(`${cname} took ${ev.place} for ${ev.emp} and sacked it. About ${Math.round(n / 100) * 100} people fled.`, 6); feed(`You sacked ${ev.place}: ${money(ev.loot)} in plunder. Its people flee to the towns nearby, and they will tell everyone who did it.`, 'bad'); } }
+      else if (ch.k === 'keep') { A.giveLand(from, f, ev.place, 'taken'); f.grain = Math.max(f.grain || 0, pl.size * 3); t.guard = 30; A.L(ev.emp, FN).trust -= 3; A.L(ev.emp, FN).griev += 6; warmFaction(ev.emp, -4); A.L(ev.from, FN).griev += 6; fame(8);
+        deed(`${cname} took ${ev.place} from ${ev.from}, then kept it for themselves instead of handing it to ${ev.emp}.`, 6); feed(`You hold ${ev.place} now. ${cap1(ev.emp)} paid for that town, and they will not forget whose it should have been.`, 'bad'); }
+      else if (ch.k === 'raze') { const n = flee(.7); const loot = Math.round(ev.loot * .5); const fromC = Math.min(Math.round(loot * .5), Math.max(0, from.coin)); from.coin -= fromC; f.coin += loot; book(loot, 'Spoil of ' + ev.place);
+        from.places = from.places.filter(x => x !== ev.place); if (!from.places.length) from.homeless = true; pl.lastHolder = from.name; pl.holder = null; pl.lord = null; pl.swallowed = true; pl.swallowedY = W.year; pl.land = 0; pl.razed = { by: cname, y: W.year, for: ev.emp }; pl.changedY = W.year; pl.size = 0;
+        const fled = from.places[0] || nb[0] || (live().find(q => q.name !== ev.place) || {}).name; if (fled) for (const q of A.alive()) { if (q.place === ev.place) q.place = fled; if (q.home === ev.place) q.home = fled; for (const gl of q.goals || []) if (gl.where === ev.place) gl.where = fled; }
+        for (const o of W.objects || []) if (o.place === ev.place && !o.lostIn) o.lostIn = `the ruins of ${ev.place}`;
+        if (G.at === ev.place) { G.at = null; } delete G.boards[ev.place]; delete G.pools[ev.place]; for (const fn of Object.keys(G.boards)) G.boards[fn] = G.boards[fn].filter(c => c.place !== ev.place);
+        A.L(ev.from, FN).griev += 12; A.L(ev.emp, FN).trust += .5; for (const fn of Object.keys(W.factions)) if (fn !== FN && !W.factions[fn].gone) { A.L(fn, FN).trust -= .6; } repAdd('raider', 10, `burning ${ev.place}`); repAdd('hero', -10); fame(6); G.morale = clamp(G.morale - 6, 0, 100);
+        A.fact({ verb: 'companyDeed', text: `${cname} burned ${ev.place} to the ground in ${W.year}, in the quarrel of ${ev.emp} and ${ev.from}. About ${Math.round(n / 100) * 100} people fled; the rest died in the fire.`, fac: FN, actor: G.cap, place: ev.place, size: 7 });
+        feed(`${ev.place} burns. By morning nothing stands but blackened stone. Its people scatter to the nearby towns, and every house on the island hears who did it.`, 'bad'); } }
     // ==== STORIES (rules 20, Dec 2026, Laz: multi-turn quests; a framework, not set quests) ====
     // A story is a chain of chapters cast from real people in the world. A chapter is a job (any contract kind),
     // a letter with choices, or a wait while the world moves. Each result picks the next chapter or an ending.
@@ -1010,7 +1047,7 @@ return API;
             const seat = W.places[Fb.seat] && towns.includes(Fb.seat) ? Fb.seat : [...towns].sort((q, w) => W.places[w].size - W.places[q].size)[0]; const first = towns.length > 1 ? [...towns].filter(q => q !== seat).sort((q, w) => W.places[q].size - W.places[w].size)[0] : seat;
             const home = Fa.places.find(q => W.places[q] && isFinite(W.places[q].x)); if (!home) continue;
             return { title: `The quarrel of ${x.a} and ${x.b}`, cast: { patron: pa.id, rival: pb.id, heart: heart && heart.id }, places: { first, seat, home }, flags: { a: x.a, b: x.b, twist: h01(x.a + x.b + G.T, 'tw') < .35 }, used: ['q' + x.a + '|' + x.b],
-              opening: `${cap1(x.a)} and ${x.b} have hated each other for years. You have worked for people on ${heart && heart.faction === x.b || dealt(pb.id) ? 'both sides' : `the ${x.a} side`}.` }; }
+              opening: `${cap1(x.a)} and ${x.b} have hated each other for years. You have worked for people on ${heart && heart.faction === x.b || dealt(pb.id) ? 'both sides' : `the side of ${x.a}`}.` }; }
           return null; },
         ch: {
           ask: { t: 'The ask', kind: 'letter', days: 40,
@@ -1032,7 +1069,8 @@ return API;
                 choices: [{ label: `Keep your word to ${a}`, go: 'last' }, { label: `Change sides: take ${b}'s offer (${money(bribe)})`, go: 'turn', fx: { coin: bribe, coinFrom: b, griev: [[a, 3]], trust: [[b, 1]] } }, { label: 'Step out of the quarrel now', go: { end: 'walked' } }] }; },
             next: {}, missed: S => ({ go: 'last' }) },
           last: { t: 'The last blow', kind: 'job', days: 50,
-            job: S => ({ kind: 'raid', target: S.flags.b, enemy: 'men', E: 10 + A.strength(W.factions[S.flags.b]) * .045, place: S.places.seat, employer: S.flags.a, giver: S.cast.patron, loot: 600, payK: 1.3,
+            job: S => TC_ON() && W.places[S.places.seat] && W.places[S.places.seat].holder === S.flags.b && tcPeek(S.places.seat).guard <= 60 ? (() => { const pl = W.places[S.places.seat], tc = tcPeek(S.places.seat); const E = (7 + A.strength(W.factions[S.flags.b]) * .03) * (.3 + .7 * tc.guard / 100) * (1 + (pl.walls || 0) * .08);
+              return { kind: 'take', target: S.flags.b, enemy: 'men', E, town: true, place: S.places.seat, employer: S.flags.a, giver: S.cast.patron, payK: 1.4, title: `Take ${S.places.seat} for ${S.flags.a}`, desc: `${S.places.seat}, the heart of ${S.flags.b}, is left with ${tcWord(tc)}. ${sName(S, 'patron')} wants it taken and the quarrel ended for good.` }; })() : ({ kind: 'raid', target: S.flags.b, enemy: 'men', E: 10 + A.strength(W.factions[S.flags.b]) * .045, place: S.places.seat, employer: S.flags.a, giver: S.cast.patron, loot: 600, payK: 1.3,
               title: `Break ${S.flags.b} at ${S.places.seat}`, desc: `${sName(S, 'patron')} wants it finished: strike at ${S.places.seat}, the heart of ${S.flags.b}, and break them so they sue for peace.` }),
             next: { win: { end: 'won' }, loss: { end: 'lost' }, dropped: { end: 'failed' }, gone: { end: 'failed' } },
             missed: S => ({ fx: { news: `The quarrel of ${S.flags.a} and ${S.flags.b} went on without the company.` }, go: { end: 'failed' } }) },
@@ -1228,6 +1266,7 @@ return API;
       if (ev.kind === 'heir') return takeHeir(ch);
       if (ev.kind === 'due') return;
       if (ev.kind === 'story') return storyLetter(ev, ch);
+      if (ev.kind === 'taken') return takenResolve(ev, ch);
       if (ch.no) return;
       if (ch.due) return dueChoose(ch.due, ch.how);
       if (ch.loan) return loanChoose(ch.loan, ch.how);
@@ -1540,8 +1579,11 @@ return API;
       const grudges = Object.entries(W.links).filter(([k, l]) => l.griev >= 4).map(([k, l]) => { const [a, b] = k.split('|'); return { a, b, g: l.griev }; })
         .filter(x => W.factions[x.a] && W.factions[x.b] && !W.factions[x.a].gone && !W.factions[x.b].gone && x.a !== FN && x.b !== FN && W.factions[x.b].places.length).sort((x, y) => y.g - x.g);
       for (const g of grudges) { const tf = W.factions[g.b]; const tp = tf.places.filter(near).sort((x, y) => du(H, W.places[x]) - du(H, W.places[y]))[0]; if (!tp) continue;
-        const recent = (G.raided || {})[tp] ?? -999; const E = (6 + A.strength(tf) * .03) * (G.T - recent <= 240 ? 1.5 : 1); const days = estDays(H, W.places[tp]);
-        add({ kind: 'raid', target: g.b, enemy: 'men', E, place: tp, employer: g.a, pay: payFor(E, days, .85), loot: Math.round(E * 40), min: 5,
+        const recent = (G.raided || {})[tp] ?? -999; const tc = TC_ON() ? tcPeek(tp) : null; const E = (6 + A.strength(tf) * .03) * (tc ? (.45 + .55 * tc.guard / 100) * (G.T - recent <= 240 ? 1.2 : 1) : (G.T - recent <= 240 ? 1.5 : 1)); const days = estDays(H, W.places[tp]);
+        if (tc && tc.guard <= 50 && W.factions[g.a].places.length) { const pl = W.places[tp]; const E2 = (7 + A.strength(tf) * .03) * (.3 + .7 * tc.guard / 100) * (1 + (pl.walls || 0) * .08);
+          add({ kind: 'take', target: g.b, enemy: 'men', E: E2, town: true, place: tp, employer: g.a, pay: payFor(E2, days, 1.4), min: 15, title: `Take ${tp} for ${g.a.replace(/^the /, '')}`,
+            desc: `${tp}, a town of ${g.b}, is left with ${tcWord(tc)}. ${cap1(g.a)} want it taken while it is weak: storm it, break what is left of its guard, and hold the gate until their own people come. What happens to the town after that will be yours to decide.` }); }
+        add({ kind: 'raid', target: g.b, enemy: 'men', E, place: tp, employer: g.a, pay: payFor(E, days, .85), loot: Math.round(E * 40 * (tc ? .3 + .7 * tc.wealth / 100 : 1)), min: 5,
           title: `Raid ${tp} for ${g.a.replace(/^the /, '')}`, desc: raidText(g.a, g.b, tp, 'r' + tp + '|' + G.T) }); break; }
       const ov = G.realm && standing().find(x => x.name === G.realm); const realmGrudges = ov ? Object.entries(W.links).filter(([k, l]) => l.griev >= 3 && k.startsWith(ov.overlord + '|')).map(([k, l]) => ({ a: ov.overlord, b: k.split('|')[1], g: Math.max(5, l.griev) })).filter(x => W.factions[x.b] && !W.factions[x.b].gone && x.b !== FN && W.factions[x.b].places.length) : [];
       if (G.host && W.factions[G.host.foe] && !W.factions[G.host.foe].gone && W.factions[G.host.foe].places.some(pn => W.places[pn] && isFinite(W.places[pn].x))) { const tf = W.factions[G.host.foe]; const tp = tf.places.find(pn => near(pn) && isFinite(W.places[pn].x)) || tf.places.find(pn => W.places[pn] && isFinite(W.places[pn].x)); const E = 14 + A.strength(tf) * .05; const days = estDays(H, W.places[tp]);
@@ -1659,7 +1701,7 @@ return API;
           add({ ...base, kind: 'menace', menace: m.id, enemy: 'men', E, pay: Math.min(payFor(E, days, 1.5), cap), title: `Hunt down ${who}`, desc: `${intro} ${vic} have not had justice for it, and will pay you to bring ${who} to account.` }); }
         else { const E = 6 + (l.actorFac ? Math.min(30, A.strength(W.factions[l.actorFac]) * .006) : 4);
           add({ ...base, kind: 'trouble', enemy: 'men', E, pay: Math.min(payFor(E, days, 1.3), cap), title: `Settle the wrong done at ${l.place}`, desc: `${intro} ${vic} want it answered, and will pay you to track down ${who} near ${l.place} and make them pay for it.` }); } } }
-    function stillThere(c) { if (c.nem) { const n = (G.nems || []).find(x => x.id === c.nem); if (!n || n.dead || n.gone) return false; } if (c.kind === 'beast') { const b = W.beasts.find(b => b.id === c.beast); return b && !b.dead; }
+    function stillThere(c) { if (c.place && W.places[c.place] && W.places[c.place].razed) return false; if (c.kind === 'take') { const pl = W.places[c.place]; if (!pl || pl.swallowed || pl.holder !== c.target) return false; } if (c.nem) { const n = (G.nems || []).find(x => x.id === c.nem); if (!n || n.dead || n.gone) return false; } if (c.kind === 'beast') { const b = W.beasts.find(b => b.id === c.beast); return b && !b.dead; }
       if (c.kind === 'menace') { const m = (W.menaces || []).find(m => m.id === c.menace); const p = P(c.menace); return m && !m.end && p && !p.died && !p.captive; }
       if (c.kind === 'bounty') { const p = P(c.target); return p && !p.died && p.outlaw; }
       if (c.kind === 'relic') { const o = (W.objects || []).find(o => o.id === c.relic); return o && o.holderFac === c.target; }
@@ -2936,7 +2978,7 @@ return API;
     function edgeTowns() { const lost = Object.values(W.places).filter(p => p.swallowed && isFinite(p.x)); if (!lost.length) return [];
       const L = live(), set = new Set(); for (const q of lost) L.slice().sort((a, b) => du(a, q) - du(b, q)).slice(0, 2).forEach(p => set.add(p)); return L.filter(p => set.has(p)); }
     function lostWhy(p) { const C = W.cata; if (C && (C.lost || []).includes(p.name)) return `${p.name} was lost to ${C.zone || C.name}.${C.creature ? ` ${cap1(C.creature)} walk where its streets were.` : ''}`;
-      return W.zone ? `${p.name} was swallowed by ${W.zone.zone}, ${W.zone.desc}.` : `${p.name} is gone.`; }
+      if (p.razed) return `${p.name} was burned to the ground by ${p.razed.by} in ${p.razed.y}.`; return W.zone ? `${p.name} was swallowed by ${W.zone.zone}, ${W.zone.desc}.` : `${p.name} is gone.`; }
     // set up the chosen world once, at the start
     function applyTheme() { if (G.themeSet) return; G.themeSet = THEME;
       if (THEME === 'outlaws') { const kinds = ['bandit', 'bandit', 'smuggler', 'slaver', 'cult', 'poisoner', 'bandit', 'smuggler']; const towns = live();
@@ -2949,7 +2991,7 @@ return API;
         for (const t of live().filter(p => !gd.halls.includes(p.name)).sort((a, b) => du(a, hq) - du(b, hq)).slice(0, 2)) gd.halls.push(t.name); } }
 
     // ---- battle: rounds whose choices depend on where and what the fight is
-    const CTX_OF = c => c.kind === 'war' ? 'battle' : c.kind === 'warehouse' || c.kind === 'rescue' ? 'relic' : c.kind === 'enforce' && c.town ? 'siege' : c.kind === 'debt' ? 'field' : c.kind === 'working' && c.enemy === 'beast' ? 'beast' : c.kind === 'beast' || (c.enemy === 'beast' && c.kind !== 'delve') ? 'beast' : c.kind === 'garrison' ? 'walls' : c.kind === 'raid' ? 'raid' : c.kind === 'delve' ? 'delve' : c.kind === 'relic' ? 'relic' : 'field';
+    const CTX_OF = c => c.kind === 'war' ? 'battle' : c.kind === 'warehouse' || c.kind === 'rescue' ? 'relic' : (c.kind === 'enforce' && c.town) || c.kind === 'take' ? 'siege' : c.kind === 'debt' ? 'field' : c.kind === 'working' && c.enemy === 'beast' ? 'beast' : c.kind === 'beast' || (c.enemy === 'beast' && c.kind !== 'delve') ? 'beast' : c.kind === 'garrison' ? 'walls' : c.kind === 'raid' ? 'raid' : c.kind === 'delve' ? 'delve' : c.kind === 'relic' ? 'relic' : 'field';
     function startBattle(c, foe, ctx) {
       if (!foe && RV >= 13 && !LEGACY && c.foe) foe = c.foe;
       ctx = ctx || CTX_OF(c);
@@ -2975,7 +3017,7 @@ return API;
       if (c.kind === 'feud') return `the ${c.rivalHouse} family's hired swords`; if (c.kind === 'rescue') return `the gaolers of ${c.target}`; if (c.kind === 'enforce') return c.town ? `the garrison of ${c.place}` : `the guards of ${c.target}`; if (c.kind === 'rivalco') return c.guildRival;
       if (c.kind === 'working') return c.enemy === 'beast' ? 'whatever the working draws out' : 'the zealots who want the circle broken';
       if (c.kind === 'warehouse') return `${c.rival}'s guards`; if (c.kind === 'debt') return `the guards of ${c.debtor}`; if (c.kind === 'camp') return c.target ? `men of ${c.target}` : 'what comes in the night';
-      if (c.kind === 'raid' || c.kind === 'relic') return `the guards of ${c.place}`; if (c.kind === 'garrison') return `raiders of ${c.foeFac}`; return c.title.replace(/^Drive off /, ''); }
+      if (c.kind === 'raid' || c.kind === 'relic') return `the guards of ${c.place}`; if (c.kind === 'take') return `the garrison of ${c.place}`; if (c.kind === 'garrison') return `raiders of ${c.foeFac}`; return c.title.replace(/^Drive off /, ''); }
     const set = (B, out, inn) => { B.mods = { out, inn }; };
     const gamble = p => r() < p;
     // openings: the first choice, by context
@@ -3607,10 +3649,13 @@ return API;
           else { A.kill(p, cp.id); if (m && A.EXT.menaceEnd) A.EXT.menaceEnd(m, 'killed', p, false); deed(`${cn} broke the band of ${fullN(p)} near ${c.place} and killed them${c.own ? '' : ', paid by ' + c.employer}.`, 4); } } }
       if (c.kind === 'raid') { const t = W.factions[c.target]; const loot = Math.min(Math.round(c.loot * B.loot * (RV >= 10 && !LEGACY ? .55 : 1)), Math.max(0, t.coin)); t.coin -= loot; pf$().coin += loot; B.log.push(`Plunder: ${money(loot)}.`);
         if (RV >= 10 && !LEGACY) { const g = Math.round(c.loot * B.loot * .45 * (.8 + r() * .4)); pf$().coin += g; book(loot + g, 'Plunder'); B.log.push(`${pick(['Cattle and sheep driven off and sold', 'Grain, salt and seed-corn from the farm stores', 'Cloth, tools and a few good horses'])} fetch ${money(g)} more at the next market.`); if (r() < .3) { toStores({ t: r() < .5 ? 'w' : 'a', v: 1 }, c.place); B.log.push('Kit taken from the levies goes into the company stores.'); } }
+        if (TC_ON()) { const t = tcHit(c.place, res === 'partial' ? 12 : 25, 30); if (t) B.log.push(`${c.place} is left with ${tcWord(t)}.`); }
         (G.raided = G.raided || {})[c.place] = G.T; (G.raidedBy = G.raidedBy || {})[c.target] = G.T; A.L(c.target, FN).griev += 3 + B.griev; warmFaction(c.target, -2.5); A.L(c.target, c.employer).griev += 1.5; deed(`${cname}, hired by ${c.employer}, raided the farms of ${c.place} (${c.target}).`, 4); }
       if (c.kind === 'relic') { const o = W.objects.find(o => o.id === c.relic); const e = W.factions[c.employer];
         if (o && e) { const old = o.holderFac; o.holderFac = e.name; o.holder = e.leader; o.place = e.places[0] || o.place; A.L(old, FN).griev += 4; warmFaction(old, -3); warmFaction(e.name, 1.5); deed(`${cname} took ${o.name} from ${old} at ${c.place} and brought it home to ${e.name}.`, 5); G.milestones.relic = G.milestones.relic || when(); } }
       if (c.kind === 'war' && W.factions[c.target]) { A.L(c.target, FN).griev += 1.2; warmFaction(c.target, -1); }
+      if (c.kind === 'war' && TC_ON() && W.places[c.place] && W.places[c.place].holder === c.target) { const tt = tcHit(c.place, 30, 10); if (tt) B.log.push(`${c.place} is left with ${tcWord(tt)}.`); }
+      if (c.kind === 'take' && (res === 'win' || res === 'yield')) takenEvent(c);
       if (c.kind === 'war') { const t = W.factions[c.target]; const e = W.factions[c.employer]; if (t) { const hit = Math.round(Math.min(t.coin * .1, B.E * 300)); t.coin -= hit; if (e) e.coin += Math.round(hit / 2); t.size = Math.max(50, Math.round(t.size * .97)); A.L(c.target, FN).griev += 2; A.L(c.target, c.employer).griev += 1; }
         if (c.host) { A.L(c.employer, FN).trust += 2; warmFaction(c.employer, 3); G.host = null; G.refusals = (G.refusals || []).slice(1); feed(`${cap1(c.employer)} will not forget that you came when called.`, 'good'); }
         if (c.realmWar) G.realmWins = (G.realmWins || 0) + 1; if (B.glory) fame(B.glory * 3); deed(`${cname} stood in the battle line of ${c.employer} against ${c.target} near ${c.place}, and the day was won.`, 4); G.milestones.battle = G.milestones.battle || when(); }
@@ -4183,6 +4228,7 @@ return API;
       if (win) { let pay = c.kind === 'escort' ? Math.round(150 + (c.days || 3) * Math.min(Math.max(3, b.men.length + 1), 12) * 16 + E * 15) : c.pay; if (c.guild) { const gd = guilds().find(x => x.name === c.guild); if (gd) { gwarm(gd, 1); pay = Math.min(pay, Math.max(0, gpurse(gd))); gd.coin -= pay; } } if (emp) { pay = Math.min(pay, Math.max(0, emp.coin)); emp.coin -= pay; A.L(emp.name, FN).trust += .4; warmHouse(P(c.giver) || P(emp.leader), 1); }
         pf$().coin += pay; b.earned += pay; b.morale = clamp(b.morale + 6, 0, 100); fame(Math.max(0, Math.sqrt(E) * .4));
         const keep = G.battle; G.battle = { loot: 1, griev: 0, log: [] }; try { if (['beast', 'menace', 'bounty', 'raid', 'relic', 'feud', 'rescue', 'enforce', 'rivalco', 'warehouse'].includes(c.kind)) consequences(c, 'win'); } finally { G.battle = keep; }
+        if (c.kind === 'take') { const pl = W.places[c.place], from = W.factions[c.target]; if (pl && from && emp && pl.holder === from.name) { A.giveLand(from, emp, c.place, 'taken'); tcGet(c.place).guard = 35; A.L(c.target, FN).griev += 5; deed(`${b.capt ? b.capt.name : 'A captain'} of ${cname} took ${c.place} from ${c.target} and handed it to ${emp.name}.`, 5); bandReport(b, `${c.place} belongs to ${emp.name} now; the captain handed it over as agreed.`, 'good'); } }
         bandReport(b, `${c.title}: done. ${money(pay)} sent home.`, 'good'); }
       else { b.morale = clamp(b.morale - 12, 0, 100); if (emp) A.L(emp.name, FN).trust -= .3; bandReport(b, `${c.title}: beaten off. No pay.`, 'bad'); }
 
@@ -4283,7 +4329,7 @@ return API;
         kids: kids.map(k => ({ name: fullN(k), age: A.age(k), sex: k.sex, adult: A.age(k) >= A.PEOPLES[k.people].adult })), generation: G.generation || 1,
         land: f.places.map(pn => ({ name: pn, size: W.places[pn].size })), liege: f.liege || null,
         pos: G.pos, terrain: terrainName(G.pos), terrainIn: inTerrain(G.pos), dest: G.dest, lastTrip: G.lastTrip,
-        at: town ? { name: G.at, holder: town.holder || 'no one', size: town.size, people: town.people, walls: town.walls || 0, leader: hf && P(hf.leader) ? fullN(P(hf.leader)) : null, landmarks: (W.landmarks || []).filter(l => l.place === G.at && l.state !== 'ruined').map(l => l.name), ours: f.places.includes(G.at) } : null,
+        at: town ? { name: G.at, cond: TC_ON() ? tcWord(tcPeek(G.at)) : null, holder: town.holder || 'no one', size: town.size, people: town.people, walls: town.walls || 0, leader: hf && P(hf.leader) ? fullN(P(hf.leader)) : null, landmarks: (W.landmarks || []).filter(l => l.place === G.at && l.state !== 'ruined').map(l => l.name), ours: f.places.includes(G.at) } : null,
         board: G.at && G.state === 'camp' ? (G.boards[G.at] || []).map(c => ({ ...c, facs: jobFacs(c), risk: (c.known || charm('sight') || !c.Est ? (c.E ? risk(c.E * arcM(c), c.ally) : 'easy') : risk(c.Est * arcM(c), c.ally)), told: c.Est ? Math.round(c.Est) : null, counted: c.known ? Math.round(c.E) : null, giverFeel: c.giver ? feeling(opinion(P(c.giver))) : null })) : [], job: G.job && { ...G.job, daysLeft: G.job.until - G.T, here: du(G.pos, G.job) <= 2.5 },
         pool: G.at && G.state === 'camp' ? (G.pools[G.at] || []).concat(G.vets.filter(v => G.T - v.metT <= 120)).map(m => ({ ...m, wage: wageDay(m), fee: signOn(m) })) : [], roster: G.men.map(m => ({ ...m, friends: RV >= 3 ? friendsOf(m).slice(0, 3).map(x => x.name) : null, rivals: RV >= 3 ? rivalsOf(m).map(x => x.name) : null, grp: RV >= 2 ? grpOf(m) : null, bio: LEGACY ? null : bioOf(m), loyal: LEGACY ? null : bondTxt(m.bond || 0), wage: wageDay(m) })), traits: TRAITS, peoples: PEOPLE_NAME,
         pris: prisView(), tour: RV >= 3 ? tourInfo() : null, battle: B && { live: G.state === 'live' ? liveView(B) : null, calls: G.state === 'calls' && B.K ? callsView(B) : null, callsDone: B.callsDone || null, beast: !!B.beast, beastFled: !!B.beastFled, beastEpic: !!(B.beast && B.c && B.c.beast != null && (W.beasts.find(x => x.id === B.c.beast) || {}).tier && (W.beasts.find(x => x.id === B.c.beast) || {}).tier !== 'lesser'), callsNext: G.state === 'prebattle' && callsFits(B) ? callsCfg(B) : null, grps: G.state === 'prebattle' && RV >= 2 ? G.men.filter(m => m.wound < 2).map(m => ({ id: m.id, name: m.name, lvl: m.lvl, g: grpOf(m), archer: archerMan(m) })) : null, field: fieldView(B), ourN: fighters().length + (B.result ? 0 : 0), theirN: clamp(Math.round(B.E / Math.max(.5, power() / Math.max(1, fighters().length))), 1, 40), ef: +(Math.max(0, B.EH / B.EH0)).toFixed(2), bid0: B.n, twist: B.twist || null, rlog: B.rlog || [], order: B.order || null, ctxKind: B.ctx, P: Math.round(power() + B.ally), fallen: B.result ? (B.fallen || []) : [], bid: B.n, standoff: B.round === 0 && B.standoff || null, title: B.c.title, foe: B.foe, E: B.E, P0: B.P0, ctx: B.ctx, round: B.round, rounds: B.rounds, log: B.log, result: B.result, opts: B.opts, risk: risk(B.E, B.ally), now: Math.round(power() + (B.ally || 0) * (B.allyMul ?? 1)), enemyLeft: Math.max(0, B.EH / B.EH0) },
@@ -4335,9 +4381,9 @@ return API;
     deed(`${fullN(cap)} raised a company of swords at ${G.at}, ${cname}.`, 3);
     applyTheme(); seenInit(); GRP(); reveal(G.pos, 7); if (G.at) G.kp[G.at] = 'seen';
     if (RV >= 14 && RV < 16 && opts.world) { if (!G.roadT) G.roadT = live().map(p => p.name).sort(); buildRoads(G.roadT); }
-    return { CALLS, act, view: () => tidyView(view()), rawView: view, plan, G, W, money, who, entRe: () => entIndex().src, _t: opts.test ? { makeCast, uqMeet, startBattle, choose, power, fighters, woundSay, wounds, stanceOf, SP, spJobs, wildWork, siteFrom, lootSite, payOutQuiet, dueChoose, startEnc, makeEnc, loanChoose, duesTick } : undefined };
+    return { CALLS, act, view: () => tidyView(view()), rawView: view, plan, G, W, money, who, entRe: () => entIndex().src, _t: opts.test ? { makeCast, uqMeet, startBattle, choose, power, fighters, woundSay, wounds, stanceOf, SP, spJobs, wildWork, siteFrom, lootSite, payOutQuiet, dueChoose, startEnc, makeEnc, takenEvent, tcGet, loanChoose, duesTick } : undefined };
   }
-  root.SellswordGame = Game; root.SellswordRules = 20; /* newest rules this file knows, shown on the start screen */
+  root.SellswordGame = Game; root.SellswordRules = 21; /* newest rules this file knows, shown on the start screen */
   root.sellMoney = n => { n = Math.max(0, n); if (n > 0 && n < 1) return Math.round(n * 10) + ' bits'; const c = Math.round(n); return c.toLocaleString('en-US') + (c === 1 ? ' coin' : ' coins'); };
   if (typeof module !== 'undefined') module.exports = Game;
 })(typeof window !== 'undefined' ? window : globalThis);
