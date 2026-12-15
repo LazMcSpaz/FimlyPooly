@@ -312,7 +312,7 @@ $('#capfaces').onclick = e => { const b = e.target.closest('[data-cf]'); if (b) 
 saved = store.get();
 if (saved && saved.opts) { $('#cont').innerHTML = `<div class="pn"><div class="row"><div><b>${esc(saved.title || 'Your company')}</b><div class="dim small">${esc(saved.when || '')} · saved on this device</div></div><button class="go" id="resume">Continue</button></div></div>`; $('#begin').textContent = 'Raise a new company (replaces the saved one)'; }
 $('#cont').onclick = e => { if (e.target.id === 'resume') boot(saved.opts, saved.actions || []); };
-$('#begin').onclick = () => { const w = WORLDS.find(x => x.id === opts.world); boot({ seed: w.seed, world: w.id, rv: 17, capPick: { ...opts.capPick }, people: opts.people, sex: opts.sex, face: opts.face, name: $('#cname').value.trim() || undefined, company: normCo($('#coname').value) }, []); };
+$('#begin').onclick = () => { const w = WORLDS.find(x => x.id === opts.world); boot({ seed: w.seed, world: w.id, rv: 18, capPick: { ...opts.capPick }, people: opts.people, sex: opts.sex, face: opts.face, name: $('#cname').value.trim() || undefined, company: normCo($('#coname').value) }, []); };
 function normCo(s) { s = (s || '').trim() || 'the Red Lantern Company'; if (!/^the /i.test(s)) s = 'the ' + s; return s.replace(/^The /, 'the '); }
 
 // ---- boot: run the island's first hundred years, then replay any saved choices
@@ -678,6 +678,12 @@ SCREENS.kitall = v => { const K = v.kit; if (!K) return null; const sec = [];
         opts.push(`<div class="li"><div class="t" style="white-space:normal"><b>${esc(cap1(it.name))}</b><span style="white-space:normal">${want} need${want === 1 ? 's' : ''} it${pl.length < want ? ` · you can pay for ${pl.length}` : ''} · ${money(pl.reduce((a, p) => a + p.cost, 0))}</span></div><div class="v"><button class="small" data-kitall="${sl}|buy|${it.v}" ${pl.length ? '' : 'disabled'}>Buy</button></div></div>`); } }
     if (opts.length) sec.push(`<h3 style="margin:8px 0 2px">${label}</h3>${opts.join('')}`); }
   return { title: 'Kit out the company', body: `<div class="pn">${sec.join('') || '<p class="dim">Nothing to hand out here. Buy kit in a town, or fill the stores.</p>'}<p class="dim small">Buying goes to the highest level first; equipment only to those carrying none. Whatever a man carried before goes into the stores.${K.shop ? '' : ' You can only buy kit in a town.'}</p></div>` }; };
+// rules 18: where the company stands, its next rank, and the goal it has set itself
+SCREENS.ladder = v => { const L = v.ladder; if (!L) return null; const bar = (a, b) => `<div style="height:10px;background:#3a2a18;border:2px solid #1a0f07;margin:4px 0"><div style="height:100%;width:${Math.round(100 * Math.min(1, a / b))}%;background:#c9a23a"></div></div>`;
+  return { title: 'Standing', body: `<div class="pn"><p style="margin:2px 0">The company is counted <b>${esc(L.name)}</b>.</p>${L.next ? `<p class="small" style="margin:2px 0">Next: <b>${esc(L.next.n)}</b>. Needs ${esc(L.next.need)}.</p>` : ''}
+    <h3 style="margin:10px 0 2px">Ambition</h3>${L.amb ? `<p style="margin:2px 0">${esc(L.amb.t)}: <b>${L.amb.have} of ${L.amb.need}</b></p>${bar(L.amb.have, L.amb.need)}<p class="dim small" style="margin:2px 0">When it is done: renown, and ${esc(L.amb.perk.toLowerCase())}.</p>`
+      : L.offer.length ? `<p class="dim small" style="margin:2px 0">Choose one goal. When it is done the company gains renown and a lasting gift.</p>${L.offer.map(o => `<div class="li"><div class="t" style="white-space:normal"><b>${esc(o.t)}</b><span style="white-space:normal">${esc(o.perk)}</span></div><div class="v"><button class="small" data-amb="${o.k}">Choose</button></div></div>`).join('')}` : '<p class="dim">No goals left to set.</p>'}
+    ${L.perks.length ? `<h3 style="margin:10px 0 2px">Gifts earned</h3>${L.perks.map(t => `<p class="small" style="margin:2px 0">${esc(t)}</p>`).join('')}` : ''}</div>` }; };
 SCREENS.capkit = v => { const c = v.kit && v.kit.cap; if (!c) return null; const K = v.kit, g = c.gear;
   const slot = (sl, label, name) => `<button class="li" style="width:100%;text-align:left" ${goBtn('slot', 'cap:' + sl)}><div class="t" style="white-space:normal"><b>${label}</b><span style="white-space:normal">${esc(cap1(name))}</span></div><div class="v"><span class="dim">change ›</span></div></button>`;
   return { title: `${esc(c.name)}'s kit`, body: `<div class="pn"><h3 style="margin:2px 0 2px">Kit</h3>${slot('w', 'Weapon', K.WPN[g.w])}${slot('a', 'Armour', K.ARM[g.a])}${slot('k', 'Equipment', g.k ? K.KITS[g.k].name + ' (' + K.KITS[g.k].what + ')' : 'nothing')}</div>` }; };
@@ -804,6 +810,7 @@ SCREENS.sendband = v => { if (!v.canSplit) return null; const caps = v.roster.fi
 function houseHub(v) { const c = v.cap;
   return `<div class="pn"><div class="hubhead">${ic('house', 48)}<div><h2>${esc(c ? c.name : '—')}</h2><div class="meta"><span>captain, rank ${c ? c.lvl : ''}</span><span>generation ${v.generation}</span>${v.land.length ? `<span>${v.land.length} town${v.land.length > 1 ? 's' : ''}</span>` : ''}</div></div></div></div>
   <div class="tiles">
+    ${v.ladder ? tile('star', 'Standing', `${esc(cap1(v.ladder.name))}${v.ladder.amb ? ` · goal ${v.ladder.amb.have}/${v.ladder.amb.need}` : ' · choose a goal'}`, 'ladder', '', v.ladder.amb ? 0 : '!') : ''}
     ${tile('letter', 'Letters', v.letters.length ? `answer within ${v.seasonLeft} days` : 'none waiting', 'letters', '', v.letters.length)}
     ${tile('family', 'Family', c && c.spouse ? `married${v.kids.length ? ', ' + v.kids.length + ' children' : ''}` : 'unmarried', 'family')}
     ${tile('land', 'Lands', v.land.length ? v.land.map(l => esc(l.name)).join(', ') : 'none yet', 'lands')}
@@ -1310,6 +1317,7 @@ document.addEventListener('click', e => {
   if (d.msel) { const [id, grp, k] = d.msel.split('|'); (mournSel[id] = mournSel[id] || { keep: 'bury', rite: 'road' })[grp] = k; render(); return; }
   if (d.fallen) { const v0 = g.view(), bb = v0.battle, m0 = bb && bb.fallen && bb.fallen[fallenAck.i]; const q = m0 && v0.kit && v0.kit.mourn.find(x => String(x.id) === String(m0.id)); if (q) { const S = mournSel[q.id] || { keep: 'bury', rite: 'road' }; act('mourn', `${q.id}|${S.keep}|${S.rite}`); } fade(() => { fallenAck.i++; render(); }); return; }
   if (d.anim) { FX.on = !FX.on; try { localStorage.setItem('ss-anim', FX.on ? 'on' : 'off'); } catch (e) {} render(); return; }
+  if (d.amb) { act('ambition', d.amb); return; }
   if (d.cyc) { const st = stack[tab], top = st[st.length - 1]; if (top) { const v0 = g.view(), [id0, rest] = String(top[1]).split(/:(.*)/s), R0 = v0.roster, i = R0.findIndex(x => String(x.id) === String(id0)); if (i >= 0) { const nx = R0[(i + (+d.cyc) + R0.length) % R0.length]; top[1] = rest !== undefined && top[0] === 'slot' ? nx.id + ':' + rest : nx.id; shrink = {}; render(); } } return; }
   if (d.kitall) { if (FX.busy) return; const [sl, how, val] = d.kitall.split('|'); const v0 = g.view(); const plan = kitPlan(v0, sl, how, how === 'buy' && sl !== 'k' ? +val : val); for (const p of plan) g.act('equip', p.arg); store.set({ opts: saveMeta, actions: g.G.actions, title: `${v0.company} — ${v0.cap ? v0.cap.name : ''}`, when: v0.when }); render(); return; }
   if (d.go) { const i = d.go.indexOf('|'); const scr = d.go.slice(0, i), param = d.go.slice(i + 1); if (scr === 'sendband') pickBand = null; stack[tab].push([scr, param]); shrink = {}; render(); $('#view').scrollTop = 0; moreHint(); return; }
