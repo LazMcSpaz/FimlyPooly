@@ -312,7 +312,7 @@ $('#capfaces').onclick = e => { const b = e.target.closest('[data-cf]'); if (b) 
 saved = store.get();
 if (saved && saved.opts) { $('#cont').innerHTML = `<div class="pn"><div class="row"><div><b>${esc(saved.title || 'Your company')}</b><div class="dim small">${esc(saved.when || '')} · saved on this device</div></div><button class="go" id="resume">Continue</button></div></div>`; $('#begin').textContent = 'Raise a new company (replaces the saved one)'; }
 $('#cont').onclick = e => { if (e.target.id === 'resume') boot(saved.opts, saved.actions || []); };
-$('#begin').onclick = () => { const w = WORLDS.find(x => x.id === opts.world); boot({ seed: w.seed, world: w.id, rv: 18, capPick: { ...opts.capPick }, people: opts.people, sex: opts.sex, face: opts.face, name: $('#cname').value.trim() || undefined, company: normCo($('#coname').value) }, []); };
+$('#begin').onclick = () => { const w = WORLDS.find(x => x.id === opts.world); boot({ seed: w.seed, world: w.id, rv: 19, capPick: { ...opts.capPick }, people: opts.people, sex: opts.sex, face: opts.face, name: $('#cname').value.trim() || undefined, company: normCo($('#coname').value) }, []); };
 function normCo(s) { s = (s || '').trim() || 'the Red Lantern Company'; if (!/^the /i.test(s)) s = 'the ' + s; return s.replace(/^The /, 'the '); }
 
 // ---- boot: run the island's first hundred years, then replay any saved choices
@@ -948,8 +948,9 @@ function encSheet(v) { const e = v.enc; const st = e.stage;
   const last = e.last ? `<p class="${e.last.ok ? 'good' : 'bad'}">${lx(e.last.text)}${e.last.skill ? ` <span class="dim small">(${esc(e.last.skill)})</span>` : ''}</p>` : '';
   const marks = `<span>step ${e.step} of ${e.steps}</span>${e.edge ? `<span class="good">edge in the fight +${e.edge}</span>` : ''}${e.alert ? `<span class="bad">they expect you +${e.alert}</span>` : ''}${e.days ? `<span>${e.days} day${e.days > 1 ? 's' : ''} spent · food for ${e.food}</span>` : ''}`;
   return `<h2>${esc(e.title)}</h2><div class="meta">${marks}</div>${loreH}${last}
+    ${(e.clues || []).length ? `<h3 style="margin:8px 0 2px">What you have learned</h3><div class="log">${e.clues.map(c => `<p class="good">${lx(c)}</p>`).join('')}</div>` : ''}
     <h3 style="margin:8px 0 2px">${esc(st.t)}</h3><p>${lx(st.text)}</p>
-    <div class="opts">${st.opts.map(o => `<button data-enc="${esc(o.k)}"><b>${esc(o.label)}</b><span>${o.fight ? `A fight: odds <span class="risk r-${o.risk}">${esc(o.risk)}</span>` : `${esc(o.skill)} check: about ${o.chance}% for ${esc(e.leader || 'your captain')}`}</span></button>`).join('')}
+    <div class="opts">${st.opts.map(o => `<button data-enc="${esc(o.k)}"><b>${esc(o.label)}</b><span>${o.pick ? esc(o.note) : o.fight ? `A fight: odds <span class="risk r-${o.risk}">${esc(o.risk)}</span>` : `${esc(o.skill)} check: about ${o.chance}% for ${esc(e.leader || 'your captain')}`}</span></button>`).join('')}
     <button data-encleave="1"><b>Turn back</b><span>Give it up for now. The contract stays yours.</span></button></div>
     <details style="margin-top:6px"><summary class="dim small">${esc(e.leader || 'Your captain')}'s skills</summary>${skillLine(e.skills, v.skillNames)}</details>`; }
 const SCENE_IC = { brief: 'letter', prep: 'purse', road: 'explore', eve: 'rest', debrief: 'coin', sp: 'town', grp: 'rest', wild: 'explore', talk: 'recruit' };
