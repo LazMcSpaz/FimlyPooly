@@ -622,7 +622,7 @@ SCREENS.tavern = v => { if (!v.at) return null;
   return { title: 'Tavern', body: `<div class="pn"><p class="dim">Smoke, song, and men who know things for the price of a cup.</p>
     ${svc(v, 'feast', 'Stand them a feast', `${money(v.prices.feast)} · heart +12`, !v.men || v.coin < v.prices.feast, 'feast')}
     ${v.mapsWorth >= 20 ? `<div class="li">${ic('map', 32)}<div class="t" style="white-space:normal"><b>Sell your maps</b><span style="white-space:normal">Local map-makers pay for the country you have charted since your last sale.</span></div><div class="v"><button class="small" data-sellmaps="1">${money(v.mapsWorth)}</button></div></div>` : ''}
-    ${v.at.chat != null ? `<div class="li">${ic('mug', 32)}<div class="t" style="white-space:normal"><b>Talk to someone</b><span style="white-space:normal">${v.at.chat ? 'Sit down with one of the locals and hear the town's talk' : 'You have talked to everyone who will talk to you this month'}</span></div><div class="v"><button class="small" data-chat="1" ${v.at.chat ? '' : 'disabled'}>Talk</button></div></div>` : ''}
+    ${v.at.chat != null ? `<div class="li">${ic('mug', 32)}<div class="t" style="white-space:normal"><b>Talk to someone</b><span style="white-space:normal">${v.at.chat ? 'Sit down with one of the locals and hear the talk of the town' : 'You have talked to everyone who will talk to you this month'}</span></div><div class="v"><button class="small" data-chat="1" ${v.at.chat ? '' : 'disabled'}>Talk</button></div></div>` : ''}
     ${svc(v, 'rumours', 'Buy drinks and listen', `${money(6)} · news of old works, relics, far-off beasts`, v.coin < 6, 'rumours')}
     <p class="dim small">Once a week each.</p></div>` }; };
 SCREENS.healer = v => { if (!v.at) return null;
