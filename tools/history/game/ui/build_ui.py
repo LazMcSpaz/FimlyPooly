@@ -14,3 +14,9 @@ open('/home/claude/game/build/index.html','w').write(s.replace('/*TESTHOOK*/',''
 open('/home/claude/game/build/index_t.html','w').write(s.replace('{ ...o, theme:', '{ ...o, test: 1, theme:').replace('/*TESTHOOK*/',"window.__T = { get g() { return g; }, get A() { return A; }, render: () => render(), setTab: t => { tab = t; render(); }, stack, go: (s,p) => { stack[tab].push([s,p]); render(); } };"))
 print(len(s))
 import shutil; shutil.copy('/home/claude/game/game.js', '/home/claude/game/build/game.js')  # the page loads build/game.js: keep it the same as the source
+
+# guard: refuse to finish if the page script does not parse (a stray quote once blanked the start screen)
+import subprocess, sys
+for _f in ['build/index.html', 'build/index_t.html']:
+    _r = subprocess.run(['node', '-e', "const s=require('fs').readFileSync(process.argv[1],'utf8');for(const m of s.matchAll(/<script>([\\s\\S]*?)<\\/script>/g))new Function(m[1]);", _f], cwd=os.path.dirname(os.path.dirname(os.path.abspath(__file__))) if 'os' in dir() else None, capture_output=True, text=True)
+    if _r.returncode: sys.exit('PAGE SCRIPT DOES NOT PARSE in ' + _f + ':\n' + _r.stderr[-400:])
