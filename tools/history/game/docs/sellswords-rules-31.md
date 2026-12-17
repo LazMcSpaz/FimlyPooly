@@ -33,7 +33,7 @@ Laz ruled that heart should affect more than fighting and desertion. It now also
 
 ## What was checked
 
-- Old saves: rules 28, 29 and 30 test games replay to the same result as before.
+- Old saves: rules 28 and 30 test games replay to the same result as before on the final version. Rules 29 was checked on the first version of this change, before the review fixes.
 - Rules 31: four-year automated games on two worlds and three-year games on all eight worlds. No crashes, every game replays identically, and the automatic state checks found nothing.
 - The heart sheet was looked at on a phone-sized window at heart 92, 60, 34 and 20.
 - The independent reviewer raised six points. Five were fixed (job pay leaking the wage change, the spiral, wording). One stands: the fee steps at 40 and 80 are sudden, not gradual.
