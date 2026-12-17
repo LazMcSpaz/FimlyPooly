@@ -20,9 +20,9 @@ Measured over a four-year test run: heart averaged 77 to 89 depending on the wor
 
 ### Three new large stories
 
-- **The pardon.** An outlaw chief sends word that he wants to come in. You carry his offer to the lord of the nearest town, and bring the two together. The lord may mean it, may be planning to seize him at the parley, or may mean to hang him. You can hold either side to its word, sell the chief, or warn him. Uses real outlaw bands and real lords.
-- **The young heir.** The head of a house asks you to take a young kinsman on the road and make something of him. He may be green, unwilling, or planning to kill his way into the seat. Ends with the house's succession changed, kept, or a scandal hushed up.
-- **The border watch.** A lord pays you to sit at a border keep and say whether its captain can be trusted. The captain may be loyal, selling the keep to a rival house, or about to be thrown out by his own men. A keep can change hands because of what you report.
+- **The pardon.** An outlaw chief sends word that he wants to come in. You carry his offer to the lord of the nearest town, and bring the two together. The chief may mean it, or may be planning to seize the lord at the table, or the lord may mean to hang him under truce. You can hold either side to its word, sell the chief, or warn him. Uses real outlaw bands and real lords.
+- **The young heir.** The head of a house asks you to take a young kinsman on the road and make something of him. He may be brave and foolish, or may not want the life laid out for him, or someone in the hall may have paid for him to have a fall. Ends with the house's succession changed, kept, or a scandal hushed up.
+- **The border watch.** A lord pays you to sit at a border keep and say whether its captain can be trusted. The captain may be loyal and starved of pay by the hall, or may be selling the keep, or his unpaid garrison may be selling it. A keep can change hands because of what you report.
 
 ### People remember earlier stories
 

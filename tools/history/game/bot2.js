@@ -83,6 +83,7 @@ while (g.W.year < 400 + years && !g.G.over && guard++ < 20000) {
 const v = g.view();
 if (ENV.TEXTALL) fs.writeFileSync(ENV.TEXTALL, JSON.stringify(globalThis.TXA));
 if (ENV.INV) console.log(' INV ' + JSON.stringify(globalThis.IVS || {}));
+{ const tt = {}; let big = 0; for (const S of (g.G.stories || [])) { if (S.turn) { const k = S.turn.k + (S.turn.sub ? '.' + S.turn.sub : '') + (S.turn.gk ? '.' + S.turn.gk : ''); tt[k] = (tt[k] || 0) + 1; } if (S.step > 1) big++; } if (Object.keys(tt).length || ENV.INV) console.log(' TURNS', JSON.stringify(tt), 'of', big, 'stories past their first step'); }
 if (ENV.INV && globalThis.MOR) { const M = globalThis.MOR; console.log(` HEART avg ${(M.s / M.n).toFixed(0)} at95plus ${(100 * M.hi / M.n).toFixed(0)}% below50 ${(100 * M.lo / M.n).toFixed(0)}%`); }
 if (ENV.SAVEACTS) fs.writeFileSync(ENV.SAVEACTS, JSON.stringify(g.G.actions));
 if (ENV.TIDYLOG) fs.writeFileSync(ENV.TIDYLOG, JSON.stringify(globalThis.TDY || {}));

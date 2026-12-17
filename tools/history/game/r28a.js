@@ -5,6 +5,8 @@
     // checks, fights and choices that the story remembers); and speech put together from small pieces chosen by who is speaking.
     function R28() { return RV >= 28 && !LEGACY && !!W.keeps; }
     const shapeOf = S => STORY_SHAPES[S.shape] || TALE_SHAPES[S.shape];
+    const isTurn = id => typeof id === 'string' && id[0] === '~';
+    const chOf = S => isTurn(S.ch) ? TURN_CH[S.ch] : (shapeOf(S).ch || {})[S.ch];
     const nxt = (S, v) => typeof v === 'function' ? v(S) : v;
     const knownP = id => dealt(id) > 0 || (folkPeek(id).w || 0) >= 2;
     const knownIn = facs => A.alive().filter(q => facs.includes(q.faction) && knownP(q.id));
@@ -40,15 +42,15 @@
       if (fx.jail) { const q = P(fx.jail[0]), m = (W.menaces || []).find(x => x.id === fx.jail[0] && !x.end); if (q && !q.died) { if (m && A.EXT.menaceEnd) A.EXT.menaceEnd(m, 'caught', q, false); if (W.factions[fx.jail[1]] && !q.captive) { q.captive = { forId: null, by: fx.jail[1], holder: null, since: W.year * 4 + W.season, ransom: 600 }; if (W.captives && !W.captives.includes(q.id)) W.captives.push(q.id); } } }
       if (fx.obj) { const o = (W.objects || []).find(x => x.id === fx.obj[0]); const e = W.factions[fx.obj[1]]; if (o && e) { o.holderFac = e.name; o.holder = e.leader; o.place = e.places[0] || o.place; o.hidden = false; o.lastMove = { y: W.year, how: fx.obj[2] || 'returned' }; } } }
     // ---- a meeting: someone speaks to you face to face, and what you answer decides what comes next
-    function storyMeet(id) { if (!R28() || G.state !== 'camp') return; const S = storyOf(+id); if (!S || S.state !== 'live') return; const ch = shapeOf(S).ch[S.ch]; if (!ch || ch.kind !== 'meet') return;
+    function storyMeet(id) { if (!R28() || G.state !== 'camp') return; const S = storyOf(+id); if (!S || S.state !== 'live') return; const ch = chOf(S); if (!ch || ch.kind !== 'meet') return;
       const M = ch.meet(S); if (M.place && G.at !== M.place) return; const p = M.who && P(M.who);
       scene({ kind: 'tale', sid: S.id, title: M.head || ch.t, text: M.text, say: M.say || null, speaker: M.speaker || (p && !p.died ? spk(p, M.tag || `of ${p.faction}`) : null),
         opts: M.opts.map(o => opt(o.k, o.label, o.chk ? `${o.sub ? o.sub + '. ' : ''}${SKN[o.chk.skill]} check, about ${chance(o.chk.skill, o.chk.diff)}%` : o.sub || '', { cost: o.cost || 0 })) }); }
-    function taleAct(Sc, k, end) { const S = storyOf(Sc.sid); const ch = S && S.state === 'live' && shapeOf(S).ch[S.ch]; if (!ch || ch.kind !== 'meet') return end('That is over now.');
+    function taleAct(Sc, k, end) { const S = storyOf(Sc.sid); const ch = S && S.state === 'live' && chOf(S); if (!ch || ch.kind !== 'meet') return end('That is over now.');
       const o = ch.meet(S).opts.find(x => x.k === k); if (!o) return; let br = o, kind = o.kind || '';
       if (o.chk) { const ok = beatChk(o.chk.skill, o.chk.diff); br = ok ? o.chk.ok : o.chk.bad; kind = ok ? 'good' : 'bad'; }
-      storyLog(S, /^"/.test(o.label) ? `You said, ${o.label}` : `You chose to ${lc(o.label)}.`); if (br.flag) Object.assign(S.flags, br.flag); storyFx(S, br.fx); S.meetAt = null; end(br.t || 'It is settled.', br.kind || kind); storyGo(S, nxt(S, br.go)); }
-    const meetHere = () => R28() && G.at ? (G.stories || []).filter(S => S.state === 'live' && S.ch && S.meetAt === G.at && shapeOf(S).ch[S.ch].kind === 'meet').map(S => ({ id: S.id, who: (() => { try { const M = shapeOf(S).ch[S.ch].meet(S); const p = M.who && P(M.who); return M.speaker ? M.speaker.name : M.whoName ? M.whoName : p ? fullN(p) : 'Someone'; } catch (e) { return 'Someone'; } })(), title: S.title })) : [];
+      storyLog(S, /^"/.test(o.label) ? `You said, ${o.label}` : `You chose to ${lc(o.label)}.`); if (br.flag) Object.assign(S.flags, br.flag); storyFx(S, br.fx); if (br.run && R30()) br.run(S); S.meetAt = null; end(br.t || 'It is settled.', br.kind || kind); storyGo(S, nxt(S, br.go)); if (br.days && R30()) advance(br.days); }
+    const meetHere = () => R28() && G.at ? (G.stories || []).filter(S => S.state === 'live' && S.ch && S.meetAt === G.at && chOf(S).kind === 'meet').map(S => ({ id: S.id, who: (() => { try { const M = chOf(S).meet(S); const p = M.who && P(M.who); return M.speaker ? M.speaker.name : M.whoName ? M.whoName : p ? fullN(p) : 'Someone'; } catch (e) { return 'Someone'; } })(), title: S.title })) : [];
     // ---- a tale: a story job with its own stages. The builder is named on the job (c.tale) and reads the story it belongs to.
     const pk28 = (k, label, note, text, win) => ({ k, label, note, pick: true, right: true, ok: text, bad: text, win: win || {}, fail: {} });
     function buildTale(c) { const S = storyOf(c.sid); const f = TALES[c.tale]; if (!S || !f) return null; const e = f(c, S); return e ? { kind: c.kind, title: c.title, lore: e.lore || [], stages: e.stages, place: c.place, prize: e.prize || 'it', endLine: e.endLine || null } : null; }

@@ -312,7 +312,7 @@ $('#capfaces').onclick = e => { const b = e.target.closest('[data-cf]'); if (b) 
 saved = store.get();
 if (saved && saved.opts) { $('#cont').innerHTML = `<div class="pn"><div class="row"><div><b>${esc(saved.title || 'Your company')}</b><div class="dim small">${esc(saved.when || '')} · saved on this device</div></div><button class="go" id="resume">Continue</button></div></div>`; $('#begin').textContent = 'Raise a new company (replaces the saved one)'; }
 $('#cont').onclick = e => { if (e.target.id === 'resume') boot(saved.opts, saved.actions || []); };
-$('#begin').onclick = () => { const w = WORLDS.find(x => x.id === opts.world); boot({ seed: w.seed, world: w.id, rv: 29, capPick: { ...opts.capPick }, people: opts.people, sex: opts.sex, face: opts.face, name: $('#cname').value.trim() || undefined, company: normCo($('#coname').value) }, []); };
+$('#begin').onclick = () => { const w = WORLDS.find(x => x.id === opts.world); boot({ seed: w.seed, world: w.id, rv: 30, capPick: { ...opts.capPick }, people: opts.people, sex: opts.sex, face: opts.face, name: $('#cname').value.trim() || undefined, company: normCo($('#coname').value) }, []); };
 function normCo(s) { s = (s || '').trim() || 'the Red Lantern Company'; if (!/^the /i.test(s)) s = 'the ' + s; return s.replace(/^The /, 'the '); }
 
 // ---- boot: run the island's first hundred years, then replay any saved choices
@@ -704,7 +704,7 @@ SCREENS.stories = v => { const L = v.stories || []; if (!L.length) return null; 
 SCREENS.story = (v, id) => { const x = (v.stories || []).find(q => String(q.id) === String(id)); if (!x) return null;
   const now = x.state !== 'live' ? '' : x.job ? `<h3 style="margin:8px 0 2px">Chapter ${x.step}: ${esc(x.now)}</h3><p>${lx(x.job.desc)}</p><div class="meta"><span class="risk r-${x.job.risk}">${esc(x.job.risk)}</span>${x.job.pay ? `<span>${money(x.job.pay)}</span>` : ''}<span>about ${dd(x.job.days)} away</span><span>${x.left} days to start it</span></div><button class="go" style="width:100%" data-take="${x.job.id}" ${v.job ? 'disabled' : ''}>${v.job ? 'You hold a contract already' : 'Take it'}</button>`
     : x.held ? `<h3 style="margin:8px 0 2px">Chapter ${x.step}: ${esc(x.now)}</h3><p class="dim">This is the contract you hold now.</p>`
-    : x.meet ? `<h3 style="margin:8px 0 2px">Chapter ${x.step}: ${esc(x.now)}</h3><p>${esc(x.meet.who)} wants to speak with you${x.meet.place ? ` in ${lx(x.meet.place)}` : ''}. ${x.left} day${x.left === 1 ? '' : 's'} left.</p><button class="go" style="width:100%" data-smeet="${x.id}" ${x.meet.here ? '' : 'disabled'}>${x.meet.here ? 'Go and talk' : `Go to ${esc(x.meet.place)} first`}</button>`
+    : x.meet ? `<h3 style="margin:8px 0 2px">Chapter ${x.step}: ${esc(x.now)}</h3><p>${x.meet.line ? esc(x.meet.line) : `${esc(x.meet.who)} wants to speak with you${x.meet.place ? ` in ${lx(x.meet.place)}` : ''}.`} ${x.left} day${x.left === 1 ? '' : 's'} left.</p><button class="go" style="width:100%" data-smeet="${x.id}" ${x.meet.here ? '' : 'disabled'}>${x.meet.here ? (x.meet.line ? 'See to it' : 'Go and talk') : `Go to ${esc(x.meet.place)} first`}</button>`
     : x.letter ? `<h3 style="margin:8px 0 2px">Chapter ${x.step}: ${esc(x.now)}</h3><p class="dim">A letter waits for your answer under Letters.</p>`
     : x.kind === 'wait' ? `<h3 style="margin:8px 0 2px">Chapter ${x.step}: ${esc(x.now)}</h3><p class="dim">Waiting to see what comes next. The world moves while you wait.</p>` : '';
   return { title: 'Story', body: `<div class="pn"><h2 style="margin:0 0 4px">${esc(x.title)}</h2>${now}

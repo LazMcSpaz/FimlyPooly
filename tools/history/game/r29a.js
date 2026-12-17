@@ -3,7 +3,7 @@
     // and as a side line a handful of small strange one-off quests.
     // ---- people remember the stories they were in. When someone from a finished story speaks to you again, he or she says so.
     function recall29(p, cur) { if (!R29() || !p) return ''; const L = (G.stories || []).filter(S => S.state !== 'live' && S !== cur && S.ending && S.ending !== 'died28');
-      for (let i = L.length - 1; i >= 0; i--) { const S = L[i]; const role = Object.keys(S.cast || {}).find(k => S.cast[k] === p.id); if (!role) continue; const sh = shapeOf(S); let t = null; try { t = sh && sh.recall ? sh.recall(S, role, p) : null; } catch (e) { t = null; } if (t) return t; } return ''; }
+      for (let i = L.length - 1; i >= 0; i--) { const S = L[i]; const role = Object.keys(S.cast || {}).find(k => S.cast[k] === p.id); if (!role) continue; const sh = shapeOf(S); let t = null; try { t = sh && sh.recall ? sh.recall(S, role, p) : null; } catch (e) { t = null; } if (t) return t; } if (R30()) { const m = (G.met30 || {})[p.id]; if (m && m.line && m.sid !== (cur && cur.id)) return m.line; } return ''; }
     const rc29 = (p, cur) => { const t = recall29(p, cur); return t ? t + ' ' : ''; };
     const metIn29 = p => !!p && (G.stories || []).some(S => S.state !== 'live' && Object.values(S.cast || {}).includes(p.id));
     // what each of the rules-28 shapes leaves in the memory of the people in it
