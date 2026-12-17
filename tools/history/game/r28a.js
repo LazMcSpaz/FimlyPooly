@@ -24,11 +24,12 @@
       ask: { soft: ['Please.', 'I will be in your debt, and I pay my debts.', 'I would not ask if there were anyone else.'], hard: ['Do it and you will be paid. That is all.', 'Do not come back empty-handed.', 'I am not asking twice.'], wary: ['Go quietly. And come to me first, before anyone else hears of it.', 'Tell nobody whose errand this is.', 'Be careful who you ask on the way.'], sharp: ['You know what I want. Go and do it.', 'I am paying for a result. I am not paying you to try.', 'The sooner you go, the less there is to mend.'] },
       thanks: { soft: ['I do not have the words. Thank you.', 'You have done more for this family than our own lord has.', 'I will remember this as long as I live.'], hard: ['You did what you said you would. That is rarer than it should be.', 'Good. I will not forget it.', 'It is done, then. You have my thanks, and that is not given often.'], wary: ['I did not believe you would manage it. I was wrong.', 'Then it is over. I can breathe again.', 'I will say this once: thank you.'], sharp: ['Well. You are worth what you cost.', 'Done, and done properly. I will use you again.', 'I expected less. Good.'] },
       anger: { soft: ['I do not understand how you could.', 'I trusted you. I should not have.', 'Please go. I cannot look at you.'], hard: ['Get out of my house.', 'I paid for one thing and you brought me another.', 'You will not work for me again, nor for anyone who listens to me.'], wary: ['I should have known. I did know, and I hired you anyway.', 'So this is what your word is worth.', 'I will remember this. Others will hear of it.'], sharp: ['A child could have done better and cost me less.', 'Spare me the reasons.', 'You have a talent for making things worse.'] } };
-    const greetOf = (p, key) => vl(p, 'g' + key, VO.greet[rel28(p)]);
+    const greetOf = (p, key) => { const S0 = storyOf(key); const rc = S0 && (S0.step || 0) <= 1 ? recall29(p, S0) : ''; return rc || vl(p, 'g' + key, VO.greet[rel28(p)]); };
     // ---- what a chapter or ending can do, beyond rules 20
     function storyFx28(S, fx) { if (!fx || !R28()) return; const f = pf$();
       if (fx.coinP) { const [pid, n] = fx.coinP; const q = P(pid); const k = q && !q.died ? Math.round(n) : 0; if (k > 0) { q.coin = Math.max(0, (q.coin || 0) - k); f.coin += k; book(k, 'Story rewards', S.title); } }
       if (fx.pay) { const k = Math.min(f.coin, fx.pay); f.coin -= k; book(-k, 'Story costs', S.title); }
+      if (fx.keepTurn && R29()) turn29(S, fx.keepTurn);
       for (const pid of fx.away || []) { const q = P(pid); if (q && !q.died) q.away = true; }
       for (const [pn, n] of fx.lrep || []) lrepAdd(pn, n);
       for (const [pid, n] of fx.folk || []) folkW(pid, n);

@@ -249,7 +249,7 @@ const PEOPLES = [
   { k: 'Qotiro', t: 'Qotiro', d: 'Quick, live to 60. Scouts. Many generations.' },
   { k: 'Tadoro', t: 'Ṭaḍoro', d: 'Lamp-keepers, live to 90. Healers.' },
 ];
-let mournSel = {}; let resPg = { bid: null, i: 0 }; let fallenAck = { bid: null, i: 0 }, seenNotice = 0, opts = { people: 'Roduro', sex: 'M' }, A = null, g = null, tab = 'map', saved = null, saveMeta = null, wm = null, sel = null;
+let heartOpen = false; let mournSel = {}; let resPg = { bid: null, i: 0 }; let fallenAck = { bid: null, i: 0 }, seenNotice = 0, opts = { people: 'Roduro', sex: 'M' }, A = null, g = null, tab = 'map', saved = null, saveMeta = null, wm = null, sel = null;
 const stack = { map: [], town: [], camp: [], house: [], news: [] }, pg = {};
 
 // ---- start screen
@@ -303,7 +303,7 @@ $('#capfaces').onclick = e => { const b = e.target.closest('[data-cf]'); if (b) 
 saved = store.get();
 if (saved && saved.opts) { $('#cont').innerHTML = `<div class="pn"><div class="row"><div><b>${esc(saved.title || 'Your company')}</b><div class="dim small">${esc(saved.when || '')} · saved on this device</div></div><button class="go" id="resume">Continue</button></div></div>`; $('#begin').textContent = 'Raise a new company (replaces the saved one)'; }
 $('#cont').onclick = e => { if (e.target.id === 'resume') boot(saved.opts, saved.actions || []); };
-$('#begin').onclick = () => { const w = WORLDS.find(x => x.id === opts.world); boot({ seed: w.seed, world: w.id, rv: 28, capPick: { ...opts.capPick }, people: opts.people, sex: opts.sex, face: opts.face, name: $('#cname').value.trim() || undefined, company: normCo($('#coname').value) }, []); };
+$('#begin').onclick = () => { const w = WORLDS.find(x => x.id === opts.world); boot({ seed: w.seed, world: w.id, rv: 29, capPick: { ...opts.capPick }, people: opts.people, sex: opts.sex, face: opts.face, name: $('#cname').value.trim() || undefined, company: normCo($('#coname').value) }, []); };
 function normCo(s) { s = (s || '').trim() || 'the Red Lantern Company'; if (!/^the /i.test(s)) s = 'the ' + s; return s.replace(/^The /, 'the '); }
 
 // ---- boot: run the island's first hundred years, then replay any saved choices
@@ -490,7 +490,7 @@ function render() { try { const v0 = g.view(); FCOL = v0.fcol || {}; NOBLES = ne
   const v = g.view();
   $('#whereT').textContent = v.at ? v.at.name : cap1(v.terrain); $('#whenT').textContent = v.when;
   const daily = v.wagesDay + v.upkeepDay; const days = daily ? Math.floor(v.coin / daily) : 999;
-  $('#stats').innerHTML = `<div title="Coins">${ic('coin', 24)}<span id="coinV" class="${days < 14 ? 'bad' : ''}">${v.coin >= 1e6 ? (v.coin / 1e6).toFixed(1) + 'M' : v.coin >= 1e5 ? Math.floor(v.coin / 1e3) + 'k' : fmt(v.coin)}</span></div><div title="Swords fit to fight, of all">${ic('sword', 24)}<span>${v.fit}<span style="font-size:14px;color:var(--ltdim)">/${v.men}</span></span></div><div title="Heart">${ic('heart', 24)}<span class="${v.morale < 30 ? 'bad' : ''}">${v.morale}</span></div><div title="Renown">${ic('star', 24)}<span>${v.renown}</span></div>`;
+  $('#stats').innerHTML = `<div title="Coins">${ic('coin', 24)}<span id="coinV" class="${days < 14 ? 'bad' : ''}">${v.coin >= 1e6 ? (v.coin / 1e6).toFixed(1) + 'M' : v.coin >= 1e5 ? Math.floor(v.coin / 1e3) + 'k' : fmt(v.coin)}</span></div><div title="Swords fit to fight, of all">${ic('sword', 24)}<span>${v.fit}<span style="font-size:14px;color:var(--ltdim)">/${v.men}</span></span></div><div title="Heart" ${v.heart ? 'data-heart="1" style="cursor:pointer"' : ''}>${ic('heart', 24)}<span class="${v.morale < 30 ? 'bad' : ''}">${v.morale}</span></div><div title="Renown">${ic('star', 24)}<span>${v.renown}</span></div>`;
   const lb = $('#letterBtn'); lb.style.display = v.letters.length ? 'flex' : 'none'; lb.innerHTML = `${ic('letter', 24)}<span>${v.letters.length}</span>`; lb.setAttribute('aria-label', `${v.letters.length} letters to answer`);
   $('#tabs').innerHTML = TABS.map(([k, t, i]) => `<button data-t="${k}" class="${tab === k ? 'on' : ''}" aria-current="${tab === k}">${ic(i, 32)}<span class="lbl">${t}</span></button>`).join('');
   const onMap = tab === 'map' && !v.over;
@@ -552,6 +552,7 @@ function drawer(v) {
   const CV = v.campv; if (CV && v.state === 'camp' && !v.job && !v.at && !v.visitHere) {
     if (CV.here) h += `<div class="pn"><div class="row"><span class="small">You are at your ${esc(CV.camp.tier)}, <b>${esc(CV.camp.name)}</b>.${CV.camp.waiting ? ' Something is waiting for you.' : ''}</span><button class="go small" style="white-space:nowrap;flex:none" data-entercamp="1">Enter</button></div></div>`;
     else if (CV.spot && !CV.camp) h += `<div class="pn"><div class="row"><span class="small">${CV.spot.ok ? (CV.spot.leave ? `Open country. You could pitch a camp here (${money(CV.spot.cost)}).` : `This is land of ${esc(CV.spot.owner)}. You need their leave to settle here.`) : esc(CV.spot.why)}</span>${CV.spot.ok ? (CV.spot.leave ? `<button class="go small" style="white-space:nowrap;flex:none" data-found="1" ${v.coin < CV.spot.cost ? 'disabled' : ''}>Make camp</button>` : `<button class="small" style="white-space:nowrap;flex:none" data-askleave="1" ${v.coin < 300 ? 'disabled' : ''}>Ask (300)</button>`) : ''}</div></div>`; }
+  for (const hx of v.here || []) h += `<div class="pn"><div class="row"><span class="small">${lx(hx.text)}${hx.risk ? ` Odds <span class="risk r-${hx.risk}">${hx.risk}</span>` : ''}</span>${hx.act ? `<button class="go small" style="white-space:nowrap;flex:none" data-here="${esc(hx.act)}~${esc(hx.arg)}">${esc(hx.label)}</button>` : ''}</div></div>`;
   if (v.visitHere) h += `<div class="pn"><div class="row"><span class="small">You are at <b>${esc(v.visitHere.name)}</b>, ${esc(v.visitHere.what)}.</span><button class="go small" style="white-space:nowrap;flex:none" data-visit="1">Visit</button></div></div>`;
   if (v.siteHere && !v.job) h += `<div class="pn"><div class="row"><span class="small">You are at <b>${esc(v.siteHere.name)}</b>. Odds <span class="risk r-${v.siteHere.risk}">${v.siteHere.risk}</span></span><button class="go small" data-delvehere="1">Go in</button></div></div>`;
   if (v.job && !sel) { const j = v.job;
@@ -989,7 +990,7 @@ function mournBox(v, m) { const q = v.kit && v.kit.mourn.find(x => String(x.id) 
   const pickB = (grp, k, t, sub, off) => `<button class="${S[grp] === k ? 'go' : ''} small" data-msel="${q.id}|${grp}|${k}" style="width:100%;margin:2px 0;text-align:left;white-space:normal" ${off ? 'disabled' : ''}><b>${t}</b><br><span class="small">${sub}</span></button>`;
   const hs = h => h ? ` · heart ${h > 0 ? '+' : ''}${h}` : '';
   return `<div style="text-align:left;margin-top:8px">${q.hasGear ? `<p class="small" style="margin:4px 0">He carried ${esc(q.gearText)}.</p>${pickB('keep', 'bury', 'Bury him with his kit', 'The men respect it' + hs(2))}${pickB('keep', 'keep', 'Take his kit for the living', 'It goes into the stores' + (q.lvl >= 3 || q.battles >= 8 ? ' · some of his friends will not like it' : ''))}` : ''}
-    <p class="small" style="margin:6px 0 2px">How is he mourned?</p>${Object.entries(q.rites).map(([k, R]) => pickB('rite', k, R.t, `${esc(R.d)}${R.cost ? ' · ' + money(R.cost) : ''}${hs(R.heart)}`, R.cost > v.coin)).join('')}</div>`; }
+    ${q.hit ? `<p class="small bad" style="margin:6px 0 2px">His death cost the company ${q.hit} heart. Heart is ${v.morale} now.</p>` : ''}<p class="small" style="margin:6px 0 2px">How is he mourned?</p>${Object.entries(q.rites).map(([k, R]) => pickB('rite', k, R.t, `${esc(R.d)}${R.cost ? ' · ' + money(R.cost) : ''}${hs(R.heart)}`, R.cost > v.coin)).join('')}</div>`; }
 const TICK_MS = 125, segMs = b => b && b.field && b.field.fr ? (b.field.fr.length - 1) * TICK_MS + 250 : 0;
 // The field: every sword and every foe is one pixel (a beast that fights alone is bigger). Plays the last round tick by tick.
 function drawBattle(b) { const cv = document.getElementById('bfield'); if (!cv) return; if (b.callsNext || b.callsDone) { const t = document.getElementById('bcall'); if (t) t.style.display = 'none'; cv.style.margin = '6px auto'; KV.still(cv, b.callsNext || b.callsDone, !!b.callsDone && !b.callsNext, 150); return; } if (!b.field) { cv.style.display = 'none'; const t = document.getElementById('bcall'); if (t) t.style.display = 'none'; return; } const F = b.field; const x = cv.getContext('2d'); const W = cv.width, H = cv.height, sx = W / F.W, sy = H / F.H;
@@ -1299,6 +1300,11 @@ function modal(v) {
   const m = $('#modal'), s = $('#sheet');
   if (v.event) { m.style.display = 'block'; s.innerHTML = `<h2>${esc(v.event.title)}</h2><p>${lx(v.event.text)}</p><div class="opts">${v.event.choices.map((c, i) => `<button ${i === 0 ? 'class="go"' : ''} data-ev="${i}">${esc(c.label)}</button>`).join('')}</div>`; return; }
   if (v.notice && v.notice.id > seenNotice && !['prebattle', 'turning', 'live', 'calls', 'result', 'encounter', 'scene'].includes(v.state)) { m.style.display = 'block'; s.innerHTML = `<h2>${esc(v.notice.title)}</h2><div class="log">${v.notice.lines.map(l => `<p class="${l.kind === 'good' ? 'good' : l.kind === 'bad' ? 'bad' : ''}">${lx(l.text)}</p>`).join('')}</div><button class="go" data-notice="${v.notice.id}" style="width:100%;margin-top:8px">Continue</button>`; return; }
+  if (heartOpen && v.heart && v.state === 'camp') { const h = v.heart; m.style.display = 'block'; s.innerHTML = `<div class="row" style="justify-content:flex-start;gap:8px">${ic('heart', 32)}<h2 style="margin:0">Heart: ${h.now} (${h.word})</h2></div>
+    <p>Heart is how willing the men are to fight for you.</p>
+    <div class="log"><p>${h.fight > 0 ? `In a fight the company is <b class="good">${h.fight}% stronger</b> than at a steady heart of ${h.rest}.` : h.fight < 0 ? `In a fight the company is <b class="bad">${-h.fight}% weaker</b> than at a steady heart of ${h.rest}.` : 'In a fight the company is neither stronger nor weaker for it.'}</p><p>The higher it is, the longer the men hold their nerve when a fight goes badly.</p><p>${h.desert ? '<b class="bad">Men are slipping away.</b> That goes on while heart is below 25.' : 'Below 25, men start to slip away.'}</p><p>${h.fading ? `Good heart fades toward ${h.rest} as the days pass.` : `Above ${h.rest}, heart fades as the days pass.`} Wins, feasts and proper funerals lift it. Deaths, defeats and hunger lower it.</p></div>
+    ${h.log.length ? `<p class="small dim" style="margin:6px 0 2px">Lately</p><div class="log">${h.log.map(x => `<p><b class="${x.d > 0 ? 'good' : 'bad'}">${x.d > 0 ? '+' : ''}${x.d}</b> ${esc(x.why)} <span class="dim small">(${esc(x.when)})</span></p>`).join('')}</div>` : ''}
+    <button class="go" data-heartx="1" style="width:100%;margin-top:8px">Close</button>`; return; }
   if (v.state === 'scene' && v.scene) { m.style.display = 'block'; s.innerHTML = sceneSheet(v); return; }
   if (v.state === 'encounter' && v.enc) { m.style.display = 'block'; s.innerHTML = encSheet(v); return; }
   if (v.state === 'calls' && v.battle && v.battle.calls) { m.style.display = 'block'; KV.show(v); return; }
@@ -1343,12 +1349,14 @@ function modal(v) {
 }
 document.addEventListener('change', e => { const c = e.target.closest('[data-bandman]'); if (!c || !pickBand) return; const id = c.dataset.bandman; pickBand.men = c.checked ? [...new Set([...pickBand.men, id])] : pickBand.men.filter(x => x !== id); render(); });
 document.addEventListener('click', e => { if (e.target.id === 'bfield' && BV.playing) { BV.skipNow = true; return; } });
+document.addEventListener('click', e => { if (g && e.target.closest('[data-heart]')) { heartOpen = true; render(); } });
 document.addEventListener('click', e => {
   const t = e.target.closest('button'); if (!t || !g) return; const d = t.dataset;
   if (d.sure && t._armed && performance.now() - t._armed < 400) return;
   if (d.sure && !(t._armed && performance.now() - t._armed < 4000)) { t._armed = performance.now(); t._label = t._label || t.innerHTML; t.innerHTML = `<b>Tap again:</b> ${t._label}`; t.classList.add('go'); setTimeout(() => { if (t.isConnected && performance.now() - t._armed >= 3900) { t.innerHTML = t._label; t.classList.remove('go'); t._armed = 0; } }, 4000); return; }
   if (d.ev && g.view().event && g.view().event.kind === 'due') { act('event', 0); tab = 'house'; stack.house = [['letters']]; render(); return; }
   if (d.notice) { seenNotice = +d.notice; render(); return; }
+  if (d.heartx) { heartOpen = false; render(); return; }
   if (d.entercamp) { tab = 'house'; stack.house = [['seat', '']]; render(); return; }
   if (d.fsel2) { const [grp, k] = d.fsel2.split('|'); feastSel[grp] = k; render(); return; }
   if (d.spsel) { const id = d.spsel; sparSel = sparSel.includes(id) ? sparSel.filter(x => x !== id) : sparSel.concat(id).slice(-2); render(); return; }
@@ -1359,6 +1367,7 @@ document.addEventListener('click', e => {
   if (d.amb) { act('ambition', d.amb); return; }
   if (d.renounce) { if (window.__ren) { window.__ren = 0; act('renounce'); } else { window.__ren = 1; t.textContent = 'Tap again to renounce your oath'; } return; }
   if (d.audience) { sel = null; act('lord', d.audience); return; }
+  if (d.here) { const i = d.here.indexOf('~'); sel = null; act(d.here.slice(0, i), d.here.slice(i + 1)); return; }
   if (d.party) { sel = null; act('hitParty', d.party); return; }
   if (d.cgift) { const [id, m] = d.cgift.split('|'); act('coalGift', [+id, m]); return; }
   if (d.cyc) { const st = stack[tab], top = st[st.length - 1]; if (top) { const v0 = g.view(), [id0, rest] = String(top[1]).split(/:(.*)/s), R0 = v0.roster, i = R0.findIndex(x => String(x.id) === String(id0)); if (i >= 0) { const nx = R0[(i + (+d.cyc) + R0.length) % R0.length]; top[1] = rest !== undefined && top[0] === 'slot' ? nx.id + ':' + rest : nx.id; shrink = {}; render(); } } return; }

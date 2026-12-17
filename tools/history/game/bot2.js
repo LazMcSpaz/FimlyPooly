@@ -16,6 +16,19 @@ const ALLF = []; let lastTop = null; const pullFeed = () => { const out = []; fo
 while (g.W.year < 400 + years && !g.G.over && guard++ < 20000) {
   pullFeed();
   const v = g.view();
+  if (ENV.INV) { const IV = (globalThis.IVS = globalThis.IVS || {}); const bad = (k, d) => { const e = IV[k] || (IV[k] = { n: 0, d: String(d).slice(0, 200), T: g.G.T }); e.n++; }; const G = g.G, W = g.W;
+    { const M = (globalThis.MOR = globalThis.MOR || { n: 0, s: 0, hi: 0, lo: 0 }); M.n++; M.s += v.morale; if (v.morale >= 95) M.hi++; if (v.morale < 50) M.lo++; }
+    if (!isFinite(v.coin)) bad('coin not a number', v.coin); if (v.coin < -1) bad('coin below zero', v.coin); if (!isFinite(v.morale) || v.morale < 0 || v.morale > 100) bad('morale out of range', v.morale); if (!isFinite(v.renown)) bad('renown', v.renown);
+    const ids = G.men.map(m => m.id); if (new Set(ids).size !== ids.length) bad('duplicate man id', ids.join(',')); for (const m of G.men) { if (!(m.wound >= 0 && m.wound <= 2)) bad('wound out of range', m.name + ' ' + m.wound); if (!(m.lvl >= 1)) bad('level', m.name + ' ' + m.lvl); if (!m.name) bad('man without name', m.id); }
+    if (v.state === 'camp') { if (G.enc) bad('encounter left open in camp', G.enc.title); if (G.scene) bad('scene left open in camp', G.scene.kind); }
+    if (v.state === 'scene' && (!v.scene || !(v.scene.opts || []).length) && !(v.scene && v.scene.result)) bad('scene with no options', v.scene && v.scene.title);
+    if (v.state === 'encounter' && (!v.enc || !v.enc.stage || !v.enc.stage.opts.length)) bad('encounter stage with no options', v.enc && v.enc.title);
+    for (const c of v.board || []) { if (!isFinite(c.pay) || c.pay < 0) bad('board pay', c.title + ' ' + c.pay); if (!c.title || !c.desc) bad('board entry without text', c.kind); if (c.place && !W.places[c.place]) bad('board job at missing place', c.title + ' @' + c.place); if (c.place && W.places[c.place] && W.places[c.place].swallowed) bad('board job at swallowed place', c.kind + ' @' + c.place); if (!(c.days >= 0)) bad('board days', c.title + ' ' + c.days); }
+    const live = (G.stories || []).filter(S => S.state === 'live'); if (live.length > 2) bad('more than two live stories', live.map(S => S.shape).join(','));
+    for (const sv of (v.stories || []).filter(x => x.state === 'live')) { if (!sv.kind) bad('live story with no chapter', sv.title); else if (sv.kind === 'job' && !sv.job && !sv.held && v.state !== 'scene') bad('story job chapter with no job', sv.title + ' / ' + sv.now + ' state ' + v.state + ' job ' + (G.job ? G.job.title + '#' + G.job.sid : 'none') + ' sj ' + (G.storyJobs || []).length + ' scene ' + (G.scene ? G.scene.kind : '')); else if (sv.kind === 'letter' && !sv.letter) bad('story letter chapter with no letter', sv.title + ' / ' + sv.now); else if (sv.kind === 'meet' && !sv.meet) bad('story meeting broken', sv.title); else if (sv.kind === 'meet' && sv.meet.place && (!W.places[sv.meet.place] || W.places[sv.meet.place].swallowed)) bad('story meeting at lost place', sv.title + ' @' + sv.meet.place); if (sv.left != null && sv.left < -1 && !sv.held) bad('story past its window', sv.title + ' ' + sv.left); }
+    if (G.job && G.job.place && !W.places[G.job.place]) bad('job at missing place', G.job.title); for (const L of v.letters || []) if (!(L.choices || []).length) bad('letter with no choices', L.title);
+    for (const [pn, pl] of Object.entries(W.places)) if (pl.holder && !W.factions[pl.holder]) bad('place held by missing faction', pn + ' ' + pl.holder);
+    const str = JSON.stringify(v); const mm = str.match(/[^"]{0,60}(undefined|NaN|\[object)[^"]{0,40}/); if (mm) bad('bad text in view', mm[0]); }
   if (ENV.TIDYLOG && g.rawView) { const TD = (globalThis.TDY = globalThis.TDY || {}); const raw = g.rawView(); const norm2 = t => t.replace(/[\d,]+/g, 'N').replace(/\b[A-ZṬḌ][\wʻṭḍḥṣẓ'-]+/g, 'X');
     (function wk(a, b, p, d) { if (typeof a === 'string') { if (a !== b && typeof b === 'string') { const k = p.replace(/\.\d+/g, '[]') + '|' + norm2(b).slice(0, 140); const e = TD[k] || (TD[k] = { n: 0, raw: b, out: a }); e.n++; } return; } if (!a || typeof a !== 'object' || d > 9) return; for (const k in a) { if (/^(map|tiles|land|fog|portrait|face|img|crest|fr|ev|efT|ourT|units|grp)$/.test(k)) continue; wk(a[k], b && b[k], p + '.' + k, d + 1); } })(v, raw, 'v', 0); }
   if (ENV.TEXTALL) { const D = (globalThis.TXA = globalThis.TXA || {}); const norm = t => t.replace(/[\d,]+/g, 'N').replace(/\b[A-ZṬḌ][\wʻṭḍḥṣẓ'-]+/g, 'X');
@@ -69,6 +82,8 @@ while (g.W.year < 400 + years && !g.G.over && guard++ < 20000) {
 }
 const v = g.view();
 if (ENV.TEXTALL) fs.writeFileSync(ENV.TEXTALL, JSON.stringify(globalThis.TXA));
+if (ENV.INV) console.log(' INV ' + JSON.stringify(globalThis.IVS || {}));
+if (ENV.INV && globalThis.MOR) { const M = globalThis.MOR; console.log(` HEART avg ${(M.s / M.n).toFixed(0)} at95plus ${(100 * M.hi / M.n).toFixed(0)}% below50 ${(100 * M.lo / M.n).toFixed(0)}%`); }
 if (ENV.SAVEACTS) fs.writeFileSync(ENV.SAVEACTS, JSON.stringify(g.G.actions));
 if (ENV.TIDYLOG) fs.writeFileSync(ENV.TIDYLOG, JSON.stringify(globalThis.TDY || {}));
 if (ENV.TEXTLOG) { globalThis.TXT.feed = ALLF; fs.writeFileSync(ENV.TEXTLOG, JSON.stringify(globalThis.TXT)); }
