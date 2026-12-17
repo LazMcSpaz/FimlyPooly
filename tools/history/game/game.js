@@ -880,6 +880,7 @@ return API;
     const cap = A.makePerson({ people: opts.people, faction: FN, place: G.at, house: 'of the ' + short, sex: opts.sex || 'M', born: W.year - PP.adult - 4 - Math.floor(r() * 6), role: 'head', name: opts.name || undefined, coin: 0, estate: 0, retainers: 8 });
     G.cap = cap.id; G.founder = cap.id;
     const pf = { name: FN, people: opts.people, gov: 'sole', places: [], tax: 8, food: 3, grain: 100, coin: 5000, goals: [], leader: cap.id, council: [], size: 9, wars: new Set(), withheld: {}, player: true, foundedY: W.year };
+    if (RV >= 27 && opts.world) W.askPlayerNot = true;   /* rules 27: the sim no longer answers other houses' pleas for grain on the company's behalf (it said 'refused' for you) */
     W.factions[FN] = pf; cap.offices.push('leader');
     const pf$ = () => W.factions[FN];
     const capP = () => P(G.cap);
@@ -1048,6 +1049,7 @@ return API;
     // Laz picked six: people on the roads, lords who own their roads, a town's mood, towns that remember you,
     // talking to people, and relationships that grow. Each reads what the world already tracks (facts, goals,
     // festivals, town wear, keeps, grudges) rather than inventing it. New games only.
+    function R27() { return RV >= 27 && !LEGACY && !!W.keeps; }
     function R26() { return RV >= 26 && !LEGACY && !!W.keeps; }
     function lrepOf(pn) { return (G.lrep || {})[pn] || 0; }
     function lrepAdd(pn, n) { if (!R26() || !pn || !W.places[pn]) return; const L = G.lrep = G.lrep || {}; L[pn] = Math.max(-10, Math.min(10, Math.round(((L[pn] || 0) + n) * 10) / 10)); }
@@ -2270,7 +2272,7 @@ return API;
     // the return, new games: what the giver does, and what the taverns already say
     function deedOf(c, d) { const fam = FAMILY(c), foe = d.foe || foeName(c), pl = placeOf(c);
       if (d.talked) return `made ${theFoe(foe)} give in without a fight${pl ? ` at ${pl}` : ''}`;
-      if (fam === 'beast') return `killed ${theFoe(foe)}${pl ? ` near ${pl}` : ''}`; if (fam === 'war') return `stood in the line at ${pl}`; if (c.kind === 'delve') return `went down into ${pl} and came back out`;
+      if (fam === 'beast') return G.battle && G.battle.beastFled && G.battle.c === c ? `drove off ${theFoe(foe)}${pl ? ` near ${pl}` : ''}, but it got away` : `killed ${theFoe(foe)}${pl ? ` near ${pl}` : ''}`; if (fam === 'war') return `stood in the line at ${pl}`; if (c.kind === 'delve') return `went down into ${pl} and came back out`;
       if (c.kind === 'raid') return `raided ${pl}`; if (fam === 'stealth') return `got in and out of ${pl} with the job done`; return `broke ${theFoe(foe)}${pl ? ` at ${pl}` : ''}`; }
     function debrief2(d, c, g, good, quote) { const gn = g ? fullN(g) : null, dead = d.dead || []; if (g && !c.self && !c.own) (G.helped = G.helped || []).unshift({ gid: g.id, T: G.T, good, band: !!(c.road || ['trouble', 'escort', 'beast', 'menace', 'bounty'].includes(c.kind)), deed: deedOf(c, d), place: placeOf(c) || G.at, dead: dead.slice(0, 3) }); if ((G.helped || []).length > 20) G.helped.length = 20;
       const deadL = dead.length ? `You give the names of the dead: ${dead.length > 1 ? dead.slice(0, -1).join(', ') + ' and ' + dead[dead.length - 1] : dead[0]}.` : '';
@@ -2575,7 +2577,7 @@ return API;
       for (const t of towns) { const n = t.size >= 6000 ? 4 : t.size >= 3000 ? 3 : t.size >= 900 ? 2 : 1;
         for (let k = 0; k < n; k++) { let q = null;
           for (let tries = 0; tries < 30 && !q; tries++) { const a = XR() * 6.283, d = (2.5 + XR() * 5) * CELL; const c = { x: t.x + Math.cos(a) * d, y: t.y + Math.sin(a) * d };
-            if (isLand(c) && live().every(p => du(p, c) > 1.8) && _sp.every(s => du(s, c) > 1.6)) q = c; }
+            if (isLand(c) && (RV < 27 || ch(...cellOf(c)) !== 'v') && live().every(p => du(p, c) > 1.8) && _sp.every(s => du(s, c) > 1.6)) q = c; }
           if (!q) continue; const terr = terrainName(q); const pool = Object.keys(SP_KINDS).filter(k2 => k2 !== 'charcoal' || /forest/.test(terr)).filter(k2 => k2 !== 'quarry' || /hills|rocky|mountain/.test(terr) || XR() < .3);
           const kind = xpick(pool); const pe = t.people || 'Roduro'; const name = cap1(newN(pe)); const sex = XR() < .5 ? 'F' : 'M';
           const state = xpick(['busy', 'busy', 'quiet', 'quiet', 'troubled', 'abandoned']);
@@ -3467,7 +3469,7 @@ return API;
       { ctx: 'men', k: 'letgo', t: 'Let them go and hold the field', d: 'They are breaking. Let them run and end it for part pay.', when: B => B.EH < B.EH0 * .5 && !['raid', 'relic'].includes(B.ctx), go: B => { B.end = 'partial'; B.log.push('You let them run.'); } },
     ];
     function hurt(B, n, kill) { if (B.L && B.L.capturing) { B.L.hurtN += n; if (kill) B.L.kill = true; return; } for (let i = 0; i < n; i++) { const pool = fighters(); if (!pool.length) return; const m = pick(pool); if (kill || (m.wound >= 1 && r() < .45 - .1 * G.gear.surgeon)) { G.men = G.men.filter(x => x !== m); B.dead.push(m.name); markFallen(B, m); } else { m.wound++; B.hurt++; } } }
-    function markFallen(B, m) { if (RV >= 3) friendGrief(m); (B.fallen = B.fallen || []).push({ id: m.id, name: m.name, people: m.people, lvl: m.lvl, trait: m.trait || null, battles: m.battles, joined: m.joined, bond: m.bond || 0, bio: LEGACY ? null : introLine(m) }); mournStart(B, m); if (!LEGACY) { G.lastFallen = { T: G.T, name: m.name, battles: m.battles }; (G.camp0 = G.camp0 || []).push({ name: m.name, lvl: m.lvl, battles: m.battles, y: W.year, job: B.title || (B.c && B.c.title) || '', bio: introLine(m) }); } }
+    function markFallen(B, m) { if (RV >= 3) friendGrief(m); (B.fallen = B.fallen || []).push({ id: m.id, name: m.name, people: m.people, uq: m.uq ?? null, lvl: m.lvl, trait: m.trait || null, battles: m.battles, joined: m.joined, bond: m.bond || 0, bio: LEGACY ? null : introLine(m) }); mournStart(B, m); if (!LEGACY) { G.lastFallen = { T: G.T, name: m.name, battles: m.battles }; (G.camp0 = G.camp0 || []).push({ name: m.name, lvl: m.lvl, battles: m.battles, y: W.year, job: B.title || (B.c && B.c.title) || '', bio: introLine(m) }); } }
     function duel(B) { B.dueled = true; const odds = clamp(.4 + .08 * capLvl() + (power() / B.E - 1) * .2, .15, .85);
       if (r() < odds) { B.end = 'win'; B.log.push('You cut down their leader; the rest throw down their weapons or run.'); }
       else { set(B, .8, 1.3); B.log.push('Their leader beats you back.'); if (r() < .07) { B.capDied = true; B.log.push('The captain fell in the fighting.'); } } }
@@ -3823,7 +3825,7 @@ return API;
       if (RV >= 11 && !LEGACY && S.cast) { B.spells = Math.max(0, (B.spells || 0) - S.cast); const ms = mages(); for (let i = 0; i < S.cast; i++) { const m = ms.length ? ms[Math.floor(r() * ms.length)] : null; if (m && r() < .25 && m.wound < 2) { m.wound++; B.log.push(`The fire takes its toll: ${m.name} is ${m.wound === 2 ? 'badly hurt' : 'hurt'} by it.`); } } }
       B.callsDone = { cfg: B.K.cfg, ans: B.K.ans.slice(), pullT: B.K.pullT };
       (B.rlog = B.rlog || []).push({ r: 1, order: 'calls', hurt, died: dead.length, ef: +(B.EH / B.EH0).toFixed(2), rout: S.end === 'loss' ? 'us' : S.end === 'win' ? 'them' : null, P: Math.round(power() + B.ally) });
-      if (S.end === 'withdrew') return finish(B.EH < B.EH0 * .5 ? 'partial' : 'withdrew'); finish(S.end); }
+      if (S.end === 'withdrew') return finish(B.EH < B.EH0 * .5 ? 'partial' : 'withdrew'); finish(gone && S.end === 'win' && R27() ? 'partial' : S.end); }   /* rules 27: a beast that got away is half a job, like letting it flee */
     function callsView(B) { const S = callsSim(B), K = B.K; return { cfg: K.cfg, ans: K.ans.slice(), pullT: K.pullT, t: S.t, ended: !!(S.end && S.t >= S.endT), call: S.call ? { title: S.call.title, opts: S.call.opts.map(o => ({ k: o.k, t: o.t, d: o.d })) } : null }; }
 
     function roundOld() { // the battle rules before the pixel field, kept so saves from before it replay the same
@@ -4749,9 +4751,9 @@ return API;
     deed(`${fullN(cap)} raised a company of swords at ${G.at}, ${cname}.`, 3);
     applyTheme(); seenInit(); GRP(); reveal(G.pos, 7); if (G.at) G.kp[G.at] = 'seen';
     if (RV >= 14 && RV < 16 && opts.world) { if (!G.roadT) G.roadT = live().map(p => p.name).sort(); buildRoads(G.roadT); }
-    return { CALLS, act, view: () => tidyView(view()), rawView: view, plan, G, W, money, who, entRe: () => entIndex().src, _t: opts.test ? { roadPick, tollPick, tollMeet, chatStart, moodOf, lrepAdd, lrepOf, world26, r26Arrive, folkOf, makeCast, uqMeet, startBattle, choose, power, fighters, woundSay, wounds, stanceOf, SP, spJobs, wildWork, siteFrom, lootSite, payOutQuiet, dueChoose, startEnc, makeEnc, takenEvent, tcGet, liegeTerms, breach, notoAdd, uqStory, partySend, loanChoose, duesTick } : undefined };
+    return { CALLS, act, view: () => tidyView(view()), rawView: view, plan, G, W, money, who, entRe: () => entIndex().src, _t: opts.test ? { SP, chAt: q => { const [cx, cy] = cellOf(q); return ch(cx, cy); }, roadPick, tollPick, tollMeet, chatStart, moodOf, lrepAdd, lrepOf, world26, r26Arrive, folkOf, makeCast, uqMeet, startBattle, choose, power, fighters, woundSay, wounds, stanceOf, SP, spJobs, wildWork, siteFrom, lootSite, payOutQuiet, dueChoose, startEnc, makeEnc, takenEvent, tcGet, liegeTerms, breach, notoAdd, uqStory, partySend, loanChoose, duesTick } : undefined };
   }
-  root.SellswordGame = Game; root.SellswordRules = 26; /* newest rules this file knows, shown on the start screen */
+  root.SellswordGame = Game; root.SellswordRules = 27; /* newest rules this file knows, shown on the start screen */
   root.sellMoney = n => { n = Math.max(0, n); if (n > 0 && n < 1) return Math.round(n * 10) + ' bits'; const c = Math.round(n); return c.toLocaleString('en-US') + (c === 1 ? ' coin' : ' coins'); };
   if (typeof module !== 'undefined') module.exports = Game;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -6184,7 +6184,7 @@ window["bootSim2"] = function (seed, extra) {
         w: (a) => mult(1 / leaderOf(a).vals.honour, a.coin >= needCost(a) ? 0.25 : 1),
         // you ask for charity when you cannot pay
         steps: [(a) => {
-          const giver = Object.values(W.factions).filter((f) => f !== a && !f.gone && spare(f) > 1.5 && !a.wars.has(f.name) && !cutBetween(a.name, f.name) && feudLevel(a.name, f.name) === 0).sort((x, y) => peek(y.name, a.name).trust - peek(x.name, a.name).trust)[0];
+          const giver = Object.values(W.factions).filter((f) => f !== a && !f.gone && !(f.player && W.askPlayerNot) && spare(f) > 1.5 && !a.wars.has(f.name) && !cutBetween(a.name, f.name) && feudLevel(a.name, f.name) === 0).sort((x, y) => peek(y.name, a.name).trust - peek(x.name, a.name).trust)[0];
           if (!giver) return "fail";
           const lead = leaderOf(giver);
           const yes = rnd() < clamp((lead.vals.mercy + lead.vals.outsiders - 1) * 0.45 + peek(giver.name, a.name).trust / 20 - peek(giver.name, a.name).griev / 15, 0.05, 0.9);
