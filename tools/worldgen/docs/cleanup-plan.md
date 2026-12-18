@@ -41,7 +41,7 @@ Risk: low
 Touches: sim.js (state export p.fac/p.dead, kill)
 Done when: state_N.json shows correct faction and alive fields.
 Verify: same-worlds (timelines identical)
-Done: 2026-12-18. The state file now lists each person's faction (`fac` was missing); `alive` was already right for the people it lists. kill() queues the dead once. kill() still skips noteDeath on purpose: adding it would add a second 'died' line for every killing and change worlds, so it stays a decision for task 6/7.
+Done: 2026-12-18, c017d50. The state file now lists each person's faction (`fac` was missing); `alive` was already right for the people it lists. kill() queues the dead once. kill() still skips noteDeath on purpose: adding it would add a second 'died' line for every killing and change worlds, so it stays a decision for task 6/7.
 
 ## 5. Add helpers.js (no behaviour change)
 Why (plain English): the place every shared question gets answered (decision 0008).
