@@ -1,0 +1,21 @@
+{
+  "modules": ["peoplesim", "worldmap"],
+  "source_extensions": [".js"],
+  "max_source_lines": 400,
+  "max_line_chars": 200,
+  "doc_line_limits": {"root": 120, "folder": 60},
+  "ignore_dirs": ["out", "node_modules"],
+  "allowed_dependencies": [],
+  "boundaries": [
+    {"from": "peoplesim", "forbid_regex": "require\\(['\"`][^'\"`]*(chronicle|tools/history|/game/)", "why": "peoplesim never requires the exporters or the games"},
+    {"from": "worldmap", "forbid_regex": "require\\(['\"`][^'\"`]*peoplesim/(?!knobs)", "why": "worldmap may use only peoplesim/knobs.js"}
+  ],
+  "patterns": [
+    {"name": "raw-marriage", "regex": "!\\s*[\\w.()]+\\.spouse\\b(?!\\s*=)", "allow_files": ["helpers.js"], "why": "standard 2: ask helpers whether someone is married (a dead spouse still sits in p.spouse)"},
+    {"name": "raw-leader", "regex": "\\bP\\(\\s*[\\w.]+\\.leader\\s*\\)", "allow_files": ["helpers.js"], "why": "standard 2: use leaderOf(), which checks the leader is alive"},
+    {"name": "math-random", "regex": "Math\\.random\\s*\\(", "allow_files": [], "why": "standard 3: only seeded dice"},
+    {"name": "comment-after-code", "regex": "[;){}\\]]\\s*//(?!/)\\s", "allow_files": [], "why": "standard 9: use /* */ after code; // can silently cut a joined line"}
+  ],
+  "forbid_words": ["wolf", "wolves", "horse", "horses", "pony", "ponies", "mule", "mules", "oxen", "sheep", "goat", "goats", "cattle", "cow", "cows", "pig", "pigs", "pork", "bacon", "boar", "goose", "geese", "gull", "gulls", "owl", "owls", "fox", "foxes", "dog", "dogs", "hare", "hares", "wheat", "barley", "rye", "oats", "apple", "apples", "walnut", "vines", "grapes", "flax"],
+  "forbid_words_why": "standard 6: no real-world animals or crops (docs/canon-names.md)"
+}

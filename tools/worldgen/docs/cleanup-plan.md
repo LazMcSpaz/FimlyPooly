@@ -1,0 +1,107 @@
+# Cleanup plan
+
+Take the top unfinished task. One task per session; the project must work at the end of each. Mark a task done by adding "Done: <date>, <commit>" under it.
+
+Commit each finished task to the FimlyPooly repo (tools/worldgen lives inside it) with the task number in the message.
+
+Two kinds of task:
+- **Same-world tasks** change how the code is written, not what it does. Verify: run `harness/same-worlds.sh --save` before you start and `harness/same-worlds.sh` after; seeds 1–8 must be byte-identical.
+- **World-changing tasks** fix behaviour. Verify: `node audit.js 1 24 --noexport` in peoplesim shows no new coherence problems, read the new lines in two timelines, and add a line under "Waiting for the next Sellswords bundle" at the bottom of this file (decision 0006).
+- docs/still-works.md part 1 (seeds 3, 4, 8) is the quick check for every change; the 24-seed audit is the fuller one for world-changing tasks.
+
+Outside working folders (until task 2): /home/claude/peoplesim, /home/claude/worldmap and /home/claude/chronicle in the cloud workspace, where they exist. tools/history holds a flat copy of peoplesim and worldmap/broad.js only.
+
+## 1. Delete dead experiments (world-changing, text only)
+Why (plain English): old drafts sit next to live files and confuse anyone reading the folder.
+Risk: low
+Touches: peoplesim/v1/, worldmap/arcs*.js, worldmap/broad_v2.js, HOW-TO-RUN.md notes; also the two real-world words left in broad.js text (a quarrel "over cattle", "the bones of a gull")
+Done when: the files are gone (git keeps them), broad.js uses island words, and nothing breaks.
+Verify: harness/check.py + still-works steps 1–4
+
+## 2. One working copy
+Why (plain English): five copies of the generator exist and already differ (decision 0007).
+Risk: medium
+Touches: tools/history (generator files), tools/history/game/build.js and its bot/sweep scripts, the outside working folders, HOW-TO-RUN.md
+Done when: tools/history holds no generator files; the game's build reads tools/worldgen/peoplesim; agents work in the repo.
+Verify: still-works steps 1–7; the game's bundle builds and the bot sweep replays identically
+
+## 3. Move the chronicle exporters in
+Why (plain English): the exporters' paths only work from a folder outside the repo, and three scripts point at fixed folders on one machine.
+Risk: medium
+Touches: new tools/worldgen/chronicle/, tools/history exporters, export_history.js, audit_steads.js, batch_quests.sh
+Done when: `node chronicle/export_history.js 3` works from a fresh clone; no /home/claude paths remain.
+Verify: harness/check.py; export seed 3 and compare with the last export
+
+## 4. Fix the known small bugs that don't change worlds
+Why (plain English): the end-state file reports every person as alive and without a house; kill() queues the dead twice.
+Risk: low
+Touches: sim.js (state export p.fac/p.dead, kill)
+Done when: state_N.json shows correct faction and alive fields.
+Verify: same-worlds (timelines identical)
+
+## 5. Add helpers.js (no behaviour change)
+Why (plain English): the place every shared question gets answered (decision 0008).
+Risk: low
+Touches: new peoplesim/helpers.js, sim.js (load it before modules), the browser bundle's file list
+Done when: helpers exist and are loaded; nothing uses them yet.
+Verify: same-worlds
+
+## 6. Marriage, one answer everywhere
+Why (plain English): the widowed count as married in most code, so they never remarry.
+Risk: medium (world-changing)
+Touches: sim.js, goals_1, 2, 3, 4, 7, m, x, y, zzzz, lives
+Done when: every "married?" goes through the helper; no raw spouse checks remain in the baseline.
+Verify: coherence 1–24; read remarriages in three timelines
+
+## 7. Leaders, standing houses and held towns, one answer each
+Why (plain English): about 40 places read a dead leader as still leading; "is this house standing" has four meanings; "who holds this town" eight.
+Risk: medium (world-changing)
+Touches: goals_1 … 9 and the 9zz modules that define their own versions
+Done when: the check script finds no raw leader reads and no local town-held helpers.
+Verify: coherence 1–24
+
+## 8. Recent facts, regions and new-fact cursors, one answer each
+Why (plain English): about twelve copies of "what happened here lately", six of "which region", five ways of finding new facts; some scan the whole history every season, which gets slow as worlds grow.
+Risk: medium
+Touches: most 9zz modules
+Done when: modules use the helpers; no `W.facts.filter` over the whole history inside a season hook.
+Verify: same-worlds where the meaning is unchanged; coherence 1–24 otherwise; time seed 44 to year 400
+
+## 9. Explicit module order
+Why (plain English): run order is set by file names nobody can read (9zzzz); some modules secretly depend on others.
+Risk: medium
+Touches: sim.js loader, the bundle's file list, every goals_ file name
+Done when: one list says which module runs when and why; files have plain names; no module depends on another's file name.
+Verify: same-worlds
+
+## 10. Fix the behaviour bugs found in the survey
+Why (plain English): spawnBeast drops its "from the zone" switch; a scattered host keeps its towns and offices; the siege tale reads the reason's wording instead of its data.
+Risk: medium (world-changing)
+Touches: goals_6_beasts.js, goals_9_hosts.js, goals_9zz_reasons.js, goals_9zzh7_sieges.js
+Note: the siege module picks how a siege went from the reasons layer's `r2`, so the history now changes if the reasons layer is off. That breaks decision 0005. The siege module must work out its own true causes from the world.
+Done when: each bug has a fix and a coherence rule that would catch it; a switch (`NOREASONS=1`) turns the reasons layer off, and seeds 1–8 give the same history with and without it.
+Verify: coherence 1–24
+
+## 11. Every module rolls its own dice
+Why (plain English): older modules share the engine's dice, so any change anywhere reshuffles them (decision 0003).
+Risk: medium (world-changing, once)
+Touches: goals_1 … 9 that use rnd, w, x, x2, y, yz
+Done when: only sim.js calls rnd.
+Verify: coherence 1–24; then same-seed-twice
+
+## 12. Readable files
+Why (plain English): lines up to 1,061 characters, comments after code that have twice silently cut code, and files over 400 lines.
+Risk: high (big diffs), but same-world
+Touches: sim.js, broad.js, words_more.js, the longest modules
+Done when: the check script's line-length and comment rules pass with a smaller baseline.
+Verify: same-worlds
+
+## 13. A check that every verb has words
+Why (plain English): a new verb without a line in words.js prints nothing or a raw code.
+Risk: low
+Touches: harness/check.py or a new check script
+Done when: the check fails on a verb with no text.
+Verify: harness/check.py
+
+## Waiting for the next Sellswords bundle
+- 2026-12-18 siege tales, named dead, captives, battlefields (commit 79b727c) and the affair/crop fixes.
