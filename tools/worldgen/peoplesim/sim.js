@@ -847,6 +847,7 @@ function incidents() {
 function arrivals() { for (const a of ARRIVALS) if ((EXT.arrivalDue ? EXT.arrivalDue(a) : a.year === W.year) && W.season === 2) { a.done = true; const f = addFaction(a.faction, W.year); members(f).forEach(p => p.place = null); fact({ verb: 'arrive', actor: f.leader, place: a.at, size: 6, faction: f.name, count: a.faction.size }); for (const g of Object.values(W.factions)) if (g !== f) { L(g.name, f.name).fear += 1.5; L(g.name, f.name).trust = 1; L(f.name, g.name).trust = 1.5; } } }
 
 // ---------------- goal files ----------------
+const HELP = eval(fs.readFileSync(__dirname + '/helpers.js', 'utf8')); /* shared answers (decision 0008), before every module */
 for (const gf of fs.readdirSync(__dirname).filter(n => /^goals_.*\.js$/.test(n)).sort()) eval(fs.readFileSync(__dirname + '/' + gf, 'utf8'));
 
 // ---------------- run ----------------

@@ -49,6 +49,7 @@ Risk: low
 Touches: new peoplesim/helpers.js, sim.js (load it before modules), the browser bundle's file list
 Done when: helpers exist and are loaded; nothing uses them yet.
 Verify: same-worlds
+Done: 2026-12-18, COMMIT. peoplesim/helpers.js answers married, alive, spouse, leader, standing, town holder, a house's towns, region, facts at a place, new-fact cursor and module dice; sim.js keeps it as HELP before the modules; Sellswords' build.js bundles it. Checked against reference answers on seeds 3 and 8 (about 50 living widowed per world, whom task 6 frees). Lesson: a name declared inside eval stays inside it, so helpers.js is one expression.
 
 ## 6. Marriage, one answer everywhere
 Why (plain English): the widowed count as married in most code, so they never remarry.
@@ -85,6 +86,14 @@ Touches: goals_6_beasts.js, goals_9_hosts.js, goals_9zz_reasons.js, goals_9zzh7_
 Note: the siege module picks how a siege went from the reasons layer's `r2`, so the history now changes if the reasons layer is off. That breaks decision 0005. The siege module must work out its own true causes from the world.
 Done when: each bug has a fix and a coherence rule that would catch it; a switch (`NOREASONS=1`) turns the reasons layer off, and seeds 1–8 give the same history with and without it.
 Verify: coherence 1–24
+
+## 10b. Guilds: independent rivals and an optional specialty (Sellswords plan step 3)
+Why (plain English): Laz (2026-12-17): rival sword companies, mages' guilds or syndicates needn't be breakaways; two can spring up in different parts of the island to fill a need. A guild may gain a specialty through its history (for example caravan protection) and feud when it moves into another's work, but needn't. Today every rival is a breakaway (`origin: 'split'`, broad.js) and no guild has a specialty.
+Risk: medium (world-changing; ships with tasks 6, 7, 8, 10 so worlds shift once)
+Touches: worldmap/broad.js (founding), peoplesim/goals_9g_guilds.js (contracts, clashes), words.js, sim.js state export
+Rules: causes, not targets (standard 4): a second guild founds where the first has no hall and there is unmet work; a specialty comes from the work a guild actually took; feuds come from moving into a rival's work. History and state only: no ranks, perks or job rules (standard 5). Record what the games need: each guild's region, origin (split or independent), specialty if any, and its feuds, in the state file.
+Done when: across seeds 1–24 some worlds have independent rivals, some have breakaways, some have none; some guilds have a specialty and some don't; every feud has a recorded cause.
+Verify: coherence 1–24; read the guild lines in three timelines
 
 ## 11. Every module rolls its own dice
 Why (plain English): older modules share the engine's dice, so any change anywhere reshuffles them (decision 0003).

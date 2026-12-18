@@ -4,7 +4,7 @@ const gen = require('./genpath.js'), PS = gen('peoplesim'); /* the generator: to
 const SEEDS = process.argv.slice(2).map(Number);
 // sim.bundle.js is frozen: old saves replay on it. Newer generators go to a new file (OUT) with their own boot name (NAME).
 if (!process.env.OUT || process.env.OUT === 'sim.bundle.js') { console.error('Refusing to overwrite the frozen sim.bundle.js. Set OUT (and NAME), e.g. OUT=sim2.bundle.js NAME=bootSim2.'); process.exit(1); }
-const goals = {}; for (const f of fs.readdirSync(PS).filter(n => /^goals_.*\.js$/.test(n)).sort()) goals[f] = fs.readFileSync(path.join(PS, f), 'utf8');
+const goals = {}; for (const f of fs.readdirSync(PS).filter(n => /^goals_.*\.js$/.test(n)).sort()) goals[f] = fs.readFileSync(path.join(PS, f), 'utf8'); goals['helpers.js'] = fs.readFileSync(path.join(PS, 'helpers.js'), 'utf8'); /* shared answers, loaded before the modules (worldgen decision 0008) */
 const broad = {}; const bw = require(path.join(PS, 'broad_world.js'));
 for (const s of SEEDS) broad[s] = bw.build(s);
 const plug = { name: 'virt', setup(b) {

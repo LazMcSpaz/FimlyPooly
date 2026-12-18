@@ -27,4 +27,5 @@ Years 300–450, person by person: the engine (sim.js), the goal modules that ad
 - A `//` comment after code on a joined line cut the rest of the line silently, more than once. Use `/* */`.
 - Float32 arrays in path-finding skipped nodes; use Float64.
 - Facts' `publicIn` is a Set during the run.
+- A `const` or `let` inside an eval'd module stays inside it; share through `EXT` or `HELP`, never a top-level name.
 - Death doesn't clear `spouse` today; "married" means the spouse is alive (cleanup task 6).
