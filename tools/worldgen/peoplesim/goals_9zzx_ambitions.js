@@ -22,7 +22,7 @@
   GOALS.explore = { who: 'p', maxAge: 60, done: (a, g) => !!g.finished };
   GOALS.teach = { who: 'p', maxAge: 80, done: (a, g) => !!g.finished };
   GOALS.prophesy = { who: 'p', maxAge: 80, done: (a, g) => !!g.finished };
-  GOALS.love = { who: 'p', maxAge: 24, done: (a, g) => !!g.finished || !!a.spouse, gone: g => isGone(g.target) };
+  GOALS.love = { who: 'p', maxAge: 24, done: (a, g) => !!g.finished || !!HELP.married(a), gone: g => isGone(g.target) };
 
   const origAdd = (p, ...args) => { const g = addGoal(p, ...args); if (g) { g.chain = true; p.ambitions = (p.ambitions || 0) + 1; } return g; };
   HOOKS.person.push((p, f) => {
@@ -33,7 +33,7 @@
     else if ((p.vals.piety > 1.1 || p.vals.kin > 1.3) && roll() < .00022 * K.lives) { const left = LOST.filter(w => !(W.foundThings || []).includes(w) && !alive().some(o => o.goals.some(g => g.type === 'seek' && g.what === w))); if (left.length) origAdd(p, 'seek', null, ['to find what was lost'], { what: pick(left) }); }
     else if (old(p) && roll() < .0005 * K.lives) origAdd(p, 'teach', null, ['to pass on what they know'], { art: p.craft || TEACH[p.people] || 'the old ways' });
     else if (p.vals.piety > 1.25 && !p.prophet && roll() < .0018 * K.faith && (p.prophet = true)) origAdd(p, 'prophesy', null, ['a vision'], { vision: pick(VISION) });
-    else if (!p.spouse && youngish(p) && roll() < .006 * K.lives) { const o = pick(alive().filter(o => !o.spouse && !o.away && youngish(o) && o.sex !== p.sex && o.faction !== p.faction && o.house !== p.house && peek(p.faction, o.faction).griev + peek(o.faction, p.faction).griev > 1.5)); if (o) origAdd(p, 'love', o.id, ['love across a quarrel']); }
+    else if (!HELP.married(p) && youngish(p) && roll() < .006 * K.lives) { const o = pick(alive().filter(o => !HELP.married(o) && !o.away && youngish(o) && o.sex !== p.sex && o.faction !== p.faction && o.house !== p.house && peek(p.faction, o.faction).griev + peek(o.faction, p.faction).griev > 1.5)); if (o) origAdd(p, 'love', o.id, ['love across a quarrel']); }
   });
 
   // build: vow, labour (may stall or need a patron), finish or collapse
@@ -52,7 +52,7 @@
       g.cool = 6; return 'wait'; }] });
   // explore: set out, and come back with something, or not at all
   recipe({ goal: 'explore', key: 'explore.go', who: 'p', time: 4, cost: 0, w: () => 1, steps: [
-    (a, g) => { if (g.started) return 'next'; g.started = 1; const mates = alive().filter(o => o.id !== a.id && youngish(o) && o.place === a.place && !o.spouse && !o.away && !o.captive && !o.offices.length && !(fac(o) && (fac(o).heir === o.id || fac(o).leader === o.id))).sort(() => rnd() - .5).slice(0, rnd() < .5 ? 1 : 2); g.mates = mates.map(m => m.id);
+    (a, g) => { if (g.started) return 'next'; g.started = 1; const mates = alive().filter(o => o.id !== a.id && youngish(o) && o.place === a.place && !HELP.married(o) && !o.away && !o.captive && !o.offices.length && !(fac(o) && (fac(o).heir === o.id || fac(o).leader === o.id))).sort(() => rnd() - .5).slice(0, rnd() < .5 ? 1 : 2); g.mates = mates.map(m => m.id);
       start(a, g, { verb: 'expeditionLeft', where: g.where, helpers: g.mates }); a.away = true; mates.forEach(m => m.away = true);
       // they are gone a few years; the return is scheduled, because people who are away do not act
       const back = () => { const cg = CURGOAL; CURGOAL = g; comeBack(a, g); CURGOAL = cg; };
@@ -82,8 +82,8 @@
       fact({ verb: 'prophetMocked', actor: a.id, place: home(a), vision: g.vision, size: 2 }); return 'done'; }] });
   // love across a quarrel: secret meetings, found out, then a wedding that mends things, an elopement, or a broken heart
   recipe({ goal: 'love', key: 'love.across', who: 'p', time: 3, cost: 0, w: () => 1, steps: [
-    (a, g) => { if (g.started) return 'next'; g.started = 1; const b = P(g.target); if (!b || b.spouse) return 'fail'; start(a, g, { verb: 'secretLove', target: b.id, vis: 'private', witnesses: [b.id], size: 2 }); return 'next'; },
-    (a, g) => { const b = P(g.target); if (!b || b.spouse || a.spouse) return 'fail'; const r = rnd(); g.finished = 1;
+    (a, g) => { if (g.started) return 'next'; g.started = 1; const b = P(g.target); if (!b || HELP.married(b)) return 'fail'; start(a, g, { verb: 'secretLove', target: b.id, vis: 'private', witnesses: [b.id], size: 2 }); return 'next'; },
+    (a, g) => { const b = P(g.target); if (!b || HELP.married(b) || HELP.married(a)) return 'fail'; const r = rnd(); g.finished = 1;
       const pa = a.parents.map(P).find(x => x && !x.died);
       if (r < .3) { const old = CURGOAL; marry(a, b, 'love across the quarrel between their peoples'); CURGOAL = old; L(a.faction, b.faction).griev = Math.max(0, peek(a.faction, b.faction).griev - 1.5); L(b.faction, a.faction).griev = Math.max(0, peek(b.faction, a.faction).griev - 1.5); return 'done'; }
       if (r < .55) { marry(a, b, 'they would not be parted', true); return 'done'; }

@@ -115,7 +115,7 @@
     const n = 1 + (rnd() < .5 ? 1 : 0);
     for (let i = 0; i < n && pool.length; i++) { const sorted = pool.sort((x, y) => (y.retainers + (y.renown || 0) + (y.faction === p.faction ? 2 : 0) + rnd() * 4) - (x.retainers + (x.renown || 0) + (x.faction === p.faction ? 2 : 0) + rnd() * 4)); const c = sorted.shift(); if (bond(p, c, 'companion')) fact({ verb: 'bondSworn', actor: c.id, target: p.id, place: p.place, size: 3, kind: 'companion', legend: p.legend }); }
     // a lover, sometimes, often from another side
-    if (!p.spouse && rnd() < .45) { const ls = alive().filter(x => x !== p && !x.spouse && !x.captive && x.sex !== p.sex && age(x) >= PEOPLES[x.people].adult && age(x) < PEOPLES[x.people].life * .45 && EXT.placeDist(x.place, p.place) <= 1 && !kin(p).includes(x)); if (ls.length) { const l = ls.sort((x, y) => (y.faction !== p.faction) - (x.faction !== p.faction) + (rnd() - .5))[0]; if (bond(p, l, 'lover')) fact({ verb: 'bondLove', actor: p.id, target: l.id, place: p.place, size: 3, across: l.faction !== p.faction }); } }
+    if (!HELP.married(p) && rnd() < .45) { const ls = alive().filter(x => x !== p && !HELP.married(x) && !x.captive && x.sex !== p.sex && age(x) >= PEOPLES[x.people].adult && age(x) < PEOPLES[x.people].life * .45 && EXT.placeDist(x.place, p.place) <= 1 && !kin(p).includes(x)); if (ls.length) { const l = ls.sort((x, y) => (y.faction !== p.faction) - (x.faction !== p.faction) + (rnd() - .5))[0]; if (bond(p, l, 'lover')) fact({ verb: 'bondLove', actor: p.id, target: l.id, place: p.place, size: 3, across: l.faction !== p.faction }); } }
     // a rival: the legend they rose against, or a peer who resents their fame
     let r = against;
     if (!r) { const rs = alive().filter(x => x !== p && !x.captive && (x.renown || 0) + (x.dread || 0) >= 3 && age(x) >= PEOPLES[x.people].adult && !(p.bonds || []).some(b => b.id === x.id) && (x.faction !== p.faction || x.vals.honour > 1.2)); r = rs.sort((x, y) => ((y.renown || 0) + (y.dread || 0) + peek(y.id, p.id).griev) - ((x.renown || 0) + (x.dread || 0) + peek(x.id, p.id).griev))[0]; }
@@ -155,7 +155,8 @@
       if (p.died) continue;
       // lovers on opposite sides
       for (const l of bondOf(p, 'lover')) {
-        if (p.spouse || l.spouse || l.captive || l.faction === p.faction) { if (!p.spouse && !l.spouse && l.faction === p.faction && rnd() < .3) { marry(p, l, 'bound by love'); } continue; }
+        if (HELP.married(p) || HELP.married(l) || l.captive || l.faction === p.faction) { if (!HELP.married(p)
+           && !HELP.married(l) && l.faction === p.faction && rnd() < .3) { marry(p, l, 'bound by love'); } continue; }
         const strained = feudLevel(l.faction, p.faction) >= 1 || (W.factions[l.faction] || { wars: new Set() }).wars.has(p.faction);
         if (rnd() < (strained ? .3 : .15)) {
           if (strained && rnd() < .5) { p.bonds = p.bonds.filter(x => x.id !== l.id); l.bonds = (l.bonds || []).filter(x => x.id !== p.id); fact({ verb: 'loversParted', actor: p.id, target: l.id, place: p.place, size: 3, ofac: l.faction }); }

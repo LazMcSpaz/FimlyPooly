@@ -154,7 +154,7 @@
         if (ok) { fact({ verb: 'fameWon', actor: y.id, target: a.id, place: y.place, size: 3, cause: x, how: pick(['won the great race at the fair', 'walked into the Overgrowth and came back with a branch of the Old Wood', 'brought in a bear alone', 'carried word over the pass in a blizzard']) }); rep(y, y.faction, 2); }
         else { const dead = rnd() < .4; if (dead) kill(y, null); fact({ verb: 'fameLost', actor: y.id, target: a.id, place: y.place, size: dead ? 3 : 2, cause: x, dead }); } }); },
     // a festival brings a champion, and sometimes a match
-    feast: f => { const a = P(f.actor); if (!a || rnd() > .25) return; const ys = alive().filter(o => young(o) && !o.spouse && o.place === a.place); const m = ys.find(o => o.sex === 'M'), w = ys.find(o => o.sex === 'F' && (!m || o.house !== m.house));
+    feast: f => { const a = P(f.actor); if (!a || rnd() > .25) return; const ys = alive().filter(o => young(o) && !HELP.married(o) && o.place === a.place); const m = ys.find(o => o.sex === 'M'), w = ys.find(o => o.sex === 'F' && (!m || o.house !== m.house));
       if (m && w) fact({ verb: 'metAtFeast', actor: m.id, target: w.id, place: a.place, size: 1, cause: f.id }); },
     festivalFounded: f => later(3 + Math.floor(rnd() * 10), () => { const ys = alive().filter(o => young(o) && o.place === f.place); const c = pick(ys); if (!c) return;
       fact({ verb: 'festivalChampion', actor: c.id, place: f.place, size: 2, cause: f.id, fest: f.fest }); rep(c, c.faction, 1); }),
@@ -179,7 +179,7 @@
   const youngish = p => grown(p) && age(p) < PEOPLES[p.people].life * .35;
   // a meeting at a feast may become a marriage
   const origMarry = RIPPLES.marry;
-  RIPPLES.metAtFeast = f => { const a = P(f.actor), b = P(f.target); if (!a || !b || rnd() > .5) return; later(1 + Math.floor(rnd() * 2), () => { if (!live(a.id) || !live(b.id) || a.spouse || b.spouse) return;
+  RIPPLES.metAtFeast = f => { const a = P(f.actor), b = P(f.target); if (!a || !b || rnd() > .5) return; later(1 + Math.floor(rnd() * 2), () => { if (!live(a.id) || !live(b.id) || HELP.married(a) || HELP.married(b)) return;
     const old = CURGOAL; CURGOAL = { causeId: f.id }; marry(a, b, 'they met at a feast'); CURGOAL = old; }); };
   RIPPLES.marry = origMarry;
   EXT.ripples = RIP; EXT.rippleTable = RIPPLES; EXT.later = later;

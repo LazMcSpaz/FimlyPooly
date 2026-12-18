@@ -134,7 +134,7 @@ function seatLeader(f, quiet) {
   const own = cand.filter(p => p.people === f.people); if (own.length) cand = own; else if (f.size > 500 || f.places.length) cand = [];
   if (!cand.length && !(f.size > 500 || f.places.length)) { cand = adults(f).filter(p => !(EXT.unfit && EXT.unfit(p))); if (!cand.length) cand = adults(f); }
   if (!cand.length) cand = members(f).filter(p => !(EXT.unfit && EXT.unfit(p)) && !p.captive && age(p) >= PEOPLES[p.people].adult).sort((a, b) => a.born - b.born).slice(0, 1); // Dec 2026: never a small child; a held town raises a new house below
-  if (!cand.length && !(f.size > 500 || f.places.length)) cand = members(f).sort((a, b) => a.born - b.born).slice(0, 1);
+  if (!cand.length && !(f.size > 500 || f.places.length) && members(f).length) { f.vacant = true; return; } /* only small children left: the house waits for one to grow up */
   if (!cand.length && (f.size > 500 || f.places.length)) { const pp = PEOPLES[f.people]; const home = f.places[0] || null; const used = new Set(alive().map(p => p.house)); const house = pp.houses.find(h => !used.has(h)) || pick(pp.houses); const head = makePerson({ people: f.people, faction: f.name, place: home, house, sex: pp.leaderSex || (rnd() < .5 ? 'F' : 'M'), born: W.year - pp.adult - Math.floor(rnd() * pp.life * .3), coin: 30, estate: 30, retainers: 8, role: 'head' }); const sp = makePerson({ people: f.people, faction: f.name, place: home, house, sex: head.sex === 'F' ? 'M' : 'F', born: head.born }); head.spouse = sp.id; sp.spouse = head.id; fact({ verb: 'rise', actor: head.id, fac: f.name, place: home, size: 3 }); cand = [head]; }
   if (!cand.length) { if (!f.gone) { f.gone = true; for (const pn of f.places) { W.places[pn].lastHolder = f.name; W.places[pn].emptiedY = W.year; W.places[pn].holder = null; } f.places = []; f.coin = 0; fact({ verb: 'gone', fac: f.name, place: null, size: 6 }); } return; }
   let next;
@@ -185,7 +185,7 @@ const GOALS = {
   home: { who: 'f', maxAge: 40, done: a => a.places.length > 0 },
   takePlace: { who: 'f', maxAge: 16, done: (a, g) => W.places[g.target].holder === a.name, gone: g => (g.tf && W.places[g.target].holder !== g.tf) || W.year - (W.places[g.target].changedY || -99) < 20 },
   peace: { who: 'f', maxAge: 12, done: (a, g) => grievOf(a, g.target) < 2 && !a.wars.has(g.target) },
-  marry: { who: 'p', maxAge: 20, done: a => !!a.spouse },
+  marry: { who: 'p', maxAge: 20, done: a => !!HELP.married(a) },
   seat: { who: 'p', maxAge: 12, done: a => a.offices.includes('leader') },
   remove: { who: 'p', maxAge: 16, done: (a, g) => isGone(g.target), gone: g => isGone(g.target) },
   standing: { who: 'p', maxAge: 10, done: a => (a.rep[a.faction] || 0) > 3 },
@@ -343,7 +343,7 @@ recipe({ goal: 'peace', key: 'feud.marriage', who: 'f', time: 2, cost: 0,
 
 // --- personal goals
 recipe({ goal: 'marry', key: 'marry.court', who: 'p', time: 2, cost: 0,
-  steps: [a => { const pool = alive().filter(p => p.sex !== a.sex && !p.spouse && !p.away && p.house !== a.house && !p.parents.some(x => a.parents.includes(x)) && age(p) >= PEOPLES[p.people].adult && age(p) < PEOPLES[p.people].life * .55 && (p.faction === a.faction || (rnd() < .25 && EXT.placeDist(a.place, p.place) <= 1))); if (!pool.length) return 'fail'; const y = pool.sort((p, q) => (q.estate - p.estate) * .02 + (rnd() - .5) * 3)[0]; const fam = y.parents.map(P).find(q => q && !q.died); const famOK = !fam || rnd() < clamp(.6 + (a.estate - y.estate) / 200 - peek(fam.id, a.id).griev / 10 - (fam.faction !== a.faction ? .2 : 0), .1, .95); if (famOK) { marry(a, y); return 'done'; } if (a.defiance > 1.25 && rnd() < .5) { marry(a, y, null, true); return 'done'; } return 'fail'; }] });
+  steps: [a => { const pool = alive().filter(p => p.sex !== a.sex && !HELP.married(p) && !p.away && p.house !== a.house && !p.parents.some(x => a.parents.includes(x)) && age(p) >= PEOPLES[p.people].adult && age(p) < PEOPLES[p.people].life * .55 && (p.faction === a.faction || (rnd() < .25 && EXT.placeDist(a.place, p.place) <= 1))); if (!pool.length) return 'fail'; const y = pool.sort((p, q) => (q.estate - p.estate) * .02 + (rnd() - .5) * 3)[0]; const fam = y.parents.map(P).find(q => q && !q.died); const famOK = !fam || rnd() < clamp(.6 + (a.estate - y.estate) / 200 - peek(fam.id, a.id).griev / 10 - (fam.faction !== a.faction ? .2 : 0), .1, .95); if (famOK) { marry(a, y); return 'done'; } if (a.defiance > 1.25 && rnd() < .5) { marry(a, y, null, true); return 'done'; } return 'fail'; }] });
 recipe({ goal: 'standing', key: 'standing.feast', who: 'p', time: 1, cost: 1400, ok: a => a.coin >= 1400,
   steps: [a => { a.coin -= 1400; fact({ verb: 'feast', actor: a.id, place: a.place, size: 1, tags: 'feast' }); a.rep[a.faction] = clamp((a.rep[a.faction] || 0) + 1.5, -10, 10); return 'done'; }] });
 recipe({ goal: 'standing', key: 'standing.shrine', who: 'p', time: 4, cost: 2800, ok: a => a.coin >= 2800 && !!(EXT.homePlace && EXT.homePlace(a)),
@@ -548,9 +548,9 @@ function defied(loser, claimant, c) { loser.defiedY = W.year; (W.defiances = W.d
 function siege(a, pl, why) { const hf = W.factions[pl.holder]; if (!hf || hf === a || EXT.reachMult(a, pl.name) === 0) return false; const w8 = EXT.warMods ? EXT.warMods(a, hf, pl) : { s: 1, d: 1 }; const s = strength(a) * EXT.reachMult(a, pl.name) * w8.s, d = strength(hf) * (1 + pl.walls * .35) * (hf.places.length > 1 ? .6 : 1) * w8.d; const win = rnd() < s / (s + d); a.wars.add(hf.name); hf.wars.add(a.name); W.warY = W.warY || {}; W.warY[[a.name, hf.name].sort().join('|')] = W.year; const lead = leaderOf(a); const dead = Math.round(a.size * .01 + hf.size * .01); if (EXT.warCost) EXT.warCost(a, hf, pl, win, s, d, dead); a.size = Math.max(0, a.size - Math.round(dead / 2)); hf.size = Math.max(0, hf.size - Math.round(dead / 2)); const back = (pl.held || []).filter(h => h.fac === a.name).pop(); const inside = adults(hf).filter(p => p.place === pl.name).map(p => p.id); /* who was in the town, for goals_9zzh7_sieges */ (W.siegeInside = W.siegeInside || {})[W.facts.length] = { ids: inside, months: hf.size ? (hf.grain || 0) / hf.size : 9 }; fact({ verb: win ? 'placeTaken' : 'siegeFailed', fac: a.name, tfac: hf.name, actor: lead.id, target: hf.leader, place: pl.name, size: 6, tags: 'seize', harmFaction: back && win && townClaim(hf.name, pl).score < 2 ? undefined : hf.name, dead, why, retakeY: back ? back.until : undefined }); if (win) { const hfClaim = back ? townClaim(hf.name, pl).score : 0; if (hf.places.length === 1) { hf.homeless = true; } giveLand(hf, a, pl.name, 'taken'); if (back && hfClaim < 2) for (const w of W.wrongs) if (w.open && w.by === hf.name && w.to === a.name && W.facts[w.factId] && W.facts[w.factId].place === pl.name) closeWrong(w, 'answered'); L(hf.name, a.name).griev = back ? Math.max(peek(hf.name, a.name).griev, 4) : 10; L(hf.name, a.name).fear += 3; } else L(a.name, hf.name).griev += 2; return win; }
 function clearAvenge(xs, ys) { const yset = new Set(ys); for (const x of xs) x.goals = x.goals.filter(g => !(g.type === 'avenge' || g.type === 'remove') || !(yset.has(g.target) || (P(g.target) && yset.has(P(g.target).faction)))); }
 function makePeace(a, b) { for (const w of W.wrongs) if (w.open && ((w.to === a.name && w.by === b.name) || (w.to === b.name && w.by === a.name))) closeWrong(w, 'peace'); for (const t of W.ties) if (!t.active && t.cutY && ((t.from === a.name && t.to === b.name) || (t.from === b.name && t.to === a.name))) { t.active = true; t.cutY = null; } SETTLED[a.name + '|' + b.name] = SETTLED[b.name + '|' + a.name] = W.year; L(a.name, b.name).griev = Math.min(1.5, L(a.name, b.name).griev); L(b.name, a.name).griev = Math.min(1.5, L(b.name, a.name).griev); clearAvenge([a, ...members(a)], [b.name, ...members(b).map(p => p.id)]); clearAvenge([b, ...members(b)], [a.name, ...members(a).map(p => p.id)]); for (const x of members(a)) for (const y of members(b)) { if (peek(x.id, y.id).griev > 1) L(x.id, y.id).griev = 1; if (peek(y.id, x.id).griev > 1) L(y.id, x.id).griev = 1; }  a.wars.delete(b.name); b.wars.delete(a.name); L(a.name, b.name).griev *= .3; L(b.name, a.name).griev *= .3; L(a.name, b.name).trust += 1; L(b.name, a.name).trust += 1; delete a.withheld[b.name]; delete b.withheld[a.name]; for (const p of [...members(a), ...members(b)]) { const other = p.faction === a.name ? b.name : a.name; L(p.id, other).griev *= .5; } }
-function single(f) { return adults(f).filter(p => !p.spouse && age(p) < PEOPLES[p.people].life * .5); }
+function single(f) { return adults(f).filter(p => !HELP.married(p) && age(p) < PEOPLES[p.people].life * .5); }
 function marry(x, y, why, elope) {
-  if (x.captive || y.captive || x.spouse || y.spouse || x.away || y.away) return; // no courting from a cell, or from over the sea
+  if (x.captive || y.captive || HELP.married(x) || HELP.married(y) || x.away || y.away) return; // no courting from a cell, or from over the sea
   if ((W.factions[x.faction] || {}).player || (W.factions[y.faction] || {}).player) return; // the player's house marries by the player's choice
   if (x.parents.some(q => y.parents.includes(q)) || x.parents.includes(y.id) || y.parents.includes(x.id)) return; // never kin
   x.spouse = y.id; y.spouse = x.id;
@@ -578,7 +578,7 @@ function lifecycle() {
     if (a > life * .75 && rnd() < ((a - life * .75) / (life * .5)) * .25) { ALIVE = null; p.died = W.year; (W.deadQueue = W.deadQueue || []).push(p.id); p.diedOf = 'age'; noteDeath(p); endOffices(p); continue; }
     if (rnd() < .0015) { ALIVE = null; p.died = W.year; (W.deadQueue = W.deadQueue || []).push(p.id); p.diedOf = 'illness'; noteDeath(p); endOffices(p); continue; }
     const sp = p.spouse && P(p.spouse);
-    if (!p.spouse && p.sex === 'F' && !(W.factions[p.faction] || {}).player && a >= PEOPLES[p.people].adult && a < life * .4 && rnd() < .06) { const m = EXT.matchFor ? EXT.matchFor(p) : alive().find(q => q.sex === 'M' && !q.spouse && q.faction === p.faction && q.house !== p.house && age(q) >= PEOPLES[q.people].adult && age(q) < life * .5); if (m) { p.spouse = m.id; m.spouse = p.id; const cust = PEOPLES[p.people].marriage; if (cust === 'wifeJoins') { p.house = m.house; } else if (cust === 'husbandJoins') { m.house = p.house; } if (EXT.wed) EXT.wed(p, m, cust); } }
+    if (!HELP.married(p) && p.sex === 'F' && !(W.factions[p.faction] || {}).player && a >= PEOPLES[p.people].adult && a < life * .4 && rnd() < .06) { const m = EXT.matchFor ? EXT.matchFor(p) : alive().find(q => q.sex === 'M' && !HELP.married(q) && q.faction === p.faction && q.house !== p.house && age(q) >= PEOPLES[q.people].adult && age(q) < life * .5); if (m) { p.spouse = m.id; m.spouse = p.id; const cust = PEOPLES[p.people].marriage; if (cust === 'wifeJoins') { p.house = m.house; } else if (cust === 'husbandJoins') { m.house = p.house; } if (EXT.wed) EXT.wed(p, m, cust); } }
     if (sp && !sp.died && p.sex === 'F' && a >= PEOPLES[p.people].adult * .8 && a < life * .45 && p.children.length < 6 && rnd() < .05 * (EXT.birthMult ? EXT.birthMult(p) : 1) && members(fac(p) || { name: p.faction }).length < 40) {
       const cust = PEOPLES[p.people].marriage; const houseOf = cust === 'husbandJoins' ? p.house : sp.house;
       const fp = (fac(p) || {}).people; const cpeople = [p, sp].some(x => x.people === fp) ? fp : p.people;
@@ -680,7 +680,7 @@ function pressures() {
       if (l.griev < 5.5) continue;
       if (P(y) && !P(y).died) { const c = causeP(p.id, y); const gc = (p.grudgeFact || {})[y]; addGoal(p, l.griev > 8 && p.vals.mercy < 1 ? 'remove' : 'avenge', y, [(c || (gc != null && W.facts[gc] ? 'what happened in ' + W.facts[gc].y : 'a personal grudge')) + ' (' + l.griev.toFixed(0) + ' of 10)'], { causeId: LASTCAUSE != null ? LASTCAUSE : gc }); }
     }
-    if (!p.spouse && age(p) < PEOPLES[p.people].life * .45 && rnd() < .15) addGoal(p, 'marry', null, ['unmarried']);
+    if (!HELP.married(p) && age(p) < PEOPLES[p.people].life * .45 && rnd() < .15) addGoal(p, 'marry', null, ['unmarried']);
     const f = fac(p); if (!f) continue;
     for (const hk of HOOKS.person) hk(p, f);
     const eligible = !PEOPLES[p.people].leaderSex || p.sex === PEOPLES[p.people].leaderSex;
@@ -696,6 +696,7 @@ function pressures() {
   // How much agreement is needed depends on the government. Losers remember.
   for (const f of Object.values(W.factions)) {
     if (f.gone) continue;
+    if (!HELP.leaderOf(f) && !adults(f).length) continue; /* no leader and no grown members: nobody to act */
     const cands = [];
     // open wrongs against us: the most urgent two can be answered (fresh wrongs are urgent; old ones go dormant)
     const mine = openWrongsTo(f.name).filter(w => urgency(w) > .8 && !w.escalated && !f.goals.some(g => g.wrong === w.id)).sort((a, b) => urgency(b) - urgency(a)).slice(0, 2);

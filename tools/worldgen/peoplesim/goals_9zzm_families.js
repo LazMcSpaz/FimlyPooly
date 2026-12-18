@@ -9,7 +9,7 @@
   EXT.birthMult = p => { const f = W.factions[p.faction]; if (!f) return 1; if (f.inFamine) return .4; const sp = (typeof spare === 'function') ? spare(f) : 1; return sp > 6 ? 1.12 : sp < 0 ? .7 : 1; };
   const worth = q => (q.coin || 0) / (DAY * 100) + (q.estate || 0) * 2 + (q.role === 'head' ? 4 : 0) + ((W.factions[q.faction] || {}).leader === q.id ? 6 : 0) + (q.retainers || 0) * .3;
   EXT.matchFor = p => { const f = W.factions[p.faction]; const life = PEOPLES[p.people].life;
-    const ok = q => q.sex === 'M' && !q.spouse && !q.captive && !q.away && q.house !== p.house && age(q) >= PEOPLES[q.people].adult && age(q) < PEOPLES[q.people].life * .5 && !(W.factions[q.faction] || {}).player && !q.parents.some(x => p.parents.includes(x));
+    const ok = q => q.sex === 'M' && !HELP.married(q) && !q.captive && !q.away && q.house !== p.house && age(q) >= PEOPLES[q.people].adult && age(q) < PEOPLES[q.people].life * .5 && !(W.factions[q.faction] || {}).player && !q.parents.some(x => p.parents.includes(x));
     const near = q => q.faction === p.faction || (f && W.factions[q.faction] && !W.factions[q.faction].gone && EXT.facDist && EXT.facDist(f, W.factions[q.faction]) <= 2 && peek(p.faction, q.faction).griev < 3 && peek(q.faction, p.faction).griev < 3 && !(f.wars && f.wars.has(q.faction)));
     const cands = alive().filter(q => ok(q) && near(q)); if (!cands.length) return null;
     const score = q => worth(q) + (q.faction === p.faction ? 4 : peek(p.faction, q.faction).trust * 1.2) + (q.people === p.people ? 2 : 0) + mr() * 3;

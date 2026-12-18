@@ -8,7 +8,7 @@
   const home = p => (EXT.homePlace ? EXT.homePlace(p) : p.place);
   const now = () => W.year * 4 + W.season;
   const PEOPLE_NAMES = ['Roduro', 'Horaro', 'Qotiro', 'Tadoro'];
-  const married = p => !!(p && p.spouse && P(p.spouse) && !P(p.spouse).died);
+  const married = HELP.married;
   const near = (p, place) => p.place === place || ((fac(p) || {}).places || []).includes(place);
   const helpers = {
     P, pick, alive, age, grown, fac, home, DAY, married, near, W, EXT,

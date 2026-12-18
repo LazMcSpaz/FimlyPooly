@@ -37,9 +37,9 @@
     if (W.year < FROM || W.season !== 2 || W.year === lastC) return; lastC = W.year;
     const facs = Object.values(W.factions).filter(f => !f.gone), F = facs.length;
     // 1. marriages across the lines
-    const cross = [...W.persons.values()].filter(p => !p.died && p.spouse && P(p.spouse) && !P(p.spouse).died && P(p.spouse).faction !== p.faction).length / 2;
+    const cross = [...W.persons.values()].filter(p => HELP.married(p) && P(p.spouse).faction !== p.faction).length / 2;
     if (cross < Math.max(2, F)) {
-      const single = [...W.persons.values()].filter(p => !p.died && !p.spouse && !p.captive && !p.goals.some(g => g.hold || g.watchHold || g.type === 'love' || g.type === 'marry' || (g.life && /winBack|matchmaker/.test(g.life))) && !W.facts.some(f => f.actor === p.id && ['vowedAlone', 'secretLove', 'loveForbidden', 'elope'].includes(f.verb) && W.year - f.y <= 10) && age(p) >= PEOPLES[p.people].adult && age(p) < PEOPLES[p.people].life * .55);
+      const single = [...W.persons.values()].filter(p => !p.died && !HELP.married(p) && !p.captive && !p.goals.some(g => g.hold || g.watchHold || g.type === 'love' || g.type === 'marry' || (g.life && /winBack|matchmaker/.test(g.life))) && !W.facts.some(f => f.actor === p.id && ['vowedAlone', 'secretLove', 'loveForbidden', 'elope'].includes(f.verb) && W.year - f.y <= 10) && age(p) >= PEOPLES[p.people].adult && age(p) < PEOPLES[p.people].life * .55);
       const pairs = []; for (const x of single) for (const y of single) if (x.sex === 'M' && y.sex === 'F' && x.people === y.people && x.faction !== y.faction && Math.abs(age(x) - age(y)) <= 15 && age(x) < PEOPLES[x.people].life * .45 && age(y) < PEOPLES[y.people].life * .45 && !kin(x).some(k => k.id === y.id)) pairs.push([x, y, (x.place === y.place ? 2 : 0) + Math.min(3, peek(x.faction, y.faction).griev)]);
       pairs.sort((a, b) => b[2] - a[2]); const pk = pairs[Math.floor(wr() * Math.min(4, pairs.length))];
       if (pk) { marry(pk[0], pk[1], ['a match made at market, across the old lines', 'a match their families argued over for a year', 'a match made at a feast, against advice', 'a match that surprised both their houses'][Math.floor(wr() * 4)]); W.watchC.push({ y: W.year, kind: 'marriage', a: pk[0].id, b: pk[1].id }); } }

@@ -170,9 +170,9 @@
   recipe({ goal: 'wealth', key: 'wealth.venture', who: 'p', time: 4, cost: DAY * 150, ok: a => a.coin >= DAY * 150,
     w: a => mult(a.vals.fair),
     steps: [a => { a.coin -= DAY * 150; return 'next'; }, a => { const ok = rnd() < .6; if (ok) { a.coin += DAY * (250 + rnd() * 300); a.estate += 3; } fact({ verb: ok ? 'ventureWon' : 'ventureLost', actor: a.id, place: a.place, size: 1, vis: 'private' }); return ok ? 'done' : 'fail'; }] });
-  recipe({ goal: 'wealth', key: 'wealth.marryRich', who: 'p', time: 2, cost: 0, ok: a => !a.spouse && age(a) < PEOPLES[a.people].life * .5,
+  recipe({ goal: 'wealth', key: 'wealth.marryRich', who: 'p', time: 2, cost: 0, ok: a => !HELP.married(a) && age(a) < PEOPLES[a.people].life * .5,
     w: a => mult(1 / a.vals.honour),
-    steps: [a => { const c = alive().filter(q => !q.spouse && !q.captive && q.sex !== a.sex && q.house !== a.house && age(q) >= PEOPLES[q.people].adult && age(q) < PEOPLES[q.people].life * .5 && q.coin > a.coin * 2).sort((x, y) => y.coin - x.coin)[0]; if (!c || rnd() > .5) return 'fail'; marry(a, c, 'for ' + (c.sex === 'F' ? 'her' : 'his') + ' fortune'); return 'done'; }] });
+    steps: [a => { const c = alive().filter(q => !HELP.married(q) && !q.captive && q.sex !== a.sex && q.house !== a.house && age(q) >= PEOPLES[q.people].adult && age(q) < PEOPLES[q.people].life * .5 && q.coin > a.coin * 2).sort((x, y) => y.coin - x.coin)[0]; if (!c || rnd() > .5) return 'fail'; marry(a, c, 'for ' + (c.sex === 'F' ? 'her' : 'his') + ' fortune'); return 'done'; }] });
   recipe({ goal: 'wealth', key: 'wealth.steal', who: 'p', time: 1, cost: 0, ok: a => !a.offices.length && a.role !== 'head',
     w: a => mult(1 / a.vals.fair, 1 / a.vals.order, a.temper === 'sharp' ? 1.4 : 1),
     steps: [a => { const v = alive().filter(q => q.faction !== a.faction && !q.captive && q.coin > DAY * 1000 && q.place === a.place && W.year - (q.robbedY || -99) > 5).sort((x, y) => y.coin - x.coin)[0] || alive().filter(q => q.faction !== a.faction && q.coin > DAY * 1500).sort(() => rnd() - .5)[0]; if (!v) return 'fail'; const ok = rnd() < .5; const amt = ok ? Math.round(v.coin * .15) : 0; v.robbedY = W.year; if (ok) moveCoin(v, a, amt); fact({ verb: ok ? 'theft' : 'theftFail', actor: a.id, target: v.id, place: v.place, size: 2, vis: ok ? 'hidden' : 'public', harm: 1, tags: ok ? null : 'plunder', lootCoin: amt, harmFaction: ok ? null : v.faction }); return ok ? 'done' : 'fail'; }] });
@@ -206,9 +206,9 @@
   recipe({ goal: 'standing', key: 'standing.found', who: 'p', time: 4, cost: DAY * 800, ok: a => a.coin >= DAY * 800 && !a.founded && !!homePlace(a),
     w: a => mult(a.vals.order, a.charisma),
     steps: [a => { a.coin -= DAY * 800; return 'next'; }, a => { const hp = homePlace(a); const opts = ['the Ledger Hall', 'the Stone-Tenders\' Lodge', 'the Weavers\' Guild', 'the Lamp School', 'the Net-Menders\' Hall', 'the Smiths\' Fellowship'].map(x => x + ' of ' + (hp || 'the hills')).filter(x => !usedNames.has(x)); if (!opts.length) return 'fail'; a.founded = pick(opts); usedNames.add(a.founded); a.estate += 10; a.rep[a.faction] = clamp((a.rep[a.faction] || 0) + 2, -10, 10); fact({ verb: 'founded', actor: a.id, place: homePlace(a), size: 3, tags: 'gift', what: a.founded }); return 'done'; }] });
-  recipe({ goal: 'standing', key: 'standing.match', who: 'p', time: 2, cost: 0, ok: a => !a.spouse && age(a) < PEOPLES[a.people].life * .45,
+  recipe({ goal: 'standing', key: 'standing.match', who: 'p', time: 2, cost: 0, ok: a => !HELP.married(a) && age(a) < PEOPLES[a.people].life * .45,
     w: a => mult(a.vals.kin),
-    steps: [a => { const c = alive().filter(q => !q.spouse && !q.captive && q.sex !== a.sex && q.house !== a.house && age(q) >= PEOPLES[q.people].adult && age(q) < PEOPLES[q.people].life * .5 && infl(q) > infl(a) * 1.3).sort((x, y) => infl(y) - infl(x))[0]; if (!c || rnd() > .45) return 'fail'; marry(a, c, 'a match above ' + (a.sex === 'F' ? 'her' : 'his') + ' rank'); a.rep[a.faction] = clamp((a.rep[a.faction] || 0) + 1, -10, 10); return 'done'; }] });
+    steps: [a => { const c = alive().filter(q => !HELP.married(q) && !q.captive && q.sex !== a.sex && q.house !== a.house && age(q) >= PEOPLES[q.people].adult && age(q) < PEOPLES[q.people].life * .5 && infl(q) > infl(a) * 1.3).sort((x, y) => infl(y) - infl(x))[0]; if (!c || rnd() > .45) return 'fail'; marry(a, c, 'a match above ' + (a.sex === 'F' ? 'her' : 'his') + ' rank'); a.rep[a.faction] = clamp((a.rep[a.faction] || 0) + 1, -10, 10); return 'done'; }] });
 
   // ======== captives (14): taking, holding, ransom, exchange, rescue, appeal ========
   function capture(a, t, why) {
