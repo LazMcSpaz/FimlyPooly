@@ -17,6 +17,7 @@
   const metalNeed = f => (members(f).reduce((s, p) => s + (p.retainers || 0), 0) + f.size * .02) * .06;
   const needs = (f, g) => g === 'salt' ? f.size / 550 : g === 'timber' ? f.size / 450 : metalNeed(f); // set so the island as a whole makes a little more than it uses
   const stockOf = f => (f.stock = f.stock || { salt: needs(f, 'salt') * 1.5, timber: needs(f, 'timber') * 1.5, metal: needs(f, 'metal') * 1.5 }); // houses start with stores
+  EXT.stockOf = f => stockOf(f);
   const want = (f, g) => needs(f, g) * 1.2 - stockOf(f)[g];
   // how far short a house is (0 = fine, 1 = has nothing): read by the rest of the sim
   EXT.shortOf = (f, g) => { if (!f || !f.stock) return 0; const n = needs(f, g); return n > 0 ? Math.max(0, Math.min(1, 1 - f.stock[g] / n)) : 0; };

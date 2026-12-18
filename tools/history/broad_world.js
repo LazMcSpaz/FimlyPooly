@@ -61,9 +61,25 @@ function build(seed) {
   let landing = null;
   if (shoreSite) { landing = emptyName(shoreSite, 'Cold'); PLACES.push(fieldsOf({ name: landing, land: .7, walls: 0, empty: true, coast: true, hab: ['coast', HAB[biome(shoreSite.x, shoreSite.y)] || 'plains'], x: shoreSite.x, y: shoreSite.y })); }
 
-  // ---- neighbours: places within a day or two of each other; then join any separate clusters
+  // ---- travel over the land (2026-12-18, weak spot 1.4): the walking cost of every map cell, by ground. Plains and forest are easy,
+  // hills slower, bogs and rocky ground slow, mountains very slow, snow nearly closed; lakes and the sea can't be walked. Rivers
+  // must be forded (slow) except at the map's crossing places. A day's walk is about 20 easy miles.
+  const travel = (() => { const K = MI, cost = new Float32Array(N * N), cross = new Set((M.crossings || []).map(c => c.c));
+    const GROUND = { plains: 1, forest: 1.3, hills: 1.8, bog: 3, rocky: 2.4, mountain: 5, snow: 12, islet: 1.5 };
+    for (let k = 0; k < N * N; k++) { const g = GROUND[M.B[k]]; cost[k] = g == null ? Infinity : g * K * (M.river[k] && !cross.has(k) ? 2.5 : 1) * (M.og[k] ? 2 : 1); }
+    for (const p of PLACES) { const k = Math.round(p.y) * N + Math.round(p.x); if (!isFinite(cost[k])) cost[k] = K; } // a town's own spot is always walkable (harbour towns sit on the shore cell)
+    const from = (p, max) => { const best = new Float64Array(N * N).fill(Infinity), s = Math.round(p.y) * N + Math.round(p.x); best[s] = 0; const heap = [[0, s]];
+      const push = e => { heap.push(e); let i = heap.length - 1; while (i) { const j = (i - 1) >> 1; if (heap[j][0] <= heap[i][0]) break; [heap[i], heap[j]] = [heap[j], heap[i]]; i = j; } };
+      const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; let i = 0; for (;;) { const l = 2 * i + 1, r = l + 1; let m = i; if (l < heap.length && heap[l][0] < heap[m][0]) m = l; if (r < heap.length && heap[r][0] < heap[m][0]) m = r; if (m === i) break; [heap[i], heap[m]] = [heap[m], heap[i]]; i = m; } } return top; };
+      while (heap.length) { const [c, k] = pop(); if (c > best[k] || c > max) continue; const x = k % N, y = (k / N) | 0;
+        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) { const X = x + dx, Y = y + dy; if (X < 0 || Y < 0 || X >= N || Y >= N) continue; const n = Y * N + X; const step = (cost[k] + cost[n]) / 2 * (dx && dy ? 1.414 : 1) * (1 + Math.min(1.5, Math.abs(M.elev[n] - M.elev[k]) * 40)); // climbing costs too
+          if (!isFinite(step)) continue; const nc = c + step; if (nc < best[n]) { best[n] = nc; push([nc, n]); } } }
+      return q => best[Math.round(q.y) * N + Math.round(q.x)]; };
+    const T = {}; for (const p of PLACES) { const f = from(p, 90); T[p.name] = {}; for (const q of PLACES) if (q !== p) { const v = f(q); if (isFinite(v)) T[p.name][q.name] = +(v / 20).toFixed(1); } } // in days
+    return T; })();
+  // ---- neighbours: places within two and a half days' walk of each other; then join any separate clusters
   const NEIGHBOURS = [];
-  for (let i = 0; i < PLACES.length; i++) for (let j = i + 1; j < PLACES.length; j++) if (dist(PLACES[i], PLACES[j]) <= 32) NEIGHBOURS.push([PLACES[i].name, PLACES[j].name]);
+  for (let i = 0; i < PLACES.length; i++) for (let j = i + 1; j < PLACES.length; j++) { const d = travel[PLACES[i].name][PLACES[j].name]; if (d != null && d <= 2.5) NEIGHBOURS.push([PLACES[i].name, PLACES[j].name]); }
   for (;;) { const comp = {}; let c = 0; const adj = n => NEIGHBOURS.filter(e => e.includes(n)).map(e => e[0] === n ? e[1] : e[0]);
     for (const p of PLACES) if (comp[p.name] == null) { const q = [p.name]; comp[p.name] = c; while (q.length) { const x = q.pop(); for (const y of adj(x)) if (comp[y] == null) { comp[y] = c; q.push(y); } } c++; }
     if (c <= 1) break; let best = null; for (const a of PLACES) for (const b of PLACES) if (comp[a.name] === 0 && comp[b.name] !== 0) { const d = dist(a, b); if (!best || d < best.d) best = { a: a.name, b: b.name, d }; }
@@ -115,6 +131,6 @@ function build(seed) {
   const CUSTOMS = Object.fromEntries(live.map(g => [g.name, g.customs || []]));
   const REALMS = (B.realms || []).filter(r => !r.ended && G(r.group) && !G(r.group).gone).map(r => ({ name: r.name, form: r.form, title: r.title, how: r.how, overlord: G(r.group).name, capital: r.capital, y: r.y, founder: r.founder, rival: r.rival || null }));
   const FEALTY = live.filter(g => g.lord != null && G(g.lord) && !G(g.lord).gone).map(g => ({ from: g.name, to: G(g.lord).name }));
-  return { VILLAGES: (B.villages || []).filter(v => !v.gone), GUILDS: B.guilds || [], WORKS: B.works || [], REALMS, FEALTY, OPEN, STORIES, CUSTOMS, PLACES, FACTIONS: FACS, NEIGHBOURS, ZONE_BORDER, ARRIVALS, REL, PREHISTORY, landing, college: college && college.name };
+  return { TRAVEL: travel, VILLAGES: (B.villages || []).filter(v => !v.gone), GUILDS: B.guilds || [], WORKS: B.works || [], REALMS, FEALTY, OPEN, STORIES, CUSTOMS, PLACES, FACTIONS: FACS, NEIGHBOURS, ZONE_BORDER, ARRIVALS, REL, PREHISTORY, landing, college: college && college.name };
 }
 module.exports = { build };

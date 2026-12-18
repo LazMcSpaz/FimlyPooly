@@ -1,0 +1,36 @@
+// War that costs something (2026-12-18, weak spot 8.1, first step). A siege is still decided in one throw, but what goes into
+// the throw and what comes out of it are now real:
+// - Supply: a host that has little food at home can't keep the field (under two months' stores: weaker); a town with deep stores
+//   holds out longer (over six months: stronger; under one: weaker). A siege in winter favours the walls.
+// - Losses: hired swords die first, then the house's own people; the dead are counted on both sides.
+// - Spoil: a town taken is sacked: a share of the loser's treasury, its stores of salt, timber and metal, and part of the town's
+//   herds go to the winner.
+// - Weariness: each side counts its dead and the coin the war has cost it. When a side has lost too much it sues for peace,
+//   and the war ends on the record instead of fading quietly. Own dice.
+(() => {
+  let xs = SEED * 5381 + 7; const xr = () => ((xs = (xs * 16807) % 2147483647) / 2147483647);
+  const key = (a, b) => [a, b].sort().join('|');
+  const months = f => f.size ? (f.grain || 0) / (f.size * 3) * 3 : 0; // grain in months of food (3 per person a season)
+  EXT.warMods = (a, hf, pl) => { let s = 1, d = 1;
+    const am = months(a), dm = months(hf);
+    if (am < 2) s *= .75; if (dm > 6) d *= 1.25; else if (dm < 1) d *= .7;
+    if (W.season === 4) d *= 1.3; // winter breaks sieges
+    return { s, d }; };
+  EXT.warCost = (a, hf, pl, win, s, d, dead) => {
+    W.weary = W.weary || {}; const k = key(a.name, hf.name); let wy = W.weary[k]; const startY = W.warY && W.warY[k]; if (!wy || (wy.peaceY && startY > wy.peaceY)) wy = W.weary[k] = { dead: {}, cost: {}, since: W.year }; // a new war starts a new count
+    // the losers of the field lose more; hired swords stand in the front
+    const lossA = Math.round(dead * (win ? .35 : .65)), lossD = dead - lossA;
+    for (const [f, n] of [[a, lossA], [hf, lossD]]) { const h = Math.min(f.hired || 0, Math.round(n * .6)); if (h) f.hired -= h; wy.dead[f.name] = (wy.dead[f.name] || 0) + n; }
+    if (win) { const share = 1 / Math.max(1, hf.places.length);
+      const loot = Math.round(Math.min(Math.max(0, hf.coin || 0) * share * .35, DAY * 3000)); if (loot > 0) { hf.coin -= loot; a.coin += loot; }
+      if (hf.stock && a.places.length && EXT.stockOf) { EXT.stockOf(a); EXT.stockOf(hf); for (const g of ['salt', 'timber', 'metal']) { const t = (hf.stock[g] || 0) * share * .7; hf.stock[g] -= t; a.stock[g] += t; } }
+      const herd = EXT.herdTake && a.places.length ? EXT.herdTake(pl.name, .2, a, .7) : null;
+      if (loot > DAY * 50 || (herd && herd.n > 50)) fact({ verb: 'townSacked', fac: a.name, tfac: hf.name, place: pl.name, size: 3, amount: loot, head: herd ? herd.n : 0 });
+      wy.cost[hf.name] = (wy.cost[hf.name] || 0) + Math.round(loot / (DAY * 10)); } };
+  // weariness: a side that has lost a large part of its people or treasury to the war sues for peace
+  HOOKS.economy.push(() => { if (W.season !== 1 || !W.weary) return;
+    for (const [k, wy] of Object.entries(W.weary)) { const [x, y] = k.split('|'); const fx = W.factions[x], fy = W.factions[y];
+      if (!fx || !fy || fx.gone || fy.gone || !fx.wars.has(y) || fx.host || fy.host) { if (!fx || !fy || fx.gone || fy.gone || !fx.wars.has(y)) delete W.weary[k]; continue; } // hosts and invaders don't sue for peace
+      for (const [me, them] of [[fx, fy], [fy, fx]]) { const hurt = ((wy.dead[me.name] || 0) + (wy.cost[me.name] || 0)) / Math.max(50, me.size * .02 + (me.hired || 0)); // losses against what it can field
+        if (hurt > 1.5 && xr() < Math.min(.8, (hurt - 1.5) * .5 + .2)) { makePeace(me, them); fact({ verb: 'warWeary', fac: me.name, tfac: them.name, place: me.places[0] || null, size: 3, dead: wy.dead[me.name] || 0, years: W.year - wy.since }); wy.peaceY = W.year; break; } } } });
+})();
