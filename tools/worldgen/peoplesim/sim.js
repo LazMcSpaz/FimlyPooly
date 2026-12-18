@@ -167,7 +167,7 @@ function baseStrength(f) {
   const ret = ms.filter(p => !(p.sittingOut > W.year)).reduce((s, p) => s + p.retainers, 0);
   const levy = f.size * 0.02 * clamp(1 - f.food / 15, .3, 1);
   // coin counts only once it is spent on swords (goals_9zzh5_swords.js, 2026-12-18); short of metal, fighters count for less (goals_9zzh2_stocks.js)
-  return (ret + levy + (EXT.hiredOf ? EXT.hiredOf(f) : (f.coin || 0) / (DAY * 200))) * (EXT.armsMult ? EXT.armsMult(f) : 1);
+  return (ret + levy + (EXT.hiredOf ? EXT.hiredOf(f) : (f.coin || 0) / (DAY * 200))) * (EXT.armsMult ? EXT.armsMult(f) : 1) * (EXT.smithMult ? EXT.smithMult(f) : 1); // good smiths arm a house better (goals_9zzk_craft.js)
 }
 
 // what a grievance is about: the latest wrong the target's side did to us (as we believe it)

@@ -57,6 +57,9 @@ function render(W, h) {
       case 'wildHungry': return `The wild grazers were thin in the ${f.region} of the island that year, and hungry Ridgehound packs came down on the herds around ${f.place}.`;
       case 'wildGlut': return `A year of plenty in the wild ground of the ${f.region}: Brushleapers in every field edge, and the predators fat and many.`;
       case 'beastReturned': return `${f.beast[0].toUpperCase() + f.beast.slice(1)} was seen again near ${f.place}, in the hills where ${f.by} had driven one off in ${f.y0}.`;
+      case 'shipCame': return `A ship from over the sea put in at ${f.place} with ${f.what} to sell, and went away with tuft-wool in its hold.`;
+      case 'craftFamed': return `The ${({ smith: 'smiths', boatwright: 'boatwrights', mason: 'masons', weaver: 'weavers' })[f.craft]} of ${f.place} were known across the island now.`;
+      case 'mastersLured': return `${FA(f)} lured ${f.n} master ${({ smith: 'smiths', boatwright: 'boatwrights', mason: 'masons', weaver: 'weavers' })[f.craft]} away from ${f.place} to ${f.to}, and ${f.tfac} did not forgive it.`;
       case 'murrain': return `A murrain ran through the herds in the ${f.region || 'island'}, worst around ${f.place}; ${f.count >= 1000 ? 'thousands' : f.count >= 200 ? 'hundreds' : 'many'} of beasts died.`;
       case 'herdsEaten': return `${FA(f)} slaughtered their herds to get through the famine.`;
       case 'badHarvest': return f.region && f.region !== 'island' ? `A poor harvest in the ${f.region} of the island, worst around ${f.place}.` : `A poor harvest across the island.`;
