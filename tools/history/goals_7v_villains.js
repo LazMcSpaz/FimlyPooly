@@ -46,6 +46,7 @@
         case 'banditEscaped': if (t && t.outlaw) cand({ pid: t.id, kind: 'bandit', src: f.id, origin: 'escaped' }); break;
         case 'risen': if (f.kind === 'bandit' && a) cand({ pid: a.id, kind: 'bandit', src: f.id, origin: 'rising' }); break;
         case 'turnedBandit': if (a) cand({ pid: a.id, kind: 'bandit', src: f.id, origin: 'exileBandit' }); break;
+        case 'swordsTurned': if (a) cand({ pid: a.id, kind: 'bandit', src: f.id, origin: 'rising' }); break; // unpaid swords on the roads (goals_9zzh5_swords.js)
         case 'exiled': if (t && f.size >= 3) cand({ pid: t.id, kind: vp(['bandit', 'bandit', 'smuggler', 'slaver', 'poisoner', 'cult']), src: f.id, origin: 'exiled' }); break;
         case 'siegeFailed': case 'placeTaken': { const lf = f.verb === 'siegeFailed' ? W.factions[f.fac] : W.factions[f.tfac]; if (lf && !lf.gone && (f.dead || 0) >= 40 && vr() < .5) cand({ fac: lf.name, place: f.place, kind: 'bandit', src: f.id, origin: 'deserter' }); break; }
         case 'banditRaid': if (a && f.first && a.outlaw) cand({ pid: a.id, kind: 'bandit', src: f.id, origin: 'outlawRaid' }); break;

@@ -166,7 +166,8 @@ function baseStrength(f) {
   const ms = members(f);
   const ret = ms.filter(p => !(p.sittingOut > W.year)).reduce((s, p) => s + p.retainers, 0);
   const levy = f.size * 0.02 * clamp(1 - f.food / 15, .3, 1);
-  return (ret + levy) * (EXT.armsMult ? EXT.armsMult(f) : 1) + (f.coin || 0) / (DAY * 200); // short of metal, fighters count for less (goals_9zzh2_stocks.js)
+  // coin counts only once it is spent on swords (goals_9zzh5_swords.js, 2026-12-18); short of metal, fighters count for less (goals_9zzh2_stocks.js)
+  return (ret + levy + (EXT.hiredOf ? EXT.hiredOf(f) : (f.coin || 0) / (DAY * 200))) * (EXT.armsMult ? EXT.armsMult(f) : 1);
 }
 
 // what a grievance is about: the latest wrong the target's side did to us (as we believe it)
@@ -506,7 +507,7 @@ function strengthRatio(a, t) { const af = a.name ? a : fac(a); const tf = target
 function hireHand(p, v) { const close = v ? new Set([v.id, ...kin(v).map(k => k.id)]) : new Set(); const pool = alive().filter(x => x.faction !== p.faction && (!v || (x.faction !== v.faction && x.house !== v.house)) && !close.has(x.id) && !(x.spouse && close.has(x.spouse)) && age(x) > 18 && x.coin < DAY * 150 && !x.offices.length && !x.captive && !Object.values(W.factions).some(f => f.heir === x.id)); if (!pool.length) return null; const near = v ? pool.filter(x => EXT.placeDist(x.place, v.place) <= 1) : pool; return pick(near.length ? near : pool); }
 function moveCoin(from, to, n) { from.coin -= n; to.coin += n; }
 function settle(a, t, amount) { const k = a.id || a.name; L(k, t).griev = Math.max(0, L(k, t).griev - amount); if (a.faction) L(a.faction, targetFaction(t) ? targetFaction(t).name : t).griev = Math.max(0, L(a.faction, targetFaction(t) ? targetFaction(t).name : t).griev - amount * .5); }
-function kill(v, by) { if (v.died) return; ALIVE = null; v.died = W.year; v.killedBy = by; endOffices(v); }
+function kill(v, by) { if (v.died) return; ALIVE = null; v.died = W.year; (W.deadQueue = W.deadQueue || []).push(v.id); v.killedBy = by; endOffices(v); (W.deadQueue = W.deadQueue || []).push(v.id); }
 function endOffices(v) { for (const f of Object.values(W.factions)) { if (f.leader === v.id) { f.leader = null; f.vacant = true; } f.council = f.council.filter(id => id !== v.id); } for (const pl of Object.values(W.places)) if (pl.lord === v.id) { const h = v.children.map(P).find(c => c && !c.died && age(c) >= 16); pl.lord = h ? h.id : null; } v.offices = []; }
 function takeSeat(p, how) { const f = fac(p); const prev = f.leader && P(f.leader); if (prev) prev.offices = prev.offices.filter(o => o !== 'leader'); f.leader = p.id; f.vacant = false; p.offices.push('leader'); fact({ verb: 'seat', actor: p.id, place: p.place, faction: f.name, size: 3, how }); }
 function giveLand(from, to, pn, how) { const pl = W.places[pn]; (pl.held = pl.held || []).push({ fac: from.name, until: W.year, how }); pl.changedY = W.year; from.places = from.places.filter(x => x !== pn); to.places.push(pn); pl.holder = to.name; if (!pl.size) pl.size = 2000; to.size += pl.size; from.size = Math.max(0, from.size - pl.size); pl.lord = to.leader; pl.people = to.people; members(to).filter(p => !p.place || rnd() < .4).forEach(p => p.place = pn);
@@ -574,8 +575,8 @@ function noteDeath(p) { if (p.legend) return; /* a legend's death gets its own l
 function lifecycle() {
   for (const p of alive()) {
     const life = PEOPLES[p.people].life, a = age(p);
-    if (a > life * .75 && rnd() < ((a - life * .75) / (life * .5)) * .25) { ALIVE = null; p.died = W.year; p.diedOf = 'age'; noteDeath(p); endOffices(p); continue; }
-    if (rnd() < .0015) { ALIVE = null; p.died = W.year; p.diedOf = 'illness'; noteDeath(p); endOffices(p); continue; }
+    if (a > life * .75 && rnd() < ((a - life * .75) / (life * .5)) * .25) { ALIVE = null; p.died = W.year; (W.deadQueue = W.deadQueue || []).push(p.id); p.diedOf = 'age'; noteDeath(p); endOffices(p); continue; }
+    if (rnd() < .0015) { ALIVE = null; p.died = W.year; (W.deadQueue = W.deadQueue || []).push(p.id); p.diedOf = 'illness'; noteDeath(p); endOffices(p); continue; }
     const sp = p.spouse && P(p.spouse);
     if (!p.spouse && p.sex === 'F' && !(W.factions[p.faction] || {}).player && a >= PEOPLES[p.people].adult && a < life * .4 && rnd() < .06) { const m = alive().find(q => q.sex === 'M' && !q.spouse && q.faction === p.faction && q.house !== p.house && age(q) >= PEOPLES[q.people].adult && age(q) < life * .5); if (m) { p.spouse = m.id; m.spouse = p.id; const cust = PEOPLES[p.people].marriage; if (cust === 'wifeJoins') { p.house = m.house; } else if (cust === 'husbandJoins') { m.house = p.house; } } }
     if (sp && !sp.died && p.sex === 'F' && a >= PEOPLES[p.people].adult * .8 && a < life * .45 && p.children.length < 6 && rnd() < .05 && members(fac(p) || { name: p.faction }).length < 40) {
@@ -588,7 +589,7 @@ function lifecycle() {
     }
     // inheritance of estate on death handled at death time below
   }
-  for (const p of alive().filter(q => q.role !== 'head' && age(q) >= PEOPLES[q.people].adult)) { const par = p.parents.map(P).find(q => q && q.role === 'head'); if (par && par.died && p === par.children.map(P).filter(c => c && !c.died && age(c) >= PEOPLES[c.people].adult).sort((a, b) => a.born - b.born)[0]) { p.role = 'head'; p.estate += par.estate * .7; p.coin += par.coin * .5; p.retainers += Math.floor(par.retainers * .7); par.estate = 0; par.coin = 0; par.retainers = 0; } }
+  for (const p of alive().filter(q => q.role !== 'head' && age(q) >= PEOPLES[q.people].adult)) { const par = p.parents.map(P).find(q => q && q.role === 'head'); if (par && par.died && p === par.children.map(P).filter(c => c && !c.died && age(c) >= PEOPLES[c.people].adult).sort((a, b) => a.born - b.born)[0]) { p.role = 'head'; p.estate += par.estate; p.retainers += Math.floor(par.retainers * .7); par.estate = 0; par.retainers = 0; } /* the coin is shared out among the heirs by goals_9zzh4_hoards.js (2026-12-18) */ }
 }
 // Hunger (0-10) comes from stores: 4+ months of food in hand is no hunger; none is 10.
 // months still to eat before the next autumn harvest
@@ -872,6 +873,7 @@ fs.writeFileSync(`${__dirname}/out/log_${SEED}.json`, JSON.stringify(W.facts.map
 if (BROAD) { // end state for the game export
   const nm = id => { const p = W.persons.get(id); return p ? { id, name: full(p), age: age(p), role: p.role, fac: p.fac, alive: !p.dead } : null; };
   const st = { seed: SEED, knobs: K, year: W.year, zone: W.zone ? W.zone.zone || null : null, zoneThreat: !!(W.zone && W.zone.rate), factions: Object.values(W.factions).map(f => ({ seatName: f.seat || null, name: f.name, people: f.people, gone: !!f.gone, size: Math.round(f.size || 0), places: f.places || [], leader: nm(f.leader), gov: f.gov, armed: Math.round(f.armed || 0), coin: Math.round(f.coin || 0), college: !!f.college })),
+    hoards: (W.hoards || []).filter(h => !h.found),
     places: Object.values(W.places).map(p => ({ ledger: (W.ledger || {})[p.name] || null, name: p.name, holder: p.holder, herds: p.herds || null, land: p.land, lastHolder: p.lastHolder || null, emptiedY: p.emptiedY || null, swallowedY: p.swallowedY || null, people: p.people, size: Math.round(p.size || 0), walls: p.walls || 0, lord: nm(p.lord), held: p.held || [], coast: !!p.coast, x: p.x, y: p.y, id: p.id, founded: p.founded, swallowed: p.swallowed || null, swallowedBy: p.swallowedBy || null, near: p.x == null ? ((NEIGHBOURS.find(n => n[0] === p.name) || [])[1] || null) : null })),
     wrongs: W.wrongs.filter(w => !w.closedHow).map(w => ({ kind: w.kind, size: w.size, by: w.by, to: w.to, y: w.y, text: (() => { try { return wrongText(w); } catch (e) { return null; } })() || (W.facts[w.factId] && (W.facts[w.factId].wtext || W.facts[w.factId].text)) || null, verb: W.facts[w.factId] && W.facts[w.factId].verb, place: W.facts[w.factId] && W.facts[w.factId].place })),
     villages: W.villages || [], keeps: W.keeps || [], bands: W.bands || [],

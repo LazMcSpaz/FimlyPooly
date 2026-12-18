@@ -41,6 +41,12 @@ function render(W, h) {
       case 'wallsDecayed': return `The walls of ${f.place} fell into disrepair: there was no timber to mend them.`;
       case 'blight': return f.what === 'stoneapple' ? `A blight struck the Stoneapple orchards in the ${f.region} of the island; around ${f.place} the fruit rotted on the branch.` : `A blight struck the ${f.what[0].toUpperCase() + f.what.slice(1)} in the ${f.region} of the island; the fields around ${f.place} were black by midsummer.`;
       case 'orchardsBurned': return `The orchards of ${f.place} were cut and burned when it changed hands; it will be years before they bear again.`;
+      case 'hoardLeft': return f.how === 'outlaw' ? `${short(f.about)} died with a fortune hidden somewhere near ${f.place}; nobody they trusted lived to dig it up.` : f.how === 'miser' ? `${short(f.about)} died, and the coin everyone knew they had was nowhere in the house at ${f.place}.` : `What was left of the treasury of ${f.fac} was buried near ${f.place} before the end.`;
+      case 'hoardFound': return `${FA(f)} dug up a hoard near ${f.place}: ${Number(f.amount).toLocaleString()} coin, hidden there in ${f.since}${/^p\d/.test(f.owner || '') && f.how !== 'treasury' ? ' by ' + short(f.owner) : f.how === 'outlaw' ? ' by an outlaw' : f.how === 'miser' ? ' by a miser' : f.how === 'treasury' ? ' when a house fell' : ''}.`;
+      case 'swordsHired': return `${FA(f)} hired ${f.count} swords for the war.`;
+      case 'swordsLetGo': return `${FA(f)} let ${f.count} hired swords go now the fighting was over.`;
+      case 'swordsDeserted': return `${FA(f)} could not pay their hired swords, and ${f.count} of them walked away.`;
+      case 'swordsTurned': return `${short(f.actor)}, a captain of ${f.fac}, took some of the unpaid swords to the roads.`;
       case 'murrain': return `A murrain ran through the herds in the ${f.region || 'island'}, worst around ${f.place}; ${f.count >= 1000 ? 'thousands' : f.count >= 200 ? 'hundreds' : 'many'} of beasts died.`;
       case 'herdsEaten': return `${FA(f)} slaughtered their herds to get through the famine.`;
       case 'badHarvest': return f.region && f.region !== 'island' ? `A poor harvest in the ${f.region} of the island, worst around ${f.place}.` : `A poor harvest across the island.`;
