@@ -33,7 +33,7 @@
       const f = fact({ verb: 'sicknessCame', place: pl.name, what, via, size: 4, fac: pl.holder }); sickness.push({ place: pl.name, what, cause: f.id, start: W.year, toll: 0, hops: 0, done: new Set([pl.name]) }); }
     for (const s of sickness.slice()) {
       const pl = W.places[s.place]; if (!pl) { sickness.splice(sickness.indexOf(s), 1); continue; }
-      const dead = Math.round(pl.size * (.01 + rnd() * .04) * Math.min(2, K.sickness) * (EXT.lawMult ? EXT.lawMult(pl, 'sickhouse') : 1)); pl.size = Math.max(200, pl.size - dead); s.toll += dead; { const hf = W.factions[pl.holder]; if (hf) hf.size = Math.max(100, hf.size - dead); }
+      const dead = Math.round(pl.size * (.01 + rnd() * .04) * Math.min(2, K.sickness) * (EXT.lawMult ? EXT.lawMult(pl, 'sickhouse') : 1) * (EXT.healMult ? EXT.healMult(pl) : 1)); pl.size = Math.max(200, pl.size - dead); s.toll += dead; { const hf = W.factions[pl.holder]; if (hf) hf.size = Math.max(100, hf.size - dead); }
       const named = folk(pl).filter(p => rnd() < (age(p) > PEOPLES[p.people].life * .7 || age(p) < 8 ? .12 : .03)).slice(0, 2);
       for (const p of named) { p.diedOf = s.what; kill(p, null); fact({ verb: 'diedOfSickness', actor: p.id, place: pl.name, what: s.what, size: 2, cause: s.cause });
         const orphans = p.children.map(P).filter(c => c && !c.died && !grown(c)); const other = p.parents.length ? null : null;

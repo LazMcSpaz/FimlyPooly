@@ -43,7 +43,7 @@ function makePerson(o) {
     id: 'p' + W.nid++, sex: o.sex || (rnd() < .5 ? 'F' : 'M'), people: o.people,
     born: o.born, died: null, faction: o.faction, place: o.place, house: o.house,
   }; p.name = o.name || newName(o.people, p.sex); Object.assign(p, {
-    faiths: [{ faith: pp.faith, dev: clamp(1 + dev(), .5, 1.5) }],
+    faiths: [{ faith: (o.born >= W.year - 1 && o.parents && EXT.faithFor ? EXT.faithFor(o.people, o.place) : null) || pp.faith, dev: clamp(1 + dev(), .5, 1.5) }], // the newborn takes a faith from the town's shares (goals_9zzp_faith.js)
     vals: Object.fromEntries(Object.entries(pp.values).map(([k, v]) => [k, clamp(+(v + dev() + (EXT.drift ? EXT.drift(o.people, o.place, k) : 0)).toFixed(2), .4, 1.8)])), // values drift by region (goals_9zzl_peoples.js)
     charisma: clamp(1 + dev(), .5, 1.5), defiance: clamp(1 + dev() * 1.5, .4, 1.8),
     temper: wpick(Object.entries(pp.temper).map(([k, w]) => ({ k, w }))).k,
@@ -101,7 +101,7 @@ function kin(p) { const ids = new Set([...p.parents, ...p.children, p.spouse].fi
 W.villages = BROAD && BROAD.VILLAGES ? BROAD.VILLAGES.map(v => ({ ...v, notes: [...(v.notes || [])] })) : [];   // Dec 2026: the villages that feed each town (goals_9zzw3_domains.js)
 for (const pl of PLACES) W.places[pl.name] = { ...pl, holder: null, lord: null, food: 3, size: pl.empty ? 0 : (pl.size || 4000), base: pl.empty ? 3000 : (pl.size || 4000) };
 const DAY = MONEY.DAY, GRAIN = MONEY.GRAIN;
-const taxYear = f => f.size * MONEY.ADULTS * (f.tax || 6) * DAY * (f.taxBonus || 1) * ((f.taxHike || 0) > W.year ? 1.3 : 1) * (EXT.taxMult ? EXT.taxMult(f) : 1); /* what the land and the market actually yielded (goals_9zzn_coin.js) */ // coin a year from the faction's own people (holdings and hard taxing raise it)
+const taxYear = f => f.size * MONEY.ADULTS * (f.tax || 6) * DAY * (f.taxBonus || 1) * ((f.taxHike || 0) > W.year ? 1.3 : 1) * (EXT.taxMult ? EXT.taxMult(f) : 1) * (EXT.schoolMult ? EXT.schoolMult(f) : 1); /* what the land and the market actually yielded (goals_9zzn_coin.js); clerks from a school near (goals_9zzp_faith.js) */ // coin a year from the faction's own people (holdings and hard taxing raise it)
 const months = f => f.size ? f.grain / f.size : 0;
 function tadoroFac() { return Object.values(W.factions).find(f => f.people === 'Tadoro' && !f.gone); }
 function addFaction(def, year) {
