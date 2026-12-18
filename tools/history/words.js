@@ -54,6 +54,9 @@ function render(W, h) {
       case 'mineCollapse': return `A deep gallery collapsed in the workings at ${f.place}; ${f.dead} diggers were buried.`;
       case 'veinFound': return `Prospectors found a new vein in the hills above ${f.place}.`;
       case 'veinFailing': return `The vein at ${f.place} was nearly worked out; the diggers had to go deeper for less.`;
+      case 'wildHungry': return `The wild grazers were thin in the ${f.region} of the island that year, and hungry Ridgehound packs came down on the herds around ${f.place}.`;
+      case 'wildGlut': return `A year of plenty in the wild ground of the ${f.region}: Brushleapers in every field edge, and the predators fat and many.`;
+      case 'beastReturned': return `${f.beast[0].toUpperCase() + f.beast.slice(1)} was seen again near ${f.place}, in the hills where ${f.by} had driven one off in ${f.y0}.`;
       case 'murrain': return `A murrain ran through the herds in the ${f.region || 'island'}, worst around ${f.place}; ${f.count >= 1000 ? 'thousands' : f.count >= 200 ? 'hundreds' : 'many'} of beasts died.`;
       case 'herdsEaten': return `${FA(f)} slaughtered their herds to get through the famine.`;
       case 'badHarvest': return f.region && f.region !== 'island' ? `A poor harvest in the ${f.region} of the island, worst around ${f.place}.` : `A poor harvest across the island.`;

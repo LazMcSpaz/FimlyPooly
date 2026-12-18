@@ -38,7 +38,7 @@
     for (const pn of EXT.zoneEdge()) {
       const pl = W.places[pn];
       if ((pl.warded || 0) > W.year) { Z.creepAt[pn] = 0; continue; } // a great ward holds
-      Z.creepAt[pn] = (Z.creepAt[pn] || 0) + Z.rate * (.6 + rnd() * .8) * (1 - (o ? o.str : 0) / 15) * ((Z.creepAt[pn] || 0) >= 6 ? 1.3 : 1) * ((Z.restY || 0) > W.year ? .5 : 1) + (surge ? 1.5 + rnd() : 0);
+      Z.creepAt[pn] = (Z.creepAt[pn] || 0) + Z.rate * (EXT.creepMult ? EXT.creepMult(pn) : 1) * (.6 + rnd() * .8) * (1 - (o ? o.str : 0) / 15) * ((Z.creepAt[pn] || 0) >= 6 ? 1.3 : 1) * ((Z.restY || 0) > W.year ? .5 : 1) + (surge ? 1.5 + rnd() : 0);
       const c = Z.creepAt[pn]; pl.land = pl.land0 * (1 - Math.min(.6, c * .05)) * ((pl.burnY || -9) === W.year ? .85 : 1);
       const mk = pn + '|'; if (c >= 8 && !Z.marks[mk + 8]) { Z.marks[mk + 8] = Z.marks[mk + 5] = 1; near8.push(pn); } else if (c >= 5 && !Z.marks[mk + 5]) { Z.marks[mk + 5] = 1; near5.push(pn); }
       if (c >= 10) swallow(pn);
@@ -81,7 +81,8 @@
   EXT.beasts = live;
   const habOf = pn => (W.places[pn] && W.places[pn].hab) || ['plains'];
   const fits = (def, pn) => !def.hab || def.hab.some(h => habOf(pn).includes(h));
-  const where = def => { const ps = Object.values(W.places).filter(pl => !pl.swallowed && fits(def, pl.name) && (!def.under || pl.size > 1000)); return ps.length ? pick(ps).name : null; };
+  const where = def => { const ps = Object.values(W.places).filter(pl => !pl.swallowed && fits(def, pl.name) && (!def.under || pl.size > 1000)); if (!ps.length) return null;
+    if (!EXT.wildWeight) return pick(ps).name; const ws = ps.map(pl => EXT.wildWeight(pl)); let r = rnd() * ws.reduce((s, v) => s + v, 0); for (let i = 0; i < ps.length; i++) { r -= ws[i]; if (r <= 0) return ps[i].name; } return ps[ps.length - 1].name; }; // beasts come where the wild larder has failed (goals_9zzj_wild.js)
   const LAIRWORD = { forest: 'in the woods near', hills: 'in the crags above', high: 'on the heights above', bog: 'in the fens of', coast: 'in the waters off', plains: 'in the country around' };
   const bn = b => b.name || b.kind;
   const notice = b => { if (b.tier !== 'lesser' || b.noticed) return; b.noticed = true; fact({ verb: 'lesserNoticed', place: b.ground || b.lair, size: 1, beast: b.kind, beastId: b.id, fromZone: !!b.fromZone, zone: b.def.zoneName || Z.zone }); };
@@ -93,10 +94,11 @@
     if (tier !== 'lesser') fact({ verb: tier === 'legend' ? 'legendCame' : 'beastCame', place: pn, size: tier === 'legend' ? 6 : 4, beast: bn(b), beastId: b.id, text: def.text, lairWord: fromZone ? 'came out of ' + (def.zoneName || Z.zone) + ' and made its lair near' : 'made its lair ' + LAIRWORD[(def.hab || habOf(pn)).find(h => habOf(pn).includes(h)) || 'plains'], roams: !!def.roams, how: def.roams ? 'seen' : def.under ? 'under' : def.sea ? 'sea' : def.walls ? 'woke' : def.cal ? 'zone' : 'lair', zone: Z.zone, why: [] });
     return b;
   }
+  EXT.spawnBeast = (tier, def, pn) => spawn(tier, def, pn);
   function spawnTick() {
     const lesser = live().filter(b => b.tier === 'lesser'), great = live().filter(b => b.tier === 'great'), legend = live().filter(b => b.tier === 'legend');
-    if (lesser.length < 3 && rnd() < .3 * K.beasts) { const edge = EXT.zoneEdge(); if (Z.rate && edge.length && rnd() < .4) spawn('lesser', BEASTS.zoneLesser[ck], pick(edge), true); else { const def = pick(BEASTS.lesser); const pn = where(def); if (pn) spawn('lesser', def, pn); } }
-    if (great.length < 1 + (rnd() < .1 ? 1 : 0) && W.year - (W.greatEndY || -99) >= 8 && rnd() < (+process.env.GREAT || .028) * K.beasts) { const edge = EXT.zoneEdge(); if (Z.rate && edge.length && rnd() < .2) spawn('great', BEASTS.zoneGreat[ck], pick(edge), true); else { const def = pick(BEASTS.great); const pn = where(def); if (pn) spawn('great', def, pn); } }
+    if (lesser.length < 3 && rnd() < .3 * K.beasts * (EXT.wildPress ? EXT.wildPress('lesser') : 1)) { const edge = EXT.zoneEdge(); if (Z.rate && edge.length && rnd() < .4) spawn('lesser', BEASTS.zoneLesser[ck], pick(edge), true); else { const def = pick(BEASTS.lesser); const pn = where(def); if (pn) spawn('lesser', def, pn); } }
+    if (great.length < 1 + (rnd() < .1 ? 1 : 0) && W.year - (W.greatEndY || -99) >= 8 && rnd() < (+process.env.GREAT || .028) * K.beasts * (EXT.wildPress ? EXT.wildPress('great') : 1)) { const edge = EXT.zoneEdge(); if (Z.rate && edge.length && rnd() < .2) spawn('great', BEASTS.zoneGreat[ck], pick(edge), true); else { const def = pick(BEASTS.great); const pn = where(def); if (pn) spawn('great', def, pn); } }
     const LR = +process.env.LEGEND || .005;
     if (!legend.length && B.filter(b => b.tier === 'legend').length < 2 && W.year - (W.legendY || -99) >= 40 && rnd() < LR) { W.legendY = W.year;
       const asleep = B.filter(b => b.asleep && W.year - b.asleep > 60);

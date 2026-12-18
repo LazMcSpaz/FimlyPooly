@@ -121,6 +121,15 @@ const pairsNear = (mi, f) => shuffle(live().flatMap((a, i) => live().slice(i + 1
 const roduro = () => live().filter(g => g.people === 'Roduro');
 const nearestHelper = (g, f) => live().filter(o => o !== g && (!f || f(o))).sort((x, y) => gdist(g, x) - gdist(g, y))[0];
 const BANK = [
+  // ---- the wild before year 300 (2026-12-18, weak spot 3.4): a great beast troubles a town at the edge of the wild ground; the
+  // people hunt it down, or drive it off into the hills, where it (or its get) may still be when the later history begins ----
+  { id: 'beastHunt', kind: 'loss', chance: .03, gap: 18, find: () => { const ts = W.towns.filter(t => !t.ruin && t.holder != null); const t = wpick(ts, t => .2 + elevAt(t) * 4 + (['timber', 'pasture', 'ore', 'stone'].includes(t.kind) ? 1 : 0)); return t ? { t } : null; }, run: ({ t }) => {
+      const g = W.groups.find(g => g.id === t.holder); if (!g) return; const kinds = ['a Silk Mother', 'a great Cragmaw', 'a Mirejaw broodmother', 'a maddened Hillback'];
+      const kind = kinds[Math.floor(rnd() * kinds.length)]; const slain = rnd() < .55; W.beastPast = W.beastPast || [];
+      W.beastPast.push({ kind, place: t.name, y: W.y, slain, by: g.name });
+      say(slain ? `${cap(kind)} came down on the herds of ${t.name}; ${g.name} hunted it for a season and killed it.` : `${cap(kind)} came down on the herds of ${t.name}; ${g.name} drove it back into the wild ground, but never killed it.`, 'loss', { g: g.id, short: `the beast of ${W.y}` });
+      if (slain && rnd() < .4) { const c = `a feast on the day the beast of ${W.y} was killed`; addCustom(g, c); leave('custom', c, g); }
+    } },
   // ---- losses ----
   { id: 'hardWinter', kind: 'loss', chance: .05, gap: 35, find: () => ({ g: wpick(live(), g => { const t = seat(g); return t ? .3 + elevAt(t) * 8 + (1 - t.y / GRID.N) : .5; }) }), /* the high and northern towns feel it */ run: ({ g }) => {
       const h = nearestHelper(g, o => griev(o, g) < 2); const helped = h && rnd() < .65;
@@ -1136,6 +1145,6 @@ fs.writeFileSync(`${__dirname}/out/broad_${SEED}.md`, md.join('\n'));
 const GKEYS = ['a', 'b', 'host', 'guest', 'hoard', 'share', 'h', 'r', 'g', 'n'];
 const storyOut = W.stories.map(x => ({ id: x.id, y: x.y, title: x.def.title(x.st), lesson: typeof x.def.lesson === 'function' ? x.def.lesson(x.st) : x.def.lesson, groups: [...new Set(GKEYS.map(k => x.st[k]).filter(v => typeof v === 'string' && G(v)).map(v => G(v).name))] }));
 const GOPEN = W.arcs.filter(a => a.active && a.step > 0).map(a => a.id);
-fs.writeFileSync(`${__dirname}/out/world300_${SEED}.json`, JSON.stringify({ seed: SEED, guilds: W.guilds.map(g => ({ ...g, hq: T(g.hq).name, halls: g.halls.map(h => T(h).name), rep: Object.fromEntries(Object.entries(g.rep).filter(([k]) => G(k)).map(([k, v]) => [G(k).name, v])) })), stories: storyOut, openArcs: GOPEN, threads: W.threads, groups: W.groups, towns: W.towns, rel: Object.fromEntries(Object.entries(W.rel).map(([k, v]) => [k, { ...v, ties: [...v.ties] }])), legacy: W.legacy, qotiro: W.qotiro, tadoro: W.tadoro, island: W.island, figures: W.figures, works: W.works, realms: W.realms.map(r => ({ ...r, vassals: r.ended ? r.vassals : live().filter(v => v.lord === r.group).map(v => v.name) })), fateMoves: W.fateMoves || [], villages: W.villages.map(v => ({ ...v, town: W.towns[v.town].name, holder: (W.groups.find(g => g.id === v.holder) || {}).name || null })) }, null, 1));
+fs.writeFileSync(`${__dirname}/out/world300_${SEED}.json`, JSON.stringify({ seed: SEED, guilds: W.guilds.map(g => ({ ...g, hq: T(g.hq).name, halls: g.halls.map(h => T(h).name), rep: Object.fromEntries(Object.entries(g.rep).filter(([k]) => G(k)).map(([k, v]) => [G(k).name, v])) })), stories: storyOut, openArcs: GOPEN, threads: W.threads, groups: W.groups, towns: W.towns, rel: Object.fromEntries(Object.entries(W.rel).map(([k, v]) => [k, { ...v, ties: [...v.ties] }])), legacy: W.legacy, qotiro: W.qotiro, tadoro: W.tadoro, island: W.island, figures: W.figures, works: W.works, realms: W.realms.map(r => ({ ...r, vassals: r.ended ? r.vassals : live().filter(v => v.lord === r.group).map(v => v.name) })), fateMoves: W.fateMoves || [], beastPast: W.beastPast || [], villages: W.villages.map(v => ({ ...v, town: W.towns[v.town].name, holder: (W.groups.find(g => g.id === v.holder) || {}).name || null })) }, null, 1));
 const kinds = {}; for (const l of W.log) kinds[l.kind] = (kinds[l.kind] || 0) + 1;
 console.log(`seed ${SEED}: ${W.log.length} events`, JSON.stringify(kinds), `groups ${live().length}, towns ${W.towns.filter(t => !t.ruin).length}, ruins ${W.towns.filter(t => t.ruin).length}`);
