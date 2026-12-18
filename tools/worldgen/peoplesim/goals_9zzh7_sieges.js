@@ -27,9 +27,9 @@
     INSIDE = (W.siegeInside || {})[x.id] || null; if (W.siegeInside) delete W.siegeInside[x.id];
     if (!A || !D || !pl || A === D) return;
     const won = x.verb === 'placeTaken', dead = x.dead || 0, winter = x.s === 4;
-    /* a true reason the reasons layer already found decides how it went; an invented one gives way to the tale */
-    const r2 = x.r2 && x.r2.real ? x.r2.text : ''; delete x.r2;
-    const forced = /starving/.test(r2) ? 'starved' : /walls of .* held/.test(r2) ? 'walls' : /winter came/.test(r2) ? 'winter' : /short of food/.test(r2) ? 'hungry' : /behind them/.test(r2) ? 'relief' : /outnumbered/.test(r2) ? 'outnumbered' : null;
+    /* a true cause the world shows decides how it went (decision 0005: read from the world, never from the reasons layer's words) */
+    const cause = HELP.siegeCause(x); delete x.r2; /* the tale is the reason for this siege */
+    const forced = cause ? cause.how : null;
     let how, who = null, other = null;
     if (won) {
       const grudged = atTown(D, pl.name).filter(p => !(p.offices || []).includes('council') && (peek(p.id, D.leader).griev > 2 || (p.vals && p.vals.honour < .75)));
@@ -44,7 +44,7 @@
     const turn = () => { if (how !== 'betrayed' || !who) return; endOffices(who); who.faction = A.name; L(D.name, who.id).griev = Math.max(peek(D.name, who.id).griev, 5); if (D.leader) L(D.leader, who.id).griev = Math.max(peek(D.leader, who.id).griev, 4); L(who.id, A.name).trust += 1; };
     if (!won) {
       const friends = Object.values(W.factions).filter(o => o !== A && o !== D && !o.gone && o.places.length && peek(o.name, D.name).trust > 1.5 && !o.wars.has(D.name) && peek(o.name, A.name).griev >= peek(o.name, D.name).griev - 1);
-      const named = forced === 'relief' ? Object.values(W.factions).find(o => r2.includes(o.name + ' behind')) : null;
+      const named = forced === 'relief' ? cause.ally : null;
       how = forced === 'relief' && !named ? 'outnumbered' : forced || pickW([
         { k: 'walls', w: pl.walls ? 2 + pl.walls : 0 },
         { k: 'sally', w: 1 },

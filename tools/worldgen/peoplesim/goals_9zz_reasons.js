@@ -7,6 +7,7 @@
 //   death or debt, and is marked real: false in the log so the games can tell the two apart.
 // - The same invented detail is not used again for the same side within 40 years.
 (function () {
+  if (process.env.NOREASONS) return; /* NOREASONS=1 turns this layer off; seeds must give the same history either way (decision 0005) */
   let r2 = (SEED * 7919 + 13) >>> 0;
   const rr = () => { r2 = (r2 + 0x6D2B79F5) >>> 0; let t = r2; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
   const used = {}; // side + text -> year last used
@@ -18,12 +19,10 @@
   const snowy = [4]; const wet = [1, 3, 4];
   const F = n => W.factions[n];
   const vary = (...xs) => xs[Math.floor(rr() * xs.length)]; // different words for the same true reason
-  const ally = f => (W.allies || []).filter(x => x.active && (x.a === f.name || x.b === f.name)).map(x => F(x.a === f.name ? x.b : x.a)).find(o => o && !o.gone);
   const openWrong = (by, to) => (W.wrongs || []).filter(w => w.open && w.by === by && w.to === to).sort((a, b) => b.size - a.size)[0];
   const wtext = w => { const f = W.facts[w.factId]; if (f.verb === 'incident') return f.place ? `the trouble at ${f.place} in ${f.y}` : null; const t = WRONG[f.verb] ? WRONG[f.verb](f) : null; return t && t.split(' ').length <= 9 ? t + ' in ' + f.y : null; };
   const nm = id => { const p = P(id); return p ? full(p) : null; };
   const companions = p => p && p.legend ? (p.bonds || []).filter(b => b.kind === 'companion').map(b => P(b.id)).filter(q => q && !q.died && q.place === p.place) : [];
-  const defStr = (hf, pl) => strength(hf) * (1 + (pl.walls || 0) * .35) * (hf.places.length > 1 ? .6 : 1);
 
   // the broad history's stories and customs: remembered when the same sides meet again
   const BR = (typeof BROAD !== 'undefined' && BROAD) || null;
@@ -34,17 +33,15 @@
   const H = {
     siegeFailed(f) {
       const a = F(f.fac), hf = F(f.harmFaction), pl = W.places[f.place]; if (!a || !hf || !pl) return;
-      const s = strength(a) * EXT.reachMult(a, pl.name), d = defStr(hf, pl), al = ally(hf);
-      if (pl.walls && d > s) return { real: true, text: `the walls of ${pl.name} held` };
-      if (d > s * 1.3) return { real: true, text: al ? `${hf.name} had ${al.name} behind them, and the attackers were outnumbered` : 'the attackers were outnumbered' };
-      if (W.season === 4) return { real: true, text: 'winter came on before the walls could be taken' };
-      if ((a.food || 9) < 2) return { real: true, text: 'the attackers were short of food and could not stay' };
+      const c = HELP.siegeCause(f); /* the true cause, shared with the siege tales */
+      if (c) return { real: true, text: { walls: `the walls of ${pl.name} held`, relief: `${hf.name} had ${c.ally && c.ally.name} behind them, and the attackers were outnumbered`,
+        outnumbered: 'the attackers were outnumbered', winter: 'winter came on before the walls could be taken', hungry: 'the attackers were short of food and could not stay' }[c.how] };
       return { real: false, text: pickMade(a.name, T('sickness broke out in their camp', 'their ladders were too short for the walls', 'a night sally burned their siege works', 'their captains quarrelled over the plan of attack', 'the assault went in piecemeal and was thrown back', { t: 'rain turned the approaches to mud', s: wet })) };
     },
     placeTaken(f) {
       const a = F(f.fac), pl = W.places[f.place]; if (!a || !pl) return;
       const hf = F(f.harmFaction); if (!hf) return;
-      if ((hf.food || 9) < 1) return { real: true, text: 'the defenders were starving' };
+      if ((HELP.siegeCause(f) || {}).how === 'starved') return { real: true, text: 'the defenders were starving' };
       const s = strength(a), d = strength(hf); if (s >= d) return; // the stronger side won: nothing to explain
       return { real: false, text: pickMade(a.name, T('a gate was forced at night', { t: 'the defenders were caught in the fields at harvest', s: [3] }, 'the defenders broke when their line was turned')) };
     },

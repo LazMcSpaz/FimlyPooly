@@ -101,6 +101,17 @@ for p in walk():
         if n:
             fails.append(f"{rel(p)} has {n} case(s) of long-line (over {maxc} characters). Break the line up.")
 
+# 8. An EXT hook is defined once per file: a second definition silently replaces the first
+#    (it once dropped spawnBeast's "from the zone" switch). Wrapping another file's hook is fine.
+for p in walk(base=ROOT / "peoplesim"):
+    if p.suffix == ".js":
+        seen = {}
+        for name in re.findall(r"\bEXT\.(\w+) = ", p.read_text(encoding="utf-8", errors="ignore")):
+            seen[name] = seen.get(name, 0) + 1
+        for name, n in seen.items():
+            if n > 1:
+                fails.append(f"{rel(p)} defines EXT.{name} {n} times. Keep one definition, or wrap the earlier one on purpose.")
+
 # Ratchet: known old problems live in harness/baseline.json and are tolerated.
 # New problems fail. Fixed problems drop out of the baseline automatically.
 # A counted problem ("has N case(s) of X") is tolerated while N stays at or below the baseline's N.

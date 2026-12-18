@@ -94,7 +94,10 @@
         fact({ verb: 'hostBattle', fac: lead.name, tfac: t.name, actor: lead.leader, target: t.leader, place: v ? v.place : null, size: 6, win, members: c.members, vDies });
         if (win) { t.size = Math.round(t.size * .4); if (vDies) kill(v, lead.leader);
           // a broken host scatters: its people go home, its leader (if alive) is an outlaw again
-          t.gone = true; const home = mem[0]; for (const m of members(t)) { const back = W.factions[m.prevFaction]; m.faction = back && !back.gone ? back.name : home.name; if (m === v && !v.died) { v.outlaw = true; } } for (const o of EXT.facs()) { o.wars.delete(t.name); } t.wars.clear(); t.size = 0; t.coin = 0; t.goals = []; ALIVE = null; fact({ verb: 'hostScattered', tfac: t.name, place: v ? v.place : null, size: 5, leaderAlive: !!(v && !v.died) }); }
+          /* its towns go to the host that broke it, and its seat is empty */ const towns = [...t.places]; for (const pn of towns) giveLand(t, lead, pn, 'scattered');
+          t.gone = true; const home = mem[0]; for (const m of members(t)) { const back = W.factions[m.prevFaction]; m.faction = back && !back.gone ? back.name : home.name; if (m === v && !v.died) { v.outlaw = true; } } for (const o of EXT.facs()) { o.wars.delete(t.name); } t.wars.clear(); t.size = 0; t.coin = 0; t.goals = []; ALIVE = null;
+          if (v) v.offices = v.offices.filter(o => o !== 'leader'); t.leader = null; t.council = [];
+          fact({ verb: 'hostScattered', fac: lead.name, tfac: t.name, place: v ? v.place : null, size: 5, leaderAlive: !!(v && !v.died), towns }); }
         else for (const m of mem) m.size = Math.max(0, Math.round(m.size * .97));
       }
     }

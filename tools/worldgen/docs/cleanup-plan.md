@@ -89,6 +89,12 @@ Touches: goals_6_beasts.js, goals_9_hosts.js, goals_9zz_reasons.js, goals_9zzh7_
 Note: the siege module picks how a siege went from the reasons layer's `r2`, so the history now changes if the reasons layer is off. That breaks decision 0005. The siege module must work out its own true causes from the world.
 Done when: each bug has a fix and a coherence rule that would catch it; a switch (`NOREASONS=1`) turns the reasons layer off, and seeds 1–8 give the same history with and without it.
 Verify: coherence 1–24
+Done: 2026-12-18, COMMIT.
+- spawnBeast: a second definition in goals_6_beasts.js replaced the first and dropped "from the zone"; removed. Check script now fails on an EXT hook defined twice in one file. 23 beasts across seeds 1–24 now say they came out of the zone.
+- Scattered host: its towns go to the host that broke it, its seat and council are emptied; the line names who took the towns. Coherence: "town held by a gone house". (None of 25 scatters in seeds 1–24 held a town, so this guards a rare case.)
+- Siege tales: the true cause comes from HELP.siegeCause, which the reasons layer also uses for its text; nothing reads the reasons layer's words any more.
+- `NOREASONS=1` turns the reasons layer off; harness/no-reasons.sh shows seeds 1–8 give the same history either way.
+- Finding, not changed: siege tales almost never pick "terms" (0 before, 1 now in seeds 1–24).
 
 ## 10b. Guilds: independent rivals and an optional specialty (Sellswords plan step 3)
 Why (plain English): Laz (2026-12-17): rival sword companies, mages' guilds or syndicates needn't be breakaways; two can spring up in different parts of the island to fill a need. A guild may gain a specialty through its history (for example caravan protection) and feud when it moves into another's work, but needn't. Today every rival is a breakaway (`origin: 'split'`, broad.js) and no guild has a specialty.

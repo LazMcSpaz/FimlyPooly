@@ -236,7 +236,8 @@ module.exports = {
   coalitionFormed: f => `${U(J(f.members))} banded together against ${f.tfac}, ${f.reason}${f.hero ? `; ${f.hero} stood with them` : ''}.`,
   coalitionEnded: f => `The league against ${f.tfac} broke up${f.how === 'gone' ? `: ${f.tfac} was no more` : f.how === 'tired' ? ', worn out by years of war' : `: ${f.tfac} had been cut back`}.`,
   hostBattle: (f, x) => `${U(J(f.members))} brought ${f.tfac} to battle${f.place ? ' near ' + f.place : ''}; ${f.win ? 'the host was broken' + (f.vDies ? ' and ' + f.snap.target.name + ' was killed' : '') : 'the host held'}.`,
-  hostScattered: f => `${U(f.tfac)} scattered; its people went home${f.leaderAlive ? ', and its leader fled back to the hills' : ''}.`,
+  hostScattered: f => `${U(f.tfac)} scattered; its people went home${f.leaderAlive ? ', and its leader fled back to the hills' : ''}`
+    + `${f.towns && f.towns.length ? `. ${U(f.fac)} took ${f.towns.join(' and ')}` : ''}.`,
   // great workings
   workingBegun: (f, x) => f.side === 'hero' ? `${x.a} set out to work ${f.name}, to ${f.what}.` : `In secret, ${x.a} began gathering what ${f.name} needs, to ${f.what}.`,
   componentGot: (f, x) => ({ relic: `${x.a} took ${f.relic || 'an old relic'}${f.target ? ' from ' + x.t : ''}.`, beastHeart: f.heart ? `${x.a} and their company killed ${f.heart} at ${f.place} and cut out its heart.` : `${x.a} dug up the heart they had kept, salted, from an old kill.`, barrow: `${x.a} went into ${f.place ? 'the edge of the zone past ' + f.place : 'the zone'} and came back carrying its earth.`, blood: `${x.a} got close enough to ${x.t} to draw blood, and was gone before the guards came.`, life: `${x.a} killed ${x.t}: a life given up for a working.`, field: `${x.a} walked the battlefield at ${f.place} by night.`, blessing: `${x.a} knelt at the grave of a hero at ${f.place}.` })[f.comp],

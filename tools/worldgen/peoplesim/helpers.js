@@ -22,6 +22,25 @@
   H.liveTowns = () => Object.values(W.places).filter(pl => pl.holder && !pl.swallowed); /* held and not swallowed by the wild */
   H.townsOf = f => (f ? Object.values(W.places).filter(pl => pl.holder === f.name) : []);
 
+  /* Wars */
+  H.allyOf = f => (W.allies || []).filter(x => x.active && (x.a === f.name || x.b === f.name))
+    .map(x => W.factions[x.a === f.name ? x.b : x.a]).find(o => o && !o.gone); /* a standing ally, if any */
+  H.defenceAt = (hf, pl) => strength(hf) * (1 + (pl.walls || 0) * .35) * (hf.places.length > 1 ? .6 : 1); /* a house defending one town */
+  /* siegeCause(fact): the true cause, read from the world when the fact is made, for siegeFailed and placeTaken.
+     Returns { how, ally } with how one of walls, relief, outnumbered, winter, hungry (siegeFailed) or starved (placeTaken),
+     or null when the world shows no clear cause. The siege tales and the reasons layer both read this. */
+  H.siegeCause = f => {
+    const a = W.factions[f.fac], hf = W.factions[f.harmFaction], pl = W.places[f.place]; if (!a || !hf || !pl) return null;
+    if (f.verb === 'placeTaken') return (hf.food || 9) < 1 ? { how: 'starved' } : null; /* food 0 means not tracked, as before */
+    if (f.verb !== 'siegeFailed') return null;
+    const s = strength(a) * EXT.reachMult(a, pl.name), d = H.defenceAt(hf, pl), al = H.allyOf(hf);
+    if (pl.walls && d > s) return { how: 'walls' };
+    if (d > s * 1.3) return al ? { how: 'relief', ally: al } : { how: 'outnumbered' };
+    if (W.season === 4) return { how: 'winter' };
+    if ((a.food || 9) < 2) return { how: 'hungry' };
+    return null;
+  };
+
   /* Places and regions */
   /* regionOf(place, fallback, needXY): the quarter of the island; `fallback` when there is no place or no climate map
      (or, with needXY, when the place has no map position) */

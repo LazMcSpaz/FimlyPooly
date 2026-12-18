@@ -90,7 +90,7 @@
   "peoplesim/goals_9zzh5_swords.js has 6 case(s) of long-line (over 200 characters). Break the line up.",
   "peoplesim/goals_9zzh6_war.js has 5 case(s) of long-line (over 200 characters). Break the line up.",
   "peoplesim/goals_9zzh6_war.js has 7 case(s) of comment-after-code (standard 9: use /* */ after code; // can silently cut a joined line).",
-  "peoplesim/goals_9zzh7_sieges.js has 14 case(s) of long-line (over 200 characters). Break the line up.",
+  "peoplesim/goals_9zzh7_sieges.js has 13 case(s) of long-line (over 200 characters). Break the line up.",
   "peoplesim/goals_9zzh_herds.js has 3 case(s) of long-line (over 200 characters). Break the line up.",
   "peoplesim/goals_9zzh_herds.js has 4 case(s) of comment-after-code (standard 9: use /* */ after code; // can silently cut a joined line).",
   "peoplesim/goals_9zzi_land.js has 3 case(s) of comment-after-code (standard 9: use /* */ after code; // can silently cut a joined line).",

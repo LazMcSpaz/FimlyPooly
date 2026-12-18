@@ -94,7 +94,6 @@
     if (tier !== 'lesser') fact({ verb: tier === 'legend' ? 'legendCame' : 'beastCame', place: pn, size: tier === 'legend' ? 6 : 4, beast: bn(b), beastId: b.id, text: def.text, lairWord: fromZone ? 'came out of ' + (def.zoneName || Z.zone) + ' and made its lair near' : 'made its lair ' + LAIRWORD[(def.hab || habOf(pn)).find(h => habOf(pn).includes(h)) || 'plains'], roams: !!def.roams, how: def.roams ? 'seen' : def.under ? 'under' : def.sea ? 'sea' : def.walls ? 'woke' : def.cal ? 'zone' : 'lair', zone: Z.zone, why: [] });
     return b;
   }
-  EXT.spawnBeast = (tier, def, pn) => spawn(tier, def, pn);
   function spawnTick() {
     const lesser = live().filter(b => b.tier === 'lesser'), great = live().filter(b => b.tier === 'great'), legend = live().filter(b => b.tier === 'legend');
     if (lesser.length < 3 && rnd() < .3 * K.beasts * (EXT.wildPress ? EXT.wildPress('lesser') : 1)) { const edge = EXT.zoneEdge(); if (Z.rate && edge.length && rnd() < .4) spawn('lesser', BEASTS.zoneLesser[ck], pick(edge), true); else { const def = pick(BEASTS.lesser); const pn = where(def); if (pn) spawn('lesser', def, pn); } }
