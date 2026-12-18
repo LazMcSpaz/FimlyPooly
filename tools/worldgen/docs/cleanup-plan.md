@@ -57,7 +57,7 @@ Risk: medium (world-changing)
 Touches: sim.js, goals_1, 2, 3, 4, 7, m, x, y, zzzz, lives
 Done when: every "married?" goes through the helper; no raw spouse checks remain in the baseline.
 Verify: coherence 1–24; read remarriages in three timelines
-Done: 2026-12-18, COMMIT. 31 single checks and 9 married checks use HELP.married. Seed 3: living widowed at the end 53 → 18, married 102 → 160; no bigamy (checked inside the run, since coherence can't see people dead over 80 years). Uncovered: a landless house left with only small children made a toddler its leader (seed 11, a 2-year-old founded a town); such a house now waits, leaderless and idle, until a child grows up.
+Done: 2026-12-18, d6d0690. 31 single checks and 9 married checks use HELP.married. Seed 3: living widowed at the end 53 → 18, married 102 → 160; no bigamy (checked inside the run, since coherence can't see people dead over 80 years). Uncovered: a landless house left with only small children made a toddler its leader (seed 11, a 2-year-old founded a town); such a house now waits, leaderless and idle, until a child grows up.
 
 ## 7. Leaders, standing houses and held towns, one answer each
 Why (plain English): about 40 places read a dead leader as still leading; "is this house standing" has four meanings; "who holds this town" eight.
