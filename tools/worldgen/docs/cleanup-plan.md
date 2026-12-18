@@ -89,7 +89,7 @@ Touches: goals_6_beasts.js, goals_9_hosts.js, goals_9zz_reasons.js, goals_9zzh7_
 Note: the siege module picks how a siege went from the reasons layer's `r2`, so the history now changes if the reasons layer is off. That breaks decision 0005. The siege module must work out its own true causes from the world.
 Done when: each bug has a fix and a coherence rule that would catch it; a switch (`NOREASONS=1`) turns the reasons layer off, and seeds 1–8 give the same history with and without it.
 Verify: coherence 1–24
-Done: 2026-12-18, COMMIT.
+Done: 2026-12-18, be90d7f.
 - spawnBeast: a second definition in goals_6_beasts.js replaced the first and dropped "from the zone"; removed. Check script now fails on an EXT hook defined twice in one file. 23 beasts across seeds 1–24 now say they came out of the zone.
 - Scattered host: its towns go to the host that broke it, its seat and council are emptied; the line names who took the towns. Coherence: "town held by a gone house". (None of 25 scatters in seeds 1–24 held a town, so this guards a rare case.)
 - Siege tales: the true cause comes from HELP.siegeCause, which the reasons layer also uses for its text; nothing reads the reasons layer's words any more.
