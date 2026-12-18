@@ -64,6 +64,8 @@ function render(W, h) {
       case 'townMixed': return `${f.place} had become a town of ${f.peoples.join(' and ')} together, with their own streets and their own shrines.`;
       case 'matchMade': return `${short(f.actor)} and ${short(f.target)} were married, joining ${f.fac} and ${f.tfac}${f.gift > 0 ? `; ${Number(f.gift).toLocaleString()} coin went with the match` : ''}.`;
       case 'taxFlight': return `In a bad year ${f.fac} still taxed hard, and ${f.n} people left their fields for the lands of ${f.tfac}.`;
+      case 'lawCopied': return `${short(f.actor)} of ${f.fac} made the law of ${f.tfac} their own: ${f.law}.`;
+      case 'lawLapsed': return `Nobody in the lands of ${f.fac} kept the law any more, and nobody made them: ${f.law}.`;
       case 'murrain': return `A murrain ran through the herds in the ${f.region || 'island'}, worst around ${f.place}; ${f.count >= 1000 ? 'thousands' : f.count >= 200 ? 'hundreds' : 'many'} of beasts died.`;
       case 'herdsEaten': return `${FA(f)} slaughtered their herds to get through the famine.`;
       case 'badHarvest': return f.region && f.region !== 'island' ? `A poor harvest in the ${f.region} of the island, worst around ${f.place}.` : `A poor harvest across the island.`;

@@ -33,7 +33,7 @@
       const f = fact({ verb: 'sicknessCame', place: pl.name, what, via, size: 4, fac: pl.holder }); sickness.push({ place: pl.name, what, cause: f.id, start: W.year, toll: 0, hops: 0, done: new Set([pl.name]) }); }
     for (const s of sickness.slice()) {
       const pl = W.places[s.place]; if (!pl) { sickness.splice(sickness.indexOf(s), 1); continue; }
-      const dead = Math.round(pl.size * (.01 + rnd() * .04) * Math.min(2, K.sickness)); pl.size = Math.max(200, pl.size - dead); s.toll += dead; { const hf = W.factions[pl.holder]; if (hf) hf.size = Math.max(100, hf.size - dead); }
+      const dead = Math.round(pl.size * (.01 + rnd() * .04) * Math.min(2, K.sickness) * (EXT.lawMult ? EXT.lawMult(pl, 'sickhouse') : 1)); pl.size = Math.max(200, pl.size - dead); s.toll += dead; { const hf = W.factions[pl.holder]; if (hf) hf.size = Math.max(100, hf.size - dead); }
       const named = folk(pl).filter(p => rnd() < (age(p) > PEOPLES[p.people].life * .7 || age(p) < 8 ? .12 : .03)).slice(0, 2);
       for (const p of named) { p.diedOf = s.what; kill(p, null); fact({ verb: 'diedOfSickness', actor: p.id, place: pl.name, what: s.what, size: 2, cause: s.cause });
         const orphans = p.children.map(P).filter(c => c && !c.died && !grown(c)); const other = p.parents.length ? null : null;
@@ -50,10 +50,12 @@
       else if (W.year - s.start >= 2 || rnd() < .25) { fact({ verb: 'sicknessEnded', place: s.place, what: s.what, toll: s.toll, size: 3, cause: s.cause }); sickness.splice(sickness.indexOf(s), 1); }
     }
     // --- flood (coast storm or river), town fire, storm at sea
-    if (rnd() < .008 * K.disasters) { const pl = pick(ts); const coastal = pl.coast; const lost = Math.round(pl.size * (.01 + rnd() * .03)); pl.size -= lost; { const hf = W.factions[pl.holder]; if (hf) hf.size = Math.max(100, hf.size - lost); } pl.food = Math.max(0, (pl.food || 3) - 1);
+    const wpk = (a, w) => { const ws = a.map(w); let r = rnd() * ws.reduce((s, v) => s + v, 0); for (let i = 0; i < a.length; i++) { r -= ws[i]; if (r <= 0) return a[i]; } return a[a.length - 1]; }; // exposure (2026-12-18)
+    const wet = pl => ((W.pw && W.pw[pl.name]) || 1);
+    if (rnd() < .008 * K.disasters) { const pl = wpk(ts, p => (p.coast ? 1 : .3) + (['valley', 'crossing', 'grain'].includes(p.kind) ? .6 : 0) + Math.max(0, wet(p) - 1) * 4); const coastal = pl.coast; const lost = Math.round(pl.size * (.01 + rnd() * .03) * (EXT.lawMult ? EXT.lawMult(pl, 'floodmark') : 1)); pl.size -= lost; { const hf = W.factions[pl.holder]; if (hf) hf.size = Math.max(100, hf.size - lost); } pl.food = Math.max(0, (pl.food || 3) - 1);
       const f = fact({ verb: 'flood', place: pl.name, coastal, lost, size: 3, fac: pl.holder }); const vics = folk(pl).filter(() => rnd() < .04).slice(0, 1); for (const v of vics) { kill(v, null); fact({ verb: 'drowned', actor: v.id, place: pl.name, size: 2, cause: f.id }); }
       aftermath(pl, f, 'flood'); }
-    if (rnd() < .007 * K.disasters) { const pl = pick(ts); const f = fact({ verb: 'townFire', place: pl.name, street: pick(['the tanners\' row', 'the market street', 'the old quarter', 'the boat-sheds', 'the granary lane']), size: 3, fac: pl.holder });
+    if (rnd() < .007 * K.disasters) { const pl = wpk(ts, p => (.4 + Math.max(0, 1 - wet(p)) * 4) * (EXT.lawMult ? EXT.lawMult(p, 'thatch') : 1)); const f = fact({ verb: 'townFire', place: pl.name, street: pick(['the tanners\' row', 'the market street', 'the old quarter', 'the boat-sheds', 'the granary lane']), size: 3, fac: pl.holder });
       const hero = pick(folk(pl).filter(p => grown(p) && p.vals.honour > 1.1)); if (hero && rnd() < .5) { fact({ verb: 'fireHero', actor: hero.id, place: pl.name, size: 3, cause: f.id, saved: 2 + Math.floor(rnd() * 8) }); hero.rep[hero.faction] = clamp((hero.rep[hero.faction] || 0) + 2, -10, 10); }
       if (rnd() < .35) { const b = pick(folk(pl).filter(p => grown(p) && !(hero && p.id === hero.id))); if (b) fact({ verb: 'fireBlamed', target: b.id, place: pl.name, size: 3, harm: 1, cause: f.id, how: pick(['a lamp left burning', 'a grudge', 'a working gone wrong', 'nothing anyone could prove']) }); }
       aftermath(pl, f, 'fire'); }
