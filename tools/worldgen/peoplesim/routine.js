@@ -12,6 +12,7 @@ function thin(W) {
     tradeGrain: { key: pair, gap: 25 },
     badHarvest: { key: f => f.region || 'x', gap: 6 },
     murrain: { key: f => f.region || 'x', gap: 8 },
+    matchMade: { key: f => [f.fac, f.tfac].sort().join('|'), gap: 5 },
     peoplesUneasy: { key: f => f.place, gap: 12 },
     shipCame: { key: f => f.place, gap: 8 },
     fieldsCleared: { key: f => f.place, gap: 10 },

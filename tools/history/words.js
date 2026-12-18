@@ -62,6 +62,7 @@ function render(W, h) {
       case 'mastersLured': return `${FA(f)} lured ${f.n} master ${({ smith: 'smiths', boatwright: 'boatwrights', mason: 'masons', weaver: 'weavers' })[f.craft]} away from ${f.place} to ${f.to}, and ${f.tfac} did not forgive it.`;
       case 'peoplesUneasy': return `The ${f.people} of ${f.place} grumbled at being ruled by ${f.fac}, who were not their own.`;
       case 'townMixed': return `${f.place} had become a town of ${f.peoples.join(' and ')} together, with their own streets and their own shrines.`;
+      case 'matchMade': return `${short(f.actor)} and ${short(f.target)} were married, joining ${f.fac} and ${f.tfac}${f.gift > 0 ? `; ${Number(f.gift).toLocaleString()} coin went with the match` : ''}.`;
       case 'murrain': return `A murrain ran through the herds in the ${f.region || 'island'}, worst around ${f.place}; ${f.count >= 1000 ? 'thousands' : f.count >= 200 ? 'hundreds' : 'many'} of beasts died.`;
       case 'herdsEaten': return `${FA(f)} slaughtered their herds to get through the famine.`;
       case 'badHarvest': return f.region && f.region !== 'island' ? `A poor harvest in the ${f.region} of the island, worst around ${f.place}.` : `A poor harvest across the island.`;
