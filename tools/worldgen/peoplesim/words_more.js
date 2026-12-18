@@ -340,7 +340,7 @@ module.exports = {
   caughtOnRoad: (f, x) => `${x.a} was seen on the road to ${f.place} and turned back; ${f.warned ? C(f.warned) + ' were warned' : x.t + ' was warned' + (f.guarded ? ' and already on guard' : '')}.`,
   died: (f, x) => `${x.a} died${f.of === 'age' ? ' of old age' : ' of an illness'}${f.heir ? ', leaving the seat without its named heir' : ''}.`,
   plunderFail: f => `${C(f.fac)} raided ${f.tfac} at ${f.place} for plunder and was driven off.`,
-  cattleRaid: (f, x) => `${x.a} led a raid on the herds of ${f.tfac} at ${f.place} and came home with ${n(f.lootCoin)} coin's worth of mossbacks.`,
+  cattleRaid: (f, x) => `${x.a} led a raid on the herds of ${f.tfac} at ${f.place} and ${f.head ? `drove off ${n(f.head)} head of the herds, selling some along the way for ${n(f.lootCoin)} coin` : `came home with ${n(f.lootCoin)} coin's worth of mossbacks`}.`,
   cattleRaidFail: (f, x) => `${x.a} led a raid on the herds of ${f.tfac} at ${f.place} and was beaten off${f.dead ? `; ${f.snap.actor.name} was killed` : ''}.`,
   // standing
   buildHall: (f, x) => `${x.a} paid for ${f.what}${f.place ? ' at ' + f.place : ''}.`,

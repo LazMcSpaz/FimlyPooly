@@ -166,7 +166,7 @@ function baseStrength(f) {
   const ms = members(f);
   const ret = ms.filter(p => !(p.sittingOut > W.year)).reduce((s, p) => s + p.retainers, 0);
   const levy = f.size * 0.02 * clamp(1 - f.food / 15, .3, 1);
-  return ret + levy + (f.coin || 0) / (DAY * 200);
+  return (ret + levy) * (EXT.armsMult ? EXT.armsMult(f) : 1) + (f.coin || 0) / (DAY * 200); // short of metal, fighters count for less (goals_9zzh2_stocks.js)
 }
 
 // what a grievance is about: the latest wrong the target's side did to us (as we believe it)
@@ -628,7 +628,7 @@ function economy() {
     const war = f.wars.size;
     // food: harvest in autumn, fish all year on the coast, three months eaten a season
     if (W.season === 3) f.grain += (1 + (f.grainBonus || 0)) * f.size * MONEY.BASE_YIELD * land * weatherOf(pls) * (.9 + rnd() * .2) * Math.pow(.75, war) * Math.pow(.95, cutOff);
-    if (pls.some(p => p.coast)) f.grain += f.size * MONEY.COAST_FISH * Math.pow(.9, cutOff) * (EXT.fishMult ? EXT.fishMult() : 1);
+    if (pls.some(p => p.coast)) f.grain += f.size * MONEY.COAST_FISH * Math.pow(.9, cutOff) * (EXT.fishMult ? EXT.fishMult() : 1) * (EXT.keepMult ? EXT.keepMult(f) : 1); // no salt, less of the catch keeps
     else if (pls.some(p => p.kind === 'lakefish')) f.grain += f.size * MONEY.COAST_FISH * .7 * Math.pow(.9, cutOff); // lake towns fish their lakes (their fields are from the map now)
     f.grain -= f.size * 3 * ((f.rationed || 0) >= W.year ? .8 : 1); // rationing stretches stores
     const home = pls.reduce((s, p) => s + (p.base || p.size || 0), 0);
@@ -871,7 +871,7 @@ fs.writeFileSync(`${__dirname}/out/log_${SEED}.json`, JSON.stringify(W.facts.map
 if (BROAD) { // end state for the game export
   const nm = id => { const p = W.persons.get(id); return p ? { id, name: full(p), age: age(p), role: p.role, fac: p.fac, alive: !p.dead } : null; };
   const st = { seed: SEED, knobs: K, year: W.year, zone: W.zone ? W.zone.zone || null : null, zoneThreat: !!(W.zone && W.zone.rate), factions: Object.values(W.factions).map(f => ({ seatName: f.seat || null, name: f.name, people: f.people, gone: !!f.gone, size: Math.round(f.size || 0), places: f.places || [], leader: nm(f.leader), gov: f.gov, armed: Math.round(f.armed || 0), coin: Math.round(f.coin || 0), college: !!f.college })),
-    places: Object.values(W.places).map(p => ({ ledger: (W.ledger || {})[p.name] || null, name: p.name, holder: p.holder, lastHolder: p.lastHolder || null, emptiedY: p.emptiedY || null, swallowedY: p.swallowedY || null, people: p.people, size: Math.round(p.size || 0), walls: p.walls || 0, lord: nm(p.lord), held: p.held || [], coast: !!p.coast, x: p.x, y: p.y, id: p.id, founded: p.founded, swallowed: p.swallowed || null, swallowedBy: p.swallowedBy || null, near: p.x == null ? ((NEIGHBOURS.find(n => n[0] === p.name) || [])[1] || null) : null })),
+    places: Object.values(W.places).map(p => ({ ledger: (W.ledger || {})[p.name] || null, name: p.name, holder: p.holder, herds: p.herds || null, land: p.land,  lastHolder: p.lastHolder || null, emptiedY: p.emptiedY || null, swallowedY: p.swallowedY || null, people: p.people, size: Math.round(p.size || 0), walls: p.walls || 0, lord: nm(p.lord), held: p.held || [], coast: !!p.coast, x: p.x, y: p.y, id: p.id, founded: p.founded, swallowed: p.swallowed || null, swallowedBy: p.swallowedBy || null, near: p.x == null ? ((NEIGHBOURS.find(n => n[0] === p.name) || [])[1] || null) : null })),
     wrongs: W.wrongs.filter(w => !w.closedHow).map(w => ({ kind: w.kind, size: w.size, by: w.by, to: w.to, y: w.y, text: (() => { try { return wrongText(w); } catch (e) { return null; } })() || (W.facts[w.factId] && (W.facts[w.factId].wtext || W.facts[w.factId].text)) || null, verb: W.facts[w.factId] && W.facts[w.factId].verb, place: W.facts[w.factId] && W.facts[w.factId].place })),
     villages: W.villages || [], keeps: W.keeps || [], bands: W.bands || [],
     calamities: W.calamities || [], wrecks: W.wrecks || [],

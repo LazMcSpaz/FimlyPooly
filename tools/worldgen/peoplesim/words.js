@@ -35,6 +35,12 @@ function render(W, h) {
       case 'bloodPriceRefused': return `${a} refused to pay the ${(+f.amount).toLocaleString('en-US')} blood-price demanded by ${t}.`;
       case 'arbiter': { const aw = f.award ? (f.award.amount ? f.award.what + ' of ' + (+f.award.amount).toLocaleString('en-US') + ' coin' : f.award.what) : 'payment of 30'; return `The arbiter ${short(f.actor)} heard ${f.tfac} against ${f.ofac}${f.matter ? (f.matterClause ? ' over what happened in ' + f.matter.replace(/^(\d+): /, '$1, when ') + ',' : ' over ' + f.matter.replace(/^\d+: /, '')) : ''} and ruled that ${f.ofac} ${f.ruling === 'guilty' ? 'was at fault' + (f.basis ? ', since ' + f.basis : '') : f.justified ? 'was not at fault, since it answered ' + f.justified.replace(/^\d+: /, '') : 'was not at fault' + (f.basis ? ', since ' + f.basis : '')}${f.ruling === 'guilty' ? (f.accepted ? `; ${f.ofac} accepted and owed ${aw}${f.choice ? ', ' + f.choice : ''}` : `; ${f.ofac} would not accept it${f.choice ? ': ' + f.choice : ''}`) : ''}.`; }
       case 'withhold': return `${FA(f)} ${/s$/.test(f.fac) ? f.what.replace(' its ', ' their ') : f.what} ${f.tfac}.`;
+      case 'goodsRefused': return `${FA(f)} needed ${f.what} and ${f.tfac} would not sell it to them.`;
+      case 'goodsShort': return `${FA(f)} were short of ${f.what} and could find none to buy.`;
+      case 'goodsBought': return `${FA(f)} bought ${f.what} from ${f.tfac} for ${f.amount} coin.`;
+      case 'wallsDecayed': return `The walls of ${f.place} fell into disrepair: there was no timber to mend them.`;
+      case 'murrain': return `A murrain ran through the herds in the ${f.region || 'island'}, worst around ${f.place}; ${f.count > 1000 ? 'thousands' : 'hundreds'} of beasts died.`;
+      case 'herdsEaten': return `${FA(f)} slaughtered their herds to get through the famine.`;
       case 'badHarvest': return f.region && f.region !== 'island' ? `A poor harvest in the ${f.region} of the island, worst around ${f.place}.` : `A poor harvest across the island.`;
       case 'famine': return f.ended && (f.lasted || 0) < 1 && (f.dead || 0) < 400 ? `A hungry season among ${f.fac}: the stores ran out before the harvest.` : `Famine among ${f.fac}: the stores ran out.`;
       case 'famineEnd': return `The famine among ${f.fac} ended${(f.lasted || 0) >= 2 ? ' after ' + f.lasted + ' years' : ''}; about ${(+f.amount).toLocaleString('en-US')} people had died or left.`;
