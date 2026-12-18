@@ -22,7 +22,7 @@
   EXT.creepMult = pn => { const pl = W.places[pn]; if (!pl) return 1; const empty = !pl.holder || pl.size <= 0 ? .6 : 0; const worked = pl.worked == null ? .75 : pl.worked;
     const h = pl.herds ? (pl.herds.mossback + pl.herds.tufter) / Math.max(1, (pl.base || pl.size || 1000) / 10) : 0; // grazing per head of people
     let dead = 0; for (let i = W.facts.length - 1; i >= 0 && W.facts[i].y >= W.year - 3; i--) { const x = W.facts[i]; if (x.place === pn && (x.verb === 'placeTaken' || x.verb === 'siegeFailed')) dead += .2; }
-    return Math.max(.35, 1 + empty + Math.min(.6, dead) - (worked - .5) * .5 - Math.min(.35, h * .3)); };
+    return Math.max(.6, 1 + empty + Math.min(.6, dead) - (worked - .75) * .4 - Math.min(.15, h * .08)); };
   HOOKS.economy.push(() => {
     if (W.season !== 4) return; const LW = larder();
     for (const r of REGS) { const L = LW[r], k = wildGround(r); const w = W.pw ? Object.values(W.places).filter(pl => reg(pl) === r).map(pl => W.pw[pl.name] || 1) : [1]; const wm = w.reduce((s, v) => s + v, 0) / Math.max(1, w.length);
