@@ -25,7 +25,7 @@ Risk: medium
 Touches: tools/history (generator files), tools/history/game/build.js and its bot/sweep scripts, the outside working folders, HOW-TO-RUN.md
 Done when: tools/history holds no generator files; the game's build reads tools/worldgen/peoplesim; agents work in the repo.
 Verify: still-works steps 1–7; the game's bundle builds and the bot sweep replays identically
-Done: 2026-12-18 (commit for task 2). The flat copy was deleted; the game builds from here and its bundle matches one built the old way apart from file-path labels; a bot sweep on that bundle replays identically. The game itself still has two copies (tools/history/game and a working folder outside the repo); that is the game's own cleanup, not this plan's.
+Done: 2026-12-18, 53254c2. The flat copy was deleted; the game builds from here and its bundle matches one built the old way apart from file-path labels; a bot sweep on that bundle replays identically. The game itself still has two copies (tools/history/game and a working folder outside the repo); that is the game's own cleanup, not this plan's.
 
 ## 3. Move the chronicle exporters in
 Why (plain English): the exporters' paths only work from a folder outside the repo, and three scripts point at fixed folders on one machine.
