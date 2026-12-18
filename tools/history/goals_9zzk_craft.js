@@ -12,21 +12,21 @@
   const CRAFTS = ['smith', 'boatwright', 'mason', 'weaver'];
   const SEED_OF = { ore: { smith: 8 }, stone: { mason: 8, smith: 1 }, harbour: { boatwright: 8 }, fishing: { boatwright: 4 }, pasture: { weaver: 6 }, valley: { weaver: 2, smith: 1 }, crossing: { smith: 2, mason: 1 } };
   const craftsOf = pl => { if (!pl.crafts) { const s = SEED_OF[pl.kind] || { smith: 1 }; pl.crafts = {}; for (const c of CRAFTS) pl.crafts[c] = Math.round((s[c] || 0) * (pl.base || pl.size || 1500) / 1500 * (.7 + cr() * .6)); } return pl.crafts; };
-  const VALUE = { smith: DAY * 12, boatwright: DAY * 10, mason: DAY * 8, weaver: DAY * 9 }; // coin a year from one master's goods
+  const VALUE = { smith: DAY * 240, boatwright: DAY * 200, mason: DAY * 160, weaver: DAY * 180 }; // coin a year from one master's goods
   EXT.craftsOf = pl => craftsOf(pl);
   EXT.smithMult = f => { const n = (f.places || []).filter(p => W.places[p]).reduce((s, p) => s + craftsOf(W.places[p]).smith, 0); return 1 + Math.min(.12, n / Math.max(30, f.size / 60) * .12); };
   const hit = (verbs, pn, yrs) => { for (let i = W.facts.length - 1; i >= 0 && W.facts[i].y >= W.year - yrs; i--) { const x = W.facts[i]; if (x.place === pn && verbs.includes(x.verb)) return true; } return false; };
   HOOKS.economy.push(() => {
     // 4.4 ships, in the sailing seasons
     if (W.season !== 4) for (const pl of Object.values(W.places)) { if (pl.swallowed || pl.kind !== 'harbour' || !pl.holder) continue; const f = W.factions[pl.holder]; if (!f || f.gone || f.wars.size) continue;
-      if (cr() < .07) { const spent = Math.round(Math.min(Math.max(0, f.coin) * .02, DAY * 250)); f.coin -= spent;
-        const wool = Math.min(craftsOf(pl).weaver * 2 + 5, 40), sold = Math.round(wool * DAY * 4); f.coin += sold;
+      if (cr() < .07) { const spent = Math.round(Math.min(Math.max(0, f.coin) * .02, DAY * 5000)); f.coin -= spent;
+        const wool = Math.min(craftsOf(pl).weaver * 2 + 5, 40), sold = Math.round(wool * DAY * 80); f.coin += sold;
         if (cr() < .3) fact({ verb: 'shipCame', place: pl.name, fac: f.name, size: 1, spent, sold, what: ['Sunbark', 'Duskseed', 'Gold thread'][Math.floor(cr() * 3)] }); pl.shipY = W.year; } }
     if (W.season !== 4) return;
     // 4.3 crafts, once a year
     for (const pl of Object.values(W.places)) { if (pl.swallowed) continue; const c = craftsOf(pl), f = pl.holder && W.factions[pl.holder];
       const scattered = hit(['placeTaken', 'townSacked'], pl.name, 1) ? .3 : hit(['sicknessCame', 'diedOfSickness'], pl.name, 1) ? .1 : f && f.inFamine ? .08 : 0;
-      for (const k of CRAFTS) { if (scattered) c[k] = Math.floor(c[k] * (1 - scattered)); else if (f && !f.wars.size && c[k] >= 3 && cr() < .5) c[k] += 1; }
+      for (const k of CRAFTS) { if (scattered) c[k] = Math.floor(c[k] * (1 - scattered)); else if (f && !f.wars.size && c[k] >= 3 && c[k] < Math.max(8, (pl.base || pl.size || 1500) / 120) && cr() < .5) c[k] += 1; } /* masters only as many as the town can keep busy */
       if (f && !f.gone) { const coin = CRAFTS.reduce((s, k) => s + c[k] * VALUE[k], 0); f.coin += Math.round(coin * (f.wars.size ? .5 : 1)); }
       for (const k of CRAFTS) { if (c[k] >= 30 && !(pl.famed || {})[k] && !Object.values(W.places).some(o => o !== pl && (o.famed || {})[k] && !o.swallowed)) { pl.famed = pl.famed || {}; pl.famed[k] = W.year; fact({ verb: 'craftFamed', place: pl.name, fac: pl.holder, size: 2, craft: k }); } } }
     // a rich house with few hands lures masters from a neighbour

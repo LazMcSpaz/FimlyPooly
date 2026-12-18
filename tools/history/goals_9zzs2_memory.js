@@ -1,5 +1,5 @@
 // Root 12, memory and truth (2026-12-18; weak spots 12.1, 12.2, 12.3, 12.4).
-// 12.1 Stories change as they travel: when news of a big deed reaches a town three or more days' steps from where it happened,
+// 12.1 Stories change as they travel: when news of a big deed reaches a town two or more steps along the roads from where it happened,
 //      the town may hold its own version: bigger than it was, or with the blame shifted onto a house that town already hates.
 //      Versions are kept on the fact (told: town -> { bigger, blamed }) for games to show different accounts in different towns.
 // 12.2 Songs travel: a song made about someone spreads town to town, and where it is sung its subject's name rises (a song of

@@ -5,7 +5,7 @@
 // 10.2 Magic is hired for what the town actually needs: a sickness in the house, a dry year, a blight or hunger, storms on the
 //      coast. A working that succeeds changes that for a while: the sickness ends, the fields are watered, the stores are warded,
 //      the walls raised, the sea calmed. A mage trained at a school, or with many workings behind them, succeeds more often.
-// 10.3 Every working leaves strain on its town, failed and wrong ones more; strain fades slowly. A town with heavy strain sees
+// 10.3 Every working leaves strain on its town, failed and wrong ones more; strain fades slowly. A town with heavy strain (over about four) sees
 //      strange signs, draws beasts, and makes a great working more likely to go wrong. Own dice.
 (() => {
   let gs = SEED * 9241 + 59; const gr = () => ((gs = (gs * 16807) % 2147483647) / 2147483647);
@@ -31,7 +31,7 @@
     for (const w of (W.workings || [])) if (w.stage && w.stage !== 'gather' && !w.strained && W.places[w.site]) { w.strained = true; EXT.strainAdd(W.places[w.site], 6); }
     if (W.season !== 4) return;
     for (const pl of Object.values(W.places)) { if (!pl.strain) continue; pl.strain *= .97;
-      if (pl.strain > 12 && gr() < .15 && W.year - (pl.strainSignY || -99) >= 8) { pl.strainSignY = W.year; fact({ verb: 'strainSign', place: pl.name, size: 2, sign: ['the well water ran warm in winter', 'birds would not land on the walls', 'shadows fell the wrong way at noon', 'the bells rang by themselves', 'frost grew in shapes like writing'][Math.floor(gr() * 5)] }); } }
+      if (pl.strain > 4 && gr() < .2 && W.year - (pl.strainSignY || -99) >= 8) { pl.strainSignY = W.year; fact({ verb: 'strainSign', place: pl.name, size: 2, sign: ['the well water ran warm in winter', 'birds would not land on the walls', 'shadows fell the wrong way at noon', 'the bells rang by themselves', 'frost grew in shapes like writing'][Math.floor(gr() * 5)] }); } }
   });
   EXT.strainAt = pn => (W.places[pn] || {}).strain || 0;
 })();

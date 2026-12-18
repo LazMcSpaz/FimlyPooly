@@ -39,7 +39,7 @@
   // build: vow, labour (may stall or need a patron), finish or collapse
   recipe({ goal: 'build', key: 'build.great', who: 'p', time: 4, cost: 0, w: () => 1, steps: [
     (a, g) => { if (g.started) return 'next'; g.started = 1; start(a, g, { verb: 'workBegun', what: g.what }); a.coin *= .6; return 'next'; },
-    (a, g) => { if (rnd() < .3) { const pat = pick(alive().filter(o => o.id !== a.id && o.coin > a.coin * 2 && o.place === a.place)); if (pat) { fact({ verb: 'workPatron', actor: pat.id, target: a.id, place: a.place, what: g.what, size: 2 }); pat.coin *= .8; return 'next'; } fact({ verb: 'workStalled', actor: a.id, place: home(a), what: g.what, size: 2 }); g.cool = 8; return rnd() < .3 ? 'fail' : 'wait'; } return 'next'; },
+    (a, g) => { if (rnd() < .3) { const pat = pick(alive().filter(o => o.id !== a.id && o.coin > a.coin * 2 && o.place === a.place && age(o) >= PEOPLES[o.people].adult)); /* only a grown patron (children now inherit coin) */ if (pat) { fact({ verb: 'workPatron', actor: pat.id, target: a.id, place: a.place, what: g.what, size: 2 }); pat.coin *= .8; return 'next'; } fact({ verb: 'workStalled', actor: a.id, place: home(a), what: g.what, size: 2 }); g.cool = 8; return rnd() < .3 ? 'fail' : 'wait'; } return 'next'; },
     (a, g) => { if (rnd() < .12) { const dead = 2 + Math.floor(rnd() * 12); fact({ verb: 'workCollapsed', actor: a.id, place: home(a), what: g.what, dead, size: 4, harm: 2 }); rep(a, -2); g.finished = 1; return 'done'; }
       fact({ verb: 'greatWorkDone', actor: a.id, place: home(a), what: g.what, size: 3, tags: 'gift' }); rep(a, 3); g.finished = 1; return 'done'; }] });
   // seek: go looking, perhaps more than once; find it, lose someone, or give up

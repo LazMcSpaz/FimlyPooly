@@ -5,8 +5,8 @@
 //     lord) the law withers and lapses. A law that was repealed is taken off the books. When a disaster strikes a house that
 //     has no law against it, and a neighbour that has the law has been spared, the house may copy the law.
 // 8.4 Each town has a mood. Hunger, hard taxes, a ruler of another people, a costly law, soldiers quartered for a war and
-//     unpaid swords sour it; quiet years mend it. A house's unrest is never lower than the mood of its worst town, so the
-//     existing risings read it. Own dice.
+//     unpaid swords sour it; quiet years mend it. A town in a worse mood than the house pulls the house's unrest up towards
+//     it, which the existing risings read. Own dice.
 (() => {
   let os = SEED * 2311 + 47; const or = () => ((os = (os * 16807) % 2147483647) / 2147483647);
   const KEY = t => /thatched/.test(t) ? 'thatch' : /sick-houses/.test(t) ? 'sickhouse' : /flood mark/.test(t) ? 'floodmark' : /blade/.test(t) ? 'blade' : /register/.test(t) ? 'register' : /working/.test(t) ? 'working' : /stranger/.test(t) ? 'stranger' : 'other';
@@ -36,6 +36,6 @@
       if (f.inFamine) m += 1.2; if ((f.taxHike || 0) > W.year) m += .8; if (f.wars.size) m += .3;
       if (EXT.mixOf && f.people) { const s = EXT.mixOf(pl)[f.people] || 0; if (s < .4) m += (.4 - s) * 2; }
       for (let i = W.facts.length - 1; i >= 0 && W.facts[i].y >= W.year; i--) { const x = W.facts[i]; if (x.verb === 'swordsDeserted' && x.fac === f.name) m += .8; if (x.verb === 'townSacked' && x.place === pl.name) m += 1; }
-      pl.mood = Math.min(8, m); f.unrest = Math.max(f.unrest || 0, Math.min(8, pl.mood)); }
+      pl.mood = Math.min(8, m); if (pl.mood > (f.unrest || 0)) f.unrest = (f.unrest || 0) + (pl.mood - (f.unrest || 0)) * .3; } // the worst town's mood pulls the house's unrest up, without pinning it
   });
 })();

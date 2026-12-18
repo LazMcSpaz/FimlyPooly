@@ -33,7 +33,7 @@
       if (h && h.size >= h.places.reduce((s, n) => s + (W.places[n].base || 0) * 1.15, 0) && pr() < .3) { const nb = (NEIGHBOURS || []).filter(e => e.includes(pl.name)).map(e => e[0] === pl.name ? e[1] : e[0]).map(n => W.places[n]).filter(o => o && !o.swallowed);
         const to = nb[Math.floor(pr() * nb.length)]; if (to) { const main = Object.entries(mixOf(pl)).sort((a, b) => b[1] - a[1])[0][0]; shift(to, main, .03); } }
       // unrest under a ruler of a small people
-      if (h && h.people) { const share = mixOf(pl)[h.people] || 0; if (share < .4) { h.unrest = Math.min(6, (h.unrest || 0) + .4); if (share < .25 && pr() < .02) fact({ verb: 'peoplesUneasy', fac: h.name, place: pl.name, size: 2, people: Object.entries(mixOf(pl)).sort((a, b) => b[1] - a[1])[0][0] }); } }
+      if (h && h.people) { const share = mixOf(pl)[h.people] || 0; if (share < .4) { if (share < .25 && pr() < .02) fact({ verb: 'peoplesUneasy', fac: h.name, place: pl.name, size: 2, people: Object.entries(mixOf(pl)).sort((a, b) => b[1] - a[1])[0][0] }); } }
       const m = mixOf(pl); const n = Object.keys(m).length; if (n >= 2 && !pl.mixedY && Object.values(m).filter(v => v >= .25).length >= 2) { pl.mixedY = W.year; fact({ verb: 'townMixed', place: pl.name, size: 1, peoples: Object.keys(m).filter(k => m[k] >= .25) }); } }
     // marriages across peoples this year mix the town a little
     for (let i = W.facts.length - 1; i >= 0 && W.facts[i].y >= W.year; i--) { const x = W.facts[i]; if (x.verb !== 'marry' || !x.place || !W.places[x.place]) continue; const a = P(x.actor), b = P(x.target); if (a && b && a.people !== b.people) shift(W.places[x.place], b.people, .004); }

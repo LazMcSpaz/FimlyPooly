@@ -25,12 +25,14 @@
       const f = pl.holder && W.factions[pl.holder]; const hungry = f && f.inFamine;
       // clearing: a full town with hands to spare pushes its fields out; an empty one lets them go back to scrub
       if (pl.size <= 0 || !pl.holder) pl.worked = Math.max(.3, pl.worked - .03);
+      else if (f && !crowded(f) && !hungry && pl.worked > .75) pl.worked = Math.max(.75, pl.worked - .01); // outlying fields go back to grazing when the town no longer needs them
       else if (f && !f.wars.size && (crowded(f) || hungry) && pl.worked < 1 && lr() < .5) { const was = pl.worked; pl.worked = Math.min(1, pl.worked + .03);
         if (Math.floor(was * 10) !== Math.floor(pl.worked * 10) && lr() < .5) fact({ verb: 'fieldsCleared', fac: f.name, actor: f.leader, place: pl.name, size: 1 }); }
       // soil: worn by hungry years and fighting, mended by quiet ones
       if (hungry) pl.soil = Math.max(.6, pl.soil - .03);
       if (recentAt(['placeTaken', 'siegeFailed', 'townSacked'], pl.name, 1)) pl.soil = Math.max(.6, pl.soil - .04);
-      else if (!hungry) pl.soil = Math.min(1.05, pl.soil + .01);
+      else if (!hungry && pl.worked < .95) pl.soil = Math.min(1.05, pl.soil + .01);
+      else if (pl.worked >= .95 && f && crowded(f)) pl.soil = Math.max(.75, pl.soil - .005); // every field ploughed every year wears the soil
       // veins
       if (isMine(pl) && pl.holder) { const v = vein(pl); pl.vein = Math.max(0, v - 1);
         if (v <= 20 && v > 0 && lr() < .02) { const dead = 3 + Math.floor(lr() * 20); pl.size = Math.max(0, pl.size - dead); if (f) f.size = Math.max(0, f.size - dead); fact({ verb: 'mineCollapse', place: pl.name, fac: pl.holder, size: 2, dead }); }

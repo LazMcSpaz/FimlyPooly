@@ -10,13 +10,13 @@
 (() => {
   let xs = SEED * 5381 + 7; const xr = () => ((xs = (xs * 16807) % 2147483647) / 2147483647);
   const key = (a, b) => [a, b].sort().join('|');
-  const months = f => f.size ? (f.grain || 0) / (f.size * 3) * 3 : 0; // grain in months of food (3 per person a season)
+  const months = f => f.size ? (f.grain || 0) / f.size : 0; // grain in months of food (a person eats 3 a season, 1 a month)
   // the harvest of a house at war: a war with no fighting in the growing season costs little; each fight in summer or at harvest
   // time costs a share of the crop, because the men were in the field with spears instead of sickles
   EXT.warHarvest = (f, war) => war ? Math.pow(.92, war) * Math.pow(.85, f.fieldFightsY === W.year ? Math.min(3, f.fieldFights || 0) : 0) : 1;
   EXT.warMods = (a, hf, pl) => { let s = 1, d = 1;
     const am = months(a), dm = months(hf);
-    if (am < 2) s *= .75; if (dm > 6) d *= 1.25; else if (dm < 1) d *= .7;
+    if (am < 4) s *= .75; if (dm > 14) d *= 1.25; else if (dm < 3) d *= .7; // a usual store is about ten months
     if (W.season === 4) d *= 1.3; // winter breaks sieges
     return { s, d }; };
   EXT.warCost = (a, hf, pl, win, s, d, dead) => {
@@ -27,7 +27,7 @@
     if (W.season === 2 || W.season === 3) for (const x of [a, hf]) { if (x.fieldFightsY !== W.year) { x.fieldFightsY = W.year; x.fieldFights = 0; } x.fieldFights++; }
     for (const [f, n] of [[a, lossA], [hf, lossD]]) { const h = Math.min(f.hired || 0, Math.round(n * .6)); if (h) f.hired -= h; wy.dead[f.name] = (wy.dead[f.name] || 0) + n; }
     if (win) { const share = 1 / Math.max(1, hf.places.length);
-      const loot = Math.round(Math.min(Math.max(0, hf.coin || 0) * share * .35, DAY * 3000)); if (loot > 0) { hf.coin -= loot; a.coin += loot; }
+      const loot = Math.round(Math.min(Math.max(0, hf.coin || 0) * share * .35, Math.max(DAY * 3000, taxYear(hf) * .5))); if (loot > 0) { hf.coin -= loot; a.coin += loot; }
       if (hf.stock && a.places.length && EXT.stockOf) { EXT.stockOf(a); EXT.stockOf(hf); for (const g of ['salt', 'timber', 'metal']) { const t = (hf.stock[g] || 0) * share * .7; hf.stock[g] -= t; a.stock[g] += t; } }
       const herd = EXT.herdTake && a.places.length ? EXT.herdTake(pl.name, .2, a, .7) : null;
       if (loot > DAY * 50 || (herd && herd.n > 50)) fact({ verb: 'townSacked', fac: a.name, tfac: hf.name, place: pl.name, size: 3, amount: loot, head: herd ? herd.n : 0 });
