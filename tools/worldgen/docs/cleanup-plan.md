@@ -65,7 +65,7 @@ Risk: medium (world-changing)
 Touches: goals_1 … 9 and the 9zz modules that define their own versions
 Done when: the check script finds no raw leader reads and no local town-held helpers.
 Verify: coherence 1–24
-Done: 2026-12-18, COMMIT. 89 raw leader reads use HELP.leaderOf; the held-and-not-swallowed town lists use HELP.liveTowns (new check rule raw-live-towns). Worlds identical on seeds 1–8: every death already clears the leader seat, so no module was reading a dead leader. "Is this house standing" stays `!f.gone` everywhere (one meaning in practice).
+Done: 2026-12-18, 322ae79. 89 raw leader reads use HELP.leaderOf; the held-and-not-swallowed town lists use HELP.liveTowns (new check rule raw-live-towns). Worlds identical on seeds 1–8: every death already clears the leader seat, so no module was reading a dead leader. "Is this house standing" stays `!f.gone` everywhere (one meaning in practice).
 
 ## 8. Recent facts, regions and new-fact cursors, one answer each
 Why (plain English): about twelve copies of "what happened here lately", six of "which region", five ways of finding new facts; some scan the whole history every season, which gets slow as worlds grow.
