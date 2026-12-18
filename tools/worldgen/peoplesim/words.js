@@ -60,6 +60,8 @@ function render(W, h) {
       case 'shipCame': return `A ship from over the sea put in at ${f.place} with ${f.what} to sell, and went away with tuft-wool in its hold.`;
       case 'craftFamed': return `The ${({ smith: 'smiths', boatwright: 'boatwrights', mason: 'masons', weaver: 'weavers' })[f.craft]} of ${f.place} were known across the island now.`;
       case 'mastersLured': return `${FA(f)} lured ${f.n} master ${({ smith: 'smiths', boatwright: 'boatwrights', mason: 'masons', weaver: 'weavers' })[f.craft]} away from ${f.place} to ${f.to}, and ${f.tfac} did not forgive it.`;
+      case 'peoplesUneasy': return `The ${f.people} of ${f.place} grumbled at being ruled by ${f.fac}, who were not their own.`;
+      case 'townMixed': return `${f.place} had become a town of ${f.peoples.join(' and ')} together, with their own streets and their own shrines.`;
       case 'murrain': return `A murrain ran through the herds in the ${f.region || 'island'}, worst around ${f.place}; ${f.count >= 1000 ? 'thousands' : f.count >= 200 ? 'hundreds' : 'many'} of beasts died.`;
       case 'herdsEaten': return `${FA(f)} slaughtered their herds to get through the famine.`;
       case 'badHarvest': return f.region && f.region !== 'island' ? `A poor harvest in the ${f.region} of the island, worst around ${f.place}.` : `A poor harvest across the island.`;

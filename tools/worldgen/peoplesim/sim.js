@@ -44,7 +44,7 @@ function makePerson(o) {
     born: o.born, died: null, faction: o.faction, place: o.place, house: o.house,
   }; p.name = o.name || newName(o.people, p.sex); Object.assign(p, {
     faiths: [{ faith: pp.faith, dev: clamp(1 + dev(), .5, 1.5) }],
-    vals: Object.fromEntries(Object.entries(pp.values).map(([k, v]) => [k, clamp(+(v + dev()).toFixed(2), .4, 1.8)])),
+    vals: Object.fromEntries(Object.entries(pp.values).map(([k, v]) => [k, clamp(+(v + dev() + (EXT.drift ? EXT.drift(o.people, o.place, k) : 0)).toFixed(2), .4, 1.8)])), // values drift by region (goals_9zzl_peoples.js)
     charisma: clamp(1 + dev(), .5, 1.5), defiance: clamp(1 + dev() * 1.5, .4, 1.8),
     temper: wpick(Object.entries(pp.temper).map(([k, w]) => ({ k, w }))).k,
     coin: o.coin || 10, estate: o.estate || 10, retainers: o.retainers || 0, needs: { standing: 3 },
@@ -519,7 +519,7 @@ function townClaim(fn, pl) { const f = W.factions[fn]; if (!f || !pl) return { s
   for (const h of held) { if (h.fac === fn) years += Math.max(0, h.until - since); since = h.until; } if (pl.holder === fn) years += Math.max(0, W.year - since);
   const firstHolder = held.length ? held[0].fac : pl.holder; if (firstHolder === fn) { score += 2; basis = `${fn} had held ${pl.name} first`; }
   if (years >= 40) { score += 2; basis = basis || `${fn} had held ${pl.name} for ${Math.round(years / 10) * 10} years`; }
-  if (pl.people && pl.people === f.people) { score += 1; basis = basis || `the people of ${pl.name} were ${f.people}, like ${fn}`; }
+  { const share = pl.mix ? (pl.mix[f.people] || 0) : pl.people === f.people ? 1 : 0; if (share >= .35) { score += share >= .65 ? 1 : .5; basis = basis || (share >= .65 ? `the people of ${pl.name} were ${f.people}, like ${fn}` : `many of the people of ${pl.name} were ${f.people}, like ${fn}`); } } // the mix of peoples in a town (goals_9zzl_peoples.js)
   if (fn.endsWith(' of ' + pl.name)) { score += 2; basis = `${fn} were named for ${pl.name}`; }
   if (held.some(h => h.how === 'deed' && h.fac !== fn) && held.find(h => h.how === 'deed').fac !== fn) score += 0;
   return { score, basis }; }
@@ -843,7 +843,7 @@ function incidents() {
   }
 }
 // arrivals (the Last Wave)
-function arrivals() { for (const a of ARRIVALS) if (a.year === W.year && W.season === 2) { const f = addFaction(a.faction, W.year); members(f).forEach(p => p.place = null); fact({ verb: 'arrive', actor: f.leader, place: a.at, size: 6, faction: f.name, count: a.faction.size }); for (const g of Object.values(W.factions)) if (g !== f) { L(g.name, f.name).fear += 1.5; L(g.name, f.name).trust = 1; L(f.name, g.name).trust = 1.5; } } }
+function arrivals() { for (const a of ARRIVALS) if ((EXT.arrivalDue ? EXT.arrivalDue(a) : a.year === W.year) && W.season === 2) { a.done = true; const f = addFaction(a.faction, W.year); members(f).forEach(p => p.place = null); fact({ verb: 'arrive', actor: f.leader, place: a.at, size: 6, faction: f.name, count: a.faction.size }); for (const g of Object.values(W.factions)) if (g !== f) { L(g.name, f.name).fear += 1.5; L(g.name, f.name).trust = 1; L(f.name, g.name).trust = 1.5; } } }
 
 // ---------------- goal files ----------------
 for (const gf of fs.readdirSync(__dirname).filter(n => /^goals_.*\.js$/.test(n)).sort()) eval(fs.readFileSync(__dirname + '/' + gf, 'utf8'));
