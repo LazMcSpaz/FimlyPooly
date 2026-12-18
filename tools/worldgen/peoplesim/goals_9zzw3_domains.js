@@ -24,7 +24,7 @@
   const siteFree = (s, gap) => !livePl().some(p => dmi(p, s) < gap) && !W.keeps.some(k => k.state !== 'ruin' && dmi(k, s) < gap) && !W.villages.some(v => !v.gone && dmi(v, s) < 3) && !W.bands.some(b => !b.end && b.x != null && dmi(b, s) < 3);
 
   // ---- names
-  const KPRE = ['Grey', 'Raven', 'Hawk', 'Thorn', 'Ember', 'Wolf', 'Crag', 'Wind', 'Iron', 'Bramble', 'Owl', 'Kestrel', 'Cloud', 'Barrow', 'Stark', 'High', 'Old', 'Watch', 'Black', 'Hollow', 'Red', 'Ash', 'Rook', 'Heron', 'Storm', 'Gull', 'Spur', 'Cinder', 'Flint', 'Holly'];
+  const KPRE = ['Grey', 'Moon', 'Spear', 'Thorn', 'Ember', 'Cairn', 'Crag', 'Wind', 'Iron', 'Bramble', 'Lantern', 'Ridge', 'Cloud', 'Barrow', 'Stark', 'High', 'Old', 'Watch', 'Black', 'Hollow', 'Red', 'Ash', 'Slate', 'Reed', 'Storm', 'Shell', 'Spur', 'Cinder', 'Flint', 'Holly'];
   const KSUF = ['watch', 'hold', 'keep', 'tower', 'mote', 'ward', 'burh', 'gard', 'crest', 'scar'];
   const taken = n => usedN.has(n) || !!W.places[n] || W.keeps.some(k => k.name === n) || W.villages.some(v => v.name === n);
   const keepName = people => { for (let i = 0; i < 200; i++) { const n = rp(KPRE) + rp(KSUF); if (!taken(n) && !taken(n.replace(/(watch|ward)$/, 'light')) && !/(.)\1\1/.test(n) && !/^(watch|ward|hold|keep|tower|crest|scar)/i.test(n.slice(0, n.length - 4)) && !/^Watch/.test(n) && !/^Owl.*light$/.test(n)) { usedN.add(n); return people === 'Horaro' ? n.replace(/(watch|ward)$/, 'light') : n; } } return 'the Keep of ' + W.year; };
@@ -32,7 +32,7 @@
   const VSUF = ['ley', 'by', 'thorpe', 'ton', 'cote', 'hope', 'low', 'worth', 'hay', 'stoke', 'den', 'well', 'bury', 'croft', 'hithe', 'more', 'side', 'end', 'stow', 'wold'];
   const villageName = people => { if (people === 'Horaro') { for (let i = 0; i < 60; i++) { const n = oldName('Horaro') + rp(['ne', 'we', 'lo', 'hi']); if (!taken(n)) { usedN.add(n); return n; } } }
     for (let i = 0; i < 300; i++) { const n = rp(VPRE) + rp(VSUF); if (!taken(n)) { usedN.add(n); return n; } } return rp(VPRE) + rp(VSUF) + ' Green'; };
-  const BA = ['Hollow', 'Red', 'Grey', 'Marsh', 'Hill', 'Black', 'Thorn', 'Night', 'Ash', 'Cut', 'Lean', 'Broken', 'Last', 'Low', 'Salt', 'Smoke'], BN = { bandit: ['Knives', 'Wolves', 'Hands', 'Crows', 'Brothers', 'Spears'], smuggler: ['Keels', 'Lanterns', 'Oars', 'Nets'], slaver: ['Chains', 'Hooks', 'Ropes'], cult: ['Choir', 'Circle', 'Watchers', 'Faithful'], raider: ['Riders', 'Blades', 'Torches'] };
+  const BA = ['Hollow', 'Red', 'Grey', 'Marsh', 'Hill', 'Black', 'Thorn', 'Night', 'Ash', 'Cut', 'Lean', 'Broken', 'Last', 'Low', 'Salt', 'Smoke'], BN = { bandit: ['Knives', 'Ridgehounds', 'Hands', 'Rags', 'Brothers', 'Spears'] /* no real-world animals (Laz) */, smuggler: ['Keels', 'Lanterns', 'Oars', 'Nets'], slaver: ['Chains', 'Hooks', 'Ropes'], cult: ['Choir', 'Circle', 'Watchers', 'Faithful'], raider: ['Riders', 'Blades', 'Torches'] };
   const bandName = kind => { const nouns = BN[kind] || BN.bandit; for (let i = 0; i < 80; i++) { const n = `the ${rp(BA)} ${rp(nouns)}`; if (!usedN.has(n)) { usedN.add(n); return n; } } return `the ${rp(BA)} ${rp(nouns)} of ${W.year}`; };
   const hl = h => /^of the /.test(h) ? 'the house ' + h : / Line$/.test(h) ? 'the ' + h : 'the ' + h + ' house';
   const freeHouse = people => { const used = new Set(alive().map(p => p.house)); for (const k of W.keeps) used.add(k.house); return PEOPLES[people].houses.find(h => !used.has(h) && R() < .35) || PEOPLES[people].houses.find(h => !used.has(h)) || null; };

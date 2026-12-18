@@ -48,7 +48,7 @@
   const EPI = {
     beast: ['Beastbane', 'the Hunter', 'the Bane of Beasts'], relic: ['the Keeper', 'Relic-Bearer'], war: ['the Unbroken', 'Wallholder', 'the Shield'], duel: ['the Undefeated', 'Bright-Blade'], rescue: ['the Faithful', 'the Deliverer'], faith: ['the Lamp in the Dark', 'the Mender'],
     rite: { overgrowth: ['the Thorn-Warden', 'Greenbreaker'], blight: ['the Ash-Keeper', 'Saltbearer'], wildmagic: ['the Quiet', 'the Stillmaker'], deepwood: ['the Warden'] },
-    kill: ['the Red Hand', 'the Knife'], kinslaying: ['the Kinslayer'], usurp: ['the Usurper', 'the Crowntaker'], bandit: ['the Road-Taker', 'the Wolf of the Roads', 'the Hill King', 'the Grey Wolf', 'Black-Cloak'], burn: ['the Burner', 'Ash-Hand'], conquest: ['the Iron', 'the Taker of Towns'], feed: ['the Beast-Feeder', 'the Beast-Lord'], graves: ['the Corpse-Lord', 'the Grave-King', 'the Pale'], dark: ['the Dark', 'the Unclean'], // villain tiers: grave-robbers and dark workers zeal: ['the Zealot', 'the Hammer of the Faithless'], cruelty: ['the Cruel', 'the Hard'],
+    kill: ['the Red Hand', 'the Knife'], kinslaying: ['the Kinslayer'], usurp: ['the Usurper', 'the Crowntaker'], bandit: ['the Road-Taker', 'the Ridgehound of the Roads', 'the Hill King', 'the Grey Ridgehound', 'Black-Cloak'], burn: ['the Burner', 'Ash-Hand'], conquest: ['the Iron', 'the Taker of Towns'], feed: ['the Beast-Feeder', 'the Beast-Lord'], graves: ['the Corpse-Lord', 'the Grave-King', 'the Pale'], dark: ['the Dark', 'the Unclean'], // villain tiers: grave-robbers and dark workers zeal: ['the Zealot', 'the Hammer of the Faithless'], cruelty: ['the Cruel', 'the Hard'],
   };
   const usedEpi = new Set();
   function epithet(p, kind) {

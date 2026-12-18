@@ -1051,6 +1051,7 @@ return API;
     // festivals, town wear, keeps, grudges) rather than inventing it. New games only.
     function R27() { return RV >= 27 && !LEGACY && !!W.keeps; }
     function R31() { return RV >= 31 && R30(); } // heart reaches further, Dec 2026
+    // rules 32 (Dec 18 2026) changes no game rule: new games grow their island with the newer generator (sim3.bundle.js)
     // rules 31: heart also sets what the men ask in wages, how far they back the captain's own attempts, and who will sign on
     const ramp31 = (x, x0, x1, y0, y1) => y0 + (y1 - y0) * clamp((x - x0) / (x1 - x0), 0, 1);
     function heartWage() { if (!R31()) return 1; const m = G.morale; if (m < 60 && G.owed > 0) return 1;   /* men who are already owed pay do not ask for more on top */ return m >= 60 ? ramp31(m, 60, 90, 1, .92) : ramp31(m, 25, 60, 1.2, 1); }
@@ -6174,7 +6175,7 @@ return API;
     if (RV >= 14 && RV < 16 && opts.world) { if (!G.roadT) G.roadT = live().map(p => p.name).sort(); buildRoads(G.roadT); }
     return { CALLS, act, view: () => tidyView(view()), rawView: view, plan, G, W, money, who, entRe: () => entIndex().src, _t: opts.test ? { storyForce: (key, T) => { const c0 = TALE_SHAPES[key].cast([], T || {}); return c0 ? storyBegin(key, c0) : null; }, storyTick, TALE_SHAPES, SP, chAt: q => { const [cx, cy] = cellOf(q); return ch(cx, cy); }, roadPick, tollPick, tollMeet, chatStart, moodOf, lrepAdd, lrepOf, world26, r26Arrive, folkOf, makeCast, uqMeet, startBattle, choose, power, fighters, woundSay, wounds, stanceOf, SP, spJobs, wildWork, siteFrom, lootSite, payOutQuiet, dueChoose, startEnc, makeEnc, takenEvent, tcGet, liegeTerms, breach, notoAdd, uqStory, partySend, loanChoose, duesTick } : undefined };
   }
-  root.SellswordGame = Game; root.SellswordRules = 31; /* newest rules this file knows, shown on the start screen */
+  root.SellswordGame = Game; root.SellswordRules = 32; /* newest rules this file knows, shown on the start screen */
   root.sellMoney = n => { n = Math.max(0, n); if (n > 0 && n < 1) return Math.round(n * 10) + ' bits'; const c = Math.round(n); return c.toLocaleString('en-US') + (c === 1 ? ' coin' : ' coins'); };
   if (typeof module !== 'undefined') module.exports = Game;
 })(typeof window !== 'undefined' ? window : globalThis);

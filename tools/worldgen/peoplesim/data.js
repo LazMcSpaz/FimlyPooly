@@ -134,7 +134,7 @@ const BEASTS = {
   great: [
     { kind: 'a Silk Mother', hab: ['forest', 'hills'], str: 12, names: ['the Grey Widow', 'the Old Weaver', 'Mother Ninelegs'] },
     { kind: 'a Deepcoil', hab: ['coast'], str: 14, sea: true, names: ['the Long Grey', 'Old Knot', 'the Bell-Breaker'] },
-    { kind: 'a great Cragmaw', hab: ['hills', 'high'], str: 12, names: ['Split-Jaw', 'the Quarry Wolf', 'Old Red'] },
+    { kind: 'a great Cragmaw', hab: ['hills', 'high'], str: 12, names: ['Split-Jaw', 'the Quarry Maw', 'Old Red'] },
     { kind: 'a Mirejaw broodmother', hab: ['bog'], str: 11, names: ['the Mud Queen', 'Reedmother'] },
     { kind: 'a maddened Hillback', hab: ['hills', 'high', 'plains'], str: 15, sacred: 'Roduro', names: ['the Stone Bull', 'Grandmother Hill'] },
   ],
