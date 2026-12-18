@@ -11,6 +11,9 @@
   let xs = SEED * 5381 + 7; const xr = () => ((xs = (xs * 16807) % 2147483647) / 2147483647);
   const key = (a, b) => [a, b].sort().join('|');
   const months = f => f.size ? (f.grain || 0) / (f.size * 3) * 3 : 0; // grain in months of food (3 per person a season)
+  // the harvest of a house at war: a war with no fighting in the growing season costs little; each fight in summer or at harvest
+  // time costs a share of the crop, because the men were in the field with spears instead of sickles
+  EXT.warHarvest = (f, war) => war ? Math.pow(.92, war) * Math.pow(.85, f.fieldFightsY === W.year ? Math.min(3, f.fieldFights || 0) : 0) : 1;
   EXT.warMods = (a, hf, pl) => { let s = 1, d = 1;
     const am = months(a), dm = months(hf);
     if (am < 2) s *= .75; if (dm > 6) d *= 1.25; else if (dm < 1) d *= .7;
@@ -19,7 +22,9 @@
   EXT.warCost = (a, hf, pl, win, s, d, dead) => {
     W.weary = W.weary || {}; const k = key(a.name, hf.name); let wy = W.weary[k]; const startY = W.warY && W.warY[k]; if (!wy || (wy.peaceY && startY > wy.peaceY)) wy = W.weary[k] = { dead: {}, cost: {}, since: W.year }; // a new war starts a new count
     // the losers of the field lose more; hired swords stand in the front
-    const lossA = Math.round(dead * (win ? .35 : .65)), lossD = dead - lossA;
+    const lossA = Math.round(dead * (win ? .35 : .65) * (W.season === 4 ? 1.3 : 1)), lossD = dead - Math.round(dead * (win ? .35 : .65)); // a winter siege kills besiegers by cold
+    // fighting in summer and at harvest takes the hands off the fields (2026-12-18, weak spot 2.4)
+    if (W.season === 2 || W.season === 3) for (const x of [a, hf]) { if (x.fieldFightsY !== W.year) { x.fieldFightsY = W.year; x.fieldFights = 0; } x.fieldFights++; }
     for (const [f, n] of [[a, lossA], [hf, lossD]]) { const h = Math.min(f.hired || 0, Math.round(n * .6)); if (h) f.hired -= h; wy.dead[f.name] = (wy.dead[f.name] || 0) + n; }
     if (win) { const share = 1 / Math.max(1, hf.places.length);
       const loot = Math.round(Math.min(Math.max(0, hf.coin || 0) * share * .35, DAY * 3000)); if (loot > 0) { hf.coin -= loot; a.coin += loot; }

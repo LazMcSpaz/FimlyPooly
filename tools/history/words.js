@@ -49,6 +49,11 @@ function render(W, h) {
       case 'swordsTurned': return `${short(f.actor)}, a captain of ${f.fac}, took some of the unpaid swords to the roads.`;
       case 'townSacked': return `${FA(f)} sacked ${f.place}${f.amount > 0 ? `, carrying off ${Number(f.amount).toLocaleString()} coin from the treasury of ${f.tfac}` : ''}${f.head > 50 ? ` and driving off ${f.head} head of its herds` : ''}.`;
       case 'warWeary': return `${FA(f)}, worn down by ${f.years > 1 ? f.years + ' years of' : 'a year of'} war and the loss of ${f.dead} people, sued ${f.tfac} for peace.`;
+      case 'fieldsCleared': return `${FA(f)} cleared new fields around ${f.place}.`;
+      case 'boundaryQuarrel': return `${FA(f)} and ${f.tfac} quarrelled over the fields between ${f.place} and ${f.other}.`;
+      case 'mineCollapse': return `A deep gallery collapsed in the workings at ${f.place}; ${f.dead} diggers were buried.`;
+      case 'veinFound': return `Prospectors found a new vein in the hills above ${f.place}.`;
+      case 'veinFailing': return `The vein at ${f.place} was nearly worked out; the diggers had to go deeper for less.`;
       case 'murrain': return `A murrain ran through the herds in the ${f.region || 'island'}, worst around ${f.place}; ${f.count >= 1000 ? 'thousands' : f.count >= 200 ? 'hundreds' : 'many'} of beasts died.`;
       case 'herdsEaten': return `${FA(f)} slaughtered their herds to get through the famine.`;
       case 'badHarvest': return f.region && f.region !== 'island' ? `A poor harvest in the ${f.region} of the island, worst around ${f.place}.` : `A poor harvest across the island.`;

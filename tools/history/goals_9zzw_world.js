@@ -22,7 +22,14 @@
     const now = W.year * 4 + W.season; const due = WQ.filter(d => d.t <= now); for (const d of due) { WQ.splice(WQ.indexOf(d), 1); d.fn(); }
     const ts = towns(); if (!ts.length) return;
     // --- sickness: starts rarely, hops to a near town or along a trade road, kills some, burns out
-    if (rnd() < .006 * K.sickness && !sickness.length) { const pl = pick(ts); const what = pick(SICK); const via = rnd() < .4 ? pick(['traders from the coast', 'a boat from over the sea', 'pilgrims', 'soldiers coming home']) : null;
+    // where sickness starts (2026-12-18, weak spot 2.3): crowded towns, hungry towns, busy crossings and harbours, warm wet years;
+    // how it came is the real carrier where there is one (soldiers back from a war, a boat into a harbour, traders at a crossing)
+    const risk = pl => { const hf = W.factions[pl.holder]; const crowd = Math.max(0, pl.size / Math.max(1, pl.base || pl.size) - .9); const wet = Math.max(0, ((W.pw && W.pw[pl.name]) || 1) - 1);
+      return .3 + crowd * 3 + (hf && hf.inFamine ? 1.2 : 0) + (pl.kind === 'harbour' || pl.coast ? .4 : 0) + (pl.kind === 'crossing' ? .4 : 0) + (hf && hf.wars.size ? .5 : 0) + wet * 3; };
+    const startRisk = ts.reduce((s, pl) => s + risk(pl), 0) / ts.length;
+    if (rnd() < .006 * K.sickness * Math.min(2.5, startRisk / .8) && !sickness.length) { const ws = ts.map(risk); let r = rnd() * ws.reduce((s, v) => s + v, 0); let pl = ts[ts.length - 1]; for (let i = 0; i < ts.length; i++) { r -= ws[i]; if (r <= 0) { pl = ts[i]; break; } }
+      const what = pick(SICK); const hf = W.factions[pl.holder];
+      const via = hf && hf.wars.size ? 'soldiers coming home' : hf && hf.inFamine ? 'hunger' : pl.kind === 'harbour' || pl.coast ? (rnd() < .5 ? 'a boat from over the sea' : 'traders from the coast') : pl.kind === 'crossing' ? 'traders on the road' : rnd() < .3 ? 'pilgrims' : null;
       const f = fact({ verb: 'sicknessCame', place: pl.name, what, via, size: 4, fac: pl.holder }); sickness.push({ place: pl.name, what, cause: f.id, start: W.year, toll: 0, hops: 0, done: new Set([pl.name]) }); }
     for (const s of sickness.slice()) {
       const pl = W.places[s.place]; if (!pl) { sickness.splice(sickness.indexOf(s), 1); continue; }

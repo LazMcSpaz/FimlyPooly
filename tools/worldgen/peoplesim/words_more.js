@@ -29,7 +29,7 @@ module.exports = {
   mysteryUnsolved: (f, x) => `${x.a} found nothing, and no one ever knew.`,
 
   // world events and magic
-  sicknessCame: (f, x) => `${U(f.what)} broke out at ${f.place}${f.via ? `, brought by ${f.via}` : ''}.`,
+  sicknessCame: (f, x) => `${U(f.what)} broke out at ${f.place}${f.via === 'hunger' ? ', among people weak with hunger' : f.via ? `, brought by ${f.via}` : ''}.`,
   diedOfSickness: (f, x) => `${x.a} died of ${f.what}.`,
   orphansTaken: (f, x) => `${x.a} took in ${f.n > 1 ? `the ${f.n} children` : 'the child'} of ${x.short(f.other)}.`,
   sicknessBlamed: (f, x) => `People at ${f.place} blamed ${x.short(f.target)} for ${f.what}.`,

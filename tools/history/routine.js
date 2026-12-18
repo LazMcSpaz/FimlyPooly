@@ -12,6 +12,7 @@ function thin(W) {
     tradeGrain: { key: pair, gap: 25 },
     badHarvest: { key: f => f.region || 'x', gap: 6 },
     murrain: { key: f => f.region || 'x', gap: 8 },
+    fieldsCleared: { key: f => f.place, gap: 10 },
     swordsHired: { key: f => f.fac, gap: 4 },
     swordsLetGo: { key: f => f.fac, gap: 6 },
     hoardLeft: { key: f => f.place + f.how, gap: 4 },

@@ -625,12 +625,12 @@ function economy() {
     if (f.gone || !f.size) continue;
     if (f.player && !f.places.length) { f.grain = f.size * 10; continue; } // a landless company lives on its pay (the game keeps its purse)
     const pls = f.places.map(n => W.places[n]);
-    const land = pls.length ? pls.reduce((s, p) => s + p.land * (p.size || 1), 0) / pls.reduce((s, p) => s + (p.size || 1), 0) : 0.2;
+    const land = pls.length ? pls.reduce((s, p) => s + p.land * (EXT.fieldMult ? EXT.fieldMult(p) : 1) * (p.size || 1), 0) / pls.reduce((s, p) => s + (p.size || 1), 0) : 0.2; // fields cleared and soil worn (goals_9zzi_land.js)
     const cutOff = Object.values(f.withheld).filter(x => x > 0).length + W.ties.filter(t => t.to === f.name && t.cutY && (t.kind === 'tenders' || t.kind === 'boats')).length;
     const war = f.wars.size;
     // food: harvest in autumn, fish all year on the coast, three months eaten a season
-    if (W.season === 3) f.grain += (1 + (f.grainBonus || 0)) * f.size * MONEY.BASE_YIELD * land * (EXT.cropMult ? EXT.cropMult(pls) : weatherOf(pls)) * (.9 + rnd() * .2) * Math.pow(.75, war) * Math.pow(.95, cutOff);
-    if (pls.some(p => p.coast)) f.grain += f.size * MONEY.COAST_FISH * Math.pow(.9, cutOff) * (EXT.fishMult ? EXT.fishMult() : 1) * (EXT.keepMult ? EXT.keepMult(f) : 1); // no salt, less of the catch keeps
+    if (W.season === 3) f.grain += (1 + (f.grainBonus || 0)) * f.size * MONEY.BASE_YIELD * land * (EXT.cropMult ? EXT.cropMult(pls) : weatherOf(pls)) * (.9 + rnd() * .2) * (EXT.warHarvest ? EXT.warHarvest(f, war) : Math.pow(.75, war)) * Math.pow(.95, cutOff);
+    if (pls.some(p => p.coast)) f.grain += f.size * MONEY.COAST_FISH * Math.pow(.9, cutOff) * (EXT.fishMult ? EXT.fishMult() : 1) * (EXT.keepMult ? EXT.keepMult(f) : 1) * (W.season === 4 ? .6 : 1); // no salt, less of the catch keeps; winter seas keep the boats in
     else if (pls.some(p => p.kind === 'lakefish')) f.grain += f.size * MONEY.COAST_FISH * .7 * Math.pow(.9, cutOff); // lake towns fish their lakes (their fields are from the map now)
     f.grain -= f.size * 3 * ((f.rationed || 0) >= W.year ? .8 : 1); // rationing stretches stores
     const home = pls.reduce((s, p) => s + (p.base || p.size || 0), 0);

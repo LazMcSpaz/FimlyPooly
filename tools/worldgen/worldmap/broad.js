@@ -7,6 +7,12 @@ const SEED = +(process.argv[2] || 1);
 let s0 = (SEED * 2654435761) >>> 0;
 const rnd = () => { s0 = (s0 + 0x6D2B79F5) >>> 0; let t = s0; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 const pick = a => a[Math.floor(rnd() * a.length)];
+// a pick weighted by how exposed each one is (2026-12-18, weak spot 2.2)
+const wpick = (a, w) => { const ws = a.map(w); const t = ws.reduce((s, v) => s + v, 0); if (!a.length || t <= 0) return undefined; let r = rnd() * t; for (let i = 0; i < a.length; i++) { r -= ws[i]; if (r <= 0) return a[i]; } return a[a.length - 1]; };
+const GRID = JSON.parse(fs.readFileSync(__dirname + '/map.json', 'utf8'));
+const cellOf = t => Math.round(t.y) * GRID.N + Math.round(t.x);
+const elevAt = t => t ? Math.max(0, GRID.elev[cellOf(t)] || 0) : 0;
+const flowNear = t => { if (!t) return 0; let m = 0; const x0 = Math.round(t.x), y0 = Math.round(t.y); for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) { const k = (y0 + dy) * GRID.N + x0 + dx; if (GRID.river[k]) m = Math.max(m, GRID.flow[k] || 1); } return m; };
 const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const MAP = JSON.parse(fs.readFileSync(__dirname + '/sites.json', 'utf8'));
 const MI = MAP.cell;
@@ -116,14 +122,14 @@ const roduro = () => live().filter(g => g.people === 'Roduro');
 const nearestHelper = (g, f) => live().filter(o => o !== g && (!f || f(o))).sort((x, y) => gdist(g, x) - gdist(g, y))[0];
 const BANK = [
   // ---- losses ----
-  { id: 'hardWinter', kind: 'loss', chance: .05, gap: 35, find: () => ({ g: pick(live()) }), run: ({ g }) => {
+  { id: 'hardWinter', kind: 'loss', chance: .05, gap: 35, find: () => ({ g: wpick(live(), g => { const t = seat(g); return t ? .3 + elevAt(t) * 8 + (1 - t.y / GRID.N) : .5; }) }), /* the high and northern towns feel it */ run: ({ g }) => {
       const h = nearestHelper(g, o => griev(o, g) < 2); const helped = h && rnd() < .65;
       g.pop = Math.max(1, g.pop - 1);
       if (helped) { say(`${winter(g)} ${cap(g.name)} lost ${loss(g)}; ${h.name} sent grain ${coastal(g) ? 'over the ice' : 'through the drifts'}.`, 'loss', { g: g.id, short: `the hard winter of ${W.y}` }); leave('debt', `${g.name} owe ${h.name} for grain in the hard winter of ${W.y}`, [g, h]); R(g, h).trust += 1; openThread('debt', { debtor: g.id, lender: h.id }); }
       else { say(`${winter(g)} ${cap(g.name)} lost ${loss(g)}, and no neighbour came.`, 'loss', { g: g.id, short: `the hard winter of ${W.y}` }); if (h) { addGriev(g, h, 1.5); leave('grudge', `${g.name} remember that ${h.name} sent nothing in the winter of ${W.y}`, [g, h]); } }
       if (rnd() < .5) { const c = `a winter fast, kept on the longest night for the dead of ${W.y}`; addCustom(g, c); leave('custom', c, g); }
     } },
-  { id: 'plague', kind: 'loss', chance: .025, find: () => W.y > 40 ? { g: pick(live()) } : null, run: ({ g }) => {
+  { id: 'plague', kind: 'loss', chance: .025, find: () => W.y > 40 ? { g: wpick(live(), g => { const ts = W.towns.filter(t => t.holder === g.id && !t.ruin); return .2 + ts.reduce((s, t) => s + (t.size || 1) * (['crossing', 'harbour'].includes(t.kind) ? 2 : 1), 0); }) } : null, /* crowded towns and busy crossings and harbours */ run: ({ g }) => {
       g.pop = Math.max(1, g.pop - 2); const t = pick(townsOf(g));
       say(`A coughing sickness came through ${t.name}. A third of ${g.name} died before the spring.`, 'loss', { g: g.id, short: `the sickness of ${W.y}` });
       const c = rnd() < .5 ? `strangers wait three days outside ${t.name} before they may enter` : `the sick are carried to the high ground and left food, never touched`;
@@ -134,7 +140,7 @@ const BANK = [
       say(`A storm caught the boats of ${t.name} far out. Few came home.`, 'loss', { g: g.id, short: `the drowning of ${W.y}` });
       const c = `on the anniversary the boat families of ${t.name} set lamps adrift for the drowned`; addCustom(g, c); leave('custom', c, g);
     } },
-  { id: 'flood', kind: 'loss', chance: .025, gap: 30, find: () => { const t = pick(W.towns.filter(t => !t.ruin && ['valley', 'crossing', 'grain'].includes(t.kind))); return t ? { t } : null; }, run: ({ t }) => {
+  { id: 'flood', kind: 'loss', chance: .025, gap: 30, find: () => { const t = wpick(W.towns.filter(t => !t.ruin && flowNear(t) > 0), t => Math.sqrt(flowNear(t))); return t ? { t } : null; }, /* towns on big rivers */ run: ({ t }) => {
       const g = W.groups.find(g => g.id === t.holder);
       say(`The river rose over ${t.name} in a wet spring and carried off half its houses.`, 'loss');
       if (rnd() < .4 && g) { const site = freeSites(['valley', 'grain', 'pasture', 'stone'], t, 15, 4)[0]; if (site) { const n = found(site, g, `rebuilt on higher ground after the flood of ${W.y}`); if (g.seat === t.id) g.seat = n.id; ruinCleanup(t, g, n); say(`The people of ${t.name} rebuilt higher up and called it ${n.name}.`, 'place'); t.ruin = true; t.notes.push(`drowned in ${W.y}; its old floors are still under the silt`); leave('ruin', `old ${t.name}, drowned in ${W.y}`, g); } }
