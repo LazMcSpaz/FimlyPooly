@@ -763,8 +763,13 @@ function memberScore0(m, f, c) {
   return 0;
 }
 // choose a recipe and take one step on each goal
+let orderS = SEED * 7919 + 17; const orderRnd = () => ((orderS = (orderS * 16807) % 2147483647) / 2147483647);
 function act() {
   const actors = [...Object.values(W.factions).filter(f => !f.gone && !f.player), ...alive().filter(p => !p.captive && !p.away && !(W.factions[p.faction] || {}).player)];
+  // who moves first changes every season (own seeded dice, so a seed still gives one history); before 2026-12-18 the oldest
+  // houses always moved first and got first pick of targets, recruits and coin. Houses still move before people.
+  const nf = actors.findIndex(a => !(a.name && !a.id)); const cut = nf < 0 ? actors.length : nf;
+  for (const [lo, hi] of [[0, cut], [cut, actors.length]]) for (let i = hi - 1; i > lo; i--) { const j = lo + Math.floor(orderRnd() * (i - lo + 1)); [actors[i], actors[j]] = [actors[j], actors[i]]; }
   for (const a of actors) {
     for (const g of [...a.goals].sort((x, y) => (y.urg || 0) - (x.urg || 0))) {
       const def = GOALS[g.type]; const isF = !!a.name && !a.id;
