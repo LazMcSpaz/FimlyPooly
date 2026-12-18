@@ -277,7 +277,7 @@ const sites = [];
   // a few sites tie into the world's tensions: lost relics can lie in tombs and vaults rather than in a ruined town
   for (const s of sites) { for (const l of s.layers) if (l.year != null && l.year > 449 && !/^now:/.test(l.text)) l.year = 449; } }
 // ---------- native names from Laz's naming module (Gahturiyu-Sim, agent2/naming), via the namebridge binary ----------
-{ const bin = process.env.PLACENAMES || '/home/claude/namebridge/target/release/placenames';
+{ const bin = process.env.PLACENAMES || require('path').join(__dirname, '..', '..', '..', '..', 'namebridge', 'target', 'release', 'placenames') /* namebridge sits beside the repo; without it, placeholder names */;
   const TONGUE = { Roduro: 'Roduro', Horaro: 'Horaro', Qotiro: 'Qotiro', Tadoro: 'Tadoro' };
   const holderPeople = c => { const f = F.find(x => x.name === terr[c]); return f && TONGUE[f.people] ? f.people : null; };
   const featuresOf = c => { const f = [];

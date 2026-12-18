@@ -2,7 +2,7 @@
 const fs = require('fs'), M = JSON.parse(fs.readFileSync(__dirname + '/canon/island.json')), N = M.N, MI = M.cell;
 const X = c => c % N, Y = c => (c / N) | 0, mi = (a, b) => Math.hypot(X(a) - X(b), Y(a) - Y(b)) * MI;
 const nbr = c => [c - 1, c + 1, c - N, c + N, c - N - 1, c - N + 1, c + N - 1, c + N + 1];
-const SUP = require('/home/claude/fimlypooly/tools/history/support.js');
+const SUP = require(__dirname + '/support.js');
 const ALL26 = ['farmstead', 'mill', 'pasture', 'woodcut', 'orchard', 'landing', 'ferry', 'saltworks', 'waystation', 'toll', 'market', 'shrine', 'hermit', 'sickhouse', 'secthouse', 'tower', 'watch', 'wardens', 'hunters', 'smugglers', 'outlaws', 'holdfast', 'refugees', 'mine', 'yard', 'manor'];
 const seeds = process.argv.slice(2).map(Number), issues = {}, flag = (k, s) => { (issues[k] = issues[k] || []).push(s); };
 const kindsAll = {}, perIsland = [];
@@ -36,7 +36,7 @@ for (const s of seeds) { const o = JSON.parse(fs.readFileSync(`/tmp/h${s}.json`)
     for (const p of towns) if (p !== t && p.faction !== t.faction && mi(x.cell, p.cell) < 3) flag('in the shadow of a rival people\'s town', `${tag}; ${p.name} (${p.faction}) at ${mi(x.cell, p.cell).toFixed(1)} mi`); }
   // story ties: run the points script's support choices again
   const W = o, used = new Set(); let stories = 0, withSup = 0, generic = 0; const load = {}, mism = [];
-  const SS = JSON.parse(require('child_process').execSync(`node /home/claude/fimlypooly/tools/history/story_seeds.js ${s} /tmp/h${s}.json --json /tmp/ss_${s}.json >/dev/null; cat /tmp/ss_${s}.json`));
+  const SS = JSON.parse(require('child_process').execSync(`node ${__dirname}/story_seeds.js ${s} /tmp/h${s}.json --json /tmp/ss_${s}.json >/dev/null; cat /tmp/ss_${s}.json`));
   for (const x of (SS.storyList || [])) { stories++; for (const sp of x.support || []) { withSup++; load[sp.stead] = (load[sp.stead] || 0) + 1; if (sp.part === 'witness' && /hears what passes/.test(sp.line) && !/kill|truth|secret/.test(x.kinds.join(' '))) generic++; } }
   for (const [n, c] of Object.entries(load)) if (c >= 3) flag('one small place carries 3+ stories', `${s}:${n} x${c}`);
   perIsland[perIsland.length - 1].sup = `${withSup} supports in ${stories} stories, ${generic} plain-witness fallbacks`;

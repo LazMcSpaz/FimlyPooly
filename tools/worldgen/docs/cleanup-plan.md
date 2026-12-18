@@ -9,7 +9,7 @@ Two kinds of task:
 - **World-changing tasks** fix behaviour. Verify: `node audit.js 1 24 --noexport` in peoplesim shows no new coherence problems, read the new lines in two timelines, and add a line under "Waiting for the next Sellswords bundle" at the bottom of this file (decision 0006).
 - docs/still-works.md part 1 (seeds 3, 4, 8) is the quick check for every change; the 24-seed audit is the fuller one for world-changing tasks.
 
-Since task 2 there is one copy of the generator: this folder. In the cloud workspace, /home/claude/peoplesim and /home/claude/worldmap are links to it; /home/claude/chronicle is still a separate working folder until task 3.
+Since task 2 there is one copy of the generator: this folder. In the cloud workspace, /home/claude/peoplesim and /home/claude/worldmap are links to it; /home/claude/chronicle is a link to chronicle/ since task 3.
 
 ## 1. Delete dead experiments (world-changing, text only)
 Why (plain English): old drafts sit next to live files and confuse anyone reading the folder.
@@ -33,6 +33,7 @@ Risk: medium
 Touches: new tools/worldgen/chronicle/, tools/history exporters, export_history.js, audit_steads.js, batch_quests.sh
 Done when: `node chronicle/export_history.js 3` works from a fresh clone; no /home/claude paths remain.
 Verify: harness/check.py; export seed 3 and compare with the last export
+Done: 2026-12-18 (commit for task 3). Exporters moved to chronicle/; seed 3's world export, province export and history quests are byte-identical to the run from the old layout.
 
 ## 4. Fix the known small bugs that don't change worlds
 Why (plain English): the end-state file reports every person as alive and without a house; kill() queues the dead twice.
@@ -104,6 +105,20 @@ Risk: low
 Touches: harness/check.py or a new check script
 Done when: the check fails on a verb with no text.
 Verify: harness/check.py
+
+## 14. Island words in the chronicle exporters
+Why (plain English): the exporters' text (small places, steadings, people, quests) still uses real-world animals and crops: cattle, sheep, wolves, dogs, gulls, foxes, owls, barley, rye, flax, vines.
+Risk: low (changes export text for Gahturiyu Roads)
+Touches: chronicle/placestates.js, steadings.js, storyteller.js, narrative_quests.js, deephistory.js, people.js, export_history.js
+Done when: the check script finds no real-world words in chronicle/ (export_history.js's own replacement code for "gull" can stay, marked as allowed).
+Verify: export seed 3; read the changed lines
+
+## 15. One copy of the exporters' shared pieces
+Why (plain English): the same dice, `hash`, `slug` and `pick` are pasted into many chronicle files, and the `slug` versions turn names into different keys.
+Risk: medium
+Touches: chronicle/*.js, a new chronicle/shared.js
+Done when: one shared file; exports of seeds 3 and 4 unchanged except where a `slug` disagreement was a bug (note each).
+Verify: export seeds 3 and 4 before and after
 
 ## Waiting for the next Sellswords bundle
 - 2026-12-18 siege tales, named dead, captives, battlefields (commit 79b727c) and the affair/crop fixes.

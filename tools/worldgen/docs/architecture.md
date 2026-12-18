@@ -11,7 +11,8 @@
   - Words: `words.js`, `words_more.js`, `routine.js`, `stories.js`, `ledger.js`. Life goals: `lives_data.js`, `lives_cata.js`.
   - Checks and reports: `coherence.js`, `audit.js`, `variety.js`, `worldstats.js`, `watch_report.js`, `run_recipe.js`.
 - Outside this folder:
-  - `tools/history/`: the chronicle exporters and quest tools (their working folder is still outside the repo; cleanup task 3) and `game/`, the Sellswords source, which builds its bundles from this folder.
+- `chronicle/`: the exporters and quest tools (export_history.js joins the histories into one world; export_game.js cuts a province for Gahturiyu Roads). Reads output files only.
+- Outside this folder: `tools/history/game/`, the Sellswords source, which builds its bundles from this folder.
 
 ## Target
 - `worldmap/`: unchanged in role.
@@ -21,7 +22,7 @@
   - `modules.json` (or a list in sim.js): the order modules run in, with a reason per entry. Module files get plain names.
   - `goals_*.js` → modules: each uses helpers and its own dice, scans new facts with a cursor, and states what it reads and writes in its header.
   - words, life goals, checks: as today.
-- `chronicle/`: the exporters and quest tools, moved in from tools/history, reading the generator's output files only.
+- `chronicle/`: as today, with one shared file for its dice and name helpers.
 - `tools/history/`: the Sellswords game only. Its build reads the generator from `tools/worldgen/peoplesim`.
 
 ## Who may talk to whom

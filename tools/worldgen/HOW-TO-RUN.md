@@ -50,10 +50,10 @@ All of these run from `peoplesim/` after a world has been made.
 - `node coherence.js 3`: things that should never happen. Add `--list` for details.
 - `node watch_report.js 3`: how varied the quest supply is.
 - `./bench.sh 1 2 3 4`: runs several seeds in parallel and averages the variety numbers.
-- `node audit.js 1 24`: a many-world audit with targets and red flags. It also runs the island export, which lives in `tools/history`; add `--noexport` to skip it.
+- `node audit.js 1 24`: a many-world audit with targets and red flags. It also runs the island export in `chronicle/`; add `--noexport` to skip it.
 - `node run_recipe.js recipe.json --seeds 1,2,3`: runs a slider recipe from the World Dials page.
 
 ## Notes
 
-- This folder is the only copy of the generator. `tools/history/` holds the exporters, the quest tools and the Sellswords game.
+- This folder is the only copy of the generator. `chronicle/` holds the exporters and quest tools (`node chronicle/export_history.js 3 out.json`; `chronicle/batch_quests.sh 3`). `tools/history/` now holds only the Sellswords game.
 - The Sellswords game runs the sim in the browser from bundles it builds from this folder (`tools/history/game/build.js`, which finds the generator with `genpath.js`). Run `node sites.js` in `worldmap/` once first; `map.json` isn't kept in the repo.

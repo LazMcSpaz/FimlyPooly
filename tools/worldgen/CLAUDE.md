@@ -11,6 +11,7 @@ Plain JavaScript on Node.js, no packages. Run and reports: [HOW-TO-RUN.md](HOW-T
 See [docs/architecture.md](docs/architecture.md). Read a folder's CLAUDE.md before working in it.
 - `worldmap/`: the island and years 1–300. [worldmap/CLAUDE.md](worldmap/CLAUDE.md)
 - `peoplesim/`: years 300–450, person by person; the engine and its modules. [peoplesim/CLAUDE.md](peoplesim/CLAUDE.md)
+- `chronicle/`: exports a finished world for Gahturiyu Roads and the quest work; reads output files only. [chronicle/CLAUDE.md](chronicle/CLAUDE.md)
 
 ## Standards (follow every one; the check script enforces what it can)
 1. **One copy.** Edit only this folder (decision 0007). No other copy of the generator exists; Sellswords builds from here (tools/history/game/genpath.js).
@@ -47,7 +48,7 @@ Plan: [docs/cleanup-plan.md](docs/cleanup-plan.md). When asked to "clean up", ta
 Still-works checklist: [docs/still-works.md](docs/still-works.md). Run part 1 after any change that touches behaviour; Laz runs part 2 when a change ships to a game.
 
 ## Depended on by
-Sellswords of Gahturiyu (bundles peoplesim; tools/history/game) and the chronicle exporters for Gahturiyu Roads (read out/*.json). Changes to output files must not break them.
+Sellswords of Gahturiyu (bundles peoplesim; tools/history/game) and Gahturiyu Roads (through chronicle/, which reads out/*.json). Changes to output files must not break them.
 
 ## Docs index
 Product: docs/product.md · Architecture: docs/architecture.md · Decisions: docs/decisions/ · Specs: docs/specs/ · Canon names: docs/canon-names.md
