@@ -19,6 +19,14 @@ function build(seed) {
   const biome = (x, y) => M.B[y * N + x];
   const nearSea = (x, y) => { for (let b = -2; b <= 2; b++) for (let a = -2; a <= 2; a++) { const k = M.B[(y + b) * N + x + a]; if (k === 'sea' || k === 'shallows') return true; } return false; };
   const LAND = { valley: 1.2, grain: 1.1, crossing: 1.1, harbour: .9, fishing: .9, lakefish: 1, ore: .8, stone: .8, pasture: .9, timber: .9, salt: .7 };
+  // fields from the map (2026-12-18): how much good farmland lies within about four miles of a town, by the same fertility rule the
+  // map generator uses (low, flat, wet enough but not waterlogged, near a river). This, not the town's kind, decides its harvest.
+  const fertAt = (() => { const K = 1.75 / MI, fert = new Float32Array(N * N), idx = (x, y) => y * N + x;
+    for (let y = 1; y < N - 1; y++) for (let x = 1; x < N - 1; x++) { const c = idx(x, y), e = M.elev[c]; if (e <= 0 || ['snow', 'mountain', 'rocky', 'lake', 'bog', 'sea', 'shallows'].includes(M.B[c]) || M.og[c]) continue;
+      let s = 0; for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) s = Math.max(s, Math.abs(M.elev[idx(x + a, y + b)] - e)); s *= K;
+      let nr = 9; const r2 = Math.round(2 * K); for (let b = -r2; b <= r2; b++) for (let a = -r2; a <= r2; a++) { const X = x + a, Y = y + b; if (X >= 0 && Y >= 0 && X < N && Y < N && M.river[idx(X, Y)]) nr = Math.min(nr, Math.hypot(a, b) / K); }
+      fert[c] = Math.max(0, (1 - e / .35) * (1 - Math.abs(M.moist[c] - .58) * 1.6) * (1 - s * 8) + (nr < 9 ? .3 / (1 + nr) : 0)); }
+    return (x, y) => { const r = Math.round(4 / MI); let t = 0; for (let b = -r; b <= r; b++) for (let a = -r; a <= r; a++) { if (a * a + b * b > r * r) continue; const X = x + a, Y = y + b; if (X >= 0 && Y >= 0 && X < N && Y < N) t += fert[idx(X, Y)]; } return t / (Math.PI * r * r); }; })();
   const HAB = { plains: 'plains', forest: 'forest', hills: 'hills', rocky: 'hills', mountain: 'high', snow: 'high', bog: 'bog', lake: 'plains' };
 
   // ---- the Ṭaḍoro: if they came and taught, they have a college of their own at a town with a school
@@ -40,6 +48,10 @@ function build(seed) {
     const share = g ? Math.max(1, g.pop) * 900 / Math.max(1, towns.filter(x => x.holder === t.holder).length) : 1800;
     return { name: t.name, land: LAND[t.kind] || 1, walls: t.hall ? 2 : isSeat ? 1 : 0, coast, hab: [...new Set([HAB[b] || 'plains', ...(coast ? ['coast'] : [])])], size: Math.round(Math.max(1500, Math.min(6000, share * (isSeat ? 1.4 : .8))) / 100) * 100, x: t.x, y: t.y, kind: t.kind };
   });
+  // turn fields into the harvest number the sim uses: the island's average town is about 1.05, the best 1.35, the poorest inland .8
+  const fertMean = PLACES.map(p => fertAt(p.x, p.y)).reduce((s, v) => s + v, 0) / PLACES.length || 1;
+  const fieldsOf = p => { const v = fertAt(p.x, p.y); p.fields = +v.toFixed(3); p.land = +Math.max(p.coast || p.kind === 'lakefish' ? .65 : .8, Math.min(1.35, 1.05 * Math.pow(v / fertMean, .45))).toFixed(2); return p; }; // poor fields mean thin years and little to sell, not hunger every year; towns that fish (sea or lake) can go lower
+  PLACES.forEach(fieldsOf);
   // an empty stretch of shore where the Last Wave will land, and an empty place by the zone if needed
   const free = S.sites.filter(s => ['harbour', 'fishing', 'salt', 'valley', 'grain', 'pasture'].includes(s.kind) && !B.towns.some(t => dist(t, s) < 12));
   const shoreSite = free.filter(s => ['harbour', 'fishing', 'salt'].includes(s.kind) || nearSea(s.x, s.y)).sort((a, b) => b.score - a.score)[0] || free[0];
@@ -47,7 +59,7 @@ function build(seed) {
   const used = new Set(PLACES.map(p => p.name));
   const emptyName = (s, pre) => { for (const p of [pre, 'Grey', 'Bare', 'Wind', 'Far', 'Lost']) { const n = p + WORD[s.kind].toLowerCase(); if (!used.has(n)) { used.add(n); return n; } } return 'the Empty ' + WORD[s.kind]; };
   let landing = null;
-  if (shoreSite) { landing = emptyName(shoreSite, 'Cold'); PLACES.push({ name: landing, land: .7, walls: 0, empty: true, coast: true, hab: ['coast', HAB[biome(shoreSite.x, shoreSite.y)] || 'plains'], x: shoreSite.x, y: shoreSite.y }); }
+  if (shoreSite) { landing = emptyName(shoreSite, 'Cold'); PLACES.push(fieldsOf({ name: landing, land: .7, walls: 0, empty: true, coast: true, hab: ['coast', HAB[biome(shoreSite.x, shoreSite.y)] || 'plains'], x: shoreSite.x, y: shoreSite.y })); }
 
   // ---- neighbours: places within a day or two of each other; then join any separate clusters
   const NEIGHBOURS = [];

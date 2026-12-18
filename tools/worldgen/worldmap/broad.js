@@ -946,13 +946,13 @@ function crudeWorks() {
   W.works.push({ id: 'b' + W.works.length, y: W.y, kind: k, crude: true, group: r.g.name, people: r.g.people, town: r.t.name, x: r.t.x, ty: r.t.y, what: r.what, why: r.why, against: r.against || null, state: 'inUse', layers: [{ y: W.y, t: `${r.g.name} made ${r.what}, ${r.why}` }] });
 }
 
-// ---------- the fates of the age: realms rise (Laz, 2026-12-09) ----------
-// From about year 80 the fates nudge the island toward one great power, faintly at first and harder over time, so that by 200
-// there is a realm (an empire, a crown, a league or a high seat) or two balanced realms facing each other. Each nudge is a move
-// that fits the moment: a stronger group takes a town from a neighbour it has a grudge with, a group hurt by a hard year swears
-// fealty, two groups already tied by marriage join under one house, groups threatened by one enemy swear to one war-leader, a
-// broken remnant is taken in. The realm's name, form and the ruler's title come from how it was made and who made it, and its
-// seat becomes the capital. From 200 to 300 a realm lives: it builds, and a rival realm may be brought down or may hold.
+// ---------- the politics of the age: groups gather others, and a realm may rise (Laz, 2026-12-09; no nudging, 2026-12-18) ----------
+// From about year 80 groups take towns from neighbours they have a grudge with, take in groups hurt by a hard year as sworn
+// houses, join with houses they married into, lead neighbours against a common enemy, and take in broken remnants. Any group
+// may make these moves, at the same rate in every age (Laz, 2026-12-18: "let the dice fall where they may"; nothing pushes the
+// island toward one power). A realm (an empire, a crown, a league or a high seat) is proclaimed only if a power really comes to
+// hold the island's weight, and two rivals may each hold half. Many worlds have none. The realm's name, form and the ruler's title
+// come from how it was made and who made it, and its seat becomes the capital. A realm lives: it builds, and rivals may fight.
 let FS = SEED * 31337 + 3; const frnd = () => ((FS = (FS * 16807) % 2147483647) / 2147483647); const fpick = a => a.length ? a[Math.floor(frnd() * a.length)] : null;
 W.realms = []; const lastMoves = [];
 const lordOf = g => g.lord != null ? G(g.lord) : null;
@@ -966,7 +966,6 @@ const realmOf = g => W.realms.find(r => !r.ended && r.group === topOf(g).id);
 const freeOf = g => g.lord == null || !G(g.lord) || G(g.lord).gone;
 const near = (a, b, mi = 60) => gdist(a, b) < mi || live().filter(x => x !== a).sort((x, y) => gdist(a, x) - gdist(a, y)).slice(0, 3).includes(b);
 const recentHurt = g => W.log.some(l => W.y - l.y <= 10 && (l.kind === 'loss' || l.kind === 'fight') && (l.text.includes(g.name) || townsOf(g).some(t => l.text.includes(t.name))));
-const pressure = () => W.y < 80 ? 0 : W.y <= 200 ? Math.pow((W.y - 80) / 120, 1.4) * (W.y >= 185 && !W.realms.length ? 2 : 1) : .25;
 const PEOPLE_FORM = { // name templates, form and title, by people and by how the realm was made
   Roduro: { conquest: [['the Stone Crown of {s}', 'the Iron Seat of {s}', 'the Empire of {s}', 'the Hill-Throne of {s}'], 'empire', ['Crowned Elder', 'Stone-King', 'High Elder']], union: [['the Wedded Houses of {s}', 'the Joined Hearths of {s}', 'the Kingdom of {s}'], 'kingdom', ['First Elder', 'Hearth-King']], league: [['the High Seat of {s}', 'the Sworn League of {s}', 'the Shield of {s}'], 'high seat', ['High Elder', 'War-Elder']], fealty: [['the Realm of {s}', 'the Oath-Lands of {s}', 'the Elderdom of {s}', 'the Sworn Hearths of {s}'], 'kingdom', ['Lord Elder', 'Oath-Lord']] },
   Horaro: { conquest: [['the Sea-Throne of {s}', 'the Reef Empire of {s}', 'the Wave-Crown of {s}', 'the Salt Empire of {s}'], 'empire', ['Sea-Lord', 'Reef-King']], union: [['the Joined Lines of {s}', 'the Kingdom of the Lines', 'the Netted Kingdom of {s}', 'the Kingdom of {s} and the Shore'], 'kingdom', ['First of the Lines']], league: [['the Tide League of {s}', 'the League of the Waters', 'the Harbour League of {s}', 'the Oar-League of {s}', 'the Fleet of {s}'], 'league', ['Tide-Speaker', 'Fleet-Lord']], fealty: [['the Compact of {s}', 'the Harbour-Realm of {s}', 'the Sworn Shore of {s}', 'the Anchor-Realm of {s}'], 'compact', ['Harbour-Lord', 'Sea-Lord']] },
@@ -1023,22 +1022,21 @@ function realmFates() {
   const a0 = tops[0], b0 = tops[1]; if (!a0) return;
   const twin = b0 && bloc(b0) / tot >= .28 && bloc(a0) / bloc(b0) < 1.5 && (griev(a0, b0) + griev(b0, a0) >= 1 || gdist(a0, b0) > 60);
   // proclaim when a power holds the island's weight (or both twins hold their halves)
-  for (const g of twin ? [a0, b0] : [a0]) if (!realmOf(g) && W.y >= 110) { const share = blocTowns(g) / allTowns(), need = twin ? .26 : (W.y >= 185 ? .4 : .5);
-    if (share >= need && (vassalsOf(g).length >= 1 || share >= .6) || (W.y >= 200 && !W.realms.length && g === a0)) { const counts = {}; for (const m of lastMoves.filter(m => m.g === g.id && !['quarrel', 'match', 'prosper'].includes(m.k))) counts[m.k] = (counts[m.k] || 0) + 1; const how = Object.entries(counts).sort((x, y) => y[1] - x[1])[0]; proclaim(g, how ? (how[0] === 'absorb' ? 'union' : how[0]) : 'fealty', twin ? (g === a0 ? b0 : a0) : null); } }
+  for (const g of twin ? [a0, b0] : [a0]) if (!realmOf(g) && W.y >= 110) { const share = blocTowns(g) / allTowns(), need = twin ? .26 : .5;
+    if (share >= need && (vassalsOf(g).length >= 1 || share >= .6)) { const counts = {}; for (const m of lastMoves.filter(m => m.g === g.id && !['quarrel', 'match', 'prosper'].includes(m.k))) counts[m.k] = (counts[m.k] || 0) + 1; const how = Object.entries(counts).sort((x, y) => y[1] - x[1])[0]; proclaim(g, how ? (how[0] === 'absorb' ? 'union' : how[0]) : 'fealty', twin ? (g === a0 ? b0 : a0) : null); } }
   // a rival realm may rise in answer to the first, if a second power has gathered its own sworn neighbours
-  if (W.realms.some(r => !r.ended) && W.y <= 260 && W.realms.filter(r => !r.ended).length < 2) { const c = tops.find(x => !realmOf(x) && vassalsOf(x).length >= 1 && blocTowns(x) / allTowns() >= .22 && W.realms.every(r => r.ended || gdist(x, G(r.group)) > 40)); if (c && frnd() < .35) { const first = W.realms.find(r => !r.ended); const counts = {}; for (const m of lastMoves.filter(m => m.g === c.id && !['quarrel', 'match', 'prosper'].includes(m.k))) counts[m.k] = (counts[m.k] || 0) + 1; const how = Object.entries(counts).sort((x, y) => y[1] - x[1])[0]; const r2 = proclaim(c, how ? (how[0] === 'absorb' ? 'union' : how[0]) : 'league', G(first.group)); first.rival = r2.name; r2.rival = first.name; addGriev(c, G(first.group), 1.5); addGriev(G(first.group), c, 1.5); } }
-  // a nudge, more likely as the age goes on
-  const p = pressure(); if (frnd() >= Math.min(.75, .12 + .55 * p)) return;
-  // who is nudged: the leader, or in a twin age either power in its own half
-  const g = twin ? (frnd() < .5 ? a0 : b0) : (frnd() < (W.realms.length ? .65 : .8) ? a0 : (b0 || a0));
+  if (W.realms.some(r => !r.ended) && W.realms.filter(r => !r.ended).length < 2) { const c = tops.find(x => !realmOf(x) && vassalsOf(x).length >= 1 && blocTowns(x) / allTowns() >= .22 && W.realms.every(r => r.ended || gdist(x, G(r.group)) > 40)); if (c && frnd() < .35) { const first = W.realms.find(r => !r.ended); const counts = {}; for (const m of lastMoves.filter(m => m.g === c.id && !['quarrel', 'match', 'prosper'].includes(m.k))) counts[m.k] = (counts[m.k] || 0) + 1; const how = Object.entries(counts).sort((x, y) => y[1] - x[1])[0]; const r2 = proclaim(c, how ? (how[0] === 'absorb' ? 'union' : how[0]) : 'league', G(first.group)); first.rival = r2.name; r2.rival = first.name; addGriev(c, G(first.group), 1.5); addGriev(G(first.group), c, 1.5); } }
+  // a move of ordinary politics, at the same rate in every age; any free group may make it, the stronger a little more often
+  if (frnd() >= .35) return;
+  const g = (() => { const w = tops.map(x => Math.sqrt(Math.max(.5, bloc(x)))); let t = frnd() * w.reduce((s, v) => s + v, 0); for (let i = 0; i < tops.length; i++) if ((t -= w[i]) < 0) return tops[i]; return tops[tops.length - 1]; })();
   const opts = Object.entries(MOVES).map(([k, f]) => { if (lastMoves.length && lastMoves[lastMoves.length - 1].k === k && lastMoves[lastMoves.length - 1].g === g.id) return null; const c = f(g); return c ? [k, c] : null; }).filter(Boolean)
 
   const real = opts.filter(([, c]) => !c.pre), use = real.length && frnd() < .75 ? real : opts;
   if (!use.length) return; const tw = use.reduce((s, [, c]) => s + c.w, 0); let rr = frnd() * tw, ch = use[0];
   for (const o of use) { if ((rr -= o[1].w) < 0) { ch = o; break; } }
   ch[1].run(); lastMoves.push({ k: ch[0], g: g.id, y: W.y }); W.fateMoves = lastMoves;
-  // 200-300: rival realms may settle it in a great war, or may not
-  if (W.y > 200) { const rs = W.realms.filter(r => !r.ended); if (rs.length >= 2 && frnd() < .05 * kk('war')) { const [x, y] = rs.map(r => G(r.group)); const win = bloc(x) * (.7 + frnd() * .6) >= bloc(y) * (.7 + frnd() * .6) ? x : y, lose = win === x ? y : x; const rl = realmOf(lose), rw = realmOf(win);
+  // rival realms may settle it in a great war, or may not
+  { const rs = W.realms.filter(r => !r.ended); if (rs.length >= 2 && frnd() < .05 * kk('war')) { const [x, y] = rs.map(r => G(r.group)); const win = bloc(x) * (.7 + frnd() * .6) >= bloc(y) * (.7 + frnd() * .6) ? x : y, lose = win === x ? y : x; const rl = realmOf(lose), rw = realmOf(win);
     rl.ended = W.y; lose.lord = win.id; for (const v of vassalsOf(lose)) v.lord = win.id; say(`The long rivalry between ${rw.name} and ${rl.name} ended in war; ${lose.name} knelt at ${rw.capital}, and ${rl.name} was folded into ${rw.name}.`, 'fight', { short: 'the great war of ' + W.y }); addGriev(lose, win, 4); leave('grudge', `${lose.name} remember that ${rl.name} was ended by ${win.name} in ${W.y}`, [win, lose]); } }
 }
 // a realm builds: border forts, road stations, a hall of records, its founder's tomb (they become ruins later)

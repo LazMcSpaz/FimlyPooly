@@ -1,6 +1,6 @@
 // Many-world audit: runs the 300-450 sim (and the island export) for a range of seeds and flags what should never happen,
 // plus the rates Laz set targets for. Usage: node audit.js <from> <to> [--norun] [--noexport] [--jobs 8]
-//   Targets: realm by ~200 and gone by 430; ~1 in 6 worlds cataclysmic; villains of all tiers common, villain cataclysms rare;
+//   Realms: no target since 2026-12-18 (none is nudged up or pushed down) — just counted; ~1 in 6 worlds cataclysmic; villains of all tiers common, villain cataclysms rare;
 //   10-20 underground ruins per island; no dead people acting; no repeated sentences.
 const { execSync, spawn } = require('child_process'); const fs = require('fs');
 const a = process.argv.slice(2); const from = +a[0] || 1, to = +a[1] || from; const NORUN = a.includes('--norun'), NOEX = a.includes('--noexport');
@@ -26,8 +26,8 @@ async function pool(list, fn) { const res = {}; let i = 0; await Promise.all(Arr
   }
   console.log('seed | realm founded | ended | cataclysm | hero/villain legends | villain t1/t2 | ruins | dup lines');
   for (const r of rows) console.log(r.crash ? `${r.s} CRASH ${r.crash}` : `${r.s} | ${r.realmY} | ${r.endY} | ${r.cata} | ${r.heroes}/${r.villains} | ${r.vt1}/${r.vt2} | ${r.ruins} | ${r.dup}`);
-  const ok = rows.filter(r => !r.crash); const late = ok.filter(r => r.endY.split('/').some((y, i) => (y === '-' || +y > 430) && !r.restored[i])).length, noRealm = ok.filter(r => !r.realmY).length;
-  console.log(`\nworlds ${ok.length}/${rows.length} ran | no realm ${noRealm} | realm alive past 430 ${late} | cataclysms ${ok.filter(r => r.cata).length} (villain ${ok.filter(r => /villain/.test(r.cata)).length}) | avg villain legends ${(ok.reduce((t, r) => t + r.villains, 0) / ok.length).toFixed(2)}`);
+  const ok = rows.filter(r => !r.crash); const late = ok.filter(r => r.endY.split('/').some(y => y === '-')).length, noRealm = ok.filter(r => !r.realmY).length;
+  console.log(`\nworlds ${ok.length}/${rows.length} ran | no realm ${noRealm} | a realm still standing at the end ${late} | cataclysms ${ok.filter(r => r.cata).length} (villain ${ok.filter(r => /villain/.test(r.cata)).length}) | avg villain legends ${(ok.reduce((t, r) => t + r.villains, 0) / ok.length).toFixed(2)}`);
   console.log('coherence:', JSON.stringify(probs));
   fs.writeFileSync('/tmp/audit_dupes.txt', dupes.join('\n')); console.log('repeated lines:', dupes.length, '(see /tmp/audit_dupes.txt)');
 })();

@@ -288,7 +288,7 @@ recipe({ goal: 'food', key: 'food.trade', who: 'f', time: 1, cost: a => needCost
   steps: [a => { if (a.outcast) return 'fail'; const partner = Object.values(W.factions).filter(f => f !== a && !f.gone && !f.outcast && spare(f) > 1.5 && !a.wars.has(f.name) && !a.withheld[f.name] && !f.withheld[a.name] && !cutBetween(a.name, f.name) && peek(f.name, a.name).griev < 6).sort((x, y) => (EXT.facDist(a, x) - EXT.facDist(a, y)) * 2 + peek(a.name, y.name).trust - peek(a.name, x.name).trust)[0]; if (!partner) return 'fail'; const haul = (1 + .15 * Math.max(0, EXT.facDist(a, partner) - 1)) * (EXT.beastHaul ? EXT.beastHaul(a, partner) : 1); const want = Math.min(shortfall(a) * a.size, (spare(partner) - 1) * partner.size, Math.floor(a.coin / (grainPrice() * haul))); if (want <= 0) return 'fail'; moveCoin(a, partner, Math.round(want * grainPrice() * haul)); a.grain += want; partner.grain -= want; hungerOf(a); addTie(partner.name, a.name, 'trade'); addTie(a.name, partner.name, 'trade'); L(a.name, partner.name).trust += .3; L(partner.name, a.name).trust += .3; (W.lastTrade = W.lastTrade || {}), fact({ verb: 'tradeGrain', fac: a.name, tfac: partner.name, actor: a.leader, target: partner.leader, place: P(a.leader).place, size: 1, vis: 'private', amount: Math.round(want * grainPrice()), price: +grainPrice().toFixed(1), quiet: W.year - (W.lastTrade[a.name + '|' + partner.name] ?? -99) < 10 }), (W.lastTrade[a.name + '|' + partner.name] = W.year); return 'done'; }] });
 recipe({ goal: 'food', key: 'food.ask', who: 'f', time: 1, cost: 0,
   w: a => mult(1 / leaderOf(a).vals.honour, a.coin >= needCost(a) ? .25 : 1), // you ask for charity when you cannot pay
-  steps: [a => { const giver = Object.values(W.factions).filter(f => f !== a && !f.gone && spare(f) > 1.5 && !a.wars.has(f.name) && !cutBetween(a.name, f.name) && feudLevel(a.name, f.name) === 0).sort((x, y) => peek(y.name, a.name).trust - peek(x.name, a.name).trust)[0]; if (!giver) return 'fail'; const lead = leaderOf(giver); const yes = rnd() < clamp((lead.vals.mercy + lead.vals.outsiders - 1) * .45 + peek(giver.name, a.name).trust / 20 - peek(giver.name, a.name).griev / 15, .05, .9); fact({ verb: yes ? 'helpGiven' : 'helpRefused', actor: lead.id, target: a.leader, place: lead.place, size: yes ? 3 : 1, tags: yes ? 'welcome' : null }); if (yes) { const gift = Math.max(0, Math.min(shortfall(a) * a.size, (spare(giver) - 1) * giver.size)); giver.grain -= gift; a.grain += gift; hungerOf(a); L(a.name, giver.name).debts.push({ what: 'grain', y: W.year }); L(a.name, giver.name).trust += 1; return 'done'; } L(a.name, giver.name).griev += 1; return 'fail'; }] });
+  steps: [a => { const giver = Object.values(W.factions).filter(f => f !== a && !f.gone && !(f.player && W.askPlayerNot) && spare(f) > 1.5 && !a.wars.has(f.name) && !cutBetween(a.name, f.name) && feudLevel(a.name, f.name) === 0).sort((x, y) => peek(y.name, a.name).trust - peek(x.name, a.name).trust)[0]; if (!giver) return 'fail'; const lead = leaderOf(giver); const yes = rnd() < clamp((lead.vals.mercy + lead.vals.outsiders - 1) * .45 + peek(giver.name, a.name).trust / 20 - peek(giver.name, a.name).griev / 15, .05, .9); fact({ verb: yes ? 'helpGiven' : 'helpRefused', actor: lead.id, target: a.leader, place: lead.place, size: yes ? 3 : 1, tags: yes ? 'welcome' : null }); if (yes) { const gift = Math.max(0, Math.min(shortfall(a) * a.size, (spare(giver) - 1) * giver.size)); giver.grain -= gift; a.grain += gift; hungerOf(a); L(a.name, giver.name).debts.push({ what: 'grain', y: W.year }); L(a.name, giver.name).trust += 1; return 'done'; } L(a.name, giver.name).griev += 1; return 'fail'; }] });
 const canBuy = a => a.coin >= needCost(a) * .5 && Object.values(W.factions).some(f => f !== a && !f.gone && spare(f) > 1.5 && !a.wars.has(f.name) && !a.withheld[f.name] && !f.withheld[a.name] && !cutBetween(a.name, f.name) && peek(f.name, a.name).griev < 6);
 recipe({ goal: 'food', key: 'food.raid', who: 'f', time: 1, cost: 0, ok: a => { const ok = a.food >= 6 && !canBuy(a); if (ok && process.env.DEBUGRAID) console.error(W.year, W.season, a.name, 'n', a.size, 'coin', Math.round(a.coin), 'need', needCost(a), 'spare', spare(a).toFixed(1), Object.values(W.factions).filter(f => f !== a && !f.gone).map(f => f.name.slice(4, 9) + ':' + spare(f).toFixed(1) + '/g' + peek(f.name, a.name).griev.toFixed(0) + (cutBetween(a.name, f.name) ? 'CUT' : '') + (a.withheld[f.name] > 0 || f.withheld[a.name] > 0 ? 'W' : '')).join(' ')); return ok; },
   w: a => mult(leaderOf(a).vals.honour, 1 / leaderOf(a).vals.order, TEMPER_W(leaderOf(a), 'hard', 1.4), a.food > 7 ? 1.6 : .7),
@@ -594,8 +594,31 @@ function lifecycle() {
 const toHarvest = () => [0, 3, 0, 9, 6][W.season] || 0;
 const spare = f => months(f) - toHarvest();
 function hungerOf(f) { const sp = spare(f); f.food = sp < 0 ? clamp(6 - sp * 1.5, 6, 10) : clamp((1 - sp) * 3, 0, 10); return f.food; } // short of food before harvest = 6 or more
+// Climate (2026-12-18): the island's weather runs in wet and dry spells that carry over from year to year, and each quarter of
+// the island (north-west, north-east, south-west, south-east) has its own spells on top. Bad years can strike the whole island or
+// only one quarter; the hills feel cold years more, the coast is softened by the sea. W.pw holds each place's harvest weather;
+// W.weather is the island's average for anything that wants one number. The harvests slider still sets how often years go bad.
+function regionOf(pl) { const C = W.clim.c; if (pl.x == null) return 'south-east'; return (pl.y < C[1] ? 'north' : 'south') + '-' + (pl.x < C[0] ? 'west' : 'east'); }
+function harvestWeather() {
+  const g = () => rnd() + rnd() + rnd() - 1.5;
+  if (!W.clim) { const ps = Object.values(W.places).filter(p => p.x != null); W.clim = { all: 0, reg: {}, c: [ps.reduce((s, p) => s + p.x, 0) / ps.length, ps.reduce((s, p) => s + p.y, 0) / ps.length] }; }
+  const C = W.clim; C.all = C.all * .6 + g() * .12;
+  const regs = ['north-west', 'north-east', 'south-west', 'south-east'];
+  let isle = 0; const r = rnd(); if (r < .04 * K.harvests) isle = -.3 - rnd() * .1; else if (r < .04 * K.harvests + .05) isle = .15 + rnd() * .08;
+  const blow = {}; for (const k of regs) { C.reg[k] = (C.reg[k] || 0) * .5 + g() * .1; blow[k] = rnd() < .035 * K.harvests ? -.25 - rnd() * .1 : 0; }
+  const forced = W.forceWeather && W.forceWeather.y === W.year ? W.forceWeather.v : null;
+  W.pw = {};
+  for (const pl of Object.values(W.places)) { const k = regionOf(pl); const high = (pl.hab || []).some(h => h === 'high' || h === 'hills');
+    let v = 1 + C.all + C.reg[k] + isle + blow[k]; if (high && v < 1) v -= (1 - v) * .2; if (pl.coast) v = 1 + (v - 1) * .85;
+    W.pw[pl.name] = forced != null ? forced : Math.max(.45, Math.min(1.35, v)); }
+  const vals = Object.values(W.pw); W.weather = vals.reduce((s, v) => s + v, 0) / vals.length;
+  if (W.weather < .8) fact({ verb: 'badHarvest', size: 3, place: null, region: 'island' });
+  else for (const k of regs) { const pls = Object.values(W.places).filter(pl => regionOf(pl) === k && !pl.swallowed); const m = pls.length ? pls.reduce((s, pl) => s + W.pw[pl.name], 0) / pls.length : 1;
+    if (m < .78) fact({ verb: 'badHarvest', size: 3, place: pls.slice().sort((a, b) => W.pw[a.name] - W.pw[b.name])[0].name, region: k, places: pls.map(pl => pl.name) }); }
+}
+const weatherOf = pls => pls.length && W.pw ? pls.reduce((s, p) => s + (W.pw[p.name] || W.weather || 1) * (p.size || 1), 0) / pls.reduce((s, p) => s + (p.size || 1), 0) : (W.weather || 1);
 function economy() {
-  if (W.season === 3) { const r = rnd(); W.weather = W.forceWeather && W.forceWeather.y === W.year ? W.forceWeather.v : r < .1 * K.harvests ? .6 + rnd() * .15 : r < .1 * K.harvests + .05 ? 1.15 + rnd() * .1 : .85 + rnd() * .3; if (W.weather < .8) fact({ verb: 'badHarvest', size: 3, place: null }); } // one harvest weather for the island
+  if (W.season === 3) harvestWeather(); // weather that drifts year to year and differs across the island (2026-12-18)
   for (const f of Object.values(W.factions)) {
     if (f.gone || !f.size) continue;
     if (f.player && !f.places.length) { f.grain = f.size * 10; continue; } // a landless company lives on its pay (the game keeps its purse)
@@ -604,14 +627,15 @@ function economy() {
     const cutOff = Object.values(f.withheld).filter(x => x > 0).length + W.ties.filter(t => t.to === f.name && t.cutY && (t.kind === 'tenders' || t.kind === 'boats')).length;
     const war = f.wars.size;
     // food: harvest in autumn, fish all year on the coast, three months eaten a season
-    if (W.season === 3) f.grain += (1 + (f.grainBonus || 0)) * f.size * MONEY.BASE_YIELD * land * (W.weather || 1) * (.9 + rnd() * .2) * Math.pow(.75, war) * Math.pow(.95, cutOff);
+    if (W.season === 3) f.grain += (1 + (f.grainBonus || 0)) * f.size * MONEY.BASE_YIELD * land * weatherOf(pls) * (.9 + rnd() * .2) * Math.pow(.75, war) * Math.pow(.95, cutOff);
     if (pls.some(p => p.coast)) f.grain += f.size * MONEY.COAST_FISH * Math.pow(.9, cutOff) * (EXT.fishMult ? EXT.fishMult() : 1);
+    else if (pls.some(p => p.kind === 'lakefish')) f.grain += f.size * MONEY.COAST_FISH * .7 * Math.pow(.9, cutOff); // lake towns fish their lakes (their fields are from the map now)
     f.grain -= f.size * 3 * ((f.rationed || 0) >= W.year ? .8 : 1); // rationing stretches stores
     const home = pls.reduce((s, p) => s + (p.base || p.size || 0), 0);
     if (f.grain < 0) { const lost = Math.round(f.size * .03); f.size -= lost; f.grain = 0; f.famine = (f.famine || 0) + lost; if (process.env.DEBUGFAM) console.error(W.year, W.season, f.name, 'n', f.size, 'coin', Math.round(f.coin), 'goals', f.goals.map(g => g.type + (g.plan ? ':' + g.plan.key : '')).join(','), Object.values(W.factions).filter(o => o !== f && !o.gone).map(o => o.name.slice(4, 9) + ':' + spare(o).toFixed(1) + '/g' + peek(o.name, f.name).griev.toFixed(0)).join(' ')); if (!f.inFamine && W.year - (f.famineEndY ?? -99) < 3) { f.inFamine = true; f.famine = f.lastFamine || 0; f.relapse = true; } // a relapse soon after is the same famine, not a new one
       if (!f.inFamine) { f.inFamine = true; const ff = fact({ verb: 'famine', fac: f.name, actor: f.leader, place: f.places[0], size: 4, why: f.famineWhy ? [f.famineWhy] : [] }); for (const hk of HOOKS.famine) hk(f, ff); } } // famine: people die or leave
     else if (f.inFamine && f.grain >= f.size * 4) { fact({ verb: 'famineEnd', fac: f.name, actor: f.leader, place: f.places[0], size: 2, amount: f.famine, quiet: !!f.relapse && W.year - (f.famineEndY ?? -99) < 3 }); f.relapse = false; f.inFamine = false; f.famineEndY = W.year; f.lastFamine = f.famine; f.famine = 0; } // ends only when two months of stores are back
-    else if (spare(f) > 0 && f.size < home * 1.3) f.size = Math.round(f.size * 1.0015); // fed years: slow growth up to what the land holds
+    else if (spare(f) > 0 && f.size < pls.reduce((s, p) => s + (p.base || p.size || 0) * (.8 + .5 * Math.min(1.35, p.land0 || p.land || 1)), 0)) f.size = Math.round(f.size * 1.0015); // fed years: slow growth up to what each town's fields hold (2026-12-18)
     const cap = f.size * MONEY.CAP_MONTHS; if (f.grain > cap) { f.coin += Math.round((f.grain - cap) * GRAIN * (f.player ? .3 : .5)); f.grain = cap; } // surplus sold (a sellsword lord has no merchants of his own; most of it rots or is skimmed)
     hungerOf(f);
     for (const k of Object.keys(f.withheld)) f.withheld[k]--;

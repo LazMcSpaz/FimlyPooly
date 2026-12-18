@@ -1,8 +1,8 @@
 // Realms in the recorded history (Laz, 2026-12-09). The first centuries (worldmap/broad.js) may leave a realm (an empire,
 // a crown, a league, a high seat) or two rival realms: an overlord faction and the factions sworn to it, who pay it tribute.
-// From about 350 the fates turn against them, faintly at first and harder over time, so that no realm is left by 430.
-// Each nudge fits the moment: a sworn faction stops paying (for its own grudges or a hungry year), a far province rises under
-// one of its own, a ruler's death splits the realm between claimants, hard years quietly sour the sworn houses first.
+// Nothing dooms a realm and nothing props it up (Laz, 2026-12-18: "if it falls apart, it falls apart"). It takes blows only
+// when something real strains it: sworn houses with grudges or hungry years stop paying, a far province rises under one of its
+// own, a ruler's death splits it between claimants, an enemy strikes while it is reeling. A realm that weathers these lasts.
 // A realm ends when its overlord holds too little of the island; its works are left behind. Own dice.
 (() => {
   let rs = SEED * 69313 + 17; const rr = () => ((rs = (rs * 16807) % 2147483647) / 2147483647); const rp = a => a.length ? a[Math.floor(rr() * a.length)] : null;
@@ -32,6 +32,8 @@
   const nameFor = (people, place, kind) => { const opts = kind === 'claim' ? [`the Claimants of ${place}`, `the Second Seat of ${place}`] : people === 'Horaro' ? [`the Free Lines of ${place}`, `the Risen Lines of ${place}`] : people === 'Qotiro' ? [`the Free Band of ${place}`] : [`the Free Hearths of ${place}`, `the Unbowed Houses of ${place}`, `the Free Houses of ${place}`]; return opts.find(n => !W.factions[n]) || `the Free Folk of ${place} ${W.year}`; };
   EXT.carve = carve; EXT.nameFor = nameFor; // also used by the domains (goals_9zzw3_domains.js) when a sworn house breaks away
 
+  // does an event fall on these towns? a bad harvest can cover the whole island or a quarter of it (2026-12-18)
+  const touches = (f, pls) => f.region === 'island' || (f.places || [f.place]).some(n => n && pls.includes(n));
   function end(r, why) { r.ended = W.year; const f = fact({ verb: 'realmEnded', fac: r.overlord, place: r.capital, size: 6, what: r.name, reason: why, title: r.title });
     for (const t of W.tribute.filter(t => t.active && t.to === r.overlord && t.kind === 'fealty')) t.active = false;
     for (const w of (W.works || []).filter(w => w.realm === r.name && w.state === 'inUse' && w.holder === r.overlord)) { w.state = 'left'; w.layers.push({ y: W.year, t: `left when ${r.name} fell`, fact: f.id }); }
@@ -51,7 +53,7 @@
   // the moves of the fall
   const MOVES = {
     vassalBreaks: r => { const vs = sworn(r); if (!vs.length || (r.shield || 0) > W.year) return null; const o = W.factions[r.overlord];
-      const reel = EXT.reeling && EXT.reeling(r); const v = vs.slice().sort((a, b) => peek(b.name, o.name).griev - peek(a.name, o.name).griev)[0]; const hungry = recent(['famine', 'sicknessCame', 'badHarvest'], 4).find(f => v.places.includes(f.place) || f.fac === v.name);
+      const reel = EXT.reeling && EXT.reeling(r); const v = vs.slice().sort((a, b) => peek(b.name, o.name).griev - peek(a.name, o.name).griev)[0]; const hungry = recent(['famine', 'sicknessCame', 'badHarvest'], 4).find(f => touches(f, v.places) || f.fac === v.name);
       const vHit = reel && v.places.some(pn => (reel.hit || []).includes(pn)); const why = vHit ? rp([`could not pay what ${r.capital} asked after ${reel.name}`, `had its own dead to bury after ${reel.name}, and sent nothing to ${r.capital}`]) : reel ? `saw ${r.capital} still reeling from ${reel.name}, and stopped sending its due` : W.year - (r.unpaidY ?? -99) <= 5 ? `had seen no gifts from ${r.capital} in years, and stopped sending its own` : hungry ? `would not send another year's due to ${r.capital} in a ${hungry.verb === 'sicknessCame' ? 'sick' : 'hungry'} year` : peek(v.name, o.name).griev >= 3 ? `would no longer kneel to ${o.name}` : rp([`sent the ${r.title}'s envoys back with nothing`, `stopped paying the old due to ${r.capital}`, `kept the spears ${r.capital} asked for at home`]);
       return { w: (1.5 + peek(v.name, o.name).griev * .3) * (reel ? 2 : 1) * (W.year - (r.unpaidY ?? -99) <= 5 ? 1.6 : 1), run: () => { const t = W.tribute.find(t => t.active && t.from === v.name && t.to === o.name && t.kind === 'fealty'); if (t) t.active = false;
         L(o.name, v.name).griev += 2; return fact({ verb: 'realmVassalBroke', fac: v.name, tfac: o.name, actor: v.leader, target: o.leader, place: v.places[0], size: 4, what: r.name, reason: why, byFac: v.name, harmFaction: o.name, cause: hungry && hungry.id }); } }; },
@@ -76,31 +78,29 @@
 
   HOOKS.economy.push(() => {
     if (W.season !== 1) return;
-    for (const r of W.realms.filter(r => !r.ended && !r.restored)) { const o = W.factions[r.overlord]; // a realm a hero restores after 430 (goals_9zzuz_legends2.js) is not doomed by these fates
+    for (const r of W.realms.filter(r => !r.ended && !r.restored)) { const o = W.factions[r.overlord]; // a realm a hero restores (goals_9zzuz_legends2.js) keeps its own rules
       if (!o || o.gone) { end(r, `${r.overlord} was no more`); continue; }
-      // the subtle part: hard years sour the sworn houses toward the overlord first (from 340, stronger later)
-      if (W.year >= 340) for (const f of recent(['famine', 'sicknessCame', 'siegeFailed', 'badHarvest', 'flood'], 0)) for (const v of sworn(r)) if (v.places.includes(f.place) || f.fac === v.name || f.fac === o.name) L(v.name, o.name).griev = Math.min(10, peek(v.name, o.name).griev + .6);
-      // the capital: before the fall a realm moves its seat if it loses it; after 350 losing it ends the realm
-      if (W.places[r.capital] && W.places[r.capital].holder !== o.name && W.year < 350 && !o.places.length && !o.gone && W.year - (r.exileY ?? W.year) < 6) { if (r.exileY == null) { r.exileY = W.year; fact({ verb: 'realmSeatLost', fac: o.name, place: r.capital, size: 4, what: r.name, title: r.title, by: W.places[r.capital].holder }); } continue; } // before the fall the fates give a realm that loses everything a few years to win a seat back
+      // hard years sour the sworn houses toward the overlord, whose due they still owe
+      for (const f of recent(['famine', 'sicknessCame', 'siegeFailed', 'badHarvest', 'flood'], 0)) for (const v of sworn(r)) if (touches(f, v.places) || f.fac === v.name || f.fac === o.name) L(v.name, o.name).griev = Math.min(10, peek(v.name, o.name).griev + .6);
+      // the capital: a realm that loses its seat moves it while it still holds towns; with none, it has a few years to win one back
+      if (W.places[r.capital] && W.places[r.capital].holder !== o.name && !o.places.length && !o.gone && W.year - (r.exileY ?? W.year) < 6) { if (r.exileY == null) { r.exileY = W.year; fact({ verb: 'realmSeatLost', fac: o.name, place: r.capital, size: 4, what: r.name, title: r.title, by: W.places[r.capital].holder }); } continue; }
       if (o.places.length) r.exileY = null;
-      if (W.places[r.capital] && W.places[r.capital].holder !== o.name) { if (W.year < 350 && o.places.length) { const old = r.capital; r.capital = o.places.slice().sort((a, b) => (W.places[b].size || 0) - (W.places[a].size || 0))[0]; fact({ verb: 'realmSeatMoved', fac: o.name, place: r.capital, size: 3, what: r.name, from: old }); } else { { const hh = W.places[r.capital].holder; const prior = reasonOf(r); end(r, `${hh ? hh + ' held ' + r.capital + ', its seat' : r.capital + ', its seat, stood empty'}${prior !== 'it held too little to call itself a realm' ? ', after ' + prior : ''}`); } continue; } }
-      if (W.year < 350) { r.lastLeader = o.leader; r.scale0 = scale(r); r.places0 = o.places.length; r.sworn0 = sworn(r).length; continue; }
-      const p = Math.pow(Math.min(1, (W.year - 350) / 80), 1.1);
-      // a ruler's death is the realm's weakest moment
+      if (W.places[r.capital] && W.places[r.capital].holder !== o.name) { if (o.places.length) { const old = r.capital; r.capital = o.places.slice().sort((a, b) => (W.places[b].size || 0) - (W.places[a].size || 0))[0]; fact({ verb: 'realmSeatMoved', fac: o.name, place: r.capital, size: 3, what: r.name, from: old }); } else { { const hh = W.places[r.capital].holder; const prior = reasonOf(r); end(r, `${hh ? hh + ' held ' + r.capital + ', its seat' : r.capital + ', its seat, stood empty'}${prior !== 'it held too little to call itself a realm' ? ', after ' + prior : ''}`); } continue; } }
+      if (r.scale0 == null) { r.scale0 = scale(r); r.places0 = o.places.length; r.sworn0 = sworn(r).length; r.lastLeader = o.leader; }
+      // what strains it now: a ruler's death, a blow from outside, sworn houses with grudges, hungry years in its lands
       const newRuler = o.leader !== r.lastLeader;
       const reel = EXT.reeling && EXT.reeling(r); if (reel) r.struckBy = reel.name;
-      if (r.blowYear !== W.year && rr() < .03 + .37 * p + (newRuler ? .2 : 0) + (reel ? .45 : 0)) {
+      const sore = sworn(r).reduce((m, v) => Math.max(m, peek(v.name, o.name).griev), 0);
+      const lands = [o, ...sworn(r)].flatMap(f => f.places); const hungry = recent(['famine', 'sicknessCame', 'badHarvest'], 2).filter(f => touches(f, lands) || f.fac === o.name).length;
+      const strain = .015 + (newRuler ? .2 : 0) + (reel ? .45 : 0) + Math.max(0, sore - 3) * .04 + Math.min(3, hungry) * .03;
+      if (r.blowYear !== W.year && rr() < strain) {
         const opts = Object.entries(MOVES).map(([k, m]) => { if (r.blows.length && r.blows[r.blows.length - 1] === k && rr() < .7) return null; const c = m(r); return c ? [k, c] : null; }).filter(Boolean);
         if (opts.length) { const tw = opts.reduce((s, [, c]) => s + c.w, 0); let x = rr() * tw, ch = opts[0]; for (const o2 of opts) { if ((x -= o2[1].w) < 0) { ch = o2; break; } } const f = ch[1].run(); if (f && f.verb !== 'missed') { r.blows.push(ch[0]); (r.blowFacts = r.blowFacts || []).push({ k: ch[0], fac: f.fac, tfac: f.tfac, place: f.place, y: W.year }); r.lastBlow = f; r.blowYear = W.year; } }
       }
       r.lastLeader = o.leader;
       // the end: the overlord holds too little, and none are sworn to it
       const sc = scale(r);
-      const lateEnough = W.year >= 400 && r.blows.length >= 1 && sc < (r.scale0 || .5) * .75;
-      if (lateEnough || (r.blows.length >= 2 && (sc < (r.scale0 || .5) * .5 || (!sworn(r).length && o.places.length <= Math.max(1, Math.floor((r.places0 || 2) / 2)))))) { end(r, reasonOf(r)); continue; }
-      // by 430 at the latest: what is left is partitioned between claimants, or simply no longer a realm
-      if (W.year >= 425) { const c = MOVES.claimantSplit(r); if (c && rr() < .6) c.run(); for (const v of sworn(r)) { const t = W.tribute.find(t => t.active && t.from === v.name && t.to === o.name); if (t) t.active = false; }
-        end(r, c ? 'the last claimants divided it, and no one was hailed ' + r.title + ' again' : `no one would kneel to ${o.name} any more, and the title of ${r.title} lapsed`); }
+      if ((r.blows.length >= 2 && (sc < (r.scale0 || .5) * .5 || (!sworn(r).length && o.places.length <= Math.max(1, Math.floor((r.places0 || 2) / 2)))))) { end(r, reasonOf(r)); continue; }
     }
   });
 })();

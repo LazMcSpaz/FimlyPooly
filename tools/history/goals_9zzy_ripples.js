@@ -134,7 +134,7 @@
     estateDivided: f => { if (f.fair) return; const a = P(f.actor), b = P(f.target); if (!a || !b) return; later(1 + Math.floor(rnd() * 4), () => { if (a.died || b.died) return; const r = rnd();
       fact({ verb: r < .4 ? 'siblingsReconciled' : 'siblingsQuarrel', actor: b.id, target: a.id, place: b.place, size: 2, cause: f.id }); if (r >= .4) { L(b.id, a.id).griev = clamp(peek(b.id, a.id).griev + 3, 0, 10); } }); },
     // a hard year: families leave, someone tries a new crop, an old granary is opened
-    badHarvest: f => { const hungry = Object.values(W.factions).filter(x => !x.gone && x.places.length && x.size).sort((a, b) => months(a) - months(b)).slice(0, 1 + (rnd() < .5 ? 1 : 0)); for (const h of hungry) RIPPLES.hard({ ...f, fac: h.name, place: h.places[0] }); }, famine: f => RIPPLES.hard(f),
+    badHarvest: f => { const hungry = Object.values(W.factions).filter(x => !x.gone && x.places.length && x.size && (!f.places || x.places.some(n => f.places.includes(n)))).sort((a, b) => months(a) - months(b)).slice(0, 1 + (rnd() < .5 ? 1 : 0)); for (const h of hungry) RIPPLES.hard({ ...f, fac: h.name, place: h.places[0] }); }, famine: f => RIPPLES.hard(f),
     hard: f => { const fl = W.factions[f.fac] || W.factions[(W.places[f.place] || {}).holder]; if (!fl || fl.gone) return;
       const g = (W.granaries || []).find(g => fl.places.includes(g.place)); if (g && !g.used) { g.used = true; fact({ verb: 'granaryOpened', actor: g.builder, place: g.place, size: 3, cause: g.cause, fac: fl.name }); fl.grain += fl.size * 2; return; }
       const r = rnd(); const ms = members(fl).filter(grown); if (!ms.length) return;

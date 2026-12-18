@@ -10,7 +10,7 @@ function thin(W) {
     famine: { key: f => f.fac, gap: 8 },
     famineEnd: { key: f => f.fac, gap: 0, keep: f => (f.amount || 0) >= 400 },
     tradeGrain: { key: pair, gap: 25 },
-    badHarvest: { key: () => 'x', gap: 6 },
+    badHarvest: { key: f => f.region || 'x', gap: 6 },
     seat: { key: f => f.fac + (f.how || ''), gap: 25, only: f => f.how === 'rotating' },
     heirNamed: { key: f => f.fac, gap: 20, only: (f, P) => { const h = P(f.target); const fa = W.factions[f.fac]; return !!h && (h.parents.includes(f.actor) || (fa && fa.gov === 'council')); } },
     incident: { key: f => pair(f) + (f.kind || ''), gap: 8 },

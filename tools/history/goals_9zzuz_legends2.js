@@ -2,8 +2,8 @@
 // Villains: seize the seat of a dying realm; declare themselves god-king where a god has answered; sell protection as a
 // warlord while a cataclysm lasts. (Their cataclysm workings, and the binding of a cataclysm's beast, are in goals_8_workings.js.)
 // Heroes: raise a league to break a theocracy or a god-king, or to drive an invading fleet off the island; lead their people
-// out of the lost lands to new land; and, rarely and never before 430, unite two or more sides into a new small realm in a
-// world whose old realm fell. (Their workings against a cataclysm are in goals_8_workings.js.)
+// out of the lost lands to new land; and, rarely, unite two or more sides into a new small realm in a
+// world whose old realm fell, if none stands (no date gate since 2026-12-18). (Their workings against a cataclysm are in goals_8_workings.js.)
 // The fates match them: those a cataclysm or a villain's working harmed are marked for a hero's rising (goals_7_legends.js reads
 // the marks), those a hero harmed for a villain's; and a hero and a villain sworn against each other come to a showdown.
 // Own dice. Every sentence is about something that happens now, or repeats what the log holds.
@@ -56,7 +56,7 @@
     const X = W.cata;
     for (const v of legends().filter(p => p.legend === 'villain' && free(p))) {
       // the seat of a dying realm
-      if (!v.hvCrownY && !v.hostY && !(v.offices || []).includes('leader') && (v.dread || 0) >= 6 && W.year >= 360 && W.year <= 427) {
+      if (!v.hvCrownY && !v.hostY && !(v.offices || []).includes('leader') && (v.dread || 0) >= 6) {
         const r = (W.realms || []).find(r => !r.ended && !r.restored && (r.blows || []).length >= 1 && W.factions[r.overlord] && !W.factions[r.overlord].gone && okPlace(r.capital) && W.places[r.capital].holder === r.overlord && near(v.place, r.capital, 3));
         if (r && hr() < .25) { v.hvCrownY = W.year; seizeCrown(v, r); if (v.died) continue; }
       }
@@ -120,8 +120,8 @@
       if (T && T !== Hf && !allied(Hf.name, T.name) && EXT.facDist(Hf, T) <= 3 && !W.coalitions.some(c => c.against === T.name && (c.active || W.year - (c.endY || 0) < 8 || (c.hv && c.hero === h.id))) && hr() < .25) league(h, Hf, T, X);
       // leading their people out of the lost lands
       if (X && !W.hvExodus && (X.lost || []).length && W.year - X.y >= 2 && W.year - X.y <= 40 && hr() < .1 && (Hf.homeless || W.facts.some(f => f.verb === 'cataLost' && f.fac === Hf.name))) exodus(h, Hf, X);
-      // a new realm, rare, and never before 430
-      if (W.year > 430 && (isLeader(h) || (h.offices || []).includes('council') || (P(Hf.leader) && kin(P(Hf.leader)).some(k => k.id === h.id))) && Hf.places.length && (h.renown || 0) >= 7 && !(W.realms || []).some(r => r.restored) && (W.realms || []).some(r => r.ended) && hr() < .025) restoreRealm(h, Hf);
+      // a new realm, rare: only where an old one fell and none stands now
+      if (!(W.realms || []).some(r => !r.ended) && (isLeader(h) || (h.offices || []).includes('council') || (P(Hf.leader) && kin(P(Hf.leader)).some(k => k.id === h.id))) && Hf.places.length && (h.renown || 0) >= 7 && !(W.realms || []).some(r => r.restored) && (W.realms || []).some(r => r.ended) && hr() < .025) restoreRealm(h, Hf);
     }
   });
   function league(h, Hf, T, X) {

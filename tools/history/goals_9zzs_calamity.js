@@ -1,6 +1,5 @@
-// Great calamities (Laz, 2026-12-09): a great storm off the sea or a great shaking of the earth. Rare on their own (the disasters
-// slider), but the fates will force one if a realm is still hanging on near the end, so that it falls, as empires do, to a
-// confluence of troubles it cannot meet at once. A calamity is never just a line in the record: towns lose people, walls and
+// Great calamities (Laz, 2026-12-09): a great storm off the sea or a great shaking of the earth. Rare (the disasters slider), and
+// never aimed at anyone (2026-12-18: no realm is pushed to fall); if one strikes a realm's lands, the realm must meet it. A calamity is never just a line in the record: towns lose people, walls and
 // grain; notable people die; boats are wrecked; works under the ground fall in or are split open; survivors move to towns that
 // were spared; the hungry year after brings famine; the ruler is blamed; and for some years after, the realm's sworn houses
 // cannot pay and its enemies find its walls down. Own dice.
@@ -46,16 +45,11 @@
     for (const r of (W.realms || []).filter(r => !r.ended)) if (near.some(pl => pl.holder === r.overlord || W.tribute.some(t => t.active && t.to === r.overlord && t.from === pl.holder))) r.reeling = { until: W.year + 6 + Math.floor(cr() * 4), name, y: W.year, hit: near.map(pl => pl.name) };
     return c;
   }
-  // a great calamity: rare by nature, and forced by the fates on a realm still hanging on near the end
+  // a great calamity: rare by nature, and aimed at no one
   HOOKS.economy.push(() => {
     if (W.season !== 3) return;
-    const standing = r => { const o = W.factions[r.overlord]; return o && !o.gone && (o.places.length >= 2 || W.tribute.some(t => t.active && t.to === r.overlord && t.kind === 'fealty')); };
-    const hanging = (W.realms || []).find(r => !r.ended && !r.struck && W.year <= 418 && standing(r) && ((W.year >= 388 && (r.blows || []).length < 2) || W.year >= 404)); // still hanging on near the end, and still something to break
     let kind = null, at = null, forced = false;
-    if (hanging && cr() < .2 + Math.max(0, W.year - 388) * .03) { const o = W.factions[hanging.overlord]; const cap = W.places[hanging.capital] || (o && W.places[o.places[0]]); if (!cap) return;
-      kind = cap.coast ? (cr() < .7 ? 'storm' : 'quake') : 'quake'; at = kind === 'storm' ? cap : (live().filter(pl => hab(pl).some(h => ['hills', 'high'].includes(h)) && EXT.placeDist(pl.name, cap.name) <= 1)[0] || cap); forced = true; hanging.struck = W.year; }
-    else if (!W.calamities.some(c => c.y >= 350) && (W.realms || []).some(r => !r.ended && W.year >= 360 && (r.blows || []).length >= 1) && cr() < .008 * Math.max(.5, K.disasters)) { const r = (W.realms || []).find(r => !r.ended); const o = W.factions[r.overlord]; const pls = live().filter(pl => pl.holder === r.overlord || W.tribute.some(t => t.active && t.to === r.overlord && t.from === pl.holder)); kind = cr() < .5 ? 'storm' : 'quake'; at = cp(kind === 'storm' ? pls.filter(pl => pl.coast) : pls.filter(pl => hab(pl).some(h => ['hills', 'high'].includes(h)))) || cp(pls); if (at) r.struck = W.year; } // nature joins in while a realm is already failing
-    else if (W.calamities.length < 2 && W.year - (W.calamities.length ? W.calamities[W.calamities.length - 1].y : 0) > 60 && cr() < .001 * K.disasters) { kind = cr() < .5 ? 'storm' : 'quake'; at = cp(kind === 'storm' ? live().filter(pl => pl.coast) : live().filter(pl => hab(pl).some(h => ['hills', 'high'].includes(h)))) || cp(live()); }
+    if (W.calamities.length < 2 && W.year - (W.calamities.length ? W.calamities[W.calamities.length - 1].y : 0) > 60 && cr() < .0015 * K.disasters) { kind = cr() < .5 ? 'storm' : 'quake'; at = cp(kind === 'storm' ? live().filter(pl => pl.coast) : live().filter(pl => hab(pl).some(h => ['hills', 'high'].includes(h)))) || cp(live()); }
     if (kind && at) strike(kind, at, forced);
   });
   EXT.reeling = r => r.reeling && W.year <= r.reeling.until ? r.reeling : null;
