@@ -18,9 +18,9 @@
   const region = pl => (W.clim && typeof regionOf === 'function' ? regionOf(pl) : 'all');
 
   // take part of a town's herds (raid, beast); returns what was taken and its worth
-  EXT.herdTake = (pn, frac, to) => { const pl = W.places[pn]; if (!pl || pl.swallowed) return null; const h = herdsOf(pl); const got = {}; let n = 0, value = 0;
+  EXT.herdTake = (pn, frac, to, home_ = .8) => { const pl = W.places[pn]; if (!pl || pl.swallowed) return null; const h = herdsOf(pl); const got = {}; let n = 0, value = 0;
     for (const k of KINDS) { const t = Math.round(h[k] * Math.min(.6, frac) * (.7 + hr() * .6)); h[k] -= t; got[k] = t; n += t; value += t * WORTH[k] * DAY; }
-    if (to && to.places && to.places.length) { const home = herdsOf(W.places[to.places[0]]); for (const k of KINDS) home[k] += Math.round(got[k] * .8); } // some die or are eaten on the drive
+    if (to && to.places && to.places.length) { const home = herdsOf(W.places[to.places[0]]); for (const k of KINDS) home[k] += Math.round(got[k] * home_); } // some die or are eaten on the drive
     return { n, value: Math.round(value), got }; };
   EXT.herdsOf = pl => herdsOf(pl);
   EXT.herdCount = f => f.places.reduce((s, n) => { const h = herdsOf(W.places[n]); return s + h.mossback + h.tufter + h.swillback; }, 0);
@@ -35,7 +35,7 @@
     if (W.season !== 4) return;
     // winter: herds grow towards what the grazing holds, and hard years thin them
     for (const pl of live()) { const h = herdsOf(pl), c = capOf(pl); const w = (W.pw && W.pw[pl.name]) || W.weather || 1;
-      for (const k of KINDS) { const room = 1 - h[k] / Math.max(1, c[k]); h[k] = Math.max(0, Math.round(h[k] * (1 + .14 * room) * (w < .8 ? .85 + (w - .45) * .3 : 1))); }
+      for (const k of KINDS) { const room = 1 - h[k] / Math.max(1, c[k]); h[k] = Math.max(0, Math.round(h[k] * Math.max(.5, 1 + .14 * room) * (w < .8 ? .85 + (w - .45) * .3 : 1))); }
       if (!pl.holder && pl.size <= 0) for (const k of KINDS) h[k] = Math.round(h[k] * .7); } // nobody to keep them: they stray and go wild
     // a murrain now and then: it runs through one quarter of the island and takes the Mossbacks worst
     if (hr() < .025 * K.sickness) { const ps = live().filter(pl => pl.holder); const at = ps[Math.floor(hr() * ps.length)]; if (!at) return; const reg = region(at);

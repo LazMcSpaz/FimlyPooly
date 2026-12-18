@@ -37,9 +37,11 @@ function render(W, h) {
       case 'withhold': return `${FA(f)} ${/s$/.test(f.fac) ? f.what.replace(' its ', ' their ') : f.what} ${f.tfac}.`;
       case 'goodsRefused': return `${FA(f)} needed ${f.what} and ${f.tfac} would not sell it to them.`;
       case 'goodsShort': return `${FA(f)} were short of ${f.what} and could find none to buy.`;
-      case 'goodsBought': return `${FA(f)} bought ${f.what} from ${f.tfac} for ${f.amount} coin.`;
+      case 'goodsBought': return `${FA(f)} bought ${f.what} from ${f.tfac} for ${Number(f.amount).toLocaleString()} coin.`;
       case 'wallsDecayed': return `The walls of ${f.place} fell into disrepair: there was no timber to mend them.`;
-      case 'murrain': return `A murrain ran through the herds in the ${f.region || 'island'}, worst around ${f.place}; ${f.count > 1000 ? 'thousands' : 'hundreds'} of beasts died.`;
+      case 'blight': return f.what === 'stoneapple' ? `A blight struck the Stoneapple orchards in the ${f.region} of the island; around ${f.place} the fruit rotted on the branch.` : `A blight struck the ${f.what[0].toUpperCase() + f.what.slice(1)} in the ${f.region} of the island; the fields around ${f.place} were black by midsummer.`;
+      case 'orchardsBurned': return `The orchards of ${f.place} were cut and burned when it changed hands; it will be years before they bear again.`;
+      case 'murrain': return `A murrain ran through the herds in the ${f.region || 'island'}, worst around ${f.place}; ${f.count >= 1000 ? 'thousands' : f.count >= 200 ? 'hundreds' : 'many'} of beasts died.`;
       case 'herdsEaten': return `${FA(f)} slaughtered their herds to get through the famine.`;
       case 'badHarvest': return f.region && f.region !== 'island' ? `A poor harvest in the ${f.region} of the island, worst around ${f.place}.` : `A poor harvest across the island.`;
       case 'famine': return f.ended && (f.lasted || 0) < 1 && (f.dead || 0) < 400 ? `A hungry season among ${f.fac}: the stores ran out before the harvest.` : `Famine among ${f.fac}: the stores ran out.`;

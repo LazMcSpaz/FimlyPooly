@@ -35,6 +35,11 @@
     W.grainPrice = W.grainPrice ? W.grainPrice * .5 + target * .5 : target;
     if (W.grainPrice >= GRAIN * 2 && !W.dear) { W.dear = true; fact({ verb: 'grainDear', size: 3, place: null, price: +W.grainPrice.toFixed(0) }); }
     else if (W.grainPrice < GRAIN * 1.3 && W.dear) W.dear = false;
+    // the same reckoning for each quarter of the island (a buyer pays its own quarter's price, so selling into a dear quarter pays)
+    if (!W.clim) return; const R = {}; for (const f of facs()) { if (!f.places.length) continue; const r = regionOf(W.places[f.places[0]]); const o = R[r] = R[r] || { s: 0, d: 0 }; const sp = spare(f); if (sp > 1.5) o.s += (sp - 1.5) * f.size; else o.d += (1.5 - sp) * f.size; }
+    const islandR = demand / Math.max(1, supply); W.grainPriceR = W.grainPriceR || {}; W.dearR = W.dearR || {};
+    for (const r of Object.keys(R)) { const lr = R[r].d / Math.max(1, R[r].s); const t = GRAIN * clamp(.8 + (lr * .6 + islandR * .4) * 1.2, .7, 4.5); const p = W.grainPriceR[r] = W.grainPriceR[r] ? W.grainPriceR[r] * .5 + t * .5 : t;
+      if (p >= GRAIN * 2.2 && !W.dearR[r] && W.grainPrice < GRAIN * 2) { W.dearR[r] = true; fact({ verb: 'grainDear', size: 2, place: null, region: r, price: +p.toFixed(0) }); } else if (p < GRAIN * 1.3) W.dearR[r] = false; }
   });
   // grain on credit, and a seller's price beyond coin
   recipe({ goal: 'food', key: 'food.credit', who: 'f', time: 1, cost: 0, ok: a => a.coin < needCost(a) * .5 && W.loans.filter(l => l.open && l.to === a.name).reduce((s, l) => s + l.amount, 0) < taxYear(a),
@@ -54,8 +59,8 @@
         closeWrong(owed, 'paid'); SETTLED[s.name + '|' + a.name] = W.year;
       }
       const want = Math.min(shortfall(a) * a.size, (spare(s) - 1) * s.size); if (want <= 0) return 'fail';
-      const cap = Math.min(a.coin + taxYear(a) * .5, want * grainPrice()); const want2 = Math.min(want, cap / grainPrice());
-      const price = Math.round(want2 * grainPrice());
+      const cap = Math.min(a.coin + taxYear(a) * .5, want * grainPrice(a)); const want2 = Math.min(want, cap / grainPrice(a));
+      const price = Math.round(want2 * grainPrice(a));
       const cash = Math.min(Math.round(a.coin), price); moveCoin(a, s, cash); a.grain += want2; s.grain -= want2; hungerOf(a);
       if (price - cash > 0) newLoan(s.name, a.name, price - cash, .12, 3, 'grain');
       fact({ verb: 'grainOnCredit', fac: a.name, tfac: s.name, actor: a.leader, target: s.leader, place: (P(a.leader) || {}).place, size: 2, amount: Math.round(price - cash) });
@@ -184,7 +189,7 @@
       const ts = facs().filter(t => t !== af && borders(af, t) && !allied(af.name, t.name) && EXT.nearPlace(a, t)); if (!ts.length) return 'fail';
       const t = ts.sort((x, y) => peek(a.id, y.name).griev + peek(af.name, y.name).griev - peek(a.id, x.name).griev - peek(af.name, x.name).griev + (rnd() - .5) * 4)[0];
       const pl = EXT.nearPlace(a, t); if (!pl) return 'fail'; const win = rnd() < clamp(.35 + a.retainers * .03 + (a.vals.honour - 1) * .2 - pl.walls * .05, .15, .8);
-      if (win) { const got = EXT.herdTake ? EXT.herdTake(pl.name, .06 + a.retainers * .006, af) : null; const take = got ? Math.round(got.value * .3) : Math.round(DAY * 40 * a.retainers); a.coin += take; /* the herds are driven off (to the raider's own town); a share is sold on the way (2026-12-18) */ a.rep[a.faction] = clamp((a.rep[a.faction] || 0) + 2, -10, 10); fact({ verb: 'cattleRaid', fac: af.name, tfac: t.name, actor: a.id, target: t.leader, place: pl.name, size: 2, tags: 'deedRaid', byFac: af.name, harmFaction: t.name, lootCoin: take, head: got ? got.n : null }); L(t.name, af.name).fear += .3; return 'done'; }
+      if (win) { const got0 = EXT.herdTake ? EXT.herdTake(pl.name, .06 + a.retainers * .006, af, .6) : null; const got = got0 && got0.n ? got0 : null; const take = got ? Math.round(got.value * .2) : Math.round(DAY * 40 * a.retainers); a.coin += take; /* the herds are driven off (to the raider's own town); a fifth is sold on the way and the rest reach home, less those lost on the drive (2026-12-18) */ a.rep[a.faction] = clamp((a.rep[a.faction] || 0) + 2, -10, 10); fact({ verb: 'cattleRaid', fac: af.name, tfac: t.name, actor: a.id, target: t.leader, place: pl.name, size: 2, tags: 'deedRaid', byFac: af.name, harmFaction: t.name, lootCoin: take, head: got ? got.n : null }); L(t.name, af.name).fear += .3; return 'done'; }
       const dead = rnd() < .2; a.retainers = Math.max(0, a.retainers - 2);
       fact({ verb: 'cattleRaidFail', fac: af.name, tfac: t.name, actor: a.id, target: t.leader, place: pl.name, size: 2, tags: 'deedRaid', byFac: af.name, harmFaction: t.name, dead });
       if (dead) kill(a, 'raid'); return 'fail';

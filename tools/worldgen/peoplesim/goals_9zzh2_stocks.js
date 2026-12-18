@@ -38,7 +38,7 @@
         for (const s of sellers) { if (need <= 0) break; if (b.wars.has(s.name) || peek(s.name, b.name).griev > 6) { refusedBy = refusedBy || s; continue; }
           const spare = stockOf(s)[g] - needs(s, g) * 1.5; const price = PRICE[g] * (1 + .15 * dist(s, b)); const can = Math.min(need, spare, Math.max(0, b.coin * .25) / price); if (can <= .5) continue;
           stockOf(s)[g] -= can; stockOf(b)[g] += can; const c = Math.round(can * price); moveCoin(b, s, c); need -= can; bought += can; paid += c;
-          if (can > 20 && sr() < .25) fact({ verb: 'goodsBought', fac: b.name, tfac: s.name, place: b.places[0], size: 1, what: g, amount: c }); }
+          if (can > needs(b, g) * .5 && sr() < .07) fact({ verb: 'goodsBought', fac: b.name, tfac: s.name, place: b.places[0], size: 1, what: g, amount: c }); }
         if (need > 1 && EXT.shortOf(b, g) > .4) {
           if (refusedBy && W.year - ((b.refusedY = b.refusedY || {})[refusedBy.name] || -9) >= 3) { b.refusedY[refusedBy.name] = W.year; L(b.name, refusedBy.name).griev = Math.min(10, peek(b.name, refusedBy.name).griev + .6); /* a grudge for it, at most every few years */ if (sr() < .35) fact({ verb: 'goodsRefused', fac: b.name, tfac: refusedBy.name, place: b.places[0], size: 2, what: g, byFac: refusedBy.name, harmFaction: b.name }); }
           else if (sr() < .2) fact({ verb: 'goodsShort', fac: b.name, place: b.places[0], size: 1, what: g }); } }

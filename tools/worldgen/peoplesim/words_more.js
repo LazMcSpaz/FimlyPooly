@@ -314,7 +314,7 @@ module.exports = {
   wallsCracked: f => `${U(f.beast)} walked past ${f.place}, and its walls cracked.`,
   sacredSlain: f => `The ${f.people} of ${f.tfac} called the killing of ${f.beast}${f.paid ? ', paid for by ' + f.fac + ',' : ' by ' + f.fac} a crime against the old ways.`,
   // grain and money
-  grainDear: f => `Grain prices rose across the island to ${n(f.price)} coin a month's ration.`,
+  grainDear: f => f.region ? `Grain grew dear in the ${f.region} of the island: ${n(f.price)} coin a month's ration, while other quarters had it cheaper.` : `Grain prices rose across the island to ${n(f.price)} coin a month's ration.`,
   grainTerms: f => `${C(f.fac)} would sell grain to ${f.tfac} only if they first settled ${f.for.replace(/^(\d+): (.*)$/, (m, y, t) => /^the [\w-]+ (of|on|at|in|from|against)\b|^the (taking|killing|raid|attack|theft|death|burning|loss|seizure|forgery|split|insult|exile)\b/i.test(t) ? `${t} in ${y}` : /^an? [\w-]+ \w+$/.test(t) || /^an? (unpaid|old|broken)\b/.test(t) ? `${t.replace(/^an? /, 'the ')} of ${y}` : `the time in ${y} when ${t}`)} (${f.what}${f.amount ? ' of ' + n(f.amount) + ' coin' : ''}); ${f.tfac} ${f.agreed ? 'agreed' : 'refused'}.`,
   grainOnCredit: f => `${C(f.fac)} bought grain from ${f.tfac}${f.amount > 0 ? `, ${n(f.amount)} coin of it on credit` : ''}.`,
   loanMade: f => `${C(f.fac)} lent ${f.tfac} ${n(f.amount)} coin.`,
@@ -340,7 +340,7 @@ module.exports = {
   caughtOnRoad: (f, x) => `${x.a} was seen on the road to ${f.place} and turned back; ${f.warned ? C(f.warned) + ' were warned' : x.t + ' was warned' + (f.guarded ? ' and already on guard' : '')}.`,
   died: (f, x) => `${x.a} died${f.of === 'age' ? ' of old age' : ' of an illness'}${f.heir ? ', leaving the seat without its named heir' : ''}.`,
   plunderFail: f => `${C(f.fac)} raided ${f.tfac} at ${f.place} for plunder and was driven off.`,
-  cattleRaid: (f, x) => `${x.a} led a raid on the herds of ${f.tfac} at ${f.place} and ${f.head ? `drove off ${n(f.head)} head of the herds, selling some along the way for ${n(f.lootCoin)} coin` : `came home with ${n(f.lootCoin)} coin's worth of mossbacks`}.`,
+  cattleRaid: (f, x) => `${x.a} led a raid on the herds of ${f.tfac} at ${f.place} and ${f.head ? `drove off ${n(f.head)} head of the herds, selling some along the way for ${n(f.lootCoin)} coin` : `came home with ${n(f.lootCoin)} coin's worth of Mossbacks`}.`,
   cattleRaidFail: (f, x) => `${x.a} led a raid on the herds of ${f.tfac} at ${f.place} and was beaten off${f.dead ? `; ${f.snap.actor.name} was killed` : ''}.`,
   // standing
   buildHall: (f, x) => `${x.a} paid for ${f.what}${f.place ? ' at ' + f.place : ''}.`,
