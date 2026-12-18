@@ -96,7 +96,7 @@
   });
   function start(p, kind) {
     const d = KINDS[kind]; p.workedY = W.year;
-    const w = { id: W.workings.length, by: p.id, kind, side: d.side, needs: d.needs.slice(), have: [], stage: 'gather', y: W.year, known: false, site: p.place || ((W.factions[p.faction] || {}).places || [])[0] || Object.keys(W.places).find(n => !W.places[n].swallowed), tries: 0 };
+    const w = { id: W.workings.length, by: p.id, kind, side: d.side, needs: d.needs.slice(), have: [], stage: 'gather', y: W.year, known: false, site: (EXT.bestGround && EXT.bestGround(p)) || p.place || ((W.factions[p.faction] || {}).places || [])[0] || Object.keys(W.places).find(n => !W.places[n].swallowed), tries: 0 };
     // targets chosen up front
     if (kind === 'crownBinding' || kind === 'callWinter' || kind === 'tremor' || kind === 'darkCalling') { const t = EXT.facs().filter(f => f.name !== p.faction && f.leader).sort((x, y) => peek(p.id, y.name).griev + (y.coin / 1e5) - peek(p.id, x.name).griev - (x.coin / 1e5))[0]; w.tfac = t && t.name; }
     if (kind === 'greatWard') w.site = border().sort((x, y) => (W.zone.creepAt[y] || 0) - (W.zone.creepAt[x] || 0))[0];
@@ -161,7 +161,7 @@
 
   // ---- performing: months in a circle; a chance of backlash each season; it ends in the working's effect
   function perform(w, p) {
-    if (rnd() < (KINDS[w.kind].cata ? .03 : .07)) return backlash(w, p);
+    if (rnd() < (KINDS[w.kind].cata ? .03 : .07) * (1 + Math.min(2, (EXT.strainAt ? EXT.strainAt(w.site) : 0) / 10))) return backlash(w, p);
     w.left--; if (w.left > 0) return;
     w.stage = 'done'; w.done = W.year; w.end = 'done'; p.workedY = W.year;
     effect(w, p);

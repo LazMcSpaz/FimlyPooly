@@ -18,7 +18,7 @@
   // how hungry the predators of a quarter are (0 = fed, 1+ = starving and many)
   const hunger = r => { const L = larder()[r]; if (!L) return 0; return Math.max(0, L.p / Math.max(1, L.g) * 6 - .5); };
   EXT.wildPress = tier => { if (!W.wild) return 1; const h = Math.max(...REGS.map(hunger)); const glut = Math.max(...REGS.map(r => W.wild[r].g / wildGround(r))); return tier === 'great' ? .7 + h * .5 + Math.max(0, glut - 1.1) : .6 + h * .8; };
-  EXT.wildWeight = pl => .3 + (W.wild ? hunger(reg(pl)) : 0) + (1 - (pl.worked == null ? .75 : pl.worked));
+  EXT.wildWeight = pl => .3 + (W.wild ? hunger(reg(pl)) : 0) + (1 - (pl.worked == null ? .75 : pl.worked)) + Math.min(1, (pl.strain || 0) / 15); // strain draws beasts (goals_9zzq2_magic.js)
   EXT.creepMult = pn => { const pl = W.places[pn]; if (!pl) return 1; const empty = !pl.holder || pl.size <= 0 ? .6 : 0; const worked = pl.worked == null ? .75 : pl.worked;
     const h = pl.herds ? (pl.herds.mossback + pl.herds.tufter) / Math.max(1, (pl.base || pl.size || 1000) / 10) : 0; // grazing per head of people
     let dead = 0; for (let i = W.facts.length - 1; i >= 0 && W.facts[i].y >= W.year - 3; i--) { const x = W.facts[i]; if (x.place === pn && (x.verb === 'placeTaken' || x.verb === 'siegeFailed')) dead += .2; }

@@ -69,10 +69,10 @@
         else fact({ verb: 'strangersDriven', actor: lead && lead.id, place: pl.name, who, size: 3, harm: 1, cause: f.id }); }); }
     // --- magic for hire: a working succeeds, fails, or goes wrong; mages can be feared
     const ms = mages();
-    if (ms.length && rnd() < .02 * K.magic) { const m = pick(ms); const pl = W.places[m.place] || pick(ts); const lead0 = W.factions[pl.holder] && P(W.factions[pl.holder].leader); const lead = lead0 && lead0.id !== m.id ? lead0 : null; const [what, k] = pick(WORKING);
+    if (ms.length && rnd() < .02 * K.magic) { const m = pick(ms); const pl = W.places[m.place] || pick(ts); const lead0 = W.factions[pl.holder] && P(W.factions[pl.holder].leader); const lead = lead0 && lead0.id !== m.id ? lead0 : null; const [what, k] = (EXT.workingNeed && EXT.workingNeed(pl, WORKING)) || pick(WORKING); /* hired for a real need at the place (goals_9zzq2_magic.js) */
       const f = fact({ verb: 'workingHired', actor: lead && !lead.died ? lead.id : null, target: m.id, place: pl.name, what, k, size: 2, guild: m.guild });
-      const r = rnd(); m.workings = (m.workings || 0) + 1;
-      if (r < .6) { fact({ verb: 'workingWorked', actor: m.id, place: pl.name, what, size: 2, cause: f.id }); m.rep[m.faction] = clamp((m.rep[m.faction] || 0) + 1, -10, 10); if (m.workings >= 3 && !m.famed && rnd() < .5) { m.famed = true; fact({ verb: 'mageFamed', actor: m.id, place: pl.name, size: 3, cause: f.id }); } }
+      const r = rnd() / (EXT.workSkill ? EXT.workSkill(m, pl) : 1); m.workings = (m.workings || 0) + 1; if (EXT.strainAdd) EXT.strainAdd(pl, r < .6 ? 1 : r < .82 ? 2 : 4);
+      if (r < .6) { if (EXT.workingDid) EXT.workingDid(pl, k); fact({ verb: 'workingWorked', actor: m.id, place: pl.name, what, size: 2, cause: f.id }); m.rep[m.faction] = clamp((m.rep[m.faction] || 0) + 1, -10, 10); if (m.workings >= 3 && !m.famed && rnd() < .5) { m.famed = true; fact({ verb: 'mageFamed', actor: m.id, place: pl.name, size: 3, cause: f.id }); } }
       else if (r < .82) fact({ verb: 'workingFailed', actor: m.id, place: pl.name, what, size: 2, cause: f.id });
       else { const wr = fact({ verb: 'workingWentWrong', actor: m.id, place: pl.name, what, how: GONE_WRONG[k], size: 4, harm: 1, cause: f.id, harmFaction: pl.holder });
         (W.scars = W.scars || []).push({ place: pl.name, y: W.year, how: GONE_WRONG[k], cause: wr.id });

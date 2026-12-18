@@ -70,6 +70,7 @@ function render(W, h) {
       case 'shrineFed': return `In the famine the shrine of ${f.faith} at ${f.place} fed the hungry from its stores, and won many to it.`;
       case 'sectFaded': return `The teaching that began at ${f.place} faded; few now remembered ${short(f.founder)}'s words.`;
       case 'sectSplit': return `At ${f.place} ${f.sect} broke from ${f.faith}, and kept their own rites from then on.`;
+      case 'strainSign': return `Strange things at ${f.place}, where too much had been worked: ${f.sign}.`;
       case 'murrain': return `A murrain ran through the herds in the ${f.region || 'island'}, worst around ${f.place}; ${f.count >= 1000 ? 'thousands' : f.count >= 200 ? 'hundreds' : 'many'} of beasts died.`;
       case 'herdsEaten': return `${FA(f)} slaughtered their herds to get through the famine.`;
       case 'badHarvest': return f.region && f.region !== 'island' ? `A poor harvest in the ${f.region} of the island, worst around ${f.place}.` : `A poor harvest across the island.`;
