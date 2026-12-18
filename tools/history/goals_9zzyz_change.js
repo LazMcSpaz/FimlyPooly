@@ -26,7 +26,7 @@
   for (const v of ['expeditionWonder', 'newLandFound', 'expeditionBack']) { const prev = RT[v]; RT[v] = f => { if (prev) prev(f); const m = (W.facts.find(x => x.verb === 'expeditionLeft' && x.actor === f.actor) || {}).helpers || []; const alive2 = m.filter(id => P(id) && !P(id).died); if (alive2[0]) bond(f.actor, alive2[0], f.id); }; }
   { const prev = RT.fireHero; RT.fireHero = f => { if (prev) prev(f); const s = pick(alive().filter(p => p.place === f.place && p.id !== f.actor && !grown(p))); if (s) bond(f.actor, s.id, f.id); }; }
   // mysteries: an omen that comes true; lights where a working went wrong; the missing near the Overgrowth
-  const OMEN = ['a white stag walked through the market', 'the sea went out further than anyone had seen', 'a well ran red for a day', 'every dog in the town howled at noon', 'a star with a tail hung over the hills for a month'];
+  const OMEN = ['a white stag walked through the market', 'the sea went out further than anyone had seen', 'a well ran red for a day', 'every grumbler in the town howled at noon', 'a star with a tail hung over the hills for a month'];
   const mysteries = []; EXT.mysteries = mysteries; // read by the story hooks at the end
   EXT.solveMystery = id => { for (const m of mysteries) if (m.who === id) { m.looked = true; m.solved = true; } };
   HOOKS.economy.push(() => {

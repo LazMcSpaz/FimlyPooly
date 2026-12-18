@@ -15,7 +15,7 @@
   // ---- new verbs: what wrong they are, how onlookers read them
   Object.assign(WK, { plunder: 'theft', cattleRaid: 'theft', capture: 'harm', theft: 'theft', debtDefault: 'theft', tributeRefused: 'insult', tributeStopped: 'insult', placeForDebt: 'land' }); // a rescue of your own is not a wrong you owe for
   Object.assign(WRONG, {
-    plunder: f => 'the raid on ' + f.place, cattleRaid: f => 'the cattle raid on ' + f.place, capture: f => 'the capture of ' + nameOf(f.target),
+    plunder: f => 'the raid on ' + f.place, cattleRaid: f => 'the mossback raid on ' + f.place, capture: f => 'the capture of ' + nameOf(f.target),
     theft: f => 'a theft from ' + nameOf(f.target), debtDefault: () => 'an unpaid debt', tributeRefused: () => 'refusing tribute', tributeStopped: () => 'stopping the tribute',
     placeForDebt: f => 'the taking of ' + f.place + ' for a debt', rescued: f => 'the rescue of ' + nameOf(f.target) });
   Object.assign(TAGS, {

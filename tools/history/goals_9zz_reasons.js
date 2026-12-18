@@ -70,7 +70,7 @@
       if (cf && F(f.fac) && strength(cf) > strength(F(f.fac)) * 1.3) return { real: true, text: `${cf.name} kept a strong guard` };
       return { real: false, text: pickMade(f.fac, T('the captive had been moved the night before', 'the guards had been doubled', 'they were seen crossing the fields')) };
     },
-    theftFail(f) { return { real: false, text: pickMade(f.fac || 'x', T('the dogs woke the house', 'the strongroom lock would not give', 'a watchman saw a light')) }; },
+    theftFail(f) { return { real: false, text: pickMade(f.fac || 'x', T('the grumblers woke the house', 'the strongroom lock would not give', 'a watchman saw a light')) }; },
     beastHuntFailed(f) { return beastLike(f); },
     beastSlayFailed(f) { return beastLike(f); },
     beastChampion(f) { if (f.win || f.dead) return; return beastLike(f); },

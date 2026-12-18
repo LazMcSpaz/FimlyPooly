@@ -17,7 +17,7 @@ const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y) * MI;
 const PEOPLE = {
   Roduro: { a: ['Ro', 'Qe', 'Du', 'Ha', 'Ma', 'Te', 'Do', 'Ka', 'Ru', 'Ne'], b: ['du', 'qo', 'ḍu', 'shu', 'ra', 'ʻe', 'wo', 'ri', 'ge'], c: ['ro', 'ʻu', 'qa', 'ha', 'ke', 'o', 'ʻo', 'ra'], houses: ['Grey-Stone', 'Long-Wall', 'Deep-Root', 'Seventh-Hearth', 'Root-Well', 'Grey-Step', 'Deep-Wall', 'Broad-Hearth', 'Old-Ring', 'High-Cairn', 'Ashen-Hand', 'Quarry', 'Fieldgate', 'Low-Arch', 'Black-Lintel', 'Oak-Door', 'Moss-Wall', 'Iron-Gate', 'Cold-Spring', 'Hollow-Stair', 'Twin-Pillar', 'Elder-Root'] },
   Qotiro: { a: ['Xe', 'Ki', 'Ta', 'Zo', 'Ka', 'Mi', 'Ixa', 'Te'], b: ['mi', 'zu', 'xa', 'ko', 'tli', 'na'], c: ['kin', 'tl', 'x', 'n', 'ki', 'zo'], houses: ['Shield-splitter', 'Sun-born', 'Ash-hand', 'Bronze-eye', 'Red-step', 'Bell-keeper'] },
-  Horaro: { a: ['Nu', 'Lu', 'We', 'Ho', 'Me', 'La', 'Pe', 'Wa'], b: ['me', 'we', 'ho', 'lo', 'hi', 'ne'], c: ['hi', 'lo', 'na', 'we', 'ho'], houses: ['Tide Line', 'Shell Line', 'Reef Line', 'Gull Line', 'Kelp Line', 'Pearl Line', 'Net-cast Line', 'Heron Line', 'Seal Line', 'Driftwood Line', 'Mist Line', 'Coral Line'] },
+  Horaro: { a: ['Nu', 'Lu', 'We', 'Ho', 'Me', 'La', 'Pe', 'Wa'], b: ['me', 'we', 'ho', 'lo', 'hi', 'ne'], c: ['hi', 'lo', 'na', 'we', 'ho'], houses: ['Tide Line', 'Shell Line', 'Reef Line', 'Skreel Line', 'Kelp Line', 'Pearl Line', 'Net-cast Line', 'Spray Line', 'Brine Line', 'Driftwood Line', 'Mist Line', 'Coral Line'] },
   Tadoro: { a: ['Ṭa', 'Ḍe', 'Sa', 'Ve', 'Ṭi', 'Ar'], b: ['ḍo', 'ṭe', 've', 'sa', 'ri'], c: ['n', 'r', 'th', 'l', 's'], houses: ['of the Inkwell', 'of the Long Road', 'of the Margin', 'of the Seal', 'of the Ledger', 'of the Lamp', 'of the Scales', 'of the Bridge'] },
 };
 const usedNames = new Set();
@@ -29,14 +29,14 @@ const person = (p, house) => { const live_h = PEOPLE[p].houses.filter(x => !W.ex
 const TOWNWORDS = {
   ore: [['Iron', 'Red', 'Black', 'Copper', 'Cold', 'Rust'], ['delve', 'scar', 'seam', 'den', 'pit']],
   valley: [['Green', 'Broad', 'Ash', 'Elder', 'Long', 'Willow', 'Alder'], ['vale', 'dale', 'mead', 'field', 'combe']],
-  grain: [['Barley', 'Wheat', 'Gold', 'Sheaf', 'Rye'], ['field', 'acre', 'stead', 'ham']],
-  fishing: [['Gull', 'Herring', 'Seal', 'Salt', 'Cod', 'Kelp'], ['mouth', 'wick', 'strand', 'ness']],
-  lakefish: [['Mere', 'Reed', 'Pike', 'Still'], ['mere', 'water', 'shore']],
+  grain: [['Blue', 'Hard', 'Gold', 'Sheaf', 'Bean'], /* no real crops (Laz): Hardgrain, Bluestem, Stonebean */ ['field', 'acre', 'stead', 'ham']],
+  fishing: [['Skreel', 'Shoal', 'Spray', 'Salt', 'Net', 'Kelp'], ['mouth', 'wick', 'strand', 'ness']],
+  lakefish: [['Mere', 'Reed', 'Pool', 'Still'], ['mere', 'water', 'shore']],
   harbour: [['Still', 'Deep', 'Grey', 'Calm', 'Low'], ['haven', 'bay', 'harbour', 'hythe']],
   crossing: [['High', 'Old', 'Stone', 'Broad'], ['crossing', 'ford', 'bridge']],
   timber: [['Oak', 'Elder', 'Holly', 'Ash', 'Yew'], ['wood', 'holt', 'hurst', 'shaw']],
   stone: [['Grey', 'White', 'Hollow', 'Flint'], ['cairn', 'crag', 'stones', 'edge']],
-  pasture: [['Ewe', 'Wether', 'High', 'Heather'], ['fold', 'moor', 'garth', 'shiel']],
+  pasture: [['Tuft', 'Turf', 'High', 'Heather'], /* Tufter and Mossback herds, not sheep */ ['fold', 'moor', 'garth', 'shiel']],
   salt: [['Salt', 'Reed', 'Brine'], ['marsh', 'pans', 'fleet']],
 };
 const usedPre = new Set(), usedSuf = {};
@@ -1058,7 +1058,7 @@ const start = { groups: W.groups.map(g => ({ name: g.name, people: g.people, tow
 // Not towns: each belongs to the town it feeds and to whoever holds that town. A town grows villages as it ages; fights at a town
 // can burn one; burned ones are often settled again a generation later; a town left empty takes its villages with it.
 W.villages = [];
-const VPRE = ['Ash', 'Birch', 'Bram', 'Crow', 'Dun', 'Elm', 'Fern', 'Fox', 'Hart', 'Hazel', 'Hen', 'Kettle', 'Lark', 'Lea', 'Mill', 'Moss', 'Nether', 'Oat', 'Pen', 'Rook', 'Sedge', 'Sorrel', 'Thorn', 'Wren', 'Yarrow', 'Clay', 'Cress', 'Dock', 'Flax', 'Gorse', 'Hay', 'Marl', 'Nut', 'Pease', 'Rush', 'Sallow', 'Tansy', 'Whin', 'Barrow', 'Bent', 'Brook', 'Ditch', 'Goose', 'Hollin', 'Kine', 'Linden', 'Mallow', 'Orchard', 'Plover', 'Quern', 'Ridge', 'Swallow', 'Teasel', 'Withy', 'Bracken', 'Cowl', 'Ember', 'Furrow', 'Gleaning', 'Harrow'];
+const VPRE = ['Ash', 'Birch', 'Bram', 'Chitter', 'Dun', 'Elm', 'Fern', 'Slink', 'Heath', 'Hazel', 'Shell', 'Kettle', 'Lamp', 'Lea', 'Mill', 'Moss', 'Nether', 'Bean', 'Pen', 'Rock', 'Sedge', 'Sorrel', 'Thorn', 'Wick', 'Yarrow', 'Clay', 'Cress', 'Dock', 'Blue', 'Gorse', 'Hay', 'Marl', 'Nut', 'Pod', 'Rush', 'Sallow', 'Tansy', 'Whin', 'Barrow', 'Bent', 'Brook', 'Ditch', 'Glow', 'Hollin', 'Kiln', 'Linden', 'Mallow', 'Orchard', 'Pool', 'Quern', 'Ridge', 'Sweet', 'Teasel', 'Withy', 'Bracken', 'Cowl', 'Ember', 'Furrow', 'Gleaning', 'Harrow'];
 const VSUF = ['ley', 'by', 'thorpe', 'ton', 'cote', 'hope', 'low', 'worth', 'hay', 'stoke', 'den', 'well', 'bury', 'croft', 'hithe', 'more', 'side', 'end', 'stow', 'wold'];
 const villageName = horaro => { if (horaro) return horaroTown(); for (let i = 0; i < 200; i++) { const p = pick(VPRE), q = pick(VSUF), n = p + q; if (p.toLowerCase().endsWith(q[0]) && q.length < 3) continue; if (!usedNames.has(n) && !ENGLISH.has(n)) { usedNames.add(n); return n; } } return pick(VPRE) + pick(VSUF) + ' Green'; };
 const VSITES = () => SITES.filter(s => s.kind === 'farm' && !s.used);

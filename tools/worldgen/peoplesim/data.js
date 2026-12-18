@@ -24,7 +24,7 @@ const PEOPLES = {
     temper: { hard: .15, soft: .35, sharp: .3, wary: .2 },
     duels: false, marriage: 'bothKeep', leaderSex: null,
     names: { a: ['Nu', 'Lu', 'We', 'Ho', 'Me', 'La', 'Pe', 'Wa'], b: ['me', 'we', 'ho', 'lo', 'hi', 'ne'], c: ['hi', 'lo', 'na', 'we', 'ho'] },
-    houses: ['Tide Line', 'Shell Line', 'Reef Line', 'Gull Line', 'Kelp Line', 'Pearl Line', 'Net-cast Line', 'Heron Line', 'Seal Line', 'Driftwood Line', 'Mist Line', 'Coral Line'],
+    houses: ['Tide Line', 'Shell Line', 'Reef Line', 'Skreel Line', 'Kelp Line', 'Pearl Line', 'Net-cast Line', 'Spray Line', 'Brine Line', 'Driftwood Line', 'Mist Line', 'Coral Line'],
   },
   Tadoro: {
     life: 90, adult: 20, faith: 'the Lamp',
@@ -161,7 +161,7 @@ const NEIGHBOURS = [['Highcrossing', 'Reedbeck'], ['Highcrossing', 'Brookwood'],
 // {doer}/{victim} are faction names; kind decides what kind of wrong it is; size 1-6.
 const INCIDENTS = {
   any: [
-    { kind: 'theft', size: 2, text: 'herders from {doer} drove off cattle belonging to {victim}' },
+    { kind: 'theft', size: 2, text: 'herders from {doer} drove off mossbacks belonging to {victim}' },
     { kind: 'harm', size: 1, text: 'a market brawl between {doer} and {victim} left men of {victim} hurt' },
     { kind: 'death', size: 6, text: 'a quarrel over grazing between {doer} and {victim} ended with a herdsman of {victim} dead' },
     { kind: 'insult', size: 2, text: '{doer} moved the boundary stones on land {victim} call their own' },
@@ -191,7 +191,7 @@ if (process.env.BROAD) { BROAD = require('./broad_world.js').build(+(process.arg
 { const more = (pp, list) => { for (const h of list) if (!pp.houses.includes(h)) pp.houses.push(h); };
   const RA = ['Grey', 'Long', 'Deep', 'Broad', 'Old', 'High', 'Black', 'Moss', 'Iron', 'Cold', 'Hollow', 'Elder', 'Low', 'Ash', 'Stone', 'Red', 'White', 'Ninth', 'Root', 'Lichen'], RB = ['Stone', 'Wall', 'Hearth', 'Ring', 'Cairn', 'Gate', 'Door', 'Arch', 'Step', 'Well', 'Stair', 'Lintel', 'Root', 'Pillar', 'Spring', 'Roof'];
   const rod = []; for (let i = 0; i < RB.length; i++) for (let j = 0; j < RA.length; j++) { const a = RA[(j + i * 7) % RA.length], b = RB[i]; if (a !== b) rod.push(a + '-' + b); } more(PEOPLES.Roduro, rod);
-  const HA = ['Tide', 'Shell', 'Reef', 'Gull', 'Kelp', 'Pearl', 'Heron', 'Seal', 'Driftwood', 'Mist', 'Coral', 'Tern', 'Eel', 'Crab', 'Shoal', 'Foam', 'Sand', 'Squall', 'Lagoon', 'Oyster', 'Cormorant', 'Wave', 'Anchor', 'Sail', 'Swell', 'Mullet', 'Sponge', 'Urchin', 'Whelk', 'Ray'];
+  const HA = ['Tide', 'Shell', 'Reef', 'Skreel', 'Kelp', 'Pearl', 'Spray', 'Brine', 'Driftwood', 'Mist', 'Coral', 'Gale', 'Coil', 'Claw', 'Shoal', 'Foam', 'Sand', 'Squall', 'Lagoon', 'Rockpool', 'Raftback', 'Wave', 'Anchor', 'Sail', 'Swell', 'Current', 'Shingle', 'Spine', 'Strand', 'Ripple']; // no real-world sea creatures (Laz)
   more(PEOPLES.Horaro, HA.map(x => x + ' Line'));
   const QA = ['Shield', 'Sun', 'Ash', 'Bronze', 'Red', 'Bell', 'Spear', 'Blood', 'Fire', 'Stone', 'Jaguar', 'Obsidian', 'Feather', 'Skull', 'Smoke', 'Iron'], QB = ['splitter', 'born', 'hand', 'eye', 'step', 'keeper', 'breaker', 'singer', 'walker', 'brand', 'cleaver', 'caller'];
   const qot = []; for (let i = 0; i < QB.length; i++) for (let j = 0; j < QA.length; j++) qot.push(QA[(j + i * 5) % QA.length] + '-' + QB[i]); more(PEOPLES.Qotiro, qot);

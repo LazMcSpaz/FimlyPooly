@@ -16,7 +16,7 @@
   const craftOf = p => p.craft || (p.craft = pick(CRAFT[p.people] || CRAFT.Roduro));
   const FEST = ['a lantern night', 'a stone-raising', 'a first-fruits day', 'a boat blessing', 'a hearth-fire night', 'a long-table feast'];
   const SONG = ['a song', 'a ballad', 'a long verse', 'a drinking song'];
-  const CROP = ['a hill barley', 'a salt-loving rye', 'a late bean', 'a hardy oat', 'a kelp meal'];
+  const CROP = ['a hill hardgrain', 'a salt-loving brinekale', 'a late stonebean', 'a hardy bluestem', 'a kelp meal'];
   // one debt of honour per pair at a time, and not again soon after one was repaid
   const owe = (debtor, cred, cause) => { const k = [debtor, cred].sort().join('|'); RIP.paid = RIP.paid || {}; if (RIP.honour.some(h => [h.debtor, h.cred].sort().join('|') === k) || W.year - (RIP.paid[k] || -99) < 25) return; RIP.honour.push({ debtor, cred, y: W.year, cause }); };
   const rep = (p, f, d) => { if (p && f) p.rep[f] = clamp((p.rep[f] || 0) + d, -10, 10); };

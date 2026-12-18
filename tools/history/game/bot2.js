@@ -5,7 +5,7 @@ vm.runInThisContext(fs.readFileSync(__dirname + '/build/' + (process.env.BUNDLE 
 const seed = +(process.argv[2] || 8), years = +(process.argv[3] || 20), style = process.argv[4] || 'fair';
 let a = seed * 13 + 7; const R = () => { a = (a * 1103515245 + 12345) % 2147483648; return a / 2147483648; };
 const WENV = ENV.WENV ? JSON.parse(ENV.WENV) : undefined, THEME = ENV.THEME || undefined;
-function boot() { const A = (window.bootSim3 || window.bootSim2 || window.bootSim)(seed, WENV); while (A.W.year < 400) A.tick(); return Game(A, { seed, people: ENV.PEOPLE || 'Horaro', render: A.line, land: window.ISLAND_LAND, theme: THEME, world: ENV.WORLD || undefined, rv: ENV.RV ? +ENV.RV : undefined }); }
+function boot() { const A = (window.bootSim4 || window.bootSim3 || window.bootSim2 || window.bootSim)(seed, WENV); while (A.W.year < 400) A.tick(); return Game(A, { seed, people: ENV.PEOPLE || 'Horaro', render: A.line, land: window.ISLAND_LAND, theme: THEME, world: ENV.WORLD || undefined, rv: ENV.RV ? +ENV.RV : undefined }); }
 const g = boot(); const st = { jobs: {}, res: {}, dead: 0, ctx: {}, maxMen: 0, minCoin: 1e9, trips: 0, explore: 0, gear: 0, rounds: [], choices: {} };
 // cross-build check: LOADACTS=file replays a recorded action list through this build and prints the state digest after every STEP actions
 const digestOf = g0 => { const crypto = require('crypto'); const hh = t => crypto.createHash('sha1').update(t).digest('hex').slice(0, 12); const G = g0.G, W = g0.W; const co = (g0.rawView ? g0.rawView() : g0.view()).company;
@@ -67,7 +67,7 @@ while (g.W.year < 400 + years && !g.G.over && guard++ < 20000) {
   if (v.kit && v.kit.shop) { const K = v.kit; let done = false; for (const slot of ['w', 'a']) { const P = slot === 'w' ? K.WPN_P : K.ARM_P; for (const m of v.roster) { const cur = (m.gear || {})[slot] || 0; const t = Math.min(K.shop.top, cur + 1); if (t > cur && v.coin > P[t] * 3 + daily * 40) { st.kit = (st.kit || 0) + 1; g.act('equip', `${m.id}|${slot}|buy|${t}`); done = true; break; } } if (done) break; } if (done) continue; }
   const gb = v.gear.filter(x => x.cost && v.coin > x.cost + daily * (style === 'careful' ? 150 : 60) && (style !== 'careful' || x.kit || x.k === 'surgeon')).sort((p, q) => p.cost - q.cost)[0]; if (gb) { st.gear++; g.act('gear', gb.k); continue; }
   if (v.holds) { const h = v.holds.find(h => h.cost && v.coin > h.cost + daily * 90); if (h) { g.act('build', h.k); continue; } }
-  if (v.pool.length && v.coin > daily * (style === 'careful' ? 90 : 40) + v.pool[0].fee && v.men < (style === 'careful' ? 12 : 35)) { g.act('hire', v.pool[0].id); continue; }
+  if (v.pool.length && !(v.heart && v.heart.shut) && v.coin > daily * (style === 'careful' ? 90 : 40) + v.pool[0].fee && v.men < (style === 'careful' ? 12 : 35)) { g.act('hire', v.pool[0].id); continue; }
   const wounded = v.roster.filter(m => m.wound).length; if (wounded > v.men * .4 && v.men) { g.act('rest', 'heal'); continue; }
   if (v.morale < 45 && !v.used.feast && v.men && v.coin > v.prices.feast) { g.act('service', 'feast'); continue; }
   const sm = !v.job && (v.stories || []).find(x => x.state === 'live' && x.meet); if (sm) { if (sm.meet.here) { st.meets = (st.meets || 0) + 1; g.act('storyMeet', sm.id); continue; } const mp = v.places.find(p => p.name === sm.meet.place); if (mp && (st.meetGo || {})[sm.id + ':' + v.T] !== 1) { (st.meetGo = st.meetGo || {})[sm.id + ':' + v.T] = 1; st.trips++; g.act('march', [mp.x, mp.y, mp.name]); continue; } }
