@@ -71,6 +71,11 @@ function render(W, h) {
       case 'sectFaded': return `The teaching that began at ${f.place} faded; few now remembered ${short(f.founder)}'s words.`;
       case 'sectSplit': return `At ${f.place} ${f.sect} broke from ${f.faith}, and kept their own rites from then on.`;
       case 'strainSign': return `Strange things at ${f.place}, where too much had been worked: ${f.sign}.`;
+      case 'siegecraftLearned': return `${FA(f)} had taken enough towns to know how it was done: siege towers, mining under walls, starving a gate.`;
+      case 'craftSpread': return `${f.craft === 'smith' ? 'A smith' : f.craft === 'boatwright' ? 'A boatwright' : 'A mason'} from ${f.from} settled at ${f.place} and took on apprentices.`;
+      case 'landmarkDecayed': return `${f.what[0].toUpperCase() + f.what.slice(1)} at ${f.place} fell into disrepair; nobody had the coin to keep it.`;
+      case 'landmarkFell': return `${f.what[0].toUpperCase() + f.what.slice(1)} at ${f.place} was left to fall.`;
+      case 'landmarkMended': return `${FA(f)} paid to mend ${f.what} at ${f.place}.`;
       case 'murrain': return `A murrain ran through the herds in the ${f.region || 'island'}, worst around ${f.place}; ${f.count >= 1000 ? 'thousands' : f.count >= 200 ? 'hundreds' : 'many'} of beasts died.`;
       case 'herdsEaten': return `${FA(f)} slaughtered their herds to get through the famine.`;
       case 'badHarvest': return f.region && f.region !== 'island' ? `A poor harvest in the ${f.region} of the island, worst around ${f.place}.` : `A poor harvest across the island.`;

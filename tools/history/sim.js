@@ -631,7 +631,7 @@ function economy() {
     // food: harvest in autumn, fish all year on the coast, three months eaten a season
     if (W.season === 3) f.harvestRatio = (EXT.cropMult ? EXT.cropMult(pls) : weatherOf(pls)) * land * (EXT.warHarvest ? EXT.warHarvest(f, war) : 1);
     if (W.season === 3) f.grain += (1 + (f.grainBonus || 0)) * f.size * MONEY.BASE_YIELD * land * (EXT.cropMult ? EXT.cropMult(pls) : weatherOf(pls)) * (.9 + rnd() * .2) * (EXT.warHarvest ? EXT.warHarvest(f, war) : Math.pow(.75, war)) * Math.pow(.95, cutOff);
-    if (pls.some(p => p.coast)) f.grain += f.size * MONEY.COAST_FISH * Math.pow(.9, cutOff) * (EXT.fishMult ? EXT.fishMult() : 1) * (EXT.keepMult ? EXT.keepMult(f) : 1) * (W.season === 4 ? .6 : 1); // no salt, less of the catch keeps; winter seas keep the boats in
+    if (pls.some(p => p.coast)) f.grain += f.size * MONEY.COAST_FISH * Math.pow(.9, cutOff) * (EXT.fishMult ? EXT.fishMult() : 1) * (EXT.keepMult ? EXT.keepMult(f) : 1) * (W.season === 4 ? .6 : 1) * (EXT.shipMult ? EXT.shipMult(f) : 1); // no salt, less of the catch keeps; winter seas keep the boats in; good boats fish further out
     else if (pls.some(p => p.kind === 'lakefish')) f.grain += f.size * MONEY.COAST_FISH * .7 * Math.pow(.9, cutOff); // lake towns fish their lakes (their fields are from the map now)
     f.grain -= f.size * 3 * ((f.rationed || 0) >= W.year ? .8 : 1); // rationing stretches stores
     const home = pls.reduce((s, p) => s + (p.base || p.size || 0), 0);
