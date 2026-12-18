@@ -33,7 +33,7 @@ Risk: medium
 Touches: new tools/worldgen/chronicle/, tools/history exporters, export_history.js, audit_steads.js, batch_quests.sh
 Done when: `node chronicle/export_history.js 3` works from a fresh clone; no /home/claude paths remain.
 Verify: harness/check.py; export seed 3 and compare with the last export
-Done: 2026-12-18 (commit for task 3). Exporters moved to chronicle/; seed 3's world export, province export and history quests are byte-identical to the run from the old layout.
+Done: 2026-12-18, b3ade11. Exporters moved to chronicle/; seed 3's world export, province export and history quests are byte-identical to the run from the old layout.
 
 ## 4. Fix the known small bugs that don't change worlds
 Why (plain English): the end-state file reports every person as alive and without a house; kill() queues the dead twice.
