@@ -14,7 +14,7 @@
     for (const x of Object.keys(c)) c[x] = Math.max(0, c[x] + (cr() - .5) * .08); const t = Object.values(c).reduce((s, v) => s + v, 0); for (const x of Object.keys(c)) c[x] /= t;
     pl.crops = c; pl.orchard = 1; return c; };
   // was the town taken by force in the last year (not inherited, sold or handed over)?
-  const takenByForce = pn => { for (let i = W.facts.length - 1; i >= 0; i--) { const x = W.facts[i]; if ((x.y || x.year || 0) < W.year - 1) break; if (x.verb === 'placeTaken' && x.place === pn) return true; } return false; };
+  const takenByForce = pn => { for (let i = W.facts.length - 1; i >= 0; i--) { const x = W.facts[i]; if ((x.y || x.year || 0) < W.year - 1) break; if (x.verb === 'placeTaken' && x.place === pn) return !(W.places[pn] && (W.places[pn].termsY || -9) >= W.year - 1); } return false; }; /* a town given up on terms keeps its orchards */
   const blights = {}; // crop + region -> year it ends
   const regionOf_ = pl => (W.clim && typeof regionOf === 'function' ? regionOf(pl) : 'all');
   // the harvest multiplier for a house's towns: weather softened or sharpened by what is planted, blights, burned orchards

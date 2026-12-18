@@ -369,7 +369,7 @@ goal({ key: 'hermit', theme: 'faith & prophecy', who: (p, c) => c.age(p) > c.lif
       { id: 'Found', p: .6, text: '{A} was found dead in {w} one spring, sitting as if asleep.', size: 2, then: 'done', fx: c => c.kill(c.a) }] }] });
 
 goal({ key: 'orchard', theme: 'family & home', who: (p, c) => c.grown(p) && c.age(p) > c.life(p) * .3 && c.age(p) < c.life(p) * .75 && V(p, 'kin') > 1.1, rate: .0002,
-  what: c => c.pick(['an apple orchard', 'a walnut grove', 'a terrace of vines', 'an oak wood for the house\'s grandchildren to build with']),
+  what: c => c.pick(['a Stoneapple orchard', 'a grove of nut trees', 'a terrace of Firepod', 'an oak wood for the house\'s grandchildren to build with']),
   stages: [
     { out: [{ id: 'Planted', p: 1, text: '{a} planted {w} at {p} that would take years to grow.', then: 'next' }] },
     { cool: 60, out: [

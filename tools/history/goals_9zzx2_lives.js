@@ -63,6 +63,7 @@
     if (st.cool && g.readyFor !== i) { g.readyFor = i; g.readyAt = now() + st.cool; }
     if (st.cool && now() < g.readyAt) return 'wait';
     const t = P(g.target), o = P(g.other);
+    if (d.key === 'secretAffair' && i === 0 && (!married(a) || !t || t.died || !married(t))) { g.finished = 1; return 'done'; } /* a spouse died before it began: no affair */
     if (d.key === 'findKin' && i === 0 && (!t || t.died || !t.away)) { g.finished = 1; return 'done'; } // found before the search began: no search
     const c = { ...helpers, a, g, t, o, prev: g.prev,
       rep: (p, n) => { if (p && p.rep) p.rep[p.faction] = clamp((p.rep[p.faction] || 0) + n, -10, 10); },
