@@ -824,7 +824,7 @@ function gossip() {
     for (const k of Object.keys(f.hushed)) f.hushed[k] = Math.max(0, f.hushed[k] - .5);
   }
 }
-function decay() { for (const l of Object.values(W.links)) { l.griev = Math.max(0, l.griev - .08); l.fear = Math.max(0, l.fear - .05); } }
+function decay() { for (const [k, l] of Object.entries(W.links)) { l.griev = Math.max(0, l.griev - .08 * (l.griev > 0 && EXT.keepGrudge ? EXT.keepGrudge(k) : 1)); l.fear = Math.max(0, l.fear - .05); } } // a grudge with something to keep it alive fades slower (goals_9zzs2_memory.js)
 
 // everyday incidents between neighbours: friction grows with distrust of outsiders and with open quarrels
 function incidents() {

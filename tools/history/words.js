@@ -76,6 +76,8 @@ function render(W, h) {
       case 'landmarkDecayed': return `${f.what[0].toUpperCase() + f.what.slice(1)} at ${f.place} fell into disrepair; nobody had the coin to keep it.`;
       case 'landmarkFell': return `${f.what[0].toUpperCase() + f.what.slice(1)} at ${f.place} was left to fall.`;
       case 'landmarkMended': return `${FA(f)} paid to mend ${f.what} at ${f.place}.`;
+      case 'songTravelled': return `The song about ${short(f.target)} that began at ${f.from} was being sung as far as ${f.place} now.`;
+      case 'oldWrongTakenUp': return `${short(f.actor)} came of age having grown up on the story of what ${f.tfac} did to their grandparent ${short(f.other)} in ${f.since}, and took the grudge up again.`;
       case 'murrain': return `A murrain ran through the herds in the ${f.region || 'island'}, worst around ${f.place}; ${f.count >= 1000 ? 'thousands' : f.count >= 200 ? 'hundreds' : 'many'} of beasts died.`;
       case 'herdsEaten': return `${FA(f)} slaughtered their herds to get through the famine.`;
       case 'badHarvest': return f.region && f.region !== 'island' ? `A poor harvest in the ${f.region} of the island, worst around ${f.place}.` : `A poor harvest across the island.`;
