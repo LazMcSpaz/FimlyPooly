@@ -8,7 +8,7 @@
   const LR = (() => { let s = (SEED * 1103515245 + 4242) >>> 0; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; })(); // own dice
   const lp = a => a[Math.floor(LR() * a.length)];
   W.landmarks = [];
-  const live = () => Object.values(W.places).filter(pl => !pl.swallowed && pl.holder);
+  const live = () => HELP.liveTowns();
   const big = pl => (pl.size || 0) >= 900; // a town, not a hamlet
   const factsAt = (pn, verbs, yrs) => W.facts.filter(x => x.place === pn && verbs.includes(x.verb) && (yrs == null || W.year - x.y <= yrs));
   const peopleOf = pl => pl.people || ((W.factions[pl.holder] || {}).people);

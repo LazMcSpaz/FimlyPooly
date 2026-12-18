@@ -74,7 +74,7 @@
   function standing() {
     for (const q of alive()) { if (!grown(q) || q.villainTier || q.legend || q.outlaw || q.offices.includes('leader') || (W.factions[q.faction] || {}).heir === q.id) continue;
       if (q.exiledFrom) { const ef = W.facts.slice().reverse().find(f => f.verb === 'exiled' && f.target === q.id); if (ef && W.year - ef.y <= 40) { cand({ pid: q.id, kind: vp(['bandit', 'smuggler', 'slaver', 'poisoner']), src: ef.id, origin: 'exiled' }); continue; } }
-      for (const fl of EXT.facs()) { const l = P(fl.leader); if (!l || l === q || peek(q.id, l.id).griev < 6) continue; const c = causeP(q.id, l.id); if (c && LASTCAUSE != null && W.year - W.facts[LASTCAUSE].y <= 30) cand({ pid: q.id, kind: vp(['bandit', 'poisoner', 'cult', 'smuggler']), src: LASTCAUSE, origin: 'grudge', whom: l.id, grudge: c.replace(/^\d+: /, '') }); break; } }
+      for (const fl of EXT.facs()) { const l = HELP.leaderOf(fl); if (!l || l === q || peek(q.id, l.id).griev < 6) continue; const c = causeP(q.id, l.id); if (c && LASTCAUSE != null && W.year - W.facts[LASTCAUSE].y <= 30) cand({ pid: q.id, kind: vp(['bandit', 'poisoner', 'cult', 'smuggler']), src: LASTCAUSE, origin: 'grudge', whom: l.id, grudge: c.replace(/^\d+: /, '') }); break; } }
   }
   // ---- rising: a few each generation per island; several about at once
   const ROSEV = {}; // each kind and each way of rising cycles through its wordings
@@ -127,7 +127,7 @@
       sting(f.name, p, 2); if (paid || dead) win(m, p, 0, dead ? 1.5 : 1);
     },
     reeve: (m, p) => {
-      const f = W.factions[p.faction]; if (!f || f.gone) return; const lord = P(f.leader); if (!lord) return;
+      const f = W.factions[p.faction]; if (!f || f.gone) return; const lord = HELP.leaderOf(f); if (!lord) return;
       const pl = townOf(p, f) || p.place; const v = vr() < .5 ? victimIn(f, pl) : null; const dead = !!v && vr() < .15; const take = Math.round(Math.min(f.size * DAY * .02, DAY * 300));
       f.coin += take; p.coin += Math.round(take / 3); f.unrest = (f.unrest || 0) + .5; if (v) { if (dead) kill(v, p.id); grieveKin(v, p, dead ? 5 : 2); L(v.id, p.id).griev = Math.min(10, peek(v.id, p.id).griev + 3); }
       fact({ verb: 'menaceCruelty', quiet: !dead && rep(m, 'cruelty', 4), actor: p.id, target: v ? v.id : null, other: lord.id, place: pl, size: v ? 3 : 2, dead, amount: take, tags: dead ? 'killOpen' : null, v: vv(m, 'menaceCruelty') });
@@ -216,7 +216,7 @@
       if (p.legend) { if (p.legend === 'villain' && !(W.workings || []).some(w => w.by === p.id && !w.end) && !(W.factions[p.faction] && W.factions[p.faction].leader === p.id) && vr() < .5) notoriousDeed(m, p); continue; } // a legend keeps their band busy between greater schemes
       if (age(p) > PEOPLES[p.people].life * .75) { end(m, 'old', p, {}); continue; }
       if (m.kind === 'reeve') { const f = W.factions[p.faction]; if (!f || f.gone) { end(m, 'masterless', p, {}); continue; }
-        if (f.leader !== m.lord && f.leader) { const nl = P(f.leader); const oldL = P(m.lord); if (nl && (nl.vals.mercy > 1.05 || peek(nl.id, p.id).griev >= 2 || vr() < .45) && nl.id !== p.id) { end(m, 'dismissed', p, { other: nl.id, oldLord: oldL ? full(oldL) : null }); if (nl.vals.order > 1.1 && vr() < .4) capture(p, f.name, DAY * 200); continue; } m.lord = f.leader; } }
+        if (f.leader !== m.lord && f.leader) { const nl = HELP.leaderOf(f); const oldL = P(m.lord); if (nl && (nl.vals.mercy > 1.05 || peek(nl.id, p.id).griev >= 2 || vr() < .45) && nl.id !== p.id) { end(m, 'dismissed', p, { other: nl.id, oldLord: oldL ? full(oldL) : null }); if (nl.vals.order > 1.1 && vr() < .4) capture(p, f.name, DAY * 200); continue; } m.lord = f.leader; } }
       // a lone menace with the whole country against them may run
       const hate = EXT.facs().filter(f => peek(f.name, p.id).griev >= 6).length; if (m.tier === 1 && hate >= 2 && vr() < .12) { end(m, 'fled', p, { hate }); p.away = true; p.outlaw = false; ALIVE = null; continue; }
       if (m.tier === 1 && p.vals.mercy > 1.1 && W.year - m.y >= 5 && vr() < .04) { end(m, 'repented', p, {}); if (p.outlaw) p.outlaw = false; continue; }

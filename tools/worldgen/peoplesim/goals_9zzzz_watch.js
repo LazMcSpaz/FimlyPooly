@@ -54,7 +54,7 @@
         L(needy.name, giver.name).debts.push({ what: 'grain', y: W.year }); L(needy.name, giver.name).trust += 1; W.watchC.push({ y: W.year, kind: 'kindness', from: giver.name, to: needy.name }); }
       else { // nobody hungry: a merciful leader lets a small wrong go instead, which leaves the other side in their debt
         const w = W.wrongs.filter(w => w.open && !w.escalated && !['land', 'death'].includes(w.kind) && w.size <= 3 && W.factions[w.to] && !W.factions[w.to].gone && W.factions[w.by] && !W.factions[w.by].gone && W.facts[w.factId] && !['capture', 'hostage'].includes(W.facts[w.factId].verb)).sort((x, y) => leaderOf(W.factions[y.to]).vals.mercy - leaderOf(W.factions[x.to]).vals.mercy)[0];
-        if (w) { const a = W.factions[w.to]; fact({ verb: 'forgiven', fac: a.name, tfac: w.by, actor: a.leader, place: P(a.leader).place, size: 3, tags: 'peace', what: wrongText(w), clause: W.facts[w.factId].verb === 'incident', why: [] }); closeWrong(w, 'forgiven'); L(w.by, a.name).trust += 1; W.watchC.push({ y: W.year, kind: 'forgiveness', from: a.name, to: w.by }); } } }
+        if (w) { const a = W.factions[w.to]; fact({ verb: 'forgiven', fac: a.name, tfac: w.by, actor: a.leader, place: HELP.leaderOf(a).place, size: 3, tags: 'peace', what: wrongText(w), clause: W.facts[w.factId].verb === 'incident', why: [] }); closeWrong(w, 'forgiven'); L(w.by, a.name).trust += 1; W.watchC.push({ y: W.year, kind: 'forgiveness', from: a.name, to: w.by }); } } }
     // 3. secret orders with members on more than one side
     for (const o of W.orders || []) { const ms = [...W.persons.values()].filter(p => !p.died && (p.orders || []).includes(o.name)); const sides = new Set(ms.map(p => p.faction));
       const head = P(o.head); if (sides.size < 2 && head && !head.died && !head.goals.some(g => g.type === 'orderRecruit')) { addGoal(head, 'orderRecruit', null, [`${o.name} needs a foot in another camp`], { urg: 1 }); W.watchC.push({ y: W.year, kind: 'order', order: o.name }); } }
@@ -117,7 +117,7 @@
       // other kinds of unfinished business, so a town's stories aren't all grudges
       for (const p of folk) {
         if (p.exiledFrom && W.factions[p.exiledFrom] && !W.factions[p.exiledFrom].gone && p.faction !== p.exiledFrom && !p.goals.some(g => g.type === 'returnHome')) cands.push({ p, kind: 'return', pull: fade(W.year - (p.exiledY || W.year), 20, .3), w: 1.6 * fade(W.year - (p.exiledY || W.year), 20, .3) });
-        const f = W.factions[p.faction], L0 = f && P(f.leader);
+        const f = W.factions[p.faction], L0 = f && HELP.leaderOf(f);
         if (f && L0 && L0.id !== p.id && !L0.died && age(L0) > PEOPLES[L0.people].life * .6 && (!f.heir || !P(f.heir) || P(f.heir).died) && p.role === 'head' && !p.goals.some(g => g.type === 'seat')) if (!W.watch.some(x => x.kind === 'seat' && P(x.who) && P(x.who).faction === p.faction)) cands.push({ p, kind: 'seat', w: 1.3 });
         const hidden = W.facts.find(f2 => ['blackmail', 'hushPaid', 'buriedEvidence', 'forgery'].includes(f2.verb) && (f2.target === p.id || f2.actor === p.id) && f2.y >= W.year - 40 && !W.watch.some(x => x.fact === f2.id));
         if (hidden && hidden.target === p.id) cands.push({ p, kind: 'truth2', f: hidden, pull: fade(W.year - hidden.y, 10, .05), w: 1.4 * fade(W.year - hidden.y, 10, .05) }); }

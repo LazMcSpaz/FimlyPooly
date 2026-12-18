@@ -40,7 +40,7 @@
   HOOKS.economy.push(() => {
     if (W.season !== 4) return;
     for (const f of facs()) {
-      const t = ty(f); if (!t) continue; const lead = P(f.leader); if (!lead) continue;
+      const t = ty(f); if (!t) continue; const lead = HELP.leaderOf(f); if (!lead) continue;
       // relief after a disaster this year: the ruler pays for it, borrows for it, or leaves the people to it
       const hit = recent(['townFire', 'flood', 'stormStruck', 'quakeStruck', 'cataLost', 'sicknessCame', 'famine', 'plunder', 'placeTaken'], f, 0).filter(x => x.fac !== f.name || !/plunder|placeTaken/.test(x.verb));
       const worst = hit.sort((a, b) => (b.size || 0) - (a.size || 0))[0];

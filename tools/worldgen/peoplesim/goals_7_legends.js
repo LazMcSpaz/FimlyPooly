@@ -21,7 +21,7 @@
         case 'plunder': add(a, 'd', 1, 'bandit'); break;
         case 'objectTaken': case 'objectShown': if (a) add(a, 'r', 1, 'relic'); break;
         case 'bandit': break;
-        case 'siegeFailed': { const d = W.factions[f.harmFaction]; add(d && P(d.leader), 'r', 3, 'war'); break; }
+        case 'siegeFailed': { const d = W.factions[f.harmFaction]; add(d && HELP.leaderOf(d), 'r', 3, 'war'); break; }
         case 'placeTaken': add(a, 'r', 1.5, 'war'); add(a, 'd', 2, 'conquest'); break;
         case 'duel': if (P(f.winner)) add(P(f.winner), 'r', 1.5, 'duel'); break;
         case 'duelDeath': if (P(f.winner)) { add(P(f.winner), 'r', 2.5, 'duel'); add(P(f.winner), 'd', .5, 'kill'); } break;
@@ -35,7 +35,7 @@
         case 'banditRaid': add(a, 'd', f.big ? 2 : 1, 'bandit'); break;
         case 'turnedBandit': add(a, 'd', 2, 'bandit'); break;
         case 'holdBurn': if (f.lost) add(a, 'd', 1, 'burn'); break;
-        case 'beastTurned': { const fe = W.factions[f.fac]; add(fe && P(fe.leader), 'd', 1, 'feed'); break; }
+        case 'beastTurned': { const fe = W.factions[f.fac]; add(fe && HELP.leaderOf(fe), 'd', 1, 'feed'); break; }
         case 'convertedByForce': add(a, 'd', 2, 'zeal'); break;
         case 'judged': add(a, 'd', 1, 'cruelty'); break;
         case 'rebellionCrushed': add(a, 'd', 2, 'cruelty'); break;

@@ -51,7 +51,7 @@
   for (const r of R.filter(r => r.goal === 'peace')) { const ok0 = r.ok; r.ok = (a, g) => !(a.name && (locked(a.name, g.target) || (W.factions[g.target] && locked(g.target, a.name)))) && (!ok0 || ok0(a, g)); }
   const allied = (a, b) => W.allies.some(x => x.active && ((x.a === a && x.b === b) || (x.a === b && x.b === a)));
   function threatOf(f, all) {
-    if (f.host && P(f.leader) && P(f.leader).legend === 'villain') return 'the host of a feared villain';
+    if (f.host && HELP.leaderOf(f) && HELP.leaderOf(f).legend === 'villain') return 'the host of a feared villain';
     if (f.boundTo) return 'a realm ruled through a binding';
     const others = all.filter(o => o !== f).map(o => strength(o)).sort((x, y) => y - x);
     if (f.places.length >= 4 && strength(f) > (others[0] || 0) * 1.3) return 'which held ' + f.places.length + ' towns';
@@ -90,7 +90,7 @@
       } else {
         // a host with no land is brought to battle
         const s = mem.reduce((x, m) => x + baseStrength(m) * .3, 0), d = baseStrength(t) + t.size * .05; const win = rnd() < s / (s + d);
-        const v = P(t.leader); const vDies = win && v && rnd() < .4;
+        const v = HELP.leaderOf(t); const vDies = win && v && rnd() < .4;
         fact({ verb: 'hostBattle', fac: lead.name, tfac: t.name, actor: lead.leader, target: t.leader, place: v ? v.place : null, size: 6, win, members: c.members, vDies });
         if (win) { t.size = Math.round(t.size * .4); if (vDies) kill(v, lead.leader);
           // a broken host scatters: its people go home, its leader (if alive) is an outlaw again

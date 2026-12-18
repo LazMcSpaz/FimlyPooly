@@ -28,7 +28,7 @@
     // laws: broken, punished or let go
     for (const l of live()) { const f = W.factions[l.fac]; if (!f || f.gone) { l.ended = W.year; l.how = 'gone'; continue; } const k = KEY(l.law);
       const ms = members(f).filter(p => !p.died); const ord = ms.length ? ms.reduce((s, p) => s + p.vals.order, 0) / ms.length : 1;
-      if (or() < COST[k] * Math.max(.2, 1.6 - ord)) { const watch = ms.reduce((s, p) => s + (p.retainers || 0), 0) + (f.hired || 0) * .3; const lead = P(f.leader);
+      if (or() < COST[k] * Math.max(.2, 1.6 - ord)) { const watch = ms.reduce((s, p) => s + (p.retainers || 0), 0) + (f.hired || 0) * .3; const lead = HELP.leaderOf(f);
         if (watch > 12 && lead && lead.vals.order > .9) { l.upheld = (l.upheld || 0) + 1; } else { l.ignored = (l.ignored || 0) + 1; if (l.ignored >= 3 && or() < .5) { l.ended = W.year; l.how = 'lapsed'; fact({ verb: 'lawLapsed', fac: f.name, place: f.places[0] || null, law: l.law, size: 2 }); } } }
       for (const n of f.places) { const pl = W.places[n]; if (pl) pl.mood = mood(pl) + COST[k] * .15; } }
     // town moods

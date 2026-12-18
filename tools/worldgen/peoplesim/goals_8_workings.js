@@ -130,7 +130,8 @@
         if (win) { ok = true; w.heartOf = b.name || b.kind; b.dead = W.year; b.slainBy = p.id; for (const f of EXT.facs()) { if (f.beastHarm) delete f.beastHarm[b.id]; f.goals = f.goals.filter(x => x.beast !== b.id); } }
         else if (rnd() < .3) { const v = pick(pt); cost = v.id; kill(v, 'beast'); } break; }
       case 'barrow': { const edge = border()[0] || p.place; place = edge; ok = rnd() < .3; if (!ok && rnd() < .12) { const pt = party(p); const v = pt.length > 1 ? pick(pt.slice(1)) : p; cost = v.id; kill(v, 'zone'); } break; }
-      case 'blood': { const t = W.factions[w.tfac] || EXT.facs().find(f => f.name !== p.faction && f.leader); const l = t && P(t.leader); if (!l) break; other = l.id; place = l.place; ok = rnd() < .2;
+      case 'blood': { const t = W.factions[w.tfac] || EXT.facs().find(f => f.name !== p.faction && f.leader);
+        const l = t && HELP.leaderOf(t); if (!l) break; other = l.id; place = l.place; ok = rnd() < .2;
         if (!ok && rnd() < .5) { L(t.name, p.id).griev = Math.min(10, peek(t.name, p.id).griev + 3); l.guarded = W.year + 3; } break; }
       case 'life': { const comp = (EXT.bondOf ? EXT.bondOf(p, 'companion') : []).filter(c => !c.died)[0]; const cap = (W.captives || []).map(P).find(c => c && !c.died && c.captive && c.captive.by === p.faction);
         const v = cap || comp; if (!v) { ok = false; break; } other = v.id; ok = true; kill(v, p.id); if (v === comp) { p.bonds = p.bonds.filter(b => b.id !== v.id); for (const k2 of kin(v)) L(k2.id, p.id).griev = 10; } break; }
@@ -183,7 +184,8 @@
         let dead = 0; const hit = [];
         for (const f of EXT.facs()) { const near = f.places.filter(n => EXT.placeDist(n, site) <= 1); if (!near.length || f.name === p.faction) continue; const lost = Math.round(f.size * .06); f.size -= lost; dead += lost; hit.push(f.name); L(f.name, p.id).griev = 10; const vs = alive().filter(x => near.includes(x.place) && !x.legend && !x.captive); if (vs.length && rnd() < .7) { const v = pick(vs); kill(v, p.id); ext.victim = full(v); } }
         ext.dead = dead; ext.hit = hit; dread(p, 10); break; }
-      case 'crownBinding': { const t = W.factions[w.tfac]; if (!t || t.gone) break; t.boundTo = p.id; ext.tfac = t.name; ext.ruler = P(t.leader) ? full(P(t.leader)) : null; dread(p, 6); break; }
+      case 'crownBinding': { const t = W.factions[w.tfac]; if (!t || t.gone) break; t.boundTo = p.id;
+        ext.tfac = t.name; ext.ruler = HELP.leaderOf(t) ? full(HELP.leaderOf(t)) : null; dread(p, 6); break; }
       case 'deathAside': { p.vessel = { place: site, broken: false }; dread(p, 4); break; }
       case 'bindLegend': { const b = W.beasts[w.beast]; if (!b || b.dead || b.asleep) break; b.boundBy = p.id; b.boundUntil = W.year + 6 + Math.floor(rnd() * 5); ext.beast = b.name || b.kind; dread(p, 6); break; }
       case 'callWinter': { W.forceWeather = { y: W.season >= 3 ? W.year + 1 : W.year, v: .4 }; dread(p, 8); break; }

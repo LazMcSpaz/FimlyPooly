@@ -7,7 +7,7 @@
   let cs = SEED * 52361 + 29; const cr = () => ((cs = (cs * 16807) % 2147483647) / 2147483647); const cp = a => a.length ? a[Math.floor(cr() * a.length)] : null;
   W.calamities = []; W.wrecks = [];
   const facs = () => Object.values(W.factions).filter(f => !f.gone);
-  const live = () => Object.values(W.places).filter(pl => pl.holder && !pl.swallowed);
+  const live = () => HELP.liveTowns();
   const grownUp = q => q && !q.died && !q.captive && age(q) >= PEOPLES[q.people].adult;
   const hab = pl => pl.hab || ['plains'];
   const NAMES = { storm: ['the Great Storm', 'the Drowning Gale', 'the Black Tide', 'the Long Storm', 'the Grey Gale', 'the Salt Winter', 'the Wind of Nine Days', 'the High Water', 'the Roof-Taker', 'the Storm of Wrecks'], quake: ['the Great Shaking', 'the Breaking of the Hills', 'the Shaking', 'the Day the Ground Split', 'the Groaning', 'the Fall of Stones', 'the Night the Hills Moved', 'the Long Tremor', 'the Cracking', 'the Day of Dust'] };
@@ -37,7 +37,7 @@
     if (safe) { const go = alive().filter(q => q.place === at.name && grownUp(q) && !facs().some(f => f.leader === q.id || f.heir === q.id) && cr() < .15).slice(0, 4); for (const q of go) { q.place = safe.name; q.movedY = W.year; }
       const n = Math.round((worst.size || 0) * .1); worst.size -= n; safe.size = (safe.size || 0) + n; fact({ verb: 'calamityRefugees', place: safe.name, from: at.name, size: 3, what: name, count: n, who: go.map(q => q.id), cause: main.id }); }
     // the ruler is blamed; a prophet says it was a judgement
-    for (const f of facs().filter(f => near.some(pl => pl.holder === f.name))) { const l = P(f.leader); if (l) l.legit = Math.max(.2, (l.legit || 1) - .15); }
+    for (const f of facs().filter(f => near.some(pl => pl.holder === f.name))) { const l = HELP.leaderOf(f); if (l) l.legit = Math.max(.2, (l.legit || 1) - .15); }
     const realm = (W.realms || []).find(r => !r.ended && near.some(pl => pl.holder === r.overlord || pl.name === r.capital));
     const prophet = alive().find(q => q.prophet && grownUp(q)) || alive().find(q => grownUp(q) && q.vals && q.vals.piety > 1.3 && near.some(pl => pl.name === q.place));
     if (prophet) fact({ verb: 'calamityBlamed', actor: prophet.id, place: prophet.place, size: 3, what: name, tfac: realm ? realm.overlord : at.holder, realm: realm ? realm.name : null, title: realm ? realm.title : null, cause: main.id });

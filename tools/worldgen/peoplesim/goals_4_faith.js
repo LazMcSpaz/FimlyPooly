@@ -2,7 +2,7 @@
 // secret orders (33), and the missing recipes of take a place (1: marriage, turn its people, paper claim, settle it out).
 (() => {
   const { facs, borders, allied, placeOf, exile, capture } = EXT;
-  const lead = f => P(f.leader);
+  const lead = f => HELP.leaderOf(f);
   const faithOf = p => p.faiths[0].faith;
   const mainFaith = f => PEOPLES[f.people].faith;
   const arbiterFor = (...sides) => alive().filter(p => p.people === 'Tadoro' && age(p) > 30 && !p.captive && !p.offices.includes('leader') && !sides.includes(p.faction)).sort((x, y) => y.vals.fair - x.vals.fair)[0];
@@ -23,7 +23,7 @@
   // a holder's death passes the object to kin or the faction; a place taken by force loses the objects kept there
   HOOKS.economy.push(() => {
     for (const o of W.objects) {
-      const h = P(o.holder); if (h && !h.died) { const of = W.factions[o.holderFac]; if (h.faction !== o.holderFac && of && !of.gone && of.leader && P(of.leader) && !P(of.leader).died) o.holder = of.leader; else o.holderFac = h.faction; continue; } // a keeper who leaves their people leaves the relic behind
+      const h = P(o.holder); if (h && !h.died) { const of = W.factions[o.holderFac]; if (h.faction !== o.holderFac && of && !of.gone && of.leader && HELP.leaderOf(of) && !HELP.leaderOf(of).died) o.holder = of.leader; else o.holderFac = h.faction; continue; } // a keeper who leaves their people leaves the relic behind
       if (h && h.died) { const heir = kin(h).find(k => k.faction === h.faction) || P((W.factions[h.faction] || {}).leader); if (heir) { o.holder = heir.id; o.holderFac = heir.faction; } else o.holder = null; }
       else if (o.holderFac && W.factions[o.holderFac] && !W.factions[o.holderFac].gone) o.holder = W.factions[o.holderFac].leader;
     }

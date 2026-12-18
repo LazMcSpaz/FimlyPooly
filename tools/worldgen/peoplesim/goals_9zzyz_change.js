@@ -6,14 +6,14 @@
 (function () {
   if (!EXT.rippleTable) return; const RT = EXT.rippleTable, later = EXT.later;
   const grown = p => age(p) >= PEOPLES[p.people].adult;
-  const leadAt = place => { const pl = W.places[place]; const f = pl && W.factions[pl.holder]; const l = f && P(f.leader); return l && !l.died ? l : null; };
+  const leadAt = place => { const pl = W.places[place]; const f = pl && W.factions[pl.holder]; const l = f && HELP.leaderOf(f); return l && !l.died ? l : null; };
   const LAW = { townFire: 'no roof in the town may be thatched', sicknessEnded: 'the sick are to be kept in sick-houses outside the walls', killOpen: 'no blade may be worn inside the walls', forgeryExposed: 'every seal is to be written in a register', truthFound: 'any charge must be heard before the whole council', workingWentWrong: 'no working may be done inside the walls without the council\'s leave', flood: 'no house may be built below the old flood mark', strangersStayed: 'a stranger may hold land after seven years' };
   const law = (f, p = .3) => { if (rnd() > p) return; const fk = (W.places[f.place] || {}).holder || f.fac; if ((W.laws || []).some(x => x.law === LAW[f.verb] && x.fac === fk && !x.ended)) return; const l = leadAt(f.place) || (W.factions[f.fac] && P(W.factions[f.fac].leader)); if (!l || l.died || l.vals.order < 1.05) return;
     later(1, () => { if (l.died || (W.laws || []).some(x => x.fac === l.faction && x.law === LAW[f.verb] && !x.ended) || W.facts.some(x => x.verb === 'lawMade' && x.fac === l.faction && x.law === LAW[f.verb])) return; fact({ verb: 'lawMade', actor: l.id, place: f.place || l.place, law: LAW[f.verb], size: 3, cause: f.id, fac: l.faction }); const x = W.facts.length - 1;
       (W.changes = W.changes || []).push({ y: W.year, fac: l.faction, what: 'law: ' + LAW[f.verb], cause: x }); (W.laws = W.laws || []).push({ fac: l.faction, law: LAW[f.verb], y: W.year, by: l.id, cause: x });
       later(10 + Math.floor(rnd() * 25), () => { const r = rnd(); const fl = W.factions[l.faction]; if (!fl || fl.gone) return;
         if (r < .3) { const br = pick(members(fl).filter(grown)); if (br) fact({ verb: 'lawBroken', actor: br.id, place: br.place, law: LAW[f.verb], size: 2, cause: x }); }
-        else if (r < .45) { const nl = P(fl.leader); if (nl && !nl.died && nl.id !== l.id) fact({ verb: 'lawRepealed', actor: nl.id, place: nl.place, law: LAW[f.verb], size: 3, cause: x }); } }); }); };
+        else if (r < .45) { const nl = HELP.leaderOf(fl); if (nl && !nl.died && nl.id !== l.id) fact({ verb: 'lawRepealed', actor: nl.id, place: nl.place, law: LAW[f.verb], size: 3, cause: x }); } }); }); };
   for (const v of Object.keys(LAW)) { const prev = RT[v]; RT[v] = f => { if (prev) prev(f); law(f, v === 'killOpen' ? .1 : .3); }; }
   // a loss shakes faith, or deepens it
   const loss = f => { const d = P(f.actor); if (!d || !d.died) return; for (const par of d.parents.map(P).filter(p => p && !p.died)) { if (rnd() > .35) continue;
@@ -31,7 +31,7 @@
   EXT.solveMystery = id => { for (const m of mysteries) if (m.who === id) { m.looked = true; m.solved = true; } };
   HOOKS.economy.push(() => {
     if (W.season !== 1) return;
-    const ts = Object.values(W.places).filter(pl => pl.holder && !pl.swallowed); if (!ts.length) return;
+    const ts = HELP.liveTowns(); if (!ts.length) return;
     if (rnd() < .03 * K.mysteries) { const pl = pick(ts); fact({ verb: 'omenSeen', place: pl.name, what: pick(OMEN), size: 2, fac: pl.holder }); mysteries.push({ kind: 'omen', place: pl.name, y: W.year, cause: W.facts.length - 1 }); }
     for (const sc of (W.scars || [])) if (!sc.lights && W.year - sc.y >= 3 && rnd() < .15 * K.mysteries) { sc.lights = true; fact({ verb: 'strangeLights', place: sc.place, size: 2, cause: sc.cause, where: pick(['over the stores', 'in the old well', 'along the wall', 'in the burned street']) }); mysteries.push({ kind: 'lights', place: sc.place, y: W.year, cause: W.facts.length - 1 }); }
     const zoneTowns = ts.filter(pl => W.zone && W.zone.border && (W.zone.border.has ? W.zone.border.has(pl.name) : (W.zone.border || []).includes(pl.name)));

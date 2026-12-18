@@ -42,7 +42,7 @@
         case 'warlordBand': if (P(f.actor)) dread(P(f.actor), 3, 'bandit'); break;
         case 'workingStopped': if (f.win && f.byHero && P(f.target)) fate([P(f.target), ...(EXT.bondOf ? EXT.bondOf(P(f.target), 'companion') : [])].filter(q => !q.legend), 'villain', P(f.actor)); break;
         case 'cataEnded': if (f.actor && P(f.actor) && X && X.cult && P(X.cult.lead)) fate([P(X.cult.lead)], 'villain', P(f.actor)); break;
-        case 'hvLeague': { const t = W.factions[f.tfac]; if (t) fate([P(t.leader), ...t.council.map(P)].filter(Boolean), 'villain', P(f.actor)); break; }
+        case 'hvLeague': { const t = W.factions[f.tfac]; if (t) fate([HELP.leaderOf(t), ...t.council.map(P)].filter(Boolean), 'villain', P(f.actor)); break; }
       }
     }
   });
@@ -75,7 +75,7 @@
     }
   });
   function seizeCrown(v, r) {
-    const o = W.factions[r.overlord]; const cur = P(o.leader); const pt = party(v);
+    const o = W.factions[r.overlord]; const cur = HELP.leaderOf(o); const pt = party(v);
     const s = (might(v) + (v.dread || 0)) * (.5 + hr()), d = ((cur ? cur.retainers : 0) + 10 + (o.size || 0) / 400) * (.5 + hr());
     for (const m of pt) m.place = r.capital;
     if (s > d) {
@@ -121,7 +121,7 @@
       // leading their people out of the lost lands
       if (X && !W.hvExodus && (X.lost || []).length && W.year - X.y >= 2 && W.year - X.y <= 40 && hr() < .1 && (Hf.homeless || W.facts.some(f => f.verb === 'cataLost' && f.fac === Hf.name))) exodus(h, Hf, X);
       // a new realm, rare: only where an old one fell and none stands now
-      if (!(W.realms || []).some(r => !r.ended) && (isLeader(h) || (h.offices || []).includes('council') || (P(Hf.leader) && kin(P(Hf.leader)).some(k => k.id === h.id))) && Hf.places.length && (h.renown || 0) >= 7 && !(W.realms || []).some(r => r.restored) && (W.realms || []).some(r => r.ended) && hr() < .025) restoreRealm(h, Hf);
+      if (!(W.realms || []).some(r => !r.ended) && (isLeader(h) || (h.offices || []).includes('council') || (HELP.leaderOf(Hf) && kin(HELP.leaderOf(Hf)).some(k => k.id === h.id))) && Hf.places.length && (h.renown || 0) >= 7 && !(W.realms || []).some(r => r.restored) && (W.realms || []).some(r => r.ended) && hr() < .025) restoreRealm(h, Hf);
     }
   });
   function league(h, Hf, T, X) {
@@ -131,7 +131,7 @@
     const c = { id: W.coalitions.length, against: T.name, members: join.map(o => o.name), y: W.year, active: true, why: 'a league raised by ' + full(h), hv: true, hero: h.id };
     W.coalitions.push(c); W.warY = W.warY || {};
     for (let i = 0; i < join.length; i++) { for (let j = i + 1; j < join.length; j++) W.allies.push({ a: join[i].name, b: join[j].name, kind: 'coalition', active: true, since: W.year, against: T.name, coalition: c.id }); join[i].wars.add(T.name); T.wars.add(join[i].name); W.warY[[join[i].name, T.name].sort().join('|')] = W.year; }
-    const lead = T.leader && P(T.leader);
+    const lead = T.leader && HELP.leaderOf(T);
     fact({ verb: 'hvLeague', actor: h.id, place: h.place, size: 6, fac: Hf.name, tfac: T.name, members: c.members, kind, what: X ? X.name : null, ruler: lead ? lead.id : null });
     renown(h, 3, 'war');
   }

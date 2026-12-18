@@ -80,7 +80,7 @@
       const r = F(f.fac), c = F(f.tfac); if (!r || !c) return;
       if (f.amount && (r.coin || 0) < f.amount) return { real: true, text: 'they could not pay' };
       const w = openWrong(c.name, r.name); const wt = w && wtext(w); if (wt && W.facts[w.factId].id !== f.cause) return { real: true, text: `they said ${c.name} still owed them for ${wt}` };
-      const l = P(r.leader), coin = !!f.amount, apol = /apology/.test(f.what || ''), land = /return/.test(f.what || '');
+      const l = HELP.leaderOf(r), coin = !!f.amount, apol = /apology/.test(f.what || ''), land = /return/.test(f.what || '');
       if (l && l.vals.honour > 1.25) return { real: true, text: coin ? `${full(l)} would not be seen to pay` : apol ? `${full(l)}'s pride would not allow it` : `${full(l)} would not give up what had been won` };
       if (strength(r) > strength(c) * 1.4) return { real: true, text: coin ? vary(`they did not fear ${c.name}`, `they judged ${c.name} too weak to make them pay`) : land ? `they were strong enough to keep it` : vary(`they did not fear ${c.name}`, `they saw no need to bow to ${c.name}`) };
       const ex = /apology/.test(f.what) ? T('they said there was nothing to apologise for', 'they said the insult had been given first by the other side') : /return/.test(f.what) ? T('they said the land had been fairly won', 'they said their own dead lay in that ground now') : T('they said the matter was not theirs to answer for', 'they said the witnesses were lying', 'they said the sum asked was an insult'); return { real: false, text: pickMade(r.name, ex) };
@@ -91,7 +91,7 @@
       const lost = W.facts.slice(-400).find(x => x.verb === 'placeTaken' && x.fac === o.name && x.harmFaction === r.name && W.year - x.y <= 20 && W.places[x.place] && W.places[x.place].holder === o.name);
       if (lost) return { real: true, text: `they wanted ${lost.place} back` };
       if (strength(r) > strength(o) * 1.3) return { real: true, text: 'they thought they were winning' };
-      const l = P(r.leader); if (l && l.vals.mercy < .9) return { real: true, text: `${full(l)} was in no mood to forgive` };
+      const l = HELP.leaderOf(r); if (l && l.vals.mercy < .9) return { real: true, text: `${full(l)} was in no mood to forgive` };
       { const m = remember(r.name, o.name); if (m) return m; }
       return { real: false, text: pickMade(r.name, T('they did not trust the envoys', 'the terms asked too much of them')) };
     },
@@ -102,7 +102,7 @@
       const w = asker && openWrong(asker.name, r.name); const wt = w && wtext(w); if (wt) return { real: true, text: `${wt} was not forgotten` };
     },
     apologyRefused(f) {
-      const r = F(f.tfac); const l = r && P(r.leader); if (l && l.vals.honour > 1.15) return { real: true, text: 'words were not enough for them' };
+      const r = F(f.tfac); const l = r && HELP.leaderOf(r); if (l && l.vals.honour > 1.15) return { real: true, text: 'words were not enough for them' };
       const w = r && openWrong(f.fac, r.name); const wt = w && wtext(w); if (wt) return { real: true, text: `they had ${wt} in mind as well` };
     },
     protectionRefused(f) {

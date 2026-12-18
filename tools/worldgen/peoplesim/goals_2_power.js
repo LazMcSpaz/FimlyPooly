@@ -4,7 +4,7 @@
 // and find a home (25: found a settlement).
 (() => {
   const { facs, borders, allied, placeOf } = EXT;
-  const lead = f => P(f.leader);
+  const lead = f => HELP.leaderOf(f);
   const heads = f => adults(f).filter(p => p.role === 'head' && !p.captive);
   const eligible = (p, f) => (!PEOPLES[f.people].leaderSex || p.sex === PEOPLES[f.people].leaderSex) && !(EXT.unfit && EXT.unfit(p));
   const trustIn = (p, q) => peek(p.id, q.id).trust - peek(p.id, q.id).griev;
@@ -123,7 +123,7 @@
   function exile(v, by, why) { const from = v.faction; const to = facs().filter(x => x.name !== from).sort((x, y) => peek(y.name, from).griev - peek(x.name, from).griev + (rnd() - .5) * 3)[0]; v.offices = []; endOffices(v); v.exiledFrom = from; v.exiledY = W.year; if (to) { v.faction = to.name; v.place = to.places[0] || v.place; ALIVE = null; } { const ef = fact({ verb: 'exiled', actor: by ? by.id : null, target: v.id, fac: from, tfac: to ? to.name : null, place: v.place, size: 4, tags: 'outlaw', why: [why] }); if (ef.snap.target) ef.snap.target.faction = from; } if (by) L(v.id, by.id).griev = Math.min(10, peek(v.id, by.id).griev + 5); }
   EXT.exile = exile;
   // an open killing within one's own side: the leader casts the killer out (unless the killer has since taken the seat or fled)
-  HOOKS.economy.push(() => { for (const f of W.facts.slice(-250)) { if (f.verb !== 'killOpen' || f.exileDone || W.year - f.y > 2) continue; const k = P(f.actor), fl = W.factions[(f.snap.actor || {}).faction]; if (!k || k.died || !fl || fl.gone || k.faction !== fl.name || (f.snap.target || {}).faction !== fl.name) { f.exileDone = true; continue; } const ruler = P(fl.leader); if (!ruler || ruler.died || ruler.id === k.id) { f.exileDone = true; continue; } if (k.captive) continue; if (rnd() < .5) { f.exileDone = true; exile(k, ruler, 'the open killing of ' + nameOf(f.target) + ' among their own people'); } } });
+  HOOKS.economy.push(() => { for (const f of W.facts.slice(-250)) { if (f.verb !== 'killOpen' || f.exileDone || W.year - f.y > 2) continue; const k = P(f.actor), fl = W.factions[(f.snap.actor || {}).faction]; if (!k || k.died || !fl || fl.gone || k.faction !== fl.name || (f.snap.target || {}).faction !== fl.name) { f.exileDone = true; continue; } const ruler = HELP.leaderOf(fl); if (!ruler || ruler.died || ruler.id === k.id) { f.exileDone = true; continue; } if (k.captive) continue; if (rnd() < .5) { f.exileDone = true; exile(k, ruler, 'the open killing of ' + nameOf(f.target) + ' among their own people'); } } });
   GOALS.returnHome = { who: 'p', maxAge: 30, done: a => !a.exiledFrom || a.faction === a.exiledFrom };
   HOOKS.person.push(p => { if (p.exiledFrom && W.year - (p.exiledY || 0) >= 5 && W.factions[p.exiledFrom] && !W.factions[p.exiledFrom].gone && p.faction !== p.exiledFrom && rnd() < .1) addGoal(p, 'returnHome', p.exiledFrom, ['exiled from ' + p.exiledFrom + ' in ' + p.exiledY]); });
   const goHome = (a, how) => { const f = W.factions[a.exiledFrom]; endOffices(a); a.faction = f.name; a.place = f.places[0] || a.place; ALIVE = null; fact({ verb: 'returned', actor: a.id, fac: f.name, place: a.place, size: 3, how }); a.exiledFrom = null; };

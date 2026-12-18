@@ -12,7 +12,7 @@
   for (let i = 0; i < 7; i++) kr(); // stir the dice so nearby seeds don't fall into step
   const facs = () => Object.values(W.factions).filter(f => !f.gone);
   const places = () => Object.values(W.places).filter(pl => !pl.swallowed);
-  const held = () => places().filter(pl => pl.holder);
+  const held = () => HELP.liveTowns();
   const grownUp = q => q && !q.died && !q.captive && !q.away && age(q) >= PEOPLES[q.people].adult;
   const nbrs = pn => NEIGHBOURS.flatMap(([x, y]) => x === pn ? [y] : y === pn ? [x] : []).filter(n => W.places[n] && !W.places[n].swallowed);
   const mages = () => alive().filter(q => grownUp(q) && q.guild && (W.guilds || []).some(g => g.name === q.guild && g.kind === 'magic'));
@@ -102,7 +102,7 @@
       const hurt = facs().filter(f => f.places.length && ((f.beastHarm || {})[b.id] || 0) >= 2 && f.coin >= DAY * 800 && hasMage(f) && W.year - (f.lureY ?? -99) >= 15 && W.year - (W.cata.lureY ?? -99) >= 8);
       if (!hurt.length || kr() > .15) continue; const f = kp(hurt); f.lureY = W.cata.lureY = W.year; f.coin -= DAY * 800; const pn = kp(f.places.filter(n => W.places[n] && !W.places[n].swallowed)) || f.places[0];
       b.surfacedY = W.year; b.ground = pn; const lure = kp(['charged a ring of standing stones with an open working', 'left a half-done working humming in the old circle', 'piled every charm and charged stone they owned in the square']);
-      const win = kr() < clamp(.18 + .08 * Math.sqrt(baseStrength(f) / 250) + (b.lureTries || 0) * .07, .18, .55); b.lureTries = (b.lureTries || 0) + 1; const lead = P(f.leader);
+      const win = kr() < clamp(.18 + .08 * Math.sqrt(baseStrength(f) / 250) + (b.lureTries || 0) * .07, .18, .55); b.lureTries = (b.lureTries || 0) + 1; const lead = HELP.leaderOf(f);
       if (win) { fact({ verb: 'cataLured', fac: f.name, actor: f.leader, place: pn, size: 6, beast: b.name, lure, won: true }); EXT.slainBeast(b, lead && !lead.died ? lead : null); }
       else { const n = Math.max(5, Math.round(f.size * .008)); f.size = Math.max(0, f.size - n); fact({ verb: 'cataLured', fac: f.name, actor: f.leader, place: pn, size: 4, beast: b.name, lure, won: false, dead: n }); }
     }
@@ -112,7 +112,7 @@
       const hurt = facs().filter(f => coastOf(f) && ((f.beastHarm || {})[b.id] || 0) >= 2 && f.coin >= DAY * 800 && W.year - (f.baitY ?? -99) >= 15 && W.year - (W.cata.baitY ?? -99) >= 8);
       if (hurt.length && kr() < .15) { W.cata.baitY = W.year; const f = kp(hurt); f.baitY = W.year; f.coin -= DAY * 800; const pn = coastOf(f); b.surfacedY = W.year; b.ground = pn;
         const bait = kp(['the carcass of a great whale', 'an old hull packed with offal', 'a raft of slaughtered herd-beasts']);
-        const win = kr() < clamp(.12 + .1 * Math.sqrt(baseStrength(f) / 250) + (f.baitTries || 0) * .08, .12, .5); f.baitTries = (f.baitTries || 0) + 1; const lead = P(f.leader);
+        const win = kr() < clamp(.12 + .1 * Math.sqrt(baseStrength(f) / 250) + (f.baitTries || 0) * .08, .12, .5); f.baitTries = (f.baitTries || 0) + 1; const lead = HELP.leaderOf(f);
         if (win) { fact({ verb: 'cataBaited', fac: f.name, actor: f.leader, place: pn, size: 6, beast: b.name, bait, won: true }); EXT.slainBeast(b, lead && !lead.died ? lead : null); }
         else { const n = Math.max(5, Math.round(f.size * .01)); f.size = Math.max(0, f.size - n); fact({ verb: 'cataBaited', fac: f.name, actor: f.leader, place: pn, size: 4, beast: b.name, bait, won: false, dead: n }); }
         continue; }
@@ -179,7 +179,7 @@
   function hillMove(pn, stay, quiet) { const X = W.cata; if (!X || X.kind !== 'waking' || !W.places[pn]) return; X.beastAt = pn; X.ledUntil = stay ? W.year + stay : 0; for (const b of cataBeasts().filter(b => b.tier === 'legend')) b.lair = b.ground = pn;
     const pl = W.places[pn]; if (quiet) return; if (pl.walls > 0) { const n = pl.walls; pl.walls = 0; fact({ verb: 'cataHillAte', place: pn, size: 4, walls: n, what: X.name, fac: pl.holder || null }); } else if (pl.holder) wreck(pn, 'the Hill That Walks walked through the town'); }
   EXT.hillMove = hillMove;
-  EXT.hillFarPlace = () => { const held = Object.values(W.places).filter(pl => !pl.swallowed && pl.holder).map(pl => pl.name); const far = n => held.reduce((m, h) => Math.min(m, EXT.placeDist(n, h)), 99);
+  EXT.hillFarPlace = () => { const held = HELP.liveTowns().map(pl => pl.name); const far = n => held.reduce((m, h) => Math.min(m, EXT.placeDist(n, h)), 99);
     const c = Object.values(W.places).filter(pl => !pl.swallowed && !pl.holder).map(pl => [pl.name, far(pl.name) + ((pl.hab || []).some(h => h === 'hills' || h === 'high') ? .5 : 0)]).sort((a, b) => b[1] - a[1]); return c.length ? c[0][0] : W.cata.beastAt; };
   function wreck(pn, how) { const pl = W.places[pn]; if (!pl || pl.swallowed) return; const lost = Math.round((pl.size || 0) * (.2 + kr() * .3)); pl.size = Math.max(100, (pl.size || 0) - lost); if (pl.walls) pl.walls = 0; const f = W.factions[pl.holder]; if (f) f.grain = Math.round((f.grain || 0) * .6);
     for (const q of alive().filter(q => q.place === pn && grownUp(q) && kr() < .02).slice(0, 2)) { kill(q, null); fact({ verb: 'cataDied', actor: q.id, place: pn, size: 2, what: W.cata.name }); }

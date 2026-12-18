@@ -63,6 +63,14 @@
       "regex": "[;){}\\]]\\s*//(?!/)\\s",
       "allow_files": [],
       "why": "standard 9: use /* */ after code; // can silently cut a joined line"
+    },
+    {
+      "name": "raw-live-towns",
+      "regex": "filter\\(pl => (pl\\.holder && !pl\\.swallowed|!pl\\.swallowed && pl\\.holder)\\)",
+      "allow_files": [
+        "helpers.js"
+      ],
+      "why": "standard 2: use HELP.liveTowns() for the towns that are held and not swallowed"
     }
   ],
   "forbid_words": [

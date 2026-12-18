@@ -12,7 +12,7 @@
   for (const r of BROAD.REALMS) if (W.factions[r.overlord]) W.realms.push({ ...r, since: r.y, lastLeader: W.factions[r.overlord].leader, blows: [] });
   for (const t of BROAD.FEALTY || []) if (W.factions[t.from] && W.factions[t.to] && W.realms.some(r => r.overlord === t.to)) W.tribute.push({ from: t.from, to: t.to, share: .08, since: W.year, active: true, kind: 'fealty' });
   const sworn = r => W.tribute.filter(t => t.active && t.to === r.overlord && t.kind === 'fealty').map(t => W.factions[t.from]).filter(f => f && !f.gone);
-  const held = () => Object.values(W.places).filter(pl => pl.holder && !pl.swallowed).length || 1;
+  const held = () => HELP.liveTowns().length || 1;
   const scale = r => { const o = W.factions[r.overlord]; if (!o || o.gone) return 0; return (o.places.length + sworn(r).reduce((s, f) => s + f.places.length, 0)) / held(); };
   const recent = (verbs, yrs, place) => W.facts.filter(f => verbs.includes(f.verb) && W.year - f.y <= yrs && (!place || f.place === place));
   const grown = q => q && !q.died && !q.captive && !q.away && age(q) >= PEOPLES[q.people].adult;
@@ -67,10 +67,10 @@
         return fact({ verb: 'realmProvinceRose', actor: lead.id, fac: n, tfac: o.name, place: far, size: 4, what: r.name, reason, byFac: n, harmFaction: o.name }); } }; },
     claimantSplit: r => { const o = W.factions[r.overlord]; if (!o || o.places.length < 3 || !succeeded(r, o)) return null;
       const claim = alive().filter(q => grown(q) && q.faction === o.name && q.id !== o.leader && (q.offices || []).length && !isHead(q)).sort((a, b) => b.coin - a.coin)[0]
-        || alive().filter(q => grown(q) && q.faction === o.name && q.id !== o.leader && !isHead(q) && P(o.leader) && q.house === P(o.leader).house)[0]; if (!claim) return null;
+        || alive().filter(q => grown(q) && q.faction === o.name && q.id !== o.leader && !isHead(q) && HELP.leaderOf(o) && q.house === HELP.leaderOf(o).house)[0]; if (!claim) return null;
       const take = o.places.filter(pn => pn !== r.capital).sort((a, b) => EXT.placeDist(a, claim.place) - EXT.placeDist(b, claim.place)).slice(0, Math.max(1, Math.floor((o.places.length - 1) / 2)));
       return { w: 2.5, run: () => { const n = nameFor(claim.people, take[0], 'claim'); if (!take.includes(claim.place)) claim.place = take[0]; const f = carve(o, take, claim, n);
-        return fact({ verb: 'realmClaimantSplit', actor: claim.id, target: o.leader, fac: n, tfac: o.name, place: take[0], size: 5, what: r.name, title: r.title, reason: `would not accept ${P(o.leader) ? full(P(o.leader)) : 'the new ruler'} as ${r.title}`, byFac: n, harmFaction: o.name }); } }; },
+        return fact({ verb: 'realmClaimantSplit', actor: claim.id, target: o.leader, fac: n, tfac: o.name, place: take[0], size: 5, what: r.name, title: r.title, reason: `would not accept ${HELP.leaderOf(o) ? full(HELP.leaderOf(o)) : 'the new ruler'} as ${r.title}`, byFac: n, harmFaction: o.name }); } }; },
     // an enemy at the realm's edge strikes while it is weak: a real siege, which may fail
     neighbourStrikes: r => { const o = W.factions[r.overlord]; if (!o || o.places.length < 2) return null;
       const foe = facs().filter(f => f !== o && !sworn(r).includes(f) && f.leader && peek(f.name, o.name).griev >= 2.5 && strength(f) > strength(o) * .5).sort((a, b) => peek(b.name, o.name).griev - peek(a.name, o.name).griev)[0]; if (!foe) return null;

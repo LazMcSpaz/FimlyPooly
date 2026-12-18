@@ -12,7 +12,7 @@
     cache = d; key = k; return d;
   }
   const placeDist = (a, b) => { if (!a || !b) return 2; const t = table(); return (t[a] && t[a][b] != null) ? t[a][b] : 4; };
-  const facPlaces = f => f.places.length ? f.places : [(P(f.leader) || {}).place].filter(Boolean);
+  const facPlaces = f => f.places.length ? f.places : [(HELP.leaderOf(f) || {}).place].filter(Boolean);
   const facDist = (a, b) => { const A = facPlaces(a), B = facPlaces(b); if (!A.length || !B.length) return 2; let m = 9; for (const x of A) for (const y of B) m = Math.min(m, placeDist(x, y)); return m; };
   const toPlace = (f, pn) => { const A = facPlaces(f); if (!A.length) return 2; return Math.min(...A.map(x => placeDist(x, pn))); };
   // the target's place nearest to someone (a person or a faction), if any is within reach

@@ -65,5 +65,5 @@
     else if (p.risen === 'refugee') addGoal(p, 'standing', null, ['speaking for the newcomers']);
   });
   // a prophet's preaching stirs the people against a ruler who failed them
-  HOOKS.economy.push(() => { if (W.season !== 2) return; for (const p of alive()) if (p.risen === 'prophet' && !p.captive) { const f = W.factions[p.faction]; const l = f && P(f.leader); if (l && l !== p && l.legit < .9 && W.year - (p.preachedY || -99) >= 3 && rnd() < .3) { p.preachedY = W.year; f.unrest = (f.unrest || 0) + 1; p.preachedAt = p.preachedAt || {}; const firstTime = !p.preachedAt[l.id]; p.preachedAt[l.id] = true; fact({ verb: 'prophetPreached', actor: p.id, target: l.id, fac: f.name, place: p.place, size: 3, faith: p.faiths[0].faith, quiet: !firstTime }); } } });
+  HOOKS.economy.push(() => { if (W.season !== 2) return; for (const p of alive()) if (p.risen === 'prophet' && !p.captive) { const f = W.factions[p.faction]; const l = f && HELP.leaderOf(f); if (l && l !== p && l.legit < .9 && W.year - (p.preachedY || -99) >= 3 && rnd() < .3) { p.preachedY = W.year; f.unrest = (f.unrest || 0) + 1; p.preachedAt = p.preachedAt || {}; const firstTime = !p.preachedAt[l.id]; p.preachedAt[l.id] = true; fact({ verb: 'prophetPreached', actor: p.id, target: l.id, fac: f.name, place: p.place, size: 3, faith: p.faiths[0].faith, quiet: !firstTime }); } } });
 })();

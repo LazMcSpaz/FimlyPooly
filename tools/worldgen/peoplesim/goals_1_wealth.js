@@ -8,7 +8,8 @@
   const borders = (a, b) => NEIGHBOURS.some(([x, y]) => (a.places.includes(x) && b.places.includes(y)) || (a.places.includes(y) && b.places.includes(x)));
   const allied = (a, b) => W.allies.some(x => x.active && ((x.a === a && x.b === b) || (x.a === b && x.b === a)));
   const recentPeace = (a, b) => W.year - (SETTLED[a + '|' + b] || -99) < 6;
-  const placeOf = f => f.places.map(n => W.places[n]).sort((x, y) => x.walls - y.walls)[0] || { name: (P(f.leader) || {}).place || null, walls: 0 }; // a side with no land is wherever its leader is
+  const placeOf = f => f.places.map(n => W.places[n]).sort((x, y) => x.walls - y.walls)[0]
+     || { name: (HELP.leaderOf(f) || {}).place || null, walls: 0 }; // a side with no land is wherever its leader is
   const lname = a => (a.name || full(a));
   EXT.facs = facs; EXT.borders = borders; EXT.allied = allied; EXT.placeOf = placeOf;
 
@@ -52,7 +53,7 @@
       if (owed) {
         const c = CLAIM[owed.kind](owed); const can = !c.amount || a.coin >= c.amount;
         const yes = can && rnd() < .6;
-        fact({ verb: 'grainTerms', fac: s.name, tfac: a.name, actor: s.leader, target: a.leader, place: (P(s.leader) || {}).place, size: 3, what: c.what, amount: c.amount, for: wrongText(owed), agreed: yes });
+        fact({ verb: 'grainTerms', fac: s.name, tfac: a.name, actor: s.leader, target: a.leader, place: (HELP.leaderOf(s) || {}).place, size: 3, what: c.what, amount: c.amount, for: wrongText(owed), agreed: yes });
         if (!yes) return 'fail';
         if (c.amount) moveCoin(a, s, c.amount);
         if (owed.kind === 'land' && W.places[W.facts[owed.factId].place].holder === a.name) giveLand(a, s, W.facts[owed.factId].place, 'returned');
@@ -63,7 +64,7 @@
       const price = Math.round(want2 * grainPrice(a));
       const cash = Math.min(Math.round(a.coin), price); moveCoin(a, s, cash); a.grain += want2; s.grain -= want2; hungerOf(a);
       if (price - cash > 0) newLoan(s.name, a.name, price - cash, .12, 3, 'grain');
-      fact({ verb: 'grainOnCredit', fac: a.name, tfac: s.name, actor: a.leader, target: s.leader, place: (P(a.leader) || {}).place, size: 2, amount: Math.round(price - cash) });
+      fact({ verb: 'grainOnCredit', fac: a.name, tfac: s.name, actor: a.leader, target: s.leader, place: (HELP.leaderOf(a) || {}).place, size: 2, amount: Math.round(price - cash) });
       return 'done';
     }] });
 
@@ -109,7 +110,7 @@
     steps: [(a, g) => { const l = loanOf(g); if (!l || !l.open) return 'done'; moveCoin(a, holder(l.from), l.amount); closeLoan(l, 'paid'); fact({ verb: 'debtPaid', actor: a.id || a.leader, target: holder(l.from).id || holder(l.from).leader, fac: (a.id ? a.faction : a.name), tfac: (holder(l.from).id ? holder(l.from).faction : holder(l.from).name), place: (P(a.id || a.leader) || {}).place, size: 2, tags: 'debtPaid', amount: l.amount }); return 'done'; }] });
   recipe({ goal: 'repay', key: 'repay.serve', who: 'f', time: 2, cost: 0, ok: (a, g) => !!W.factions[loanOf(g).from],
     w: a => mult(leaderOf(a).vals.honour),
-    steps: [(a, g) => { const l = loanOf(g); if (!l || !l.open) return 'done'; const lf = W.factions[l.from]; const yes = rnd() < clamp(.3 + leaderOf(lf).vals.order * .2, .1, .8); if (!yes) return 'fail'; a.serving = W.year + 2; closeLoan(l, 'served'); fact({ verb: 'debtServed', fac: a.name, tfac: lf.name, actor: a.leader, target: lf.leader, place: (P(a.leader) || {}).place, size: 3, amount: l.amount }); return 'done'; }] });
+    steps: [(a, g) => { const l = loanOf(g); if (!l || !l.open) return 'done'; const lf = W.factions[l.from]; const yes = rnd() < clamp(.3 + leaderOf(lf).vals.order * .2, .1, .8); if (!yes) return 'fail'; a.serving = W.year + 2; closeLoan(l, 'served'); fact({ verb: 'debtServed', fac: a.name, tfac: lf.name, actor: a.leader, target: lf.leader, place: (HELP.leaderOf(a) || {}).place, size: 3, amount: l.amount }); return 'done'; }] });
   recipe({ goal: 'repay', key: 'repay.workOff', who: 'p', time: 1, cost: 0, ok: (a, g) => !!P(loanOf(g).from),
     w: a => mult(1 / a.vals.honour),
     steps: [(a, g) => { const l = loanOf(g); if (!l || !l.open) return 'done'; a.bondedTo = l.from; a.bondUntil = W.year + 4; closeLoan(l, 'worked'); fact({ verb: 'debtWorked', actor: a.id, target: l.from, place: a.place, size: 2, people: a.people }); return 'done'; }] });
@@ -121,7 +122,7 @@
     steps: [(a, g) => { const l = loanOf(g); if (!l || !l.open) return 'done'; const lf = holder(l.from); const yes = rnd() < clamp(.25 + leaderOf(lf).vals.fair * .2 + leaderOf(lf).vals.mercy * .15, .1, .8); fact({ verb: yes ? 'debtHalved' : 'debtDelayRefused', actor: a.id || a.leader, target: lf.id || lf.leader, fac: (a.id ? a.faction : a.name), tfac: (lf.id ? lf.faction : lf.name), place: (P(a.id || a.leader) || {}).place, size: 2, amount: Math.round(l.amount / 2) }); if (!yes) return 'fail'; l.amount = Math.round(l.amount / 2); l.principal = l.amount; l.rate = 0; l.halved = true; l.called = false; l.due = W.year + 3; return 'done'; }] });
   recipe({ goal: 'escapeDebt', key: 'escape.patron', who: 'f', time: 1, cost: 0,
     w: a => mult(1 / leaderOf(a).vals.honour),
-    steps: [(a, g) => { const l = loanOf(g); if (!l || !l.open) return 'done'; const pat = facs().filter(f => f !== a && f.name !== l.from && f.coin > l.amount * 2 && peek(f.name, a.name).trust >= 3.5 && peek(f.name, a.name).griev < 3).sort((x, y) => peek(y.name, a.name).trust - peek(x.name, a.name).trust)[0]; if (!pat) return 'fail'; const lf = holder(l.from); moveCoin(pat, lf, l.amount); closeLoan(l, 'patron'); newLoan(pat.name, a.name, l.amount, .06, 5, 'loan'); fact({ verb: 'debtPatron', fac: a.name, tfac: pat.name, ofac: (lf.id ? lf.faction : lf.name), actor: a.leader, target: pat.leader, place: (P(a.leader) || {}).place, size: 3, amount: l.amount }); return 'done'; }] });
+    steps: [(a, g) => { const l = loanOf(g); if (!l || !l.open) return 'done'; const pat = facs().filter(f => f !== a && f.name !== l.from && f.coin > l.amount * 2 && peek(f.name, a.name).trust >= 3.5 && peek(f.name, a.name).griev < 3).sort((x, y) => peek(y.name, a.name).trust - peek(x.name, a.name).trust)[0]; if (!pat) return 'fail'; const lf = holder(l.from); moveCoin(pat, lf, l.amount); closeLoan(l, 'patron'); newLoan(pat.name, a.name, l.amount, .06, 5, 'loan'); fact({ verb: 'debtPatron', fac: a.name, tfac: pat.name, ofac: (lf.id ? lf.faction : lf.name), actor: a.leader, target: pat.leader, place: (HELP.leaderOf(a) || {}).place, size: 3, amount: l.amount }); return 'done'; }] });
   recipe({ goal: 'escapeDebt', key: 'escape.flee', who: 'p', time: 1, cost: 0,
     w: a => mult(1 / a.vals.kin, 1 / a.vals.honour),
     steps: [(a, g) => { const l = loanOf(g); if (!l || !l.open) return 'done'; const to = facs().filter(f => f.name !== a.faction && f.name !== (P(l.from) || {}).faction).sort(() => rnd() - .5)[0]; if (!to) return 'fail'; const from = a.faction; a.faction = to.name; a.place = to.places[0] || a.place; ALIVE = null; closeLoan(l, 'fled'); fact({ verb: 'fledDebt', actor: a.id, target: l.from, fac: from, tfac: to.name, place: a.place, size: 2 }); L(l.from, a.id).griev += 3; return 'done'; }] });
@@ -132,7 +133,7 @@
   // ======== wealth (24): factions and persons ========
   GOALS.wealth = { who: 'both', maxAge: 12, done: (a, g) => a.id ? a.coin >= (g.aim || 0) : a.coin >= taxYear(a) * .6 };
   HOOKS.cands.push((f, cands) => {
-    const lead = P(f.leader); if (!lead) return;
+    const lead = HELP.leaderOf(f); if (!lead) return;
     if (f.coin < taxYear(f) * .25) cands.push({ type: 'wealth', target: null, cause: 'an empty treasury' });
     else if (lead.temper === 'hard' && lead.vals.fair < 1.1 && rnd() < .04) cands.push({ type: 'wealth', target: null, cause: 'the leader wanted a fuller treasury' });
   });
@@ -147,10 +148,10 @@
     steps: [a => { a.coin -= Math.round(taxYear(a) * .2); fact({ verb: 'holdings', fac: a.name, actor: a.leader, place: a.places[0], size: 2 }); return 'next'; }, a => { a.taxBonus = (a.taxBonus || 1) * 1.05; return 'done'; }] });
   recipe({ goal: 'wealth', key: 'wealth.tax', who: 'f', time: 1, cost: 0, ok: a => !(a.taxHike > W.year),
     w: a => mult(1 / leaderOf(a).vals.mercy, TEMPER_W(leaderOf(a), 'hard', 1.3)),
-    steps: [a => { a.taxHike = W.year + 3; a.unrest = (a.unrest || 0) + 1; const l = P(a.leader); if (l) l.legit = Math.max(.3, l.legit - .1); fact({ verb: 'taxRaised', fac: a.name, actor: a.leader, place: a.places[0], size: 2 }); return 'done'; }] });
+    steps: [a => { a.taxHike = W.year + 3; a.unrest = (a.unrest || 0) + 1; const l = HELP.leaderOf(a); if (l) l.legit = Math.max(.3, l.legit - .1); fact({ verb: 'taxRaised', fac: a.name, actor: a.leader, place: a.places[0], size: 2 }); return 'done'; }] });
   recipe({ goal: 'wealth', key: 'wealth.lend', who: 'f', time: 1, cost: 0, ok: a => a.coin > taxYear(a) * .8,
     w: a => mult(leaderOf(a).vals.fair),
-    steps: [a => { const b = facs().filter(f => f !== a && f.coin < taxYear(f) * .3 && peek(a.name, f.name).griev < 4 && !a.wars.has(f.name)).sort((x, y) => x.coin - y.coin)[0]; if (!b) return 'fail'; const amt = Math.round(Math.min(a.coin * .3, taxYear(b) * .5)); if (rnd() > .7) return 'fail'; moveCoin(a, b, amt); newLoan(a.name, b.name, amt, .12, 4, 'loan'); fact({ verb: 'loanMade', fac: a.name, tfac: b.name, actor: a.leader, target: b.leader, place: (P(a.leader) || {}).place, size: 2, amount: amt }); return 'done'; }] });
+    steps: [a => { const b = facs().filter(f => f !== a && f.coin < taxYear(f) * .3 && peek(a.name, f.name).griev < 4 && !a.wars.has(f.name)).sort((x, y) => x.coin - y.coin)[0]; if (!b) return 'fail'; const amt = Math.round(Math.min(a.coin * .3, taxYear(b) * .5)); if (rnd() > .7) return 'fail'; moveCoin(a, b, amt); newLoan(a.name, b.name, amt, .12, 4, 'loan'); fact({ verb: 'loanMade', fac: a.name, tfac: b.name, actor: a.leader, target: b.leader, place: (HELP.leaderOf(a) || {}).place, size: 2, amount: amt }); return 'done'; }] });
   recipe({ goal: 'wealth', key: 'wealth.plunder', who: 'f', time: 1, cost: 0,
     ok: a => facs().some(t => t !== a && borders(a, t) && !allied(a.name, t.name) && !recentPeace(a.name, t.name)),
     w: a => mult(leaderOf(a).vals.honour, 1 / leaderOf(a).vals.fair, 1 / leaderOf(a).vals.order, TEMPER_W(leaderOf(a), 'hard', 1.5)),
@@ -270,7 +271,7 @@
     steps: [(a, g) => {
       const h = facs().filter(f => f !== a && f.name !== g.target && !a.wars.has(f.name) && !allied(a.name, f.name) && peek(f.name, a.name).griev < 3).sort((x, y) => (peek(y.name, g.target).fear + peek(y.name, g.target).griev + peek(y.name, a.name).trust) - (peek(x.name, g.target).fear + peek(x.name, g.target).griev + peek(x.name, a.name).trust))[0]; if (!h) return 'fail';
       const yes = rnd() < clamp(.15 + (peek(h.name, g.target).fear + peek(h.name, g.target).griev) / 12 + peek(h.name, a.name).trust / 15, .05, .85);
-      fact({ verb: yes ? 'alliance' : 'allianceRefused', fac: a.name, tfac: h.name, ofac: g.target, actor: a.leader, target: h.leader, place: (P(a.leader) || {}).place, size: 3, tags: yes ? 'alliance' : null });
+      fact({ verb: yes ? 'alliance' : 'allianceRefused', fac: a.name, tfac: h.name, ofac: g.target, actor: a.leader, target: h.leader, place: (HELP.leaderOf(a) || {}).place, size: 3, tags: yes ? 'alliance' : null });
       if (!yes) return 'fail';
       W.allies.push({ a: a.name, b: h.name, kind: 'ally', active: true, since: W.year, against: g.target }); a.safeUntil = W.year + 10;
       const x = single(a)[0], y = single(h).find(q => x && q.sex !== x.sex); if (x && y && rnd() < .5) marry(x, y, 'to bind the alliance of ' + a.name + ' and ' + h.name);
@@ -278,7 +279,7 @@
     }] });
   recipe({ goal: 'safety', key: 'safety.protector', who: 'f', time: 1, cost: 0, ok: (a, g) => strength(a) < baseStrength(W.factions[g.target]) * .5,
     w: a => mult(1 / leaderOf(a).vals.honour, leaderOf(a).vals.order),
-    steps: [(a, g) => { const pr = facs().filter(f => f !== a && f.name !== g.target && baseStrength(f) > baseStrength(W.factions[g.target]) * .8 && peek(f.name, a.name).griev < 3).sort((x, y) => baseStrength(y) - baseStrength(x))[0]; if (!pr) return 'fail'; const yes = rnd() < .6; fact({ verb: yes ? 'swore' : 'protectionRefused', fac: a.name, tfac: pr.name, actor: a.leader, target: pr.leader, place: (P(pr.leader) || {}).place, size: 4, tags: yes ? 'swear' : null }); if (!yes) return 'fail'; W.allies.push({ a: pr.name, b: a.name, kind: 'protector', active: true, since: W.year }); W.tribute.push({ from: a.name, to: pr.name, share: .05, since: W.year, active: true, kind: 'protection' }); a.safeUntil = W.year + 15; return 'done'; }] });
+    steps: [(a, g) => { const pr = facs().filter(f => f !== a && f.name !== g.target && baseStrength(f) > baseStrength(W.factions[g.target]) * .8 && peek(f.name, a.name).griev < 3).sort((x, y) => baseStrength(y) - baseStrength(x))[0]; if (!pr) return 'fail'; const yes = rnd() < .6; fact({ verb: yes ? 'swore' : 'protectionRefused', fac: a.name, tfac: pr.name, actor: a.leader, target: pr.leader, place: (HELP.leaderOf(pr) || {}).place, size: 4, tags: yes ? 'swear' : null }); if (!yes) return 'fail'; W.allies.push({ a: pr.name, b: a.name, kind: 'protector', active: true, since: W.year }); W.tribute.push({ from: a.name, to: pr.name, share: .05, since: W.year, active: true, kind: 'protection' }); a.safeUntil = W.year + 15; return 'done'; }] });
   recipe({ goal: 'safety', key: 'safety.strikeFirst', who: 'f', time: 1, cost: 0, ok: (a, g) => strength(a) > baseStrength(W.factions[g.target]) * .6,
     w: a => mult(leaderOf(a).vals.honour, TEMPER_W(leaderOf(a), 'hard', 1.6), 1 / leaderOf(a).vals.mercy),
     steps: [(a, g) => { const t = W.factions[g.target]; const pl = t.places.length && placeOf(t); if (!pl) return 'fail'; const won = siege(a, pl, ['to strike ' + t.name + ' before they grew stronger']); a.safeUntil = W.year + 4; return won ? 'done' : 'fail'; }] });
@@ -289,7 +290,7 @@
   // ======== tribute (6): demand, debt trap (loans above), protection ========
   GOALS.tribute = { who: 'f', maxAge: 12, done: (a, g) => W.tribute.some(t => t.active && t.to === a.name && t.from === g.target), gone: g => isGone(g.target) };
   HOOKS.cands.push((f, cands) => {
-    const lead = P(f.leader); if (!lead || f.goals.some(g => g.type === 'tribute')) return;
+    const lead = HELP.leaderOf(f); if (!lead || f.goals.some(g => g.type === 'tribute')) return;
     for (const g of facs()) if (g !== f && borders(f, g) && !allied(f.name, g.name) && baseStrength(g) * 2 < strength(f) && !W.tribute.some(t => t.active && t.from === g.name) && !recentPeace(f.name, g.name) && rnd() < (lead.temper === 'hard' ? .08 : .025) * (f.coin < taxYear(f) * .5 ? 2 : 1))
       cands.push({ type: 'tribute', target: g.name, cause: g.name + ' was weak, and ' + (f.coin < taxYear(f) * .5 ? 'the treasury was thin' : 'the leader saw a chance') });
   });
@@ -299,12 +300,12 @@
     w: a => mult(leaderOf(a).vals.honour, TEMPER_W(leaderOf(a), 'hard', 1.4)),
     steps: [(a, g) => { const t = W.factions[g.target]; fact({ verb: 'muster', fac: a.name, tfac: t.name, actor: a.leader, place: a.places[0], size: 2, what: 'to demand tribute of ' + t.name }); return 'next'; },
       (a, g) => { const t = W.factions[g.target]; const tl = leaderOf(t); const yes = rnd() < clamp(.2 + (1 - strength(t) / strength(a)) * .6 + peek(t.name, a.name).fear / 10 - (tl.vals.honour - 1) * .6, .05, .9);
-        if (yes) { W.tribute.push({ from: t.name, to: a.name, share: .1, since: W.year, active: true, kind: 'tribute' }); fact({ verb: 'tributeAgreed', fac: t.name, tfac: a.name, actor: t.leader, target: a.leader, place: (P(t.leader) || {}).place, size: 4, tags: 'tribute' }); return 'done'; }
-        fact({ verb: 'tributeRefused', fac: t.name, tfac: a.name, actor: t.leader, target: a.leader, place: (P(t.leader) || {}).place, size: 3, byFac: t.name, harmFaction: a.name }); g.refused = true; return 'next'; },
+        if (yes) { W.tribute.push({ from: t.name, to: a.name, share: .1, since: W.year, active: true, kind: 'tribute' }); fact({ verb: 'tributeAgreed', fac: t.name, tfac: a.name, actor: t.leader, target: a.leader, place: (HELP.leaderOf(t) || {}).place, size: 4, tags: 'tribute' }); return 'done'; }
+        fact({ verb: 'tributeRefused', fac: t.name, tfac: a.name, actor: t.leader, target: a.leader, place: (HELP.leaderOf(t) || {}).place, size: 3, byFac: t.name, harmFaction: a.name }); g.refused = true; return 'next'; },
       (a, g) => { const t = W.factions[g.target]; const pl = t.places.length && placeOf(t); if (!pl) return 'fail'; return siege(a, pl, ['refused tribute']) ? 'done' : 'fail'; }] });
   recipe({ goal: 'tribute', key: 'tribute.protection', who: 'f', time: 1, cost: 0, ok: (a, g) => facs().some(x => x !== a && x.name !== g.target && peek(g.target, x.name).fear > 2),
     w: a => mult(leaderOf(a).vals.order),
-    steps: [(a, g) => { const t = W.factions[g.target]; const yes = rnd() < clamp(.3 + Math.max(...facs().filter(x => x !== a && x !== t).map(x => peek(t.name, x.name).fear)) / 8, .1, .8); fact({ verb: yes ? 'protectionAgreed' : 'protectionRefused', fac: t.name, tfac: a.name, actor: t.leader, target: a.leader, place: (P(t.leader) || {}).place, size: 3 }); if (!yes) return 'fail'; W.allies.push({ a: a.name, b: t.name, kind: 'protector', active: true, since: W.year }); W.tribute.push({ from: t.name, to: a.name, share: .06, since: W.year, active: true, kind: 'protection' }); return 'done'; }] });
+    steps: [(a, g) => { const t = W.factions[g.target]; const yes = rnd() < clamp(.3 + Math.max(...facs().filter(x => x !== a && x !== t).map(x => peek(t.name, x.name).fear)) / 8, .1, .8); fact({ verb: yes ? 'protectionAgreed' : 'protectionRefused', fac: t.name, tfac: a.name, actor: t.leader, target: a.leader, place: (HELP.leaderOf(t) || {}).place, size: 3 }); if (!yes) return 'fail'; W.allies.push({ a: a.name, b: t.name, kind: 'protector', active: true, since: W.year }); W.tribute.push({ from: t.name, to: a.name, share: .06, since: W.year, active: true, kind: 'protection' }); return 'done'; }] });
   HOOKS.economy.push(() => {
     for (const t of W.tribute.filter(t => t.active)) {
       const from = W.factions[t.from], to = W.factions[t.to]; if (!from || !to || from.gone || to.gone) { t.active = false; continue; }
@@ -316,8 +317,8 @@
       if (W.season === 1 && t.kind === 'fealty' && ((strength(from) < lordW * 1.8 && !from.inFamine && peek(from.name, to.name).griev <= 5) || (W.realms || []).some(r => r.overlord === to.name && (r.shield || 0) > W.year))) continue; // a sworn house keeps its oath while the overlord is strong (no date; 2026-12-18)
       if (W.season === 1 && (strength(from) > lordW * 1.2 || (fl.vals.honour > 1.3 && fl.temper === 'hard' && rnd() < .05) || (from.coin < taxYear(from) * .05 && rnd() < .3))) {
         t.active = false; for (const x of W.allies) if (x.active && x.kind === 'protector' && x.a === to.name && x.b === from.name) x.active = false;
-        const realm = t.kind === 'fealty' && (W.realms || []).find(r => !r.ended && r.overlord === to.name); if (realm) { fact({ verb: 'realmVassalBroke', fac: from.name, tfac: to.name, actor: from.leader, target: to.leader, place: (P(from.leader) || {}).place, size: 4, what: realm.name, reason: EXT.reeling && EXT.reeling(realm) ? `could not pay what ${realm.capital} asked after ${EXT.reeling(realm).name}` : strength(from) > lordW * 1.2 ? `had grown stronger than ${to.name}` : `could no longer pay what was owed to ${realm.capital}`, byFac: from.name, harmFaction: to.name }); realm.blows.push('vassalBreaks'); realm.blowYear = W.year; continue; }
-        fact({ verb: 'tributeStopped', fac: from.name, tfac: to.name, actor: from.leader, target: to.leader, place: (P(from.leader) || {}).place, size: 3, byFac: from.name, harmFaction: to.name, kind: t.kind });
+        const realm = t.kind === 'fealty' && (W.realms || []).find(r => !r.ended && r.overlord === to.name); if (realm) { fact({ verb: 'realmVassalBroke', fac: from.name, tfac: to.name, actor: from.leader, target: to.leader, place: (HELP.leaderOf(from) || {}).place, size: 4, what: realm.name, reason: EXT.reeling && EXT.reeling(realm) ? `could not pay what ${realm.capital} asked after ${EXT.reeling(realm).name}` : strength(from) > lordW * 1.2 ? `had grown stronger than ${to.name}` : `could no longer pay what was owed to ${realm.capital}`, byFac: from.name, harmFaction: to.name }); realm.blows.push('vassalBreaks'); realm.blowYear = W.year; continue; }
+        fact({ verb: 'tributeStopped', fac: from.name, tfac: to.name, actor: from.leader, target: to.leader, place: (HELP.leaderOf(from) || {}).place, size: 3, byFac: from.name, harmFaction: to.name, kind: t.kind });
       }
     }
   });
@@ -325,14 +326,14 @@
   // ======== food extras (22): tighten, leave ========
   recipe({ goal: 'food', key: 'food.tighten', who: 'f', time: 1, cost: 0, ok: a => !(a.rationed >= W.year) && W.year - (a.lastRation || -99) > 3,
     w: a => mult(leaderOf(a).vals.order, 1 / leaderOf(a).vals.mercy, canBuy(a) ? .2 : 1),
-    steps: [a => { a.rationed = W.year + 1; a.lastRation = W.year; hungerOf(a); a.unrest = (a.unrest || 0) + 1; const l = P(a.leader); if (l) l.legit = Math.max(.3, l.legit - .05); fact({ verb: 'rationing', fac: a.name, actor: a.leader, place: a.places[0], size: 2, tags: 'ration' }); return 'done'; }] });
+    steps: [a => { a.rationed = W.year + 1; a.lastRation = W.year; hungerOf(a); a.unrest = (a.unrest || 0) + 1; const l = HELP.leaderOf(a); if (l) l.legit = Math.max(.3, l.legit - .05); fact({ verb: 'rationing', fac: a.name, actor: a.leader, place: a.places[0], size: 2, tags: 'ration' }); return 'done'; }] });
   recipe({ goal: 'food', key: 'food.leave', who: 'f', time: 1, cost: 0, ok: a => !a.outcast && a.food >= 6 && !canBuy(a) && W.year - (a.lastLeave || -99) > 6,
     w: a => mult(leaderOf(a).vals.outsiders, leaderOf(a).vals.mercy),
     steps: [a => { const to = facs().filter(f => f !== a && spare(f) > 1 && peek(f.name, a.name).griev < 4 && !a.wars.has(f.name)).sort((x, y) => spare(y) - spare(x))[0]; if (!to) return 'fail'; const n = Math.round(a.size * .12); a.lastLeave = W.year; a.size -= n; to.size += n; to.grain += 0; to.incomers = to.incomers || {}; to.incomers[a.people] = (to.incomers[a.people] || 0) + n; hungerOf(a); fact({ verb: 'migration', fac: a.name, tfac: to.name, actor: a.leader, target: to.leader, place: to.places[0], size: 3, count: n }); return 'done'; }] });
 
   // ======== famine's knock-on effects ========
   HOOKS.famine.push((f, ff) => {
-    const l = P(f.leader); if (l) { l.legit = Math.max(.3, l.legit - .2); l.rep[f.name] = clamp((l.rep[f.name] || 0) - 1.5, -10, 10); }
+    const l = HELP.leaderOf(f); if (l) { l.legit = Math.max(.3, l.legit - .2); l.rep[f.name] = clamp((l.rep[f.name] || 0) - 1.5, -10, 10); }
     f.unrest = (f.unrest || 0) + 2;
     if (f.people === 'Qotiro' && l && W.year - (l.omenAgainstY || -99) >= 4) { l.omenAgainstY = W.year;
       fact({ verb: 'omen', fac: f.name, actor: l.id, place: f.places[0], size: 3, cause: ff.id, why: ['the famine'] });

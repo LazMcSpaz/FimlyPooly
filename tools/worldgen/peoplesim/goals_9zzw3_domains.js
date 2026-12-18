@@ -148,7 +148,7 @@
     if (live_b < 12 && EXT.rise && R() < (live_b < 6 ? .55 : .3)) { const burned = W.villages.filter(v => v.burned && W.year - v.burned <= 6 && W.factions[v.holder]); const exiles = alive().filter(q => q.exiledFrom && !q.outlaw && grown(q) && !(q.offices || []).length);
       const bv = rp(burned); const src = bv && R() < .5 ? { f: W.factions[bv.holder], why: 'had been burned out of ' + bv.name } : exiles.length ? (q => ({ f: W.factions[q.faction] || W.factions[q.exiledFrom], why: `had nothing to go back to after ${full(q)} was exiled` }))(rp(exiles)) : { f: rp(facs()), why: rp(['had gone hungry through a bad year', 'had come home from the last war with nothing but a spear', 'had been a younger child the hill farms could not feed']) };
       if (src.f && !src.f.gone) { const rr = EXT.rise(src.f, "bandit", src.why); } }
-    for (const b of W.bands) { if (b.end) continue; const p = P(b.leader);
+    for (const b of W.bands) { if (b.end) continue; const p = HELP.leaderOf(b);
       if (b.leader && p && !p.died) continue; // a captive leader's band waits for them
       if (b.leader) { b.leader = null; if (R() < .6) { b.leaderless = W.year; b.history.push(`went on under a new hand after ${W.year}`); continue; } }
       else if (R() >= .03) continue;
@@ -165,7 +165,7 @@
     const far = big.places.slice(1).map(town).filter(p => p && p.x != null && !p.swallowed).sort((a, b) => dmi(b, seat) - dmi(a, seat))[0]; if (!far) return;
     const keepL = W.keeps.filter(k => k.state === 'standing' && k.holder === big.name && P(k.lord) && grown(P(k.lord)) && big.leader !== k.lord && big.heir !== k.lord && P(k.lord).faction === big.name && dmi(k, far) <= 20).map(k => P(k.lord))[0];
     const lead = keepL || alive().filter(q => q.faction === big.name && grown(q) && q.place === far.name && big.leader !== q.id && big.heir !== q.id).sort((a, b) => b.coin - a.coin)[0]; if (!lead) return;
-    const nm = EXT.nameFor(lead.people, far.name); const why = big.leader && peek(lead.id, big.leader).griev > 3 ? `of an old grudge against ${full(P(big.leader))}` : dmi(far, seat) > 40 ? `${far.name} lay far from ${seat.name}, and its people saw no reason to keep paying` : rp([`${full(lead)} had more friends in ${far.name} than ${big.name}'s ruler had`, `${far.name} had grown rich enough to stand alone`, `${hl(lead.house)} would no longer take orders from ${seat.name}`]);
+    const nm = EXT.nameFor(lead.people, far.name); const why = big.leader && peek(lead.id, big.leader).griev > 3 ? `of an old grudge against ${full(HELP.leaderOf(big))}` : dmi(far, seat) > 40 ? `${far.name} lay far from ${seat.name}, and its people saw no reason to keep paying` : rp([`${full(lead)} had more friends in ${far.name} than ${big.name}'s ruler had`, `${far.name} had grown rich enough to stand alone`, `${hl(lead.house)} would no longer take orders from ${seat.name}`]);
     EXT.carve(big, [far.name], lead, nm); lastBreak = W.year;
     for (const k of W.keeps) if (k.lord === lead.id) k.holder = nm;
     fact({ verb: 'brokeAway', actor: lead.id, fac: nm, tfac: big.name, place: far.name, size: 5, byFac: nm, harmFaction: big.name, text: `${full(lead)} broke ${far.name} away from ${big.name} and founded ${nm}, because ${why}.` });

@@ -70,7 +70,7 @@
           if (away) { s.place = away.name; }
           RIPPLES.masterworkSeed(s, x); });
       } else { const fs = Object.values(W.factions).filter(o => !o.gone && o.name !== a.faction && o.leader && live(o.leader)); const o = pick(fs); if (!o) return;
-        const buyer = P(o.leader); fact({ verb: 'commissioned', actor: buyer.id, target: a.id, place: a.place, size: 2, cause: f.id, craft: c }); const x = W.facts.length - 1;
+        const buyer = HELP.leaderOf(o); fact({ verb: 'commissioned', actor: buyer.id, target: a.id, place: a.place, size: 2, cause: f.id, craft: c }); const x = W.facts.length - 1;
         later(1 + Math.floor(rnd() * 3), () => { if (!live(a.id)) return; const ok = rnd() < .75;
           fact({ verb: ok ? 'commissionDone' : 'commissionFailed', actor: a.id, target: buyer.id, place: a.place, size: 2, cause: x, craft: c });
           if (ok) { a.coin += 20 * DAY * 10; L(o.name, a.faction).griev = Math.max(0, L(o.name, a.faction).griev - 1); } else rep(a, o.name, -2); });
@@ -119,7 +119,7 @@
     helpGiven: f => { const t = P(f.target); if (t && !t.died && live(f.actor) && rnd() < .5 * K.kindness) owe(t.id, f.actor, f.id); },
     // forgiving makes friends, sometimes
     forgiven: f => { const fa = W.factions[f.fac], tf = W.factions[f.tfac]; if (!fa || !tf || !fa.leader || !tf.leader || rnd() > .35 * K.kindness) return;
-      fact({ verb: 'friendshipSworn', actor: fa.leader, target: tf.leader, place: (P(fa.leader) || {}).place, size: 2, cause: f.id }); RIP.friends.push({ a: fa.leader, b: tf.leader, cause: W.facts.length - 1 });
+      fact({ verb: 'friendshipSworn', actor: fa.leader, target: tf.leader, place: (HELP.leaderOf(fa) || {}).place, size: 2, cause: f.id }); RIP.friends.push({ a: fa.leader, b: tf.leader, cause: W.facts.length - 1 });
       for (const [x, y] of [[fa.name, tf.name], [tf.name, fa.name], [fa.leader, tf.leader], [tf.leader, fa.leader]]) L(x, y).griev = Math.min(peek(x, y).griev, .5); },
     // a marriage across peoples brings a trade bargain, or a quarrel over the children's custom
     marry: f => { const a = P(f.actor), b = P(f.target); if (!a || !b || !f.fac || !f.tfac || f.fac === f.tfac || rnd() > .4) return;

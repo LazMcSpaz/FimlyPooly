@@ -19,6 +19,7 @@
 
   /* Towns */
   H.holderOf = place => { const pl = typeof place === 'string' ? W.places[place] : place; return pl && pl.holder ? W.factions[pl.holder] || null : null; };
+  H.liveTowns = () => Object.values(W.places).filter(pl => pl.holder && !pl.swallowed); /* held and not swallowed by the wild */
   H.townsOf = f => (f ? Object.values(W.places).filter(pl => pl.holder === f.name) : []);
 
   /* Places and regions */

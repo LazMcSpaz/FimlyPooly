@@ -31,7 +31,7 @@
       if (x.verb === 'famine' && pl) { const top = Object.entries(sharesOf(pl)).sort((a, b) => b[1] - a[1])[0]; if (top && fr() < .3) { move(pl, top[0], .05); fact({ verb: 'shrineFed', place: x.place, size: 2, faith: top[0] }); } }
       if (['townFire', 'flood', 'sicknessCame'].includes(x.verb) && pl) { const h = pl.holder && W.factions[pl.holder]; const fa = h && faithOfPeople(h.people); if (fa && fr() < .25) { const s = sharesOf(pl); const other = Object.keys(s).find(k => k !== fa); if (other) move(pl, other, .03); } } }
     if (W.season !== 4) return;
-    for (const pl of Object.values(W.places)) { if (pl.swallowed) continue; sharesOf(pl); const h = pl.holder && W.factions[pl.holder]; const lead = h && P(h.leader);
+    for (const pl of Object.values(W.places)) { if (pl.swallowed) continue; sharesOf(pl); const h = pl.holder && W.factions[pl.holder]; const lead = h && HELP.leaderOf(h);
       if (lead && !lead.died && lead.faiths && lead.faiths[0]) move(pl, lead.faiths[0].faith, .01);
       const nb = (NEIGHBOURS || []).filter(e => e.includes(pl.name)).map(e => W.places[e[0] === pl.name ? e[1] : e[0]]).filter(o => o && !o.swallowed);
       for (const o of nb) for (const [k, v] of Object.entries(sharesOf(o))) if (v > .6 && (sharesOf(pl)[k] || 0) < .5 && fr() < .1) move(pl, k, .01); }
