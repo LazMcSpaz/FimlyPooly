@@ -15,7 +15,7 @@
     return { mossback: people * g[0] * (pl.land0 || pl.land || 1), tufter: people * g[1] * hill, swillback: people * g[2] }; };
   const herdsOf = pl => { if (!pl.herds) { const c = capOf(pl); pl.herds = {}; for (const k of KINDS) pl.herds[k] = Math.round(c[k] * (.55 + hr() * .25)); } return pl.herds; };
   const live = () => Object.values(W.places).filter(pl => !pl.swallowed);
-  const region = pl => (W.clim && typeof regionOf === 'function' ? regionOf(pl) : 'all');
+  const region = pl => HELP.regionOf(pl, 'all');
 
   // take part of a town's herds (raid, beast); returns what was taken and its worth
   EXT.herdTake = (pn, frac, to, home_ = .8) => { const pl = W.places[pn]; if (!pl || pl.swallowed) return null; const h = herdsOf(pl); const got = {}; let n = 0, value = 0;

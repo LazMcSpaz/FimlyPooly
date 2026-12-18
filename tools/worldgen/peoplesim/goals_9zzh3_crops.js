@@ -16,7 +16,7 @@
   // was the town taken by force in the last year (not inherited, sold or handed over)?
   const takenByForce = pn => { for (let i = W.facts.length - 1; i >= 0; i--) { const x = W.facts[i]; if ((x.y || x.year || 0) < W.year - 1) break; if (x.verb === 'placeTaken' && x.place === pn) return !(W.places[pn] && (W.places[pn].termsY || -9) >= W.year - 1); } return false; }; /* a town given up on terms keeps its orchards */
   const blights = {}; // crop + region -> year it ends
-  const regionOf_ = pl => (W.clim && typeof regionOf === 'function' ? regionOf(pl) : 'all');
+  const regionOf_ = pl => HELP.regionOf(pl, 'all');
   // the harvest multiplier for a house's towns: weather softened or sharpened by what is planted, blights, burned orchards
   EXT.cropMult = pls => { if (!pls.length) return W.weather || 1; let tot = 0, wsum = 0;
     for (const pl of pls) { const c = plantOf(pl), w = (W.pw && W.pw[pl.name]) || W.weather || 1, r = regionOf_(pl); let m = 0;

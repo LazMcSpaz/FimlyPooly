@@ -18,7 +18,7 @@
   const town = n => W.places[n];
   const livePl = () => Object.values(W.places).filter(p => p.holder && !p.swallowed && p.x != null);
   const grown = q => q && !q.died && !q.captive && !q.away && age(q) >= PEOPLES[q.people].adult;
-  const recent = (verbs, yrs, pn) => W.facts.filter(x => verbs.includes(x.verb) && W.year - x.y <= yrs && (!pn || x.place === pn));
+  const recent = (verbs, yrs, pn) => HELP.recent(verbs, yrs, pn);
   W.keeps = W.keeps || []; W.bands = W.bands || []; W.villages = W.villages || [];
   const usedN = new Set([...Object.keys(W.places), ...W.villages.map(v => v.name)]);
   const siteFree = (s, gap) => !livePl().some(p => dmi(p, s) < gap) && !W.keeps.some(k => k.state !== 'ruin' && dmi(k, s) < gap) && !W.villages.some(v => !v.gone && dmi(v, s) < 3) && !W.bands.some(b => !b.end && b.x != null && dmi(b, s) < 3);

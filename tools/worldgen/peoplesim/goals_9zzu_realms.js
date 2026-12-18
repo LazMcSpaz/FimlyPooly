@@ -14,7 +14,7 @@
   const sworn = r => W.tribute.filter(t => t.active && t.to === r.overlord && t.kind === 'fealty').map(t => W.factions[t.from]).filter(f => f && !f.gone);
   const held = () => HELP.liveTowns().length || 1;
   const scale = r => { const o = W.factions[r.overlord]; if (!o || o.gone) return 0; return (o.places.length + sworn(r).reduce((s, f) => s + f.places.length, 0)) / held(); };
-  const recent = (verbs, yrs, place) => W.facts.filter(f => verbs.includes(f.verb) && W.year - f.y <= yrs && (!place || f.place === place));
+  const recent = (verbs, yrs, place) => HELP.recent(verbs, yrs, place);
   const grown = q => q && !q.died && !q.captive && !q.away && age(q) >= PEOPLES[q.people].adult;
   const isHead = q => facs().some(f => f.leader === q.id || f.heir === q.id);
   // a new faction carved out of an old one: the place and its people go with the new leader

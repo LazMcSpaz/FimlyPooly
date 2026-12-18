@@ -11,7 +11,7 @@
     const mk = f.places.filter(n => W.places[n] && ['crossing', 'harbour'].includes(W.places[n].kind)).length / f.places.length;
     const cr = EXT.craftsOf ? f.places.reduce((s, n) => { const c = W.places[n] && EXT.craftsOf(W.places[n]); return s + (c ? c.smith + c.boatwright + c.mason + c.weaver : 0); }, 0) / Math.max(1, f.size / 100) : 0;
     return (.55 + .45 * hv) * (1 + .2 * mk) * (1 + Math.min(.15, cr * .03)); };
-  const reg = pl => (pl && W.clim && pl.x != null && typeof regionOf === 'function' ? regionOf(pl) : null);
+  const reg = pl => HELP.regionOf(pl, null, true);
   EXT.spendOut = (f, c) => { const own = members(f).filter(p => !p.died); const half = Math.round(c / 4); c = Math.round(c / 2); // half on stone, timber and goods from elsewhere
     if (own.length) { const each = Math.floor(half / own.length); for (const p of own) p.coin += each; } else f.coin += half;
     const home = f.places[0] && W.places[f.places[0]]; const r = reg(home); const m = r && Object.values(W.places).filter(p => !p.swallowed && p.holder && p.holder !== f.name && reg(p) === r).sort((a, b) => (b.size || 0) - (a.size || 0))[0];

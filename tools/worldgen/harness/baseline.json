@@ -71,7 +71,7 @@
   "peoplesim/goals_7_legends.js has 5 case(s) of comment-after-code (standard 9: use /* */ after code; // can silently cut a joined line).",
   "peoplesim/goals_7v_villains.js has 10 case(s) of comment-after-code (standard 9: use /* */ after code; // can silently cut a joined line).",
   "peoplesim/goals_7v_villains.js has 42 case(s) of long-line (over 200 characters). Break the line up.",
-  "peoplesim/goals_8_workings.js has 75 case(s) of long-line (over 200 characters). Break the line up.",
+  "peoplesim/goals_8_workings.js has 74 case(s) of long-line (over 200 characters). Break the line up.",
   "peoplesim/goals_8_workings.js has 9 case(s) of comment-after-code (standard 9: use /* */ after code; // can silently cut a joined line).",
   "peoplesim/goals_9_hosts.js has 2 case(s) of comment-after-code (standard 9: use /* */ after code; // can silently cut a joined line).",
   "peoplesim/goals_9_hosts.js has 8 case(s) of long-line (over 200 characters). Break the line up.",

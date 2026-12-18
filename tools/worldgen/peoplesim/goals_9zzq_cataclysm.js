@@ -17,7 +17,7 @@
   const nbrs = pn => NEIGHBOURS.flatMap(([x, y]) => x === pn ? [y] : y === pn ? [x] : []).filter(n => W.places[n] && !W.places[n].swallowed);
   const mages = () => alive().filter(q => grownUp(q) && q.guild && (W.guilds || []).some(g => g.name === q.guild && g.kind === 'magic'));
   const isHead = q => facs().some(f => f.leader === q.id || f.heir === q.id);
-  const recent = (verbs, yrs) => W.facts.filter(f => verbs.includes(f.verb) && W.year - f.y <= yrs);
+  const recent = (verbs, yrs) => HELP.recent(verbs, yrs);
   const hab = pl => pl.hab || ['plains'];
   const zoneName = () => (W.zone && W.zone.zone) || 'the Overgrowth';
 

@@ -71,6 +71,14 @@
         "helpers.js"
       ],
       "why": "standard 2: use HELP.liveTowns() for the towns that are held and not swallowed"
+    },
+    {
+      "name": "local-region",
+      "regex": "typeof regionOf === 'function'",
+      "allow_files": [
+        "helpers.js"
+      ],
+      "why": "standard 2: use HELP.regionOf(place, fallback)"
     }
   ],
   "forbid_words": [

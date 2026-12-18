@@ -14,7 +14,7 @@
   const grownUp = q => age(q) >= PEOPLES[q.people].adult;
   const facs = () => Object.values(W.factions).filter(f => !f.gone);
   const ldr = f => f && HELP.leaderOf(f);
-  const recent = (verbs, yrs, place) => W.facts.filter(f => verbs.includes(f.verb) && W.year - f.y <= yrs && (!place || f.place === place));
+  const recent = (verbs, yrs, place) => HELP.recent(verbs, yrs, place);
   const mgs = () => (W.guilds || []).filter(g => g.kind === 'magic' && !g.gone);
   const crime = () => (W.guilds || []).filter(g => g.kind === 'crime' && !g.gone);
   const members = g => g.members.map(P).filter(q => live(q) && grownUp(q));

@@ -23,14 +23,25 @@
   H.townsOf = f => (f ? Object.values(W.places).filter(pl => pl.holder === f.name) : []);
 
   /* Places and regions */
-  H.regionOf = place => { const pl = typeof place === 'string' ? W.places[place] : place; return pl ? regionOf(pl) : null; };
+  /* regionOf(place, fallback, needXY): the quarter of the island; `fallback` when there is no place or no climate map
+     (or, with needXY, when the place has no map position) */
+  H.regionOf = (place, fallback = null, needXY = false) => {
+    const pl = typeof place === 'string' ? W.places[place] : place;
+    return pl && W.clim && (!needXY || pl.x != null) ? regionOf(pl) : fallback;
+  };
 
-  /* Facts: what happened at a place lately. verbs: a verb or a list; years: how far back (default 5) */
-  H.factsAt = (place, verbs, years = 5) => {
-    const vs = verbs == null ? null : new Set([].concat(verbs)), from = W.year - years, out = [];
-    for (let i = W.facts.length - 1; i >= 0; i--) { const f = W.facts[i]; if (f.y < from) break; if (f.place === place && (!vs || vs.has(f.verb))) out.push(f); }
+  /* Facts. W.facts is in year order (coherence checks it), so these scan back from the newest and stop early.
+     recent(verbs, years, place): facts of those verbs (a verb, a list, or null for any) in the last `years` years
+     (default 5; null for all history), at `place` if given. Returned oldest first, like filter. */
+  H.recent = (verbs, years = 5, place = null) => {
+    const vs = verbs == null ? null : new Set([].concat(verbs)), from = years == null ? -Infinity : W.year - years, out = [];
+    for (let i = W.facts.length - 1; i >= 0; i--) {
+      const f = W.facts[i]; if (f.y < from) break;
+      if ((!place || f.place === place) && (!vs || vs.has(f.verb))) out.push(f);
+    }
     return out.reverse();
   };
+  H.factsAt = (place, verbs, years = 5) => H.recent(verbs, years, place); /* what happened at a place lately */
   /* A cursor: each call returns the facts added since the last call, without scanning the whole history */
   H.cursor = () => { let at = W.facts.length; return () => { const out = W.facts.slice(at); at = W.facts.length; return out; }; };
 

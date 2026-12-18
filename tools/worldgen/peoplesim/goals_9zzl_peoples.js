@@ -9,7 +9,7 @@
 //     Own dice.
 (() => {
   let ps = SEED * 4421 + 31; const pr = () => ((ps = (ps * 16807) % 2147483647) / 2147483647);
-  const reg = pl => (pl && W.clim && pl.x != null && typeof regionOf === 'function' ? regionOf(pl) : 'all');
+  const reg = pl => HELP.regionOf(pl, 'all', true);
   const mixOf = pl => { if (!pl.mix) { const h = pl.holder && W.factions[pl.holder]; const p0 = pl.people || (h && h.people) || 'Roduro'; pl.mix = { [p0]: 1 }; } return pl.mix; };
   const shift = (pl, people, amt) => { const m = mixOf(pl); for (const k of Object.keys(m)) m[k] *= 1 - amt; m[people] = (m[people] || 0) + amt; for (const k of Object.keys(m)) if (m[k] < .01) delete m[k]; };
   EXT.mixOf = mixOf;

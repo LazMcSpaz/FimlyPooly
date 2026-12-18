@@ -73,6 +73,7 @@ Risk: medium
 Touches: most 9zz modules
 Done when: modules use the helpers; no `W.facts.filter` over the whole history inside a season hook.
 Verify: same-worlds where the meaning is unchanged; coherence 1–24 otherwise; time seed 44 to year 400
+Done: 2026-12-18, COMMIT. HELP.recent (scans back from the newest fact and stops at the year limit) replaces five local copies and the bounded whole-history scans in workings, watch and risen; HELP.regionOf replaces six local copies (check rule local-region). Coherence now checks the record stays in year order, which recent() relies on. Same worlds on seeds 1–8; seed 44 to year 400 runs 35 s → 31 s. Left alone: modules that already keep a running position in the record (legends, villains, relics, sieges, law, faith, knowhow, memory) and searches over all history by nature (who ever did X).
 
 ## 9. Explicit module order
 Why (plain English): run order is set by file names nobody can read (9zzzz); some modules secretly depend on others.

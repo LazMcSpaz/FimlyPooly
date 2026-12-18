@@ -12,7 +12,7 @@
   const { BEASTS: BEASTDEFS } = require('./data');
   let ws = SEED * 6007 + 19; const wr = () => ((ws = (ws * 16807) % 2147483647) / 2147483647);
   const REGS = ['north-west', 'north-east', 'south-west', 'south-east'];
-  const reg = pl => (W.clim && typeof regionOf === 'function' ? regionOf(pl) : 'north-west');
+  const reg = pl => HELP.regionOf(pl, 'north-west');
   const wildGround = r => Object.values(W.places).filter(pl => reg(pl) === r).reduce((s, pl) => s + (1 - (pl.swallowed ? 0 : (pl.worked == null ? .75 : pl.worked) * (pl.holder ? 1 : .4))) * 10, 0) + 8;
   const larder = () => { if (!W.wild) { W.wild = {}; for (const r of REGS) { const k = wildGround(r); W.wild[r] = { g: k * (.6 + wr() * .3), p: k * .08, hungryY: 0 }; } } return W.wild; };
   // how hungry the predators of a quarter are (0 = fed, 1+ = starving and many)

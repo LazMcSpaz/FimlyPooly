@@ -20,7 +20,7 @@
   EXT.rise = rise;
   // watch the season's events for chances
   HOOKS.economy.push(() => {
-    const now = W.facts.filter(x => x.y === W.year && x.s === W.season - 1 || (W.season === 1 && x.y === W.year - 1 && x.s === 4));
+    const now = HELP.recent(null, 1).filter(x => x.y === W.year && x.s === W.season - 1 || (W.season === 1 && x.y === W.year - 1 && x.s === 4));
     for (const x of now) {
       if (x.verb === 'siegeFailed' && x.harmFaction && rnd() < .5) rise(W.factions[x.harmFaction], 'hero', 'held the wall at ' + x.place + ' against ' + x.fac, { place: x.place });
       if (x.verb === 'placeTaken' && rnd() < .4) rise(W.factions[x.fac], 'captain', 'was first over the wall at ' + x.place, { place: x.place });

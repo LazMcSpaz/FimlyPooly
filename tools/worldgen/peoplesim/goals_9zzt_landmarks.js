@@ -10,7 +10,7 @@
   W.landmarks = [];
   const live = () => HELP.liveTowns();
   const big = pl => (pl.size || 0) >= 900; // a town, not a hamlet
-  const factsAt = (pn, verbs, yrs) => W.facts.filter(x => x.place === pn && verbs.includes(x.verb) && (yrs == null || W.year - x.y <= yrs));
+  const factsAt = (pn, verbs, yrs) => HELP.recent(verbs, yrs == null ? null : yrs, pn); /* no years: all history */
   const peopleOf = pl => pl.people || ((W.factions[pl.holder] || {}).people);
   // ---- built kinds: who builds them, where they fit, what the grand one is called
   const BUILT = {

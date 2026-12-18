@@ -9,6 +9,8 @@ const POSTHUMOUS = /delveLeft|delveUnfinished|delveSwallowed|delveFlooded|delveC
 for (const e of L) if ((e.verb === 'died' || /^died|Died|drowned|lostAtSea|killOpen|killHidden/.test(e.verb))) { const id = /kill/.test(e.verb) ? e.target : e.actor; if (id && !P[id]) P[id] = { full: id, died: e.y, born: -999 }; }
 const out = {};
 const hit = (k, e) => { (out[k] = out[k] || []).push(e); };
+// the record is in year order (helpers.js recent() relies on it)
+{ let top = -Infinity; for (const e of L) { if (e.y < top) hit('facts out of year order', `${e.y} ${e.verb} after ${top}`); top = Math.max(top, e.y); } }
 for (const e of L) {
   const a = P[e.actor];
   if (a && a.died != null && e.y > a.died && !POSTHUMOUS.test(e.verb)) hit('acts after death', `${e.y} ${e.verb} ${a.full} (d.${a.died})`);

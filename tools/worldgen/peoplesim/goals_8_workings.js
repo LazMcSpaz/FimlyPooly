@@ -135,7 +135,7 @@
         if (!ok && rnd() < .5) { L(t.name, p.id).griev = Math.min(10, peek(t.name, p.id).griev + 3); l.guarded = W.year + 3; } break; }
       case 'life': { const comp = (EXT.bondOf ? EXT.bondOf(p, 'companion') : []).filter(c => !c.died)[0]; const cap = (W.captives || []).map(P).find(c => c && !c.died && c.captive && c.captive.by === p.faction);
         const v = cap || comp; if (!v) { ok = false; break; } other = v.id; ok = true; kill(v, p.id); if (v === comp) { p.bonds = p.bonds.filter(b => b.id !== v.id); for (const k2 of kin(v)) L(k2.id, p.id).griev = 10; } break; }
-      case 'field': { const sg = W.facts.filter(f => (f.verb === 'placeTaken' || f.verb === 'siegeFailed') && W.year - f.y <= 3).pop(); if (sg) { ok = true; place = sg.place; w.site = sg.place; } break; }
+      case 'field': { const sg = HELP.recent(['placeTaken', 'siegeFailed'], 3).pop(); if (sg) { ok = true; place = sg.place; w.site = sg.place; } break; }
       case 'blessing': { const mem = memorials(); if (!mem.length) { ok = rnd() < .3; break; } place = pick(mem); ok = rnd() < .4; break; }
       // heroes and villains v2: the rarer components
       case 'seal': { const ws = (W.works || []).filter(x => (x.state === 'sealed' || (x.state === 'left' && ['gravehall', 'sanctum', 'temple', 'offering', 'undercroft', 'tidevault', 'vault', 'warren'].includes(x.kind))) && W.places[x.town] && !W.places[x.town].swallowed); const x = ws.length ? ws[Math.floor(rnd() * ws.length)] : null;

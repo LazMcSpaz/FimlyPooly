@@ -9,7 +9,7 @@
   let ws = SEED * 7727 + 41; const wr = () => ((ws = (ws * 16807) % 2147483647) / 2147483647);
   const REGS = ['north-west', 'north-east', 'south-west', 'south-east'];
   const FEE = DAY * 20, WAGE = DAY * 8; // to sign one sword, and to keep one for a season
-  const regOf = f => (f.places.length && W.clim && typeof regionOf === 'function' ? regionOf(W.places[f.places[0]]) : 'north-west');
+  const regOf = f => (f.places.length ? HELP.regionOf(W.places[f.places[0]], 'north-west') : 'north-west');
   const pool = () => { if (!W.swords) { const tot = Object.values(W.places).reduce((s, p) => s + (p.size || 0), 0) * .004; W.swords = {}; for (const r of REGS) W.swords[r] = Math.round(tot / 4); } return W.swords; };
   EXT.hiredOf = f => f.hired || 0;
   EXT.swordPool = () => pool();

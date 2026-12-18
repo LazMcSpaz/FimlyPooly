@@ -44,7 +44,7 @@
       pairs.sort((a, b) => b[2] - a[2]); const pk = pairs[Math.floor(wr() * Math.min(4, pairs.length))];
       if (pk) { marry(pk[0], pk[1], ['a match made at market, across the old lines', 'a match their families argued over for a year', 'a match made at a feast, against advice', 'a match that surprised both their houses'][Math.floor(wr() * 4)]); W.watchC.push({ y: W.year, kind: 'marriage', a: pk[0].id, b: pk[1].id }); } }
     // 2. kindnesses owed between peoples
-    const kind = W.facts.filter(f => ['helpGiven', 'sheltered', 'forgiven', 'healed'].includes(f.verb) && f.y >= W.year - 40).length;
+    const kind = HELP.recent(['helpGiven', 'sheltered', 'forgiven', 'healed'], 40).length;
     if (kind < Math.ceil(F / 2)) {
       const needy = facs.filter(f => spare(f) < 1).sort((a, b) => spare(a) - spare(b))[0];
       const giver = needy && facs.filter(f => f !== needy && spare(f) > 1.5 && !needy.wars.has(f.name) && !cutBetween(needy.name, f.name)).sort((x, y) => spare(y) - spare(x))[0];
@@ -70,9 +70,9 @@
   const emptySince = n => { let y = null; for (const f of W.facts) if (f.place === n && ['placeAbandoned', 'placeLost'].includes(f.verb)) y = f; return y; };
   W.fatesRevive = wr() < .6; // some islands get no revival at all
   const settledLand = s => W.facts.some(x => /^(restoreHouse(Saved|Restored)|reclaim(Bought|Claimed))$/.test(x.verb) && (x.target === s.id || (x.what || '').includes(s.name)));
-  const backHome = (what, fac, y) => W.facts.some(x => x.y >= y && /^(recover(Bought|Took)|reclaim(Bought|Claimed)|objectReturned)$/.test(x.verb) && x.what === what);
+  const backHome = (what, fac, y) => y != null && HELP.recent(null, W.year - y).some(x => /^(recover(Bought|Took)|reclaim(Bought|Claimed)|objectReturned)$/.test(x.verb) && x.what === what);
   const explained = f => W.facts.some(x => ['mysteryExplained', 'foundAlive', 'foundDead'].includes(x.verb) && x.cause != null && W.facts[x.cause] && W.facts[x.cause].cause === f.id);
-  const quietSince = (n, y) => !W.facts.some(x => x.place === n && x.y > y && !/^(zone|swallow|legend|beast|lesser)/.test(x.verb)); // nobody has done anything there since
+  const quietSince = (n, y) => !HELP.recent(null, W.year - y, n).some(x => x.y > y && !/^(zone|swallow|legend|beast|lesser)/.test(x.verb)); // nobody has done anything there since
   const dist = (a, b) => { const A = W.places[a], B = W.places[b]; return A && B && A.x != null ? Math.hypot(A.x - B.x, A.y - B.y) : 999; };
   const fit = p => age(p) < PEOPLES[p.people].life * .75; // not on their last legs
   function revivals(name, folk) { const out = [], old = f => f && W.year - f.y >= 10; folk = folk.filter(fit);
