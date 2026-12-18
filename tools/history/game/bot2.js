@@ -5,7 +5,7 @@ vm.runInThisContext(fs.readFileSync(__dirname + '/build/' + (process.env.BUNDLE 
 const seed = +(process.argv[2] || 8), years = +(process.argv[3] || 20), style = process.argv[4] || 'fair';
 let a = seed * 13 + 7; const R = () => { a = (a * 1103515245 + 12345) % 2147483648; return a / 2147483648; };
 const WENV = ENV.WENV ? JSON.parse(ENV.WENV) : undefined, THEME = ENV.THEME || undefined;
-function boot() { const A = (window.bootSim4 || window.bootSim3 || window.bootSim2 || window.bootSim)(seed, WENV); while (A.W.year < 400) A.tick(); return Game(A, { seed, people: ENV.PEOPLE || 'Horaro', render: A.line, land: window.ISLAND_LAND, theme: THEME, world: ENV.WORLD || undefined, rv: ENV.RV ? +ENV.RV : undefined }); }
+function boot() { const A = (window.bootSim5 || window.bootSim4 || window.bootSim3 || window.bootSim2 || window.bootSim)(seed, WENV); while (A.W.year < 400) A.tick(); return Game(A, { seed, people: ENV.PEOPLE || 'Horaro', render: A.line, land: window.ISLAND_LAND, theme: THEME, world: ENV.WORLD || undefined, rv: ENV.RV ? +ENV.RV : undefined }); }
 const g = boot(); const st = { jobs: {}, res: {}, dead: 0, ctx: {}, maxMen: 0, minCoin: 1e9, trips: 0, explore: 0, gear: 0, rounds: [], choices: {} };
 // cross-build check: LOADACTS=file replays a recorded action list through this build and prints the state digest after every STEP actions
 const digestOf = g0 => { const crypto = require('crypto'); const hh = t => crypto.createHash('sha1').update(t).digest('hex').slice(0, 12); const G = g0.G, W = g0.W; const co = (g0.rawView ? g0.rawView() : g0.view()).company;
