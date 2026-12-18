@@ -101,7 +101,7 @@ function kin(p) { const ids = new Set([...p.parents, ...p.children, p.spouse].fi
 W.villages = BROAD && BROAD.VILLAGES ? BROAD.VILLAGES.map(v => ({ ...v, notes: [...(v.notes || [])] })) : [];   // Dec 2026: the villages that feed each town (goals_9zzw3_domains.js)
 for (const pl of PLACES) W.places[pl.name] = { ...pl, holder: null, lord: null, food: 3, size: pl.empty ? 0 : (pl.size || 4000), base: pl.empty ? 3000 : (pl.size || 4000) };
 const DAY = MONEY.DAY, GRAIN = MONEY.GRAIN;
-const taxYear = f => f.size * MONEY.ADULTS * (f.tax || 6) * DAY * (f.taxBonus || 1) * ((f.taxHike || 0) > W.year ? 1.3 : 1); // coin a year from the faction's own people (holdings and hard taxing raise it)
+const taxYear = f => f.size * MONEY.ADULTS * (f.tax || 6) * DAY * (f.taxBonus || 1) * ((f.taxHike || 0) > W.year ? 1.3 : 1) * (EXT.taxMult ? EXT.taxMult(f) : 1); /* what the land and the market actually yielded (goals_9zzn_coin.js) */ // coin a year from the faction's own people (holdings and hard taxing raise it)
 const months = f => f.size ? f.grain / f.size : 0;
 function tadoroFac() { return Object.values(W.factions).find(f => f.people === 'Tadoro' && !f.gone); }
 function addFaction(def, year) {
@@ -629,6 +629,7 @@ function economy() {
     const cutOff = Object.values(f.withheld).filter(x => x > 0).length + W.ties.filter(t => t.to === f.name && t.cutY && (t.kind === 'tenders' || t.kind === 'boats')).length;
     const war = f.wars.size;
     // food: harvest in autumn, fish all year on the coast, three months eaten a season
+    if (W.season === 3) f.harvestRatio = (EXT.cropMult ? EXT.cropMult(pls) : weatherOf(pls)) * land * (EXT.warHarvest ? EXT.warHarvest(f, war) : 1);
     if (W.season === 3) f.grain += (1 + (f.grainBonus || 0)) * f.size * MONEY.BASE_YIELD * land * (EXT.cropMult ? EXT.cropMult(pls) : weatherOf(pls)) * (.9 + rnd() * .2) * (EXT.warHarvest ? EXT.warHarvest(f, war) : Math.pow(.75, war)) * Math.pow(.95, cutOff);
     if (pls.some(p => p.coast)) f.grain += f.size * MONEY.COAST_FISH * Math.pow(.9, cutOff) * (EXT.fishMult ? EXT.fishMult() : 1) * (EXT.keepMult ? EXT.keepMult(f) : 1) * (W.season === 4 ? .6 : 1); // no salt, less of the catch keeps; winter seas keep the boats in
     else if (pls.some(p => p.kind === 'lakefish')) f.grain += f.size * MONEY.COAST_FISH * .7 * Math.pow(.9, cutOff); // lake towns fish their lakes (their fields are from the map now)
@@ -655,11 +656,11 @@ function economy() {
     f.coin = Math.max(0, Math.round(f.coin + tax * (1 - MONEY.UPKEEP) + fees - warCost));
     if (!f.player) { const keep = taxYear(f) * 2.5; if (f.coin > keep) f.coin = Math.round(f.coin - (f.coin - keep) * .03); } // a great treasury doesn't sit idle: halls, retainers, gifts and the court spend what's above a couple of years' taxes
     if (f.player && f.places.length) { const keep = Math.max(60000, taxYear(f) * 3); if (f.coin > keep) f.coin = Math.round(f.coin - (f.coin - keep) * .12); } // the player's house: stewards, kin and hangers-on eat a hoard, but slowly
-    const rich = taxYear(f) * 2; if (!f.player && f.coin > rich) f.coin = Math.round(f.coin - (f.coin - rich) * .25); // a fat treasury gets spent on works and display
+    const rich = taxYear(f) * 2; if (!f.player && f.coin > rich) { const spent = Math.round((f.coin - rich) * .25); f.coin -= spent; if (EXT.spendOut) EXT.spendOut(f, spent); } // a fat treasury gets spent on works and display; the coin goes to the people who build and sell (goals_9zzn_coin.js)
     // Qotiro hire out to guard the fields of Roduro neighbours they have no feud with
     if (f.people === 'Qotiro' && rnd() < .05) { const o = Object.values(W.factions).find(o => !o.gone && o.people === 'Roduro' && !liveTies(f.name, o.name).some(t => t.kind === 'guards') && !W.ties.some(t => t.kind === 'guards' && t.from === f.name && t.to === o.name && !t.active && W.year - (t.since || 0) < 10) && !cutBetween(f.name, o.name) && feudLevel(f.name, o.name) === 0 && peek(o.name, f.name).griev < 3 && o.coin > taxYear(o) * .3);
       if (o) { const old = W.ties.find(t => t.kind === 'guards' && t.from === f.name && t.to === o.name); if (old) { old.active = true; old.since = W.year; } else addTie(f.name, o.name, 'guards'); fact({ verb: 'guardsHired', fac: f.name, tfac: o.name, actor: o.leader, target: f.leader, place: (P(o.leader) || {}).place, size: 2 }); } }
-    for (const p of members(f)) { p.coin = p.coin * .9 + (p.role === 'head' ? p.estate * DAY * 3 : DAY * 20); p.retainers = Math.max(0, p.retainers - (p.coin < 0 ? 2 : 0)); }
+    for (const p of members(f)) { if (p.coin > 0 && EXT.spendLocal) EXT.spendLocal(p, p.coin * .1); p.coin = p.coin * .9 + (p.role === 'head' ? p.estate * DAY * 3 : DAY * 20); p.retainers = Math.max(0, p.retainers - (p.coin < 0 ? 2 : 0)); }
     if (f.vacant || !f.leader || !P(f.leader) || P(f.leader).died) seatLeader(f);
     if (f.gov === 'rotating' && W.season === 1) seatLeader(f);
   }
