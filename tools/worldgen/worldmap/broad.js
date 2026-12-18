@@ -858,7 +858,7 @@ const CRIME_ORIGINS = [
 const usedGN = new Set();
 const gname = o => { for (let i = 0; i < 20; i++) { const a = pick(o.names[0]), b = pick(o.names[1]); const n = `the ${a}${b ? ' ' + b : ''}`; if (!usedGN.has(a)) { usedGN.add(a); return n; } } return `the ${pick(o.names[0])} ${pick(['Company', 'Hall', 'Band'])}`; };
 const lastFight = () => W.log.filter(l => l.kind === 'fight' && W.y - l.y <= 25).slice(-1)[0];
-function foundGuild(kind, nudged) {
+function foundGuild(kind, nudged, at) { /* at: { town, why } for a guild founded where the first one had no hall */
   let founderPeople, origin, where, cause = null, p;
   if (kind === 'swords') { const f = lastFight(); cause = f ? `the fighting of ${f.y}` : `the long feuds`; const gs = f && f.g ? [G(f.g)].filter(g => g && !g.gone) : []; const g = gs[0] || pick(live());
     founderPeople = rnd() < .35 && W.qotiro.length ? 'Qotiro' : g.people; origin = pick(SWORD_ORIGINS); where = pick(bigTowns().filter(t => t.neutral)) || seat(pick(live())) ; }
@@ -866,24 +866,60 @@ function foundGuild(kind, nudged) {
     where = pick(W.towns.filter(t => !t.ruin && t.school)) || pick(bigTowns()); }
   else { founderPeople = pick(['Roduro', 'Horaro', 'Roduro', ...(W.qotiro.length ? ['Qotiro'] : [])]); origin = pick(CRIME_ORIGINS.filter(o => !gOf('crime').some(c => c.origin === o.key)));
     if (!origin) return null; where = pick(W.towns.filter(t => !t.ruin && (t.market || t.neutral || ['harbour', 'crossing', 'fishing'].includes(t.kind)))) || pick(W.towns.filter(t => !t.ruin)); }
+  if (at) { where = at.town; const hold = live().find(g => g.id === where.holder);
+    if (kind === 'magic') { founderPeople = hold && MAGIC_ORIGINS[hold.people] ? hold.people : founderPeople; origin = pick(MAGIC_ORIGINS[founderPeople]); }
+    else if (kind === 'swords') { const free = SWORD_ORIGINS.filter(o => !gOf('swords').some(g => g.origin === o.key));
+      origin = pick(free.length ? free : SWORD_ORIGINS); founderPeople = hold ? hold.people : founderPeople; } }
   if (!where) return null;
   p = person(founderPeople); const name = gname(origin);
-  const gd = { id: 'u' + W.guilds.length, kind, name, founder: p, people: founderPeople, y: W.y, hq: where.id, origin: origin.key, why: origin.why(p, cause), halls: [where.id], rep: {}, nudged: !!nudged, rival: !!gOf(kind).length && kind !== 'crime' };
+  const gd = { id: 'u' + W.guilds.length, kind, name, founder: p, people: founderPeople, y: W.y, hq: where.id, origin: origin.key, why: origin.why(p, cause), halls: [where.id], rep: {}, nudged: !!nudged, rival: !!gOf(kind).length && kind !== 'crime',
+    how: at ? 'independent' : gOf(kind).length ? 'another' : 'first', work: {}, feuds: [] };
+  if (at) gd.whereWhy = at.why;
   W.guilds.push(gd); where.guilds = [...(where.guilds || []), gd.id];
-  say(`${cap(gd.why)}. They called themselves ${name}, and kept their first hall at ${where.name}.`, 'guild', { place: where.name, guild: gd.id });
+  say(`${cap(gd.why)}. They called themselves ${name}, and kept their first hall at ${where.name}${at ? `, where ${at.why}` : ''}.`, 'guild', { place: where.name, guild: gd.id });
   leave('guild', `${name}, a ${GK[kind]} founded at ${where.name} in ${W.y} by ${p}`, null);
   return gd;
 }
 const repAdd = (gd, g, n) => { gd.rep[g.id] = (gd.rep[g.id] || 0) + n; };
+const REACH = 50; /* miles: how far a guild's halls serve; beyond it, a town's work goes to whoever is near */
+const FEUD_SWORDS = 2; /* grievance that keeps swords busy enough to found a company */
+const servedBy = (g, t) => g.halls.some(h => dist(T(h), t) <= REACH);
+const JOBS = {
+  swords: { herds: b => `to guard their herds against ${b.name}'s raiders`, ford: b => `to hold a ford against ${b.name}`,
+    escort: b => `to escort a bride's wagons through ${b.name}'s land`, raid: b => `to settle a raid ${b.name} had made` },
+  magic: { curse: b => `to break a curse they said ${b.name} had laid on their wells`, ward: b => `to ward their walls before a fight with ${b.name}`,
+    truth: b => `to read the truth out of a witness in their quarrel with ${b.name}`, haunt: b => `to drive a haunting out of a field ${b.name} also claimed` } };
+const KNOWN_FOR = { herds: 'guarding herds', ford: 'holding fords and passes', escort: 'escorting wagons', raid: 'settling raids',
+  curse: 'breaking curses', ward: 'warding walls', truth: 'reading the truth out of witnesses', haunt: 'driving out hauntings' };
+const FEUD_WHY = { halls: (a, b, t) => `${cap(b.name)} already kept a hall near ${t ? t.name : 'there'}, and the two fell out over its work`,
+  work: (a, b) => `${cap(a.name)} began taking the work ${b.name} was known for, and the two fell out`,
+  streets: (a, b) => `${cap(a.name)} and ${b.name} fought over the same streets; bodies turned up in the harbour for a year before they split the island between them` };
+/* two guilds of one kind fall out, for a recorded cause; the first quarrel each has becomes its standing rivalry */
+function feud(a, b, cause, t) { /* t: the town where it started, if any */
+  a.feuds = a.feuds || []; b.feuds = b.feuds || []; if (a.feuds.some(f => f.with === b.id)) return false;
+  const at = t ? t.name : null; a.feuds.push({ with: b.id, y: W.y, cause, at }); b.feuds.push({ with: a.id, y: W.y, cause, at });
+  if (!a.rivalOf && !b.rivalOf) { a.rivalOf = b.id; b.rivalOf = a.id; }
+  openThread('guildRivalry', { u1: a.id, u2: b.id }); say(`${FEUD_WHY[cause](a, b, t)}.`, 'guild', t ? { place: t.name } : {});
+  leave('grudge', `${a.name} and ${b.name} have been at odds since ${W.y}`, null); return true;
+}
 BANK.push(
   { id: 'guildSwords', kind: 'guild', chance: .2, gap: 10, find: () => W.y >= 100 && W.y <= 200 && !gOf('swords').length && (lastFight() || rnd() < .5) ? {} : null, run: () => foundGuild('swords') },
   { id: 'guildMagic', kind: 'guild', chance: .16, gap: 10, find: () => W.y >= 100 && W.y <= 200 && !gOf('magic').length ? {} : null, run: () => foundGuild('magic') },
   { id: 'syndicate', kind: 'guild', chance: .06, gap: 30, find: () => W.y >= 60 && gOf('crime').length < 3 ? {} : null, run: () => foundGuild('crime') },
+  // a second company or guild springs up where the first keeps no hall within reach and there is work for it
+  { id: 'guildRegional', kind: 'guild', chance: .05, gap: 20, find: () => { /* not in a guild's first 25 years, nor past year 280 */
+      const kind = pick(['swords', 'magic']); const gs = gOf(kind); if (gs.length !== 1) return null;
+      const g = gs[0]; if (W.y - g.y < 25 || W.y > 280) return null;
+      const fought = t => { const h = live().find(x => x.id === t.holder); return h && live().some(o => o !== h && (griev(h, o) >= FEUD_SWORDS || griev(o, h) >= FEUD_SWORDS)); };
+      const t = pick(bigTowns().filter(t => !servedBy(g, t) && (kind === 'swords' ? fought(t) : t.school || t.neutral))); return t ? { kind, g, t } : null; },
+    run: ({ kind, g, t }) => foundGuild(kind, false, { town: t,
+      why: kind === 'swords' ? `${g.name} kept no hall within reach and ${live().find(x => x.id === t.holder).name} were feuding with their neighbours`
+      : `${g.name} kept no hall within reach` }) },
   // a chapter breaks away: a second company or guild, which will want the first one's place
   { id: 'guildSchism', kind: 'guild', chance: .025, gap: 40, find: () => { const g = pick(W.guilds.filter(x => x.kind !== 'crime' && !x.gone && W.y - x.y >= 40 && gOf(x.kind).length === 1 && x.halls.length >= 2)); return g ? { g } : null; }, run: ({ g }) => {
       const t = T(pick(g.halls.filter(h => h !== g.hq))); const head = person(pick(['Roduro', 'Horaro', 'Roduro', 'Tadoro'])); const o = g.kind === 'swords' ? pick(SWORD_ORIGINS.filter(o => o.key !== g.origin)) : pick(Object.values(MAGIC_ORIGINS).flat().filter(o => o.key !== g.origin));
-      const name = gname(o); const gd = { id: 'u' + W.guilds.length, kind: g.kind, name, founder: head, people: 'mixed', y: W.y, hq: t.id, origin: 'split', why: `${head}, who kept ${g.name}'s hall at ${t.name}, broke with the head of the ${g.kind === 'swords' ? 'company' : 'guild'} and took the hall with them`, halls: [t.id], rep: {}, rival: true, rivalOf: g.id };
-      g.halls = g.halls.filter(h => h !== t.id); W.guilds.push(gd); g.rivalOf = gd.id;
+      const name = gname(o); const gd = { id: 'u' + W.guilds.length, kind: g.kind, name, founder: head, people: 'mixed', y: W.y, hq: t.id, origin: 'split', why: `${head}, who kept ${g.name}'s hall at ${t.name}, broke with the head of the ${g.kind === 'swords' ? 'company' : 'guild'} and took the hall with them`, halls: [t.id], rep: {}, rival: true, rivalOf: g.id, how: 'split', work: {}, feuds: [{ with: g.id, y: W.y, cause: 'split' }] };
+      g.halls = g.halls.filter(h => h !== t.id); W.guilds.push(gd); g.rivalOf = gd.id; (g.feuds = g.feuds || []).push({ with: gd.id, y: W.y, cause: 'split' });
       say(`${cap(gd.why)}. They called themselves ${name}. Since then ${g.name} and ${name} have both claimed to be the true ${GK[g.kind]}.`, 'guild', { place: t.name });
       openThread('guildRivalry', { u1: g.id, u2: gd.id }); leave('grudge', `${g.name} and ${name} each say they are the true ${GK[g.kind]}, since ${W.y}`, null);
     } },
@@ -892,13 +928,21 @@ BANK.push(
       g.halls.push(t.id); t.guilds = [...(t.guilds || []), g.id]; const h = live().find(x => x.id === t.holder);
       say(g.kind === 'crime' ? `${cap(g.name)} began working out of ${t.name}${h ? `, and ${h.name} could not root them out` : ''}.` : `${cap(g.name)} opened a hall at ${t.name}${h ? `, with ${h.name}'s leave` : ''}.`, 'guild', { place: t.name });
       if (h) repAdd(g, h, g.kind === 'crime' ? -1 : .5);
+      for (const o of gOf(g.kind)) if (o !== g && servedBy(o, t)) feud(g, o, 'halls', t); /* moved into another's ground */
     } },
   // contracts: the guilds work for hire, and whoever they work against remembers
   { id: 'guildContract', kind: 'guild', chance: .2, gap: 5, find: () => { const g = pick(W.guilds.filter(x => !x.gone && x.kind !== 'crime')); const p = g && pairsNear(120)[0]; return p ? { g, a: p[0], b: p[1] } : null; }, run: ({ g, a, b }) => {
-      const job = g.kind === 'swords' ? pick([`to guard their herds against ${b.name}'s raiders`, `to hold a ford against ${b.name}`, `to escort a bride's wagons through ${b.name}'s land`, `to settle a raid ${b.name} had made`])
-        : pick([`to break a curse they said ${b.name} had laid on their wells`, `to ward their walls before a fight with ${b.name}`, `to read the truth out of a witness in their quarrel with ${b.name}`, `to drive a haunting out of a field ${b.name} also claimed`]);
+      /* the kind of job: what the guild is known for comes to it twice as often */
+      const keys = Object.keys(JOBS[g.kind]), wts = keys.map(k => k === g.specialty ? 2 : 1); let r = rnd() * wts.reduce((x, y) => x + y, 0), key = keys[0];
+      for (let i = 0; i < keys.length; i++) { r -= wts[i]; if (r < 0) { key = keys[i]; break; } }
+      const job = JOBS[g.kind][key](b);
       const cost = g.kind === 'magic' ? pick([' The price emptied a granary.', ' It cost them a year of tribute.', ' They paid in bronze, and paid a great deal.']) : ''; repAdd(g, a, 1); repAdd(g, b, -1); if (g.kind === 'magic') a.wealth = Math.max(0, a.wealth - 1);
       say(`${cap(a.name)} hired ${g.name} ${job}.${cost} ${cap(b.name)} did not forget whose side they took.`, 'guild', { g: a.id });
+      g.work = g.work || {}; g.work[key] = (g.work[key] || 0) + 1; const total = Object.values(g.work).reduce((x, y) => x + y, 0);
+      if (!g.specialty && g.work[key] >= 3 && g.work[key] * 2 >= total) {
+        g.specialty = key; g.specialtyY = W.y; say(`By then ${g.name} were known across the island for ${KNOWN_FOR[key]}.`, 'guild'); }
+      for (const o of gOf(g.kind)) if (o !== g && o.specialty === key && g.specialty !== key
+        && seat(a) && servedBy(o, seat(a))) feud(g, o, 'work', seat(a)); /* took the work another was known for, on its ground */
     } },
   { id: 'guildRefused', kind: 'guild', chance: .06, gap: 30, find: () => { const g = pick(W.guilds.filter(x => !x.gone && x.kind === 'swords')); const p = g && pairsNear(120, (a, b) => griev(a, b) >= 1)[0]; return p ? { g, a: p[0], b: p[1] } : null; }, run: ({ g, a, b }) => {
       repAdd(g, a, -1); repAdd(g, b, 1); say(`${cap(a.name)} offered ${g.name} a fortune to turn on ${b.name}, who had hired them first. They refused, and kept the first contract.`, 'guild'); leave('saying', `"as true as ${g.name}'s word"`, null);
@@ -908,7 +952,7 @@ BANK.push(
       repAdd(g, h, -1); h.wealth = Math.max(0, h.wealth - (rnd() < .4 ? 1 : 0)); say(`${cap(g.name)} ${what}.`, 'guild', { g: h.id });
     } },
   { id: 'syndicateWar', kind: 'guild', chance: .05, gap: 25, find: () => { const cs = gOf('crime'); return cs.length >= 2 ? { a: cs[0], b: cs[1] } : null; }, run: ({ a, b }) => {
-      say(`${cap(a.name)} and ${b.name} fought over the same streets; bodies turned up in the harbour for a year before they split the island between them.`, 'guild'); openThread('guildRivalry', { u1: a.id, u2: b.id });
+      if (!feud(a, b, 'streets')) say(`${cap(a.name)} and ${b.name} fought over the same streets again.`, 'guild');
     } },
   { id: 'guildClash', kind: 'guild', chance: .1, gap: 15, find: () => { const t = pick(openT('guildRivalry')); return t ? { t } : null; }, run: ({ t }) => {
       const a = W.guilds.find(g => g.id === t.u1), b = W.guilds.find(g => g.id === t.u2); if (!a || !b || a.gone || b.gone) { close(t); return; }

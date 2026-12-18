@@ -7,7 +7,7 @@
 //   death or debt, and is marked real: false in the log so the games can tell the two apart.
 // - The same invented detail is not used again for the same side within 40 years.
 (function () {
-  if (process.env.NOREASONS) return; /* NOREASONS=1 turns this layer off; seeds must give the same history either way (decision 0005) */
+  if (process.env.NOREASONS === '1') return; /* NOREASONS=1 turns this layer off; seeds must give the same history either way (decision 0005) */
   let r2 = (SEED * 7919 + 13) >>> 0;
   const rr = () => { r2 = (r2 + 0x6D2B79F5) >>> 0; let t = r2; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
   const used = {}; // side + text -> year last used

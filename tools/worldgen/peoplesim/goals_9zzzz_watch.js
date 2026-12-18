@@ -54,7 +54,7 @@
         L(needy.name, giver.name).debts.push({ what: 'grain', y: W.year }); L(needy.name, giver.name).trust += 1; W.watchC.push({ y: W.year, kind: 'kindness', from: giver.name, to: needy.name }); }
       else { // nobody hungry: a merciful leader lets a small wrong go instead, which leaves the other side in their debt
         const w = W.wrongs.filter(w => w.open && !w.escalated && !['land', 'death'].includes(w.kind) && w.size <= 3 && W.factions[w.to] && !W.factions[w.to].gone && W.factions[w.by] && !W.factions[w.by].gone && W.facts[w.factId] && !['capture', 'hostage'].includes(W.facts[w.factId].verb)).sort((x, y) => leaderOf(W.factions[y.to]).vals.mercy - leaderOf(W.factions[x.to]).vals.mercy)[0];
-        if (w) { const a = W.factions[w.to]; fact({ verb: 'forgiven', fac: a.name, tfac: w.by, actor: a.leader, place: HELP.leaderOf(a).place, size: 3, tags: 'peace', what: wrongText(w), clause: W.facts[w.factId].verb === 'incident', why: [] }); closeWrong(w, 'forgiven'); L(w.by, a.name).trust += 1; W.watchC.push({ y: W.year, kind: 'forgiveness', from: a.name, to: w.by }); } } }
+        if (w && HELP.leaderOf(W.factions[w.to])) { const a = W.factions[w.to]; fact({ verb: 'forgiven', fac: a.name, tfac: w.by, actor: a.leader, place: HELP.leaderOf(a).place, size: 3, tags: 'peace', what: wrongText(w), clause: W.facts[w.factId].verb === 'incident', why: [] }); closeWrong(w, 'forgiven'); L(w.by, a.name).trust += 1; W.watchC.push({ y: W.year, kind: 'forgiveness', from: a.name, to: w.by }); } } }
     // 3. secret orders with members on more than one side
     for (const o of W.orders || []) { const ms = [...W.persons.values()].filter(p => !p.died && (p.orders || []).includes(o.name)); const sides = new Set(ms.map(p => p.faction));
       const head = P(o.head); if (sides.size < 2 && head && !head.died && !head.goals.some(g => g.type === 'orderRecruit')) { addGoal(head, 'orderRecruit', null, [`${o.name} needs a foot in another camp`], { urg: 1 }); W.watchC.push({ y: W.year, kind: 'order', order: o.name }); } }
@@ -72,7 +72,7 @@
   const settledLand = s => W.facts.some(x => /^(restoreHouse(Saved|Restored)|reclaim(Bought|Claimed))$/.test(x.verb) && (x.target === s.id || (x.what || '').includes(s.name)));
   const backHome = (what, fac, y) => y != null && HELP.recent(null, W.year - y).some(x => /^(recover(Bought|Took)|reclaim(Bought|Claimed)|objectReturned)$/.test(x.verb) && x.what === what);
   const explained = f => W.facts.some(x => ['mysteryExplained', 'foundAlive', 'foundDead'].includes(x.verb) && x.cause != null && W.facts[x.cause] && W.facts[x.cause].cause === f.id);
-  const quietSince = (n, y) => !HELP.recent(null, W.year - y, n).some(x => x.y > y && !/^(zone|swallow|legend|beast|lesser)/.test(x.verb)); // nobody has done anything there since
+  const quietSince = (n, y) => !HELP.recent(null, W.year - y, n).some(x => x.y > y && !/^(zone|swallow|legend|beast|lesser)/.test(x.verb)); /* nobody has done anything there since */
   const dist = (a, b) => { const A = W.places[a], B = W.places[b]; return A && B && A.x != null ? Math.hypot(A.x - B.x, A.y - B.y) : 999; };
   const fit = p => age(p) < PEOPLES[p.people].life * .75; // not on their last legs
   function revivals(name, folk) { const out = [], old = f => f && W.year - f.y >= 10; folk = folk.filter(fit);

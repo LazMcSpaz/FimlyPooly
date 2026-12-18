@@ -91,7 +91,7 @@ Done when: each bug has a fix and a coherence rule that would catch it; a switch
 Verify: coherence 1–24
 Done: 2026-12-18, be90d7f.
 - spawnBeast: a second definition in goals_6_beasts.js replaced the first and dropped "from the zone"; removed. Check script now fails on an EXT hook defined twice in one file. 23 beasts across seeds 1–24 now say they came out of the zone.
-- Scattered host: its towns go to the host that broke it, its seat and council are emptied; the line names who took the towns. Coherence: "town held by a gone house". (None of 25 scatters in seeds 1–24 held a town, so this guards a rare case.)
+- Scattered host (a landless host, so it never had towns to hand over): every member's offices end with it, and its seat and council are emptied. Coherence also checks no town is ever held by a gone house.
 - Siege tales: the true cause comes from HELP.siegeCause, which the reasons layer also uses for its text; nothing reads the reasons layer's words any more.
 - `NOREASONS=1` turns the reasons layer off; harness/no-reasons.sh shows seeds 1–8 give the same history either way.
 - Finding, not changed: siege tales almost never pick "terms" (0 before, 1 now in seeds 1–24).
@@ -103,6 +103,14 @@ Touches: worldmap/broad.js (founding), peoplesim/goals_9g_guilds.js (contracts, 
 Rules: causes, not targets (standard 4): a second guild founds where the first has no hall and there is unmet work; a specialty comes from the work a guild actually took; feuds come from moving into a rival's work. History and state only: no ranks, perks or job rules (standard 5). Record what the games need: each guild's region, origin (split or independent), specialty if any, and its feuds, in the state file.
 Done when: across seeds 1–24 some worlds have independent rivals, some have breakaways, some have none; some guilds have a specialty and some don't; every feud has a recorded cause.
 Verify: coherence 1–24; read the guild lines in three timelines
+Done: 2026-12-18, COMMIT.
+- broad.js: `guildRegional` founds a second sword company or mages' guild at a big town no hall of the first serves within 50 miles (REACH), when there is work: its holder feuding with a neighbour (a grievance of 2 or more) for swords, a school or neutral town for magic. Breakaways (`guildSchism`) stay.
+- Contracts carry a job key; a guild's work is counted and a specialty forms (in the broad history) when one kind of job is at least 3 contracts and half its work; that work then comes to it twice as often, in the broad history and in the sim's contracts. A sim breakaway starts with no specialty.
+- `feud(a, b, cause, town)`: split, halls (opened a hall where another already keeps one within reach), work (took the work another is known for, on its ground), streets (syndicates). The first feud becomes the standing rivalry (`rivalOf`).
+- State file guilds carry how (first, another, independent, split), origin, specialty and feuds.
+- Seeds 1–24: independent rival in 5 worlds, breakaway in 12, neither in 9; 6 guilds with a specialty; feuds by cause: split 14, halls 10, streets 6, work 0 (work feuds need two guilds where one has a specialty; rare).
+- Independent review fixed: a leaderless house could crash the watcher's forgiveness step (task 6); the host fix in task 10 was in the landless branch; council offices of a scattered host; NOREASONS=0 no longer counts as on.
+- Found while testing: the chronicle export crashed when the place-name program is missing (sites had no name); unnamed sites now get a placeholder.
 
 ## 11. Every module rolls its own dice
 Why (plain English): older modules share the engine's dice, so any change anywhere reshuffles them (decision 0003).
@@ -141,3 +149,4 @@ Verify: export seeds 3 and 4 before and after
 
 ## Waiting for the next Sellswords bundle
 - 2026-12-18 siege tales, named dead, captives, battlefields (commit 79b727c) and the affair/crop fixes.
+- 2026-12-18 cleanup batch: widows remarry and child-only houses wait (task 6); host towns, zone beasts, siege causes (task 10); guilds with independent rivals, specialties and feuds (task 10b).

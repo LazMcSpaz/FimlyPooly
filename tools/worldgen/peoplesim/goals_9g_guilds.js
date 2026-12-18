@@ -5,7 +5,8 @@
   if (typeof BROAD === 'undefined' || !BROAD || !BROAD.GUILDS) return;
   const byId = Object.fromEntries(BROAD.GUILDS.map(g => [g.id, g.name]));
   W.guilds = BROAD.GUILDS.filter(g => !g.gone).map(g => ({ name: g.name, kind: g.kind, y: g.y, founder: g.founder, why: g.why, origin: g.origin, hq: W.places[g.hq] ? g.hq : null,
-    halls: g.halls.filter(h => W.places[h]), rep: { ...g.rep }, rivalOf: g.rivalOf && byId[g.rivalOf] && BROAD.GUILDS.find(x => x.id === g.rivalOf && !x.gone) ? byId[g.rivalOf] : null, members: [], head: null }));
+    halls: g.halls.filter(h => W.places[h]), rep: { ...g.rep }, how: g.how || 'first', specialty: g.specialty || null,
+    feuds: (g.feuds || []).filter(f => byId[f.with] && BROAD.GUILDS.some(x => x.id === f.with && !x.gone)).map(f => ({ with: byId[f.with], y: f.y, cause: f.cause, at: f.at || null })), rivalOf: g.rivalOf && byId[g.rivalOf] && BROAD.GUILDS.find(x => x.id === g.rivalOf && !x.gone) ? byId[g.rivalOf] : null, members: [], head: null }));
   for (const g of W.guilds) { if (!g.halls.length) { const pl = Object.values(W.places).filter(p => p.holder && p.size > 0).sort((a, b) => b.size - a.size)[0]; if (pl) g.halls = [pl.name]; } if (!g.hq) g.hq = g.halls[0]; }
   for (const g of W.guilds) if (g.rivalOf) { const o = W.guilds.find(x => x.name === g.rivalOf); if (o) o.rivalOf = g.name; }
   const GW = { swords: 'company', magic: 'guild', crime: 'syndicate' };
@@ -31,7 +32,10 @@
         const pairs = []; for (const a of facs()) for (const b of facs()) if (a !== b && peek(a.name, b.name).griev > 3) pairs.push([a, b, peek(a.name, b.name).griev]);
         const pr = pairs.sort((x, y) => y[2] - x[2])[Math.floor(rnd() * Math.min(3, pairs.length))];
         if (pr) { const [a, b] = pr; const m = live(g).sort(() => rnd() - .5)[0] || h;
-          const job = g.kind === 'swords' ? ['guard', 'escort', 'hold', 'raid'][Math.floor(rnd() * 4)] : ['ward', 'curse', 'truth', 'haunt'][Math.floor(rnd() * 4)];
+          /* what the guild is known for (broad history) comes to it twice as often */
+          const jobs = g.kind === 'swords' ? ['guard', 'escort', 'hold', 'raid'] : ['ward', 'curse', 'truth', 'haunt'];
+          const known = { herds: 'guard', ford: 'hold', escort: 'escort', raid: 'raid', curse: 'curse', ward: 'ward', truth: 'truth', haunt: 'haunt' }[g.specialty];
+          const pool = known ? [...jobs, known] : jobs; const job = pool[Math.floor(rnd() * pool.length)];
           if (g.kind === 'swords' && rnd() < (g.rep[b.name] || 0) * .1 && rnd() < .5) { fact({ verb: 'guildRefused', actor: h.id, fac: a.name, tfac: b.name, place: hallIn(g, a), size: 2, guild: g.name }); rep(g, b.name, 1); rep(g, a.name, -1); continue; }
           const f = fact({ verb: 'guildHired', actor: m.id, fac: a.name, tfac: b.name, place: hallIn(g, a), size: 2, guild: g.name, job });
           rep(g, a.name, 1); rep(g, b.name, -1); L(b.name, a.name).griev += .5;
@@ -62,8 +66,9 @@
       if (!cand || !h) return;
       const names = g.kind === 'swords' ? ['the Free Blades', 'the Second Oath', 'the Iron Word', 'the Hall Apart'] : g.kind === 'magic' ? ['the Open Page', 'the Second Circle', 'the Unbound', 'the New Hand'] : ['the Other Door', 'the New Knives'];
       const nn = names.find(n => !W.guilds.some(x => x.name === n)) || names[0];
-      const ng = { name: nn, kind: g.kind, y: W.year, founder: full(cand), why: `${full(cand)} broke with ${full(h)} and took the hall at ${hall} with them`, origin: 'split', hq: hall, halls: [hall], rep: {}, rivalOf: g.name, members: [], head: cand.id };
-      g.rivalOf = nn; g.halls = g.halls.filter(x => x !== hall || hall === g.hq); W.guilds.push(ng);
+      const ng = { name: nn, kind: g.kind, y: W.year, founder: full(cand), why: `${full(cand)} broke with ${full(h)} and took the hall at ${hall} with them`, origin: 'split', hq: hall, halls: [hall], rep: {}, rivalOf: g.name, members: [], head: cand.id,
+        how: 'split', specialty: null, feuds: [{ with: g.name, y: W.year, cause: 'split' }] };
+      g.rivalOf = nn; (g.feuds = g.feuds || []).push({ with: nn, y: W.year, cause: 'split' }); g.halls = g.halls.filter(x => x !== hall || hall === g.hq); W.guilds.push(ng);
       const goers = live(g).filter(p => p.place === hall && p !== h); for (const p of [cand, ...goers]) { g.members = g.members.filter(id => id !== p.id); p.guild = null; join(ng, p); }
       fact({ verb: 'guildSplit', actor: cand.id, target: h.id, place: hall, size: 4, guild: nn, rival: g.name });
       (W.watchC = W.watchC || []).push({ y: W.year, kind: 'guildRivalry', guilds: [g.name, nn] });
