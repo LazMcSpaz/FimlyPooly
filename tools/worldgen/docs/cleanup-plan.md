@@ -103,7 +103,7 @@ Touches: worldmap/broad.js (founding), peoplesim/goals_9g_guilds.js (contracts, 
 Rules: causes, not targets (standard 4): a second guild founds where the first has no hall and there is unmet work; a specialty comes from the work a guild actually took; feuds come from moving into a rival's work. History and state only: no ranks, perks or job rules (standard 5). Record what the games need: each guild's region, origin (split or independent), specialty if any, and its feuds, in the state file.
 Done when: across seeds 1–24 some worlds have independent rivals, some have breakaways, some have none; some guilds have a specialty and some don't; every feud has a recorded cause.
 Verify: coherence 1–24; read the guild lines in three timelines
-Done: 2026-12-18, COMMIT.
+Done: 2026-12-18, 0376806.
 - broad.js: `guildRegional` founds a second sword company or mages' guild at a big town no hall of the first serves within 50 miles (REACH), when there is work: its holder feuding with a neighbour (a grievance of 2 or more) for swords, a school or neutral town for magic. Breakaways (`guildSchism`) stay.
 - Contracts carry a job key; a guild's work is counted and a specialty forms (in the broad history) when one kind of job is at least 3 contracts and half its work; that work then comes to it twice as often, in the broad history and in the sim's contracts. A sim breakaway starts with no specialty.
 - `feud(a, b, cause, town)`: split, halls (opened a hall where another already keeps one within reach), work (took the work another is known for, on its ground), streets (syndicates). The first feud becomes the standing rivalry (`rivalOf`).
