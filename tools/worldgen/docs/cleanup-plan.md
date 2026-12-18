@@ -49,7 +49,7 @@ Risk: low
 Touches: new peoplesim/helpers.js, sim.js (load it before modules), the browser bundle's file list
 Done when: helpers exist and are loaded; nothing uses them yet.
 Verify: same-worlds
-Done: 2026-12-18, COMMIT. peoplesim/helpers.js answers married, alive, spouse, leader, standing, town holder, a house's towns, region, facts at a place, new-fact cursor and module dice; sim.js keeps it as HELP before the modules; Sellswords' build.js bundles it. Checked against reference answers on seeds 3 and 8 (about 50 living widowed per world, whom task 6 frees). Lesson: a name declared inside eval stays inside it, so helpers.js is one expression.
+Done: 2026-12-18, 289dd5b. peoplesim/helpers.js answers married, alive, spouse, leader, standing, town holder, a house's towns, region, facts at a place, new-fact cursor and module dice; sim.js keeps it as HELP before the modules; Sellswords' build.js bundles it. Checked against reference answers on seeds 3 and 8 (about 50 living widowed per world, whom task 6 frees). Lesson: a name declared inside eval stays inside it, so helpers.js is one expression.
 
 ## 6. Marriage, one answer everywhere
 Why (plain English): the widowed count as married in most code, so they never remarry.
