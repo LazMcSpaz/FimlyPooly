@@ -40,7 +40,7 @@
           stockOf(s)[g] -= can; stockOf(b)[g] += can; const c = Math.round(can * price); moveCoin(b, s, c); need -= can; bought += can; paid += c;
           if (can > 20 && sr() < .25) fact({ verb: 'goodsBought', fac: b.name, tfac: s.name, place: b.places[0], size: 1, what: g, amount: c }); }
         if (need > 1 && EXT.shortOf(b, g) > .4) {
-          if (refusedBy && W.year - ((b.refusedY = b.refusedY || {})[refusedBy.name] || -9) >= 3) { b.refusedY[refusedBy.name] = W.year; L(b.name, refusedBy.name).griev = Math.min(10, peek(b.name, refusedBy.name).griev + .6); // a grudge for it, at most every few years if (sr() < .35) fact({ verb: 'goodsRefused', fac: b.name, tfac: refusedBy.name, place: b.places[0], size: 2, what: g, byFac: refusedBy.name, harmFaction: b.name }); }
+          if (refusedBy && W.year - ((b.refusedY = b.refusedY || {})[refusedBy.name] || -9) >= 3) { b.refusedY[refusedBy.name] = W.year; L(b.name, refusedBy.name).griev = Math.min(10, peek(b.name, refusedBy.name).griev + .6); /* a grudge for it, at most every few years */ if (sr() < .35) fact({ verb: 'goodsRefused', fac: b.name, tfac: refusedBy.name, place: b.places[0], size: 2, what: g, byFac: refusedBy.name, harmFaction: b.name }); }
           else if (sr() < .2) fact({ verb: 'goodsShort', fac: b.name, place: b.places[0], size: 1, what: g }); } }
     }
     if (process.env.DEBUGSTOCK && W.year % 25 === 0) for (const g of GOODS) console.error('STOCK', W.year, g, 'make', Math.round(fs.reduce((t, f) => t + f.places.reduce((u, n) => u + makes(W.places[n], g), 0), 0)), 'need', Math.round(fs.reduce((t, f) => t + needs(f, g), 0)), 'short', fs.filter(f => EXT.shortOf(f, g) > .4).length + '/' + fs.length);
