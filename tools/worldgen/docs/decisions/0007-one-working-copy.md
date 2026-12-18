@@ -11,4 +11,4 @@ Five copies exist today and they already differ. A fix made in one copy silently
 Nothing; the copies were kept in step by hand.
 
 ## Rule for agents
-Edit only tools/worldgen. Until the cleanup task that retires the copies is done, any change to tools/worldgen must also be copied to tools/history (and the outside working folders) in the same session.
+Edit only tools/worldgen. Never make a copy of a generator file somewhere else; anything that needs the generator finds it here (Sellswords uses tools/history/game/genpath.js). Done 2026-12-18: the flat copy in tools/history was removed, and the old working folders outside the repo now point here.

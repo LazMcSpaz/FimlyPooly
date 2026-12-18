@@ -11,8 +11,7 @@
   - Words: `words.js`, `words_more.js`, `routine.js`, `stories.js`, `ledger.js`. Life goals: `lives_data.js`, `lives_cata.js`.
   - Checks and reports: `coherence.js`, `audit.js`, `variety.js`, `worldstats.js`, `watch_report.js`, `run_recipe.js`.
 - Outside this folder:
-  - `tools/history/`: a flat second copy of the generator, plus the chronicle exporters and quest tools (their real working folder is outside the repo) and `game/`, the Sellswords source.
-  - Folders outside the repo where edits are actually made today.
+  - `tools/history/`: the chronicle exporters and quest tools (their working folder is still outside the repo; cleanup task 3) and `game/`, the Sellswords source, which builds its bundles from this folder.
 
 ## Target
 - `worldmap/`: unchanged in role.

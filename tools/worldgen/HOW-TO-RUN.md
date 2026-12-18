@@ -55,5 +55,5 @@ All of these run from `peoplesim/` after a world has been made.
 
 ## Notes
 
-- `tools/history/` holds the same peoplesim files, plus the game, the exporters and the quest tools, in a flat layout. Use `tools/worldgen/` to run the generator.
-- The Sellswords game runs the sim in the browser from its own bundle (`tools/history/game`).
+- This folder is the only copy of the generator. `tools/history/` holds the exporters, the quest tools and the Sellswords game.
+- The Sellswords game runs the sim in the browser from bundles it builds from this folder (`tools/history/game/build.js`, which finds the generator with `genpath.js`). Run `node sites.js` in `worldmap/` once first; `map.json` isn't kept in the repo.

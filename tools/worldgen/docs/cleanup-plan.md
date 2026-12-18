@@ -9,7 +9,7 @@ Two kinds of task:
 - **World-changing tasks** fix behaviour. Verify: `node audit.js 1 24 --noexport` in peoplesim shows no new coherence problems, read the new lines in two timelines, and add a line under "Waiting for the next Sellswords bundle" at the bottom of this file (decision 0006).
 - docs/still-works.md part 1 (seeds 3, 4, 8) is the quick check for every change; the 24-seed audit is the fuller one for world-changing tasks.
 
-Outside working folders (until task 2): /home/claude/peoplesim, /home/claude/worldmap and /home/claude/chronicle in the cloud workspace, where they exist. tools/history holds a flat copy of peoplesim and worldmap/broad.js only.
+Since task 2 there is one copy of the generator: this folder. In the cloud workspace, /home/claude/peoplesim and /home/claude/worldmap are links to it; /home/claude/chronicle is still a separate working folder until task 3.
 
 ## 1. Delete dead experiments (world-changing, text only)
 Why (plain English): old drafts sit next to live files and confuse anyone reading the folder.
@@ -25,6 +25,7 @@ Risk: medium
 Touches: tools/history (generator files), tools/history/game/build.js and its bot/sweep scripts, the outside working folders, HOW-TO-RUN.md
 Done when: tools/history holds no generator files; the game's build reads tools/worldgen/peoplesim; agents work in the repo.
 Verify: still-works steps 1–7; the game's bundle builds and the bot sweep replays identically
+Done: 2026-12-18 (commit for task 2). The flat copy was deleted; the game builds from here and its bundle matches one built the old way apart from file-path labels; a bot sweep on that bundle replays identically. The game itself still has two copies (tools/history/game and a working folder outside the repo); that is the game's own cleanup, not this plan's.
 
 ## 3. Move the chronicle exporters in
 Why (plain English): the exporters' paths only work from a folder outside the repo, and three scripts point at fixed folders on one machine.

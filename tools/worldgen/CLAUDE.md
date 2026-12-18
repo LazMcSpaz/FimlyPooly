@@ -13,7 +13,7 @@ See [docs/architecture.md](docs/architecture.md). Read a folder's CLAUDE.md befo
 - `peoplesim/`: years 300–450, person by person; the engine and its modules. [peoplesim/CLAUDE.md](peoplesim/CLAUDE.md)
 
 ## Standards (follow every one; the check script enforces what it can)
-1. **One copy.** Edit only this folder (decision 0007). Until cleanup task 2 is done, copy each changed file to tools/history and the outside working folders in the same session.
+1. **One copy.** Edit only this folder (decision 0007). No other copy of the generator exists; Sellswords builds from here (tools/history/game/genpath.js).
 2. **One answer per shared question.** Married, free to act, who leads, house standing, who holds a town, what happened here lately, which region, new facts since: use `peoplesim/helpers.js`; never read raw state for these (decision 0008). If no helper fits, add one there. helpers.js arrives with cleanup task 5: if you need a shared answer before then, do task 5 first.
 3. **Same seed, same world.** Only seeded dice; each new module has its own (decision 0003). Never `Math.random`. After every change, run a seed twice: identical timelines.
 4. **Causes, not targets.** Change the causes and let outcomes emerge; never force an outcome to match an example or a number.
