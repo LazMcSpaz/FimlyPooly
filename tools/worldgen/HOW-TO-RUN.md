@@ -55,7 +55,5 @@ All of these run from `peoplesim/` after a world has been made.
 
 ## Notes
 
-- `peoplesim/v1/` holds the old first prototypes. They aren't needed to run.
-- In `worldmap/`, `arcs*.js` and `broad_v2.js` are earlier experiments and aren't needed to run either.
 - `tools/history/` holds the same peoplesim files, plus the game, the exporters and the quest tools, in a flat layout. Use `tools/worldgen/` to run the generator.
 - The Sellswords game runs the sim in the browser from its own bundle (`tools/history/game`).

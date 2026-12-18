@@ -17,6 +17,7 @@ Risk: low
 Touches: peoplesim/v1/, worldmap/arcs*.js, worldmap/broad_v2.js, HOW-TO-RUN.md notes; also the two real-world words left in broad.js text (a quarrel "over cattle", "the bones of a gull")
 Done when: the files are gone (git keeps them), broad.js uses island words, and nothing breaks.
 Verify: harness/check.py + still-works steps 1–4
+Done: 2026-12-18 (see the commit for task 1)
 
 ## 2. One working copy
 Why (plain English): five copies of the generator exist and already differ (decision 0007).
