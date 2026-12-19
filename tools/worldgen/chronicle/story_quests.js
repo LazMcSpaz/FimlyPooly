@@ -10,7 +10,7 @@ module.exports = function storyQuests(C, worldPath, seed) {
     try { const r = JSON.parse(require('child_process').execSync(`node ${__dirname}/builder.js ${seed} 6 --world ${worldPath} ${mode} --ingame`, { maxBuffer: 1e8 }).toString()); B.push(...r.stories.map(s => ({ ...s, mode: mode || 'history' }))); } catch (e) { }
   }
   { const first = new Set(['guild rivalry', 'syndicate']); const seen = new Set(); B = B.filter(s => { const k = s.kind + '|' + (s.giver && s.giver.id); if (seen.has(k)) return false; seen.add(k); return true; }); B.sort((a, b) => first.has(b.kind) - first.has(a.kind)); }
-  const slug = t => t.toLowerCase().replace(/[^a-z ]/g, '').trim().replace(/ +/g, '_').slice(0, 40);
+  const slug = require('./shared.js').slugLine;
   const plain = t => String(t || '').replace(/\bthe (\d{1,3}(?:,\d{3})+) coin\b/g, '$1 coin').replace(/\b\d{1,3}(?:,\d{3})+ coin\b/g, 'a fortune in coin').replace(/\s*\(invented\)\s*/g, ' ').replace(/\s+/g, ' ').trim();
   const NOW = Math.max(...C.persons.map(p => p.born + (p.age || 0)).filter(Boolean));
   const speak = t => plain(t).replace(/, to cover their own part in this:.*$/, ', to cover their own part in it.').replace(/(^|\. )(\d{3}): /g, (m, a, y) => +y === NOW ? `${a}This year, ` : +y === NOW - 1 ? `${a}Last year, ` : m).replace(/\s\((?:the |[A-Z])[^)]*\)/g, '').replace(/(^|\. )(\d{3}): /g, (m, a, y) => `${a}In ${y}, `).replace(/(In \d{3}, )(The|At|A) /g, (m, a, w) => a + w.toLowerCase() + ' ').replace(/(\w)\. In (\d{3}), /g, '$1. Then in $2, ');

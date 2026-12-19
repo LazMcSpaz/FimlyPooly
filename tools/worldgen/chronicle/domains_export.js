@@ -1,7 +1,7 @@
 // Domains in the island export (Dec 2026, fuller worlds; made in peoplesim/goals_domains.js and worldmap/broad.js):
 // keeps (castles) with their lords, villages and which town or keep each feeds, outlaw hideouts, the noble houses (clans)
 // with their living members, and the island's minor powers. domains(out, ST) adds them to the export and returns problems.
-const slug = s => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+const slug = require('./shared.js').slugKey;
 function domains(out, ST) {
   const MI = out.cellMiles || .875, at = o => ({ x: +(o.x * MI).toFixed(1), y: +(o.y * MI).toFixed(1) });
   const byId = new Map((ST.persons || []).map(p => [p.id, p])), nm = id => (byId.get(id) || {}).full || null;

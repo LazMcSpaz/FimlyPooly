@@ -16,5 +16,6 @@ Turns a finished world into the files Gahturiyu Roads and the quest work read: e
 - `story_seeds.js`, `storyteller.js`, `favours.js`: standalone readouts. `job_scenes.js`, `add_steads.js`: one-off patches. `quest_play.js`, `audit_steads.js`: checks.
 
 ## Lessons
-- Many files paste their own seeded dice (`R`), `hash`, `slug` and `pick`; the `slug` versions disagree. Shared versions belong in one file here (a cleanup task), not new copies.
+- `shared.js` holds the slugs, hashes and keyed pick. Use it; don't paste new copies. Its three slugs make different keys on purpose (place ids, keep and village ids, quest line keys): changing one changes what the games look up.
+- Each file's seeded dice (`R`) is its own stream with its own seed; leave them separate, or exports change.
 - canon/island.json and ../worldmap/map.json are two copies of the same seed-3 island; keep them in step until one is retired.

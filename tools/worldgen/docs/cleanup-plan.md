@@ -151,6 +151,7 @@ Risk: medium
 Touches: chronicle/*.js, a new chronicle/shared.js
 Done when: one shared file; exports of seeds 3 and 4 unchanged except where a `slug` disagreement was a bug (note each).
 Verify: export seeds 3 and 4 before and after
+Done: 2026-12-19, COMMIT. chronicle/shared.js holds slugPlace, slugKey, slugLine, hash31, hashFnv and pickBy; six files use it. The slugs disagree on purpose (they key different things) and no ids collided in seeds 3 or 4, so none was a bug. World, province, quest, story-seed and job-scene exports of seeds 3 and 4 are byte-identical before and after. Seeded dice stay per file (separate streams).
 
 ## Waiting for the next Sellswords bundle
 - 2026-12-18 siege tales, named dead, captives, battlefields (commit 79b727c) and the affair/crop fixes.

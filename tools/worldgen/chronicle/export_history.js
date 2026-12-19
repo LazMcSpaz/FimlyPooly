@@ -51,7 +51,7 @@ const ZONE = ST.zone || 'the Deepwood', zoneIsThreat = !!ST.zoneThreat, T0 = L.c
 const pk = a => a[Math.floor(R() * a.length)], yr0 = (a, b) => Math.round(a + R() * (b - a));
 const jit = c => { let n = Math.imul(c, 2654435761) ^ Math.imul(SEED || 1, 40503); n = Math.imul(n ^ n >>> 15, 2246822519); return ((n ^ n >>> 13) >>> 0) / 4294967296; };
 const poss = n => n + (n.endsWith('s') ? '\'' : '\'s');
-const slug = s => s.toLowerCase().replace(/^the /, '').replace(/[^a-z]+/g, '-').replace(/^-|-$/g, '');
+const slug = require('./shared.js').slugPlace;
 const grp = id => H.groups.find(g => g.id === id);
 const ARCH = f => f.college || /^the College/.test(f.name) ? 'scholars' : f.people === 'Qotiro' ? 'newcomer_enclaves' : f.people === 'Horaro' ? 'reef_clans' : 'old_houses';
 const live = ST.factions.filter(f => !f.gone && f.places.length);

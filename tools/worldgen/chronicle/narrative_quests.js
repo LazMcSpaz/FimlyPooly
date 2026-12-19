@@ -7,7 +7,7 @@
 module.exports = function narrative(C) {
   const { ST, LOG, W, P, NOW, live, inGame, adult, npc, watcher, rank, isLeader, he, him, his, first, cap, num, SEASON, by, fresh, used, rel, placeOf, TOWNS } = C;
   const out = []; let qn = 0;
-  const hash = s => [...String(s)].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
+  const hash = require('./shared.js').hash31;
   const roll = (key, n) => hash(ST.seed + ':' + key) % n;
   const pickN = (arr, n, key) => arr.slice().sort((a, b) => hash(key + a) - hash(key + b)).slice(0, n);
   const SIZE = ['small', 'medium', 'large'];

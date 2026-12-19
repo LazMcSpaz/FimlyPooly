@@ -13,8 +13,7 @@ function travel(a, b) { const d = dist(a, b), ang = Math.atan2(b.y - a.y, b.x - 
   const nd = Math.max(2, Math.round(d / 18)); return (d < 4 ? 'a short walk ' : d < 10 ? "half a day's walk " : d < 27 ? "a day's walk " : (NUM[nd] || nd) + " days' walk ") + dir; }
 function landAt(x, y) { const L = W.land; const k = L.cell || 1, r = L.rows[Math.floor(y / k) - L.y0]; return (r && r[Math.floor(x / k) - L.x0]) || 'w'; }
 const person = id => { for (const p of W.places) { const n = p.detail.named.find(n => n.id === id); if (n) return { n, p }; } return null; };
-const hash = s => [...s].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
-const pick = (arr, key) => arr[hash(key) % arr.length];
+const { hash31: hash, pickBy: pick } = require('./shared.js');
 const cap = s => s[0].toUpperCase() + s.slice(1);
 
 // ---- 1. the first camp ----

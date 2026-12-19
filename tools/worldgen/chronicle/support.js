@@ -24,7 +24,7 @@ const GROUPS = [
 const SEES = { mill: 'hears the talk of everyone who brings grain to be ground', ferry: 'remembers who crosses the river, and when', waystation: 'hears what passes on the road', toll: 'knows every cart that pays the toll, and the ones that try not to',
   market: 'sees who buys and sells at the fair, and who comes only to talk', landing: 'sees every boat that comes in, and what it carries', farmstead: 'sees who uses the back paths past the fields' };
 const see = (p, s) => `${p.full} (${p.role}) at ${s.name} ${SEES[s.kind] || 'hears what passes'}`;
-const hash = s => { let h = 2166136261; for (const c of String(s)) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return (h >>> 0); };
+const hash = require('./shared.js').hashFnv;
 // supports(world, kinds, towns, key, n): up to n supporting parts, each { part, stead, person, line, invented: true }
 // facs: the peoples in the story. Where something is kept, or whose backing is sought, must belong to one of them.
 // used: how many stories each small place already carries (at most 2, so the same inn is not in every story).
