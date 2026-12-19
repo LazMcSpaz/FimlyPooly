@@ -128,7 +128,7 @@ Risk: high (big diffs), but same-world
 Touches: sim.js, broad.js, words_more.js, the longest modules
 Done when: the check script's line-length and comment rules pass with a smaller baseline.
 Verify: same-worlds
-Done: 2026-12-19, COMMIT. harness/reflow.py (reads the code as code: strings, templates, regexes and comments are never touched) broke long lines after `; ` or `, ` or before `&&`/`||`, and turned `//` comments after code into `/* */`. Lines over 200 characters: 2,967 → 712 (the rest are long text or data with no safe break); comments after code: 284 → 1. Files that would have grown past 400 lines got only the comment fix. Same worlds on seeds 1–8; all chronicle exports of seeds 3 and 4 byte-identical; the Sellswords bundle builds and boots.
+Done: 2026-12-19, 968c88b. harness/reflow.py (reads the code as code: strings, templates, regexes and comments are never touched) broke long lines after `; ` or `, ` or before `&&`/`||`, and turned `//` comments after code into `/* */`. Lines over 200 characters: 2,967 → 712 (the rest are long text or data with no safe break); comments after code: 284 → 1. Files that would have grown past 400 lines got only the comment fix. Same worlds on seeds 1–8; all chronicle exports of seeds 3 and 4 byte-identical; the Sellswords bundle builds and boots.
 
 ## 13. A check that every verb has words
 Why (plain English): a new verb without a line in words.js prints nothing or a raw code.
