@@ -1022,6 +1022,44 @@ return API;
     function partySites() { return (G.parties || []).filter(w => !w.done).map(w => { const q = partyPos(w); return { name: `War party of ${w.fac.replace(/^the /, '')}`, x: q.x, y: q.y, type: 'camp', hostile: true, party: w.id, small: w.foe === FN, near: du(G.pos, q) <= 3, about: `About ${w.men} riders of ${w.fac}, out of ${w.from} and riding for ${w.town}, a town of ${w.foe}. They will be there in about ${Math.max(0, w.t1 - G.T)} days.` }; }); }
     function hitParty(id) { const w = (G.parties || []).find(x => x.id === id && !x.done); if (!w || G.state !== 'camp' || G.job) return; const q = partyPos(w); if (du(G.pos, q) > 3) return;
       startBattle({ kind: 'revenge', title: `The war party of ${w.fac.replace(/^the /, '')}`, enemy: 'men', E: Math.max(6, w.men * .45), place: G.at, party: w.id, foeFac: w.fac, pay: 0, ...(R26() ? { ptown: w.town } : {}) }, `the riders of ${w.fac}`); }
+    // ---- rules 40: sworn to a guild. A sword company, mages' circle or syndicate that thinks well of the company offers its oath. Sworn,
+    // you take no work from its rivals (guilds of its kind, and any it feuds with), owe it a job each season and a little in dues, and rise
+    // through its ranks by working for it. Each rank brings something: better recruits at its halls, cheaper and quicker training there,
+    // and at the top its best pay and a gift. Miss two seasons, or give the oath back, and you are out. New games only.
+    function R40() { return RV >= 40 && R39(); }
+    const OATH_RANKS = [{ n: 'sworn', need: 0 }, { n: 'trusted', need: 4 }, { n: 'hall-sworn', need: 10 }, { n: 'a captain of the guild', need: 20 }];
+    const OATH_PERKS = ['Its halls know you, and its people will talk to you.', 'Recruits from its halls come a level higher, and one more of them.', 'Training at its halls costs half and takes two weeks, not three.', 'Its work pays a fifth more, and it sends a gift fit for a captain.'];
+    const OATH_DUES = 100;
+    const oathG = () => { const o = R40() && G.oath; if (!o) return null; return guilds().find(x => x.name === o.g) || null; };
+    const oathRivals = gd => gd ? guilds().filter(x => x !== gd && (x.kind === gd.kind || (gd.feuds || []).some(f => f.with === x.name) || (x.feuds || []).some(f => f.with === gd.name))).map(x => x.name) : [];
+    const oathRank = () => G.oath ? G.oath.rank || 0 : -1;
+    const oathHere = pn => { const gd = oathG(); return !!(gd && pn && gd.halls.includes(pn)); };
+    function oathOffer() { if (!R40() || G.oath || G.state !== 'camp' || G.T - (G.oathNo ?? -999) < 180) return null;
+      return guilds().filter(gd => !(G.oathOut || {})[gd.name] && gd.head && P(gd.head) && (gd.kind === 'swords' ? G.renown >= 40 && grep(gd) >= 0 : grep(gd) >= 5)).sort((a, b) => grep(b) - grep(a))[0] || null; }
+    function oathEvent(gd) { const hp = P(gd.head), rv = oathRivals(gd), what = GKIND[gd.kind] || 'guild';
+      G.events.push({ kind: 'oath', title: `${cap1(gd.name)} offer their oath`, who: gd.head,
+        text: `${fullN(hp)}, who heads ${gd.name}, the ${what}, ${gd.kind === 'swords' ? 'says a company with your name should march under a banner' : 'says the company has been useful to them'}, and offers you their oath. Sworn, you would take no work from their rivals${rv.length ? ` (${andList(rv)})` : ''}, owe them at least one job each season and ${money(OATH_DUES)} a season in dues, and rise through their ranks as you serve. Miss two seasons in a row and you are out. In return: better recruits at their halls, cheaper training there, and at the top their best pay and a gift.`,
+        choices: [{ label: `Swear to ${gd.name}`, oathSwear: gd.name }, { label: 'Not now (they will ask again in half a year)', oathLater: gd.name }] }); }
+    function oathSwear(name) { const gd = guilds().find(x => x.name === name); if (!gd || G.oath) return; G.oath = { g: gd.name, kind: gd.kind, T: G.T, pts: 0, rank: 0, work: 0, missed: 0, gift: false };
+      const rv = oathRivals(gd); gwarm(gd, 2); for (const rn of rv) gwarm(guilds().find(x => x.name === rn), -3); G.boards = {}; G.pools = {};
+      feed(`The company has sworn to ${gd.name}.${rv.length ? ` ${cap1(andList(rv))} will not forget it.` : ''}`, 'ours'); deed(`${cname} swore to ${gd.name}.`, 3); }
+    function oathLeave(line, cool) { const gd = oathG(), nm = G.oath && G.oath.g; G.oath = null; G.oathNo = G.T; G.boards = {}; G.pools = {}; if (nm) (G.oathOut = G.oathOut || {})[nm] = G.T; if (gd) gwarm(gd, -(cool || 4)); if (line) feed(line, 'bad'); }
+    function oathUp() { const o = G.oath; if (!o) return; while (OATH_RANKS[o.rank + 1] && o.pts >= OATH_RANKS[o.rank + 1].need) { o.rank++; const gd = oathG();
+        feed(`${cap1(o.g)} now count the company ${OATH_RANKS[o.rank].n}. ${OATH_PERKS[o.rank]}`, 'good'); G.pools = {};
+        if (o.rank === 3 && !o.gift && gd) { o.gift = true;
+          if (gd.kind === 'swords') { toStores({ t: 'w', v: 3 }, gd.name); toStores({ t: 'a', v: 3 }, gd.name); feed(`${cap1(gd.name)} send ${WPN[3]} and ${ARM[3]} from their own armoury, for the captain or whoever you choose. (In your stores.)`, 'good'); }
+          else if (gd.kind === 'magic' && magicOn()) { const c = giveCharm(gd.name); feed(c ? `${cap1(gd.name)} give the company a charm from their own vaults: ${c.name}, which ${CHARMS[c.eff].what}.` : `${cap1(gd.name)} send their thanks; they have no charm to give that you do not already carry.`, 'good'); }
+          else { pf$().coin += 1500; book(1500, 'Guild gifts', gd.name); feed(`${cap1(gd.name)} send a captain's share: ${money(1500)}, and no questions asked about where it came from.`, 'good'); } } } }
+    function oathWork(c, k) { const o = G.oath; if (!R40() || !o || !k) return; if (c.guild === o.g) { o.pts += 2 * k; o.work++; } else if (c.kind === 'rivalco' && oathRivals(oathG()).includes(c.guildRival)) { o.pts += 2 * k; o.work++; } else return; oathUp(); }
+    function oathSeason() { if (!R40() || !G.oath) return; const o = G.oath, gd = oathG(); if (!gd) { G.oath = null; G.boards = {}; G.pools = {}; feed(`${cap1(o.g)} are no more, and the company's oath to them ends with them.`, 'company'); return; }
+      if (pf$().coin >= OATH_DUES) { pf$().coin -= OATH_DUES; gd.coin = (gd.coin || 0) + OATH_DUES; book(-OATH_DUES, 'Guild dues', gd.name); } else { o.pts = Math.max(0, o.pts - 1); feed(`You could not pay your dues to ${gd.name} this season.`, 'bad'); }
+      if (!o.work && G.T - o.T > 30) { o.missed++; o.pts = Math.max(0, o.pts - 2); if (o.missed >= 2) { oathLeave(`${cap1(gd.name)} have struck the company from their rolls: two seasons without a job done for them.`, 5); return; }
+        feed(`${cap1(gd.name)} remind you that the company did no work for them this season. Another season like it and they will strike you from their rolls.`, 'bad'); }
+      else o.missed = 0; o.work = 0; }
+    function oathBoard(list) { const gd = oathG(); if (!gd) return list; const rv = oathRivals(gd); return list.filter(c => !(c.guild && rv.includes(c.guild)) && !(c.kind === 'rivalco' && c.guildRival === gd.name)); }
+    function oathView() { if (!R40()) return null; const gd = oathG(); if (!G.oath || !gd) return null; const o = G.oath;
+      return { guild: gd.name, kind: GKIND[gd.kind] || gd.kind, head: gd.head && P(gd.head) ? fullN(P(gd.head)) : null, halls: gd.halls.filter(h => W.places[h]), rank: o.rank, rankName: OATH_RANKS[o.rank].n, pts: Math.round(o.pts),
+        next: OATH_RANKS[o.rank + 1] ? { n: OATH_RANKS[o.rank + 1].n, need: OATH_RANKS[o.rank + 1].need, perk: OATH_PERKS[o.rank + 1] } : null, perks: OATH_PERKS.slice(1, o.rank + 1), rivals: oathRivals(gd), workDone: o.work, missed: o.missed, dues: OATH_DUES }; }
     // ---- rules 39: your holdings besieged. A war party that reaches one of your towns no longer raids it at once: it camps around the
     // walls. The steward reckons how long they hold (walls, guard, a steward in charge). Ride there in time and break the siege with the
     // garrison sallying out beside you, buy them off, or let the town go. New games only.
@@ -2964,7 +3002,7 @@ return API;
       // grudges against the company cool slowly: a raid keeps a town's gates shut for about a year
       for (const fn of Object.keys(W.factions)) { if (fn === FN) continue; const l = A.peek(fn, FN); if (l && l.griev > 0) A.L(fn, FN).griev = Math.max(0, l.griev - .5); } repSeason();
       if (!LEGACY) for (const wd of wounds().filter(w => !w.ended && w.threat)) { const edge = live().filter(t => woundDist(wd, t) < NEAR_W); if (edge.length && r() < .5) { const t = pick(edge); const n = 1 + Math.floor(r() * 9); feed(`News from ${t.name}: ${wd.threat} came at the town in the night. ${n === 1 ? 'One person was' : n + ' people were'} killed before ${wd.order ? wd.order + ' and the watch' : 'the watch'} drove ${wd.P.many ? 'them' : 'it'} back.`); } }
-      liegeSeason(); if (OW()) liegeLadder(); realmSeason(); stirSeason(); guildSeason(); holdSeason(); holdMatters(); if (!LEGACY) campSeason(); if (RV >= 3) { nemSeason(); callbackSeason(); } syncSim();
+      liegeSeason(); if (OW()) liegeLadder(); realmSeason(); stirSeason(); guildSeason(); oathSeason(); holdSeason(); holdMatters(); if (!LEGACY) campSeason(); if (RV >= 3) { nemSeason(); callbackSeason(); } syncSim();
       A.tick(); worldSeason(); world23(); world25(); world26();
       collectNews(); checkCaptain(); if (G.over) return;
       maybeEvents();
@@ -3031,10 +3069,11 @@ return API;
             choices: [{ label: `Take ${pn}`, land: pn, from: pat.name }, { label: 'Stay free (no land, no liege)', no: true }] }); }
       }
       owEvents(queued);
+      if (R40() && !queued('oath')) { const og = oathOffer(); if (og) oathEvent(og); }
       if (!queued('revenge') && G.state === 'camp' && !R38()) { const foes = Object.values(W.factions).filter(x => !x.gone && x.name !== FN && x.places.length && (A.peek(x.name, FN).griev || 0) >= 6);
         if (foes.length && r() < .12) { const foe = pick(foes); const E = 6 + A.strength(foe) * .02; const bribe = Math.round(E * 150);
           G.events.push({ kind: 'revenge', title: 'Old debts', text: `Men of ${foe.name} have come looking for ${cname}. They hold a grudge over your past work against them. They will be on you by nightfall.`, choices: [{ label: 'Stand and fight', fight: foe.name, E }, { label: `Pay them off (${money(bribe)})`, pay: foe.name, E, bribe }, { label: 'Break camp and run (heart and renown fall)', run: foe.name }] }); } }
-      for (const sw of guilds().filter(x => x.kind === 'swords' && (x.members || []).length > 4)) {
+      for (const sw of guilds().filter(x => x.kind === 'swords' && (x.members || []).length > 4 && !(R40() && G.oath && G.oath.g === x.name))) {
         if (!queued('poach') && G.men.length > 6 && r() < .06) { const m = [...G.men].sort((a, b) => b.lvl - a.lvl)[0]; if (m && m.lvl >= 2) { const bribe = Math.round(wageDay(m) * 30);
           G.events.push({ kind: 'poach', title: `${cap1(sw.name)} want ${m.name}`, text: `${cap1(sw.name)} have offered ${m.name} (level ${m.lvl}) better pay to leave you. Match it with a purse of ${money(bribe)}, or let him go.`, choices: [{ label: `Pay ${m.name} ${money(bribe)} to stay`, keep: m.id, bribe }, { label: `Let ${m.name} go`, lose: m.id, to: sw.name }] }); } }
         if (!queued('duel') && G.renown >= 20 && r() < .04) { const champ = sw.head && P(sw.head) ? fullN(P(sw.head)) : `the captain of ${sw.name}`;
@@ -3045,6 +3084,7 @@ return API;
     function letter(L) { L.id = 'L' + G.nid++; L.came = when(); G.letters.push(L); feed(`${L.title}. (Read it under House.)`, 'ours'); }
     function answer(id, i) { const L = G.letters.find(x => x.id === id); if (!L) return; const ch = L.choices[i]; if (!ch) return; G.letters = G.letters.filter(x => x !== L); if (ch.cool) warm(P(ch.cool), -1); resolveEvent(L, ch); }
     function resolveEvent(ev, ch) {
+      if (ch.oathSwear) return oathSwear(ch.oathSwear); if (ch.oathLater) { G.oathNo = G.T; feed(`You thank ${ch.oathLater} and keep the company free, for now.`, 'company'); return; }
       if (ch.siegeGo || ch.siegePay || ch.siegeLeave) { const s = (G.sieges || []).find(x => x.id === (ch.siegeGo || ch.siegePay || ch.siegeLeave)); if (!s || s.end) return; const pl = W.places[s.town];
         if (ch.siegeGo) { if (G.at === s.town && G.state === 'camp') return siegeRelief(s, true); G.dest = { x: pl.x, y: pl.y, name: s.town }; feed(`The company makes ready to ride for ${s.town}.`, 'company'); return; }
         if (ch.siegePay) { const f = pf$(); if (f.coin < s.bribe) { feed(`You do not have ${money(s.bribe)} to offer. The siege of ${s.town} goes on.`, 'bad'); G.events.unshift({ ...ev, choices: ev.choices.filter(c => !c.siegePay) }); return; } f.coin -= s.bribe; const a = W.factions[s.fac]; if (a) a.coin += s.bribe; book(-s.bribe, 'Siege bought off', s.fac); fame(-2); siegeEnd(s, `You paid ${s.fac} ${money(s.bribe)}. They break camp and go home, and people say the company buys its peace.`, 'company'); return; }
@@ -3396,6 +3436,9 @@ return API;
       leadJobs(H, add, payFor);
       // guild work, at towns with a hall
       const rtG = LEGACY ? null : repTitle(); for (const gd of guilds().filter(x => (x.halls.includes(here) || (((THEME === 'syndicate' || rtG === 'outlaw') && x.kind === 'crime') || rtG === 'guild') && x.halls.some(h => W.places[h] && estDays(H, W.places[h]) <= reach())) && grep(x) > -3)) {
+        if (gd.kind === 'swords' && R40() && G.oath && G.oath.g === gd.name && gd.halls.includes(here) && (G.oath.cT || {})[here] !== Math.floor(G.T / SEASON_DAYS)) { (G.oath.cT = G.oath.cT || {})[here] = Math.floor(G.T / SEASON_DAYS); const spot = shuffle(live().filter(p => p.name !== here && estDays(H, p) <= 5 && p.holder !== FN))[0]; if (spot) { const E = 7 + r() * 10, beast = r() < .35;
+          add({ kind: 'trouble', guild: gd.name, enemy: beast ? 'beast' : 'men', E, place: spot.name, employer: null, gpay: Math.round(E * 14 * 13), pay: Math.round(E * 14 * 13), title: `A contract from ${gd.name.replace(/^the /, '')}: ${beast ? 'a beast' : 'raiders'} near ${spot.name}`,
+            desc: `${cap1(gd.name)} took this contract from the people of ${spot.name} and have no company free to fill it. ${beast ? 'Something has been killing stock and herders on the roads out of the town.' : 'A band of raiders has been robbing the farms around the town.'} It is yours if you want it; the guild pays when it is done.` }); } }
         if (gd.kind === 'magic') { const E = 8 + r() * 14; const spot = live().filter(p => p.name !== here && estDays(H, p) <= 5)[0] || H;
           add({ kind: 'working', guild: gd.name, enemy: r() < .5 ? 'beast' : 'men', E, place: spot.name, employer: null, gpay: Math.round(E * 14 * 14), pay: Math.round(E * 14 * 14),
             title: `Guard a working for ${gd.name.replace(/^the /, '')}`, desc: vpick('k' + here + G.T, [`${cap1(gd.name)} mean to open a working (a great rite of magic) near ${spot.name} and want swords to guard the circle. A working draws dangerous things, so something will come. They pay, and they remember who stood by them.`, `A working is a great rite of magic, and it draws trouble to it. ${cap1(gd.name)} are going to open one near ${spot.name}, and they want hired swords around the circle until it is done. Expect a fight before morning.`, `${cap1(gd.name)} need guards for a working, a great rite of magic, near ${spot.name}. If the circle is broken partway through, the people inside it can be hurt or killed. Something will come for it; your job is to stop it.`]) }); }
@@ -3508,14 +3551,14 @@ return API;
       if (c.kind === 'debt') { const l = (W.loans || []).find(x => x.id === c.loan); return l && l.open; }
       return true; }
     function purge() { for (const k of Object.keys(G.boards)) G.boards[k] = G.boards[k].filter(stillThere); }
-    function board() { if (!G.at) return []; if (!G.boards[G.at]) { G.boards[G.at] = genBoard(G.at); for (const c of G.boards[G.at]) hear(c.place); } return G.boards[G.at]; }
+    function board() { if (!G.at) return []; if (!G.boards[G.at]) { G.boards[G.at] = genBoard(G.at); if (R40()) G.boards[G.at] = oathBoard(G.boards[G.at], G.at); for (const c of G.boards[G.at]) hear(c.place); } return G.boards[G.at]; }
     function pool() { if (!G.at) return []; if (!G.pools[G.at]) { const pl = W.places[G.at]; const bar = (G.builds[G.at] || {}).barracks && pf$().places.includes(G.at); const n = Math.max(1, 2 + Math.floor(r() * 3) + (bar ? 2 : 0) + poolExtra(G.at) + (R31() ? (G.morale >= 80 ? 1 : G.morale < 40 ? -1 : 0) : 0)); const out = [];
         for (let i = 0; i < n; i++) { const pe = r() < .7 && pl.people && A.PEOPLES[pl.people] ? pl.people : pick(Object.keys(A.PEOPLES)); const x = r(); out.push(newMan(pe, (x < .65 ? 1 : x < .93 ? 2 : 3) + (bar && r() < .5 ? 1 : 0))); }
         out.push(...guildRecruits(G.at)); G.pools[G.at] = out; }
       G.vets = G.vets.filter(v => G.T - v.metT <= 120); return G.pools[G.at].concat(G.vets); }
     function guildRecruits(pn) { const out = []; for (const gd of guilds().filter(x => x.halls.includes(pn))) { const ok = grep(gd) >= (gd.kind === 'swords' ? -1 : 2); if (!ok) continue;
-        const pe = gd.kind === 'magic' ? (r() < .6 ? 'Tadoro' : pick(Object.keys(A.PEOPLES))) : pick(Object.keys(A.PEOPLES)); const m = newMan(pe, gd.kind === 'swords' ? 3 + (r() < .3 ? 1 : 0) : 2);
-        m.trait = gd.kind === 'magic' ? 'mage' : gd.kind === 'crime' ? 'knife' : 'oath'; m.guild = gd.name; out.push(m); } return out; }
+        const pe = gd.kind === 'magic' ? (r() < .6 ? 'Tadoro' : pick(Object.keys(A.PEOPLES))) : pick(Object.keys(A.PEOPLES)); const up = R40() && G.oath && G.oath.g === gd.name && G.oath.rank >= 1 ? 1 : 0; for (let q = 0; q <= up; q++) { const m = newMan(q ? (gd.kind === 'magic' && r() < .6 ? 'Tadoro' : pick(Object.keys(A.PEOPLES))) : pe, Math.min(5, (gd.kind === 'swords' ? 3 + (r() < .3 ? 1 : 0) : 2) + up));
+        m.trait = gd.kind === 'magic' ? 'mage' : gd.kind === 'crime' ? 'knife' : 'oath'; m.guild = gd.name; out.push(m); } } return out; }
 
     // ---- moving over the island
     function threatNear(q) { let t = 0; for (const b of W.beasts) if (!b.dead && b.lair && W.places[b.lair] && du(W.places[b.lair], q) < 12) t += b.tier === 'lesser' ? 1 : 2;
@@ -4711,8 +4754,8 @@ return API;
         const buyText = B => { const ns = Object.keys(B.per); if (ns.length > 3) { const sl = new Set(ns.flatMap(n => Object.keys(B.per[n]))); return `Bought in ${B.at}: new ${andList([sl.has('w') && 'weapons', sl.has('a') && 'armour', sl.has('k') && 'other kit'].filter(Boolean))} for ${numW(ns.length)} of your men (${money(B.cost)}).`; } return ns.length === 1 ? `Bought in ${B.at} for ${ns[0]}: ${Object.values(B.per[ns[0]]).join(', ')} (${money(B.cost)}).` : `Bought in ${B.at}: ${ns.map(n => `for ${n}, ${Object.values(B.per[n]).join(', ')}`).join('; ')} (${money(B.cost)}).`; };
         if (L && L.per && L.T === G.T && L.at === G.at && G.feed[0] === L.e) { L.items.push(bit); L.cost += price; (L.per[who] = L.per[who] || {})[slot] = itemName(it); L.e.text = buyText(L); } else { feed(`Bought in ${G.at} for ${who}: ${itemName(it)} (${money(price)}).`, 'company'); G.buyLine = { T: G.T, at: G.at, items: [bit], cost: price, per: { [who]: { [slot]: itemName(it) } }, e: G.feed[0] }; } } else feed(`You bought ${itemName(it)} for ${m.name} in ${G.at} (${money(price)}).`, 'company'); if (m.promise === 'kit' && slot === 'w') { delete m.promise; bondAdd(m, 1); feed(`${m.name} remembers that you promised him a better blade, and kept your word.`, 'company'); } } }
     function train(id) { if (LEGACY || G.state !== 'camp' || (!G.at && !(atCamp() && bld('yard')))) return; const m = G.men.find(x => x.id === id); if (!m || m.lvl >= 5 || m.wound || m.trainT > G.T) return; const c = trainCost(m); if (pf$().coin < c) return;
-      pf$().coin -= c; m.trainT = G.T + 21; feed(`${m.name} stays behind in ${G.at || G.camp.name} to train with the arms-masters for three weeks (${money(c)}). He will catch up with the company.`, 'company'); }
-    function trainCost(m) { return Math.round((200 * m.lvl + 100 * m.lvl * m.lvl) * (bld('yard') ? 2 / 3 : 1)); }
+      pf$().coin -= c; const fast = R40() && oathRank() >= 2 && oathHere(G.at); m.trainT = G.T + (fast ? 14 : 21); feed(`${m.name} stays behind in ${G.at || G.camp.name} to train with ${fast ? `the masters of ${G.oath.g}` : 'the arms-masters'} for ${fast ? 'two' : 'three'} weeks (${money(c)}). He will catch up with the company.`, 'company'); }
+    function trainCost(m) { return Math.round((200 * m.lvl + 100 * m.lvl * m.lvl) * (bld('yard') ? 2 / 3 : 1) * (R40() && oathRank() >= 2 && oathHere(G.at) ? .5 : 1)); }
     function trainStep() { for (const m of G.men) if (m.trainT && m.trainT <= G.T) { delete m.trainT; m.lvl = Math.min(5, m.lvl + 1); feed(`${m.name} is back from training, a better fighter for it (now level ${m.lvl}).`, 'company'); } }
     // the dead: what goes into the ground with him, and how he is mourned
     const RITES = { leave: { t: 'Leave him where he fell', d: 'No time to stop. The men will not forget it.', cost: () => 0, heart: m => R29() ? -5 - (m.lvl >= 3 ? 3 : 0) : -4 - (m.lvl >= 3 ? 2 : 0) },
@@ -5569,7 +5612,7 @@ return API;
       startBattle({ kind: 'collectors', title: `Debt collectors from ${L.from}`, enemy: 'men', E: Math.max(5, Math.round(L.amt / 180)), place: G.at, loan: L.id, pay: 0 }, 'hired debt collectors'); }
 
     const guildPaidLine = (c, pay, want) => pay >= want - 1 ? `${cap1(c.guild)} paid ${money(pay)}.` : `${pay > 0 ? `${cap1(c.guild)} paid ${money(pay)} of the ${money(want)} they promised. That was all the coin they had.` : `${cap1(c.guild)} had no coin left to pay the ${money(want)} they promised.`}${RV >= 4 ? (pay > 0 ? ' They will send the rest when their purse fills.' : ' They will send it when their purse fills.') : ''}`;
-    function guildPay(c, k) { const gd = guilds().find(x => x.name === c.guild); const want = Math.round(c.gpay * k); let pay = want; if (gd) { pay = Math.min(pay, Math.max(0, gpurse(gd))); gd.coin -= pay; if (RV >= 4 && pay < want) gd.owes = (gd.owes || 0) + (want - pay); } pf$().coin += pay; if (RV >= 9 && !LEGACY) { book(pay, 'Pay for jobs', c.guild); payer(c.guild, want, pay); } gwarm(gd, 1.5 * k); fame(k * 1); G.deeds++; return pay; }
+    function guildPay(c, k) { const gd = guilds().find(x => x.name === c.guild); const want = Math.round(c.gpay * k); oathWork(c, k); let pay = want; if (gd) { pay = Math.min(pay, Math.max(0, gpurse(gd))); gd.coin -= pay; if (RV >= 4 && pay < want) gd.owes = (gd.owes || 0) + (want - pay); } pf$().coin += pay; if (RV >= 9 && !LEGACY) { book(pay, 'Pay for jobs', c.guild); payer(c.guild, want, pay); } if (R40() && gd && G.oath && G.oath.g === c.guild && G.oath.rank >= 3) { const bonus = Math.min(Math.round(pay * .2), Math.max(0, gpurse(gd))); if (bonus > 0) { gd.coin -= bonus; pf$().coin += bonus; book(bonus, 'Guild bonus', c.guild); } } gwarm(gd, 1.5 * k); fame(k * 1); G.deeds++; return pay; }
     function settleDebt(c, quiet) { const d = W.factions[c.debtor]; const l = (W.loans || []).find(x => x.id === c.loan); const paid = Math.round(Math.min(l ? l.amount : 0, Math.max(0, d.coin)));
       if (l) { l.amount -= paid; if (l.amount <= 0) l.open = false; } d.coin -= paid; const cut = Math.round(paid * .15); pf$().coin += cut; A.L(c.debtor, FN).griev += quiet ? 1 : 2; warmFaction(c.debtor, quiet ? -1 : -2); G.deeds++; fame(1);
       const msg = `${cap1(c.debtor)} paid ${money(paid)} of what they owed ${c.lender}${quiet ? ' rather than fight' : ''}. Your cut: ${money(cut)}.`; if (G.battle) G.battle.log.push(msg); else feed(msg, 'good'); G.job = null; G.dest = null; }
@@ -5601,7 +5644,7 @@ return API;
         if (d && lf && cf) { d.open = false; if (c.town && W.places[c.place].holder === lf.name) { A.giveLand(lf, cf, c.place, 'enforced'); B.log.push(`${c.place} is ${cf.name}'s now, as the arbiter said.`); deed(`${cname} took ${c.place} from ${lf.name} for ${cf.name}, as an arbiter had ruled.`, 5); }
           else { const amt = Math.min(c.amount || 0, Math.max(0, lf.coin)); lf.coin -= amt; cf.coin += amt; B.log.push(amt > 0 ? `${cap1(lf.name)} handed over ${money(amt)} to ${cf.name}${c.amends ? ' in amends' : ''}.` : `${cap1(lf.name)} swore before witnesses to make amends to ${cf.name}.`); deed(`${cname} made ${lf.name} pay what an arbiter had ruled they owed ${cf.name}.`, 4); }
           A.L(lf.name, FN).griev += 3; warmFaction(lf.name, -2); } }
-      if (c.kind === 'rivalco') { const sw = guilds().find(x => x.name === c.guildRival); if (sw) { const k = Math.min(sw.members.length - 2, 2 + Math.floor(r() * 3)); sw.members.splice(0, Math.max(0, k)); gwarm(sw, -5); sw.rep[c.employer] = (sw.rep[c.employer] || 0) - 3; B.log.push(`${cap1(sw.name)} lose ${k} swords and their name with them.`); deed(`${cname} broke ${sw.name} at ${c.place}, hired by ${c.employer}.`, 4); G.milestones.rival = G.milestones.rival || when(); } }
+      if (c.kind === 'rivalco') { oathWork(c, 1); const sw = guilds().find(x => x.name === c.guildRival); if (sw) { const k = Math.min(sw.members.length - 2, 2 + Math.floor(r() * 3)); sw.members.splice(0, Math.max(0, k)); gwarm(sw, -5); sw.rep[c.employer] = (sw.rep[c.employer] || 0) - 3; B.log.push(`${cap1(sw.name)} lose ${k} swords and their name with them.`); deed(`${cname} broke ${sw.name} at ${c.place}, hired by ${c.employer}.`, 4); G.milestones.rival = G.milestones.rival || when(); } }
       if (c.kind === 'warehouse') { const rv = guilds().find(x => x.name === c.rival); gwarm(rv, -4); if (rv && rv.members && rv.members.length > 3 && r() < .5) rv.members.pop(); B.log.push(`${cap1(c.rival)} will know whose work it was.`); deed(`${cname} broke ${c.rival}'s store at ${c.place} for ${c.guild}.`, 3); }
       if (c.kind === 'working') { deed(`${cname} stood guard while ${c.guild} opened a working near ${c.place}.`, 3); }
       if (c.kind === 'camp' && c.target) { A.L(c.target, FN).griev += 1; warmFaction(c.employer, 2); }
@@ -6135,7 +6178,7 @@ return API;
       if (b.men.length < 3) { bandReport(b, 'Too few left to go on; the band comes home.', 'bad'); recall(b.id); return; }
       if (b.men.filter(m => m.wound < 2).length < 3) { if (b.lastTask !== 'rest') bandReport(b, `Too many hurt; resting at ${t.name}.`); b.task = 'rest'; b.lastTask = 'rest'; b.until = G.T + 14; return; }
       b.lastTask = null;
-      const bp = bandPow(b); const list = (G.boards[t.name] = G.boards[t.name] || genBoard(t.name)).filter(c => !c.own && !c.self && !c.nem && !c.caravan && c.kind !== 'war' && c.kind !== 'garrison' && c.E <= bp * b.caution * 1.1);
+      const bp = bandPow(b); const list = (G.boards[t.name] = G.boards[t.name] || (R40() ? oathBoard(genBoard(t.name)) : genBoard(t.name))).filter(c => !c.own && !c.self && !c.nem && !c.caravan && c.kind !== 'war' && c.kind !== 'garrison' && c.E <= bp * b.caution * 1.1);
       const pick = list.sort((x, y) => y.pay / (y.days + 4) - x.pay / (x.days + 4))[0];
       if (pick) { G.boards[t.name] = G.boards[t.name].filter(c => c !== pick); const days = pick.kind === 'escort' ? daysFor(du(here, pick) / CELL * MILES_PER_CELL * 1.3, true) : Math.max(1, estDays(here, pick));
         b.task = 'job'; b.job = pick; b.leg = { from: here, to: { x: pick.x, y: pick.y }, t0: G.T, t1: G.T + days }; b.until = G.T + days + (pick.kind === 'escort' ? 0 : 1); bandReport(b, `Took work from ${pick.guild || pick.employer || 'a town'}: ${pick.title} (${money(pick.pay)}).`); return; }
@@ -6245,6 +6288,7 @@ return API;
         case 'cleave': cleave(arg); return;
         case 'crecall': crecall(arg); return;
         case 'train': train(arg); return;
+        case 'unswear': if (R40() && G.oath && G.state === 'camp') oathLeave(`The company has given back its oath to ${G.oath.g}. They will remember it, and will not have you back.`, 4); return;
         case 'mourn': mourn(arg); return;
         case 'pris': prisAct(arg); return;
         case 'tourney': if (G.state === 'camp') tourStart(arg); return;
@@ -6293,7 +6337,7 @@ return API;
         powers: Object.values(W.factions).filter(x => !x.gone && x.name !== FN && x.places.length).map(x => ({ name: x.name, leader: personView(P(x.leader)), families: familiesOf(x), news: factionNews(x) })),
         stories: RV >= 20 && !LEGACY ? (G.stories || []).map(S => { const ch = S.ch && chOf(S); const j = (G.storyJobs || []).find(c => c.sid === S.id); const held = G.job && G.job.sid === S.id;
           return { id: S.id, title: S.title, state: S.state, step: S.step, now: ch ? ch.t : null, kind: ch ? ch.kind : null, left: S.until != null ? Math.max(0, S.until - G.T) : null, job: j ? { id: j.id, title: j.title, desc: j.desc, risk: j.risk, pay: j.pay, days: j.days, place: j.place } : null, held, letter: G.letters.some(L => L.story === S.id), meet: ch && ch.kind === 'meet' && R28() ? (() => { try { const M = ch.meet(S); const p = M.who && P(M.who); return { who: M.speaker ? M.speaker.name : M.whoName ? M.whoName : p ? fullN(p) : 'Someone', place: M.place || null, here: !M.place || G.at === M.place, ...(R30() && M.line ? { line: M.line } : {}) }; } catch (e) { return null; } })() : null, known: S.known, log: S.log.slice(-12) }; }) : null,
-        event: G.events[0] || null, notice: G.notice || null, tl: G.tl || [], cont: RV >= 37 && G.cont37 && G.resume ? { ...G.resume } : null, contNow: !!G.contNow, hour: G.H ?? null, hunters: huntView(), feed: G.feed, milestones: G.milestones, deeds: G.deeds,
+        event: G.events[0] || null, notice: G.notice || null, tl: G.tl || [], cont: RV >= 37 && G.cont37 && G.resume ? { ...G.resume } : null, contNow: !!G.contNow, hour: G.H ?? null, hunters: huntView(), oath: oathView(), feed: G.feed, milestones: G.milestones, deeds: G.deeds,
         kit: kitView(), capPick: !!opts.capPick, campv: campView(),
         gear: Object.entries(GEAR).filter(([k]) => LEGACY || (k !== 'armour' && k !== 'weapons')).map(([k, g]) => ({ k, name: g.name, lvl: G.gear[k], cost: gearCost(k), day: g.day ? g.day[G.gear[k]] || 0 : 0, now: G.gear[k] ? g.what[G.gear[k] - 1] : 'none', nextName: G.gear[k] < 3 ? g.what[G.gear[k]] : null, eff: g.eff, kit: !!g.kit })),
         used: Object.fromEntries(['feast', 'healer', 'rumours'].map(k => [k, G.used[k] != null && G.T - G.used[k] < 7])), wounded: G.men.filter(m => m.wound).length,
@@ -6331,7 +6375,7 @@ return API;
     if (RV >= 14 && RV < 16 && opts.world) { if (!G.roadT) G.roadT = live().map(p => p.name).sort(); buildRoads(G.roadT); }
     return { CALLS, act, view: () => tidyView(view()), rawView: view, plan, G, W, money, who, entRe: () => entIndex().src, _t: opts.test ? { storyForce: (key, T) => { const c0 = TALE_SHAPES[key].cast([], T || {}); return c0 ? storyBegin(key, c0) : null; }, storyTick, TALE_SHAPES, SP, chAt: q => { const [cx, cy] = cellOf(q); return ch(cx, cy); }, roadPick, tollPick, tollMeet, chatStart, moodOf, lrepAdd, lrepOf, world26, r26Arrive, folkOf, makeCast, uqMeet, startBattle, choose, power, fighters, woundSay, wounds, stanceOf, SP, spJobs, wildWork, siteFrom, lootSite, payOutQuiet, dueChoose, startEnc, makeEnc, takenEvent, tcGet, liegeTerms, breach, notoAdd, uqStory, partySend, loanChoose, duesTick } : undefined };
   }
-  root.SellswordGame = Game; root.SellswordRules = 39; /* rules 37: movement and time (hours, a steady march along the road, wages at midnight, Lopes). rules 36: the cleaned-up generator (sim7): widows remarry, sieges need big armies and can end on terms, guild rivals and specialties. rules 35: roots 1-12 generator (sim6). newest rules this file knows, shown on the start screen */
+  root.SellswordGame = Game; root.SellswordRules = 40; /* rules 37: movement and time (hours, a steady march along the road, wages at midnight, Lopes). rules 36: the cleaned-up generator (sim7): widows remarry, sieges need big armies and can end on terms, guild rivals and specialties. rules 35: roots 1-12 generator (sim6). newest rules this file knows, shown on the start screen */
   root.sellMoney = n => { n = Math.max(0, n); if (n > 0 && n < 1) return Math.round(n * 10) + ' bits'; const c = Math.round(n); return c.toLocaleString('en-US') + (c === 1 ? ' coin' : ' coins'); };
   if (typeof module !== 'undefined') module.exports = Game;
 })(typeof window !== 'undefined' ? window : globalThis);
