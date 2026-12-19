@@ -3002,7 +3002,7 @@ return API;
             choices: [{ label: `Take ${pn}`, land: pn, from: pat.name }, { label: 'Stay free (no land, no liege)', no: true }] }); }
       }
       owEvents(queued);
-      if (!queued('revenge') && G.state === 'camp') { const foes = Object.values(W.factions).filter(x => !x.gone && x.name !== FN && x.places.length && (A.peek(x.name, FN).griev || 0) >= 6);
+      if (!queued('revenge') && G.state === 'camp' && !R38()) { const foes = Object.values(W.factions).filter(x => !x.gone && x.name !== FN && x.places.length && (A.peek(x.name, FN).griev || 0) >= 6);
         if (foes.length && r() < .12) { const foe = pick(foes); const E = 6 + A.strength(foe) * .02; const bribe = Math.round(E * 150);
           G.events.push({ kind: 'revenge', title: 'Old debts', text: `Men of ${foe.name} have come looking for ${cname}. They hold a grudge over your past work against them. They will be on you by nightfall.`, choices: [{ label: 'Stand and fight', fight: foe.name, E }, { label: `Pay them off (${money(bribe)})`, pay: foe.name, E, bribe }, { label: 'Break camp and run (heart and renown fall)', run: foe.name }] }); } }
       for (const sw of guilds().filter(x => x.kind === 'swords' && (x.members || []).length > 4)) {
@@ -3400,7 +3400,7 @@ return API;
       // rival sword companies working for your employers' enemies
       for (const sw of guilds().filter(x => x.kind === 'swords' && x.halls.some(near) && (x.members || []).length > 3)) { const foe = Object.entries(sw.rep || {}).sort((a, b) => b[1] - a[1])[0]; if (!foe || foe[1] < 3) continue;
         const hirer = Object.entries(W.links).filter(([k, l]) => l.griev >= 4 && k.endsWith('|' + foe[0])).map(([k]) => k.split('|')[0]).find(n => W.factions[n] && !W.factions[n].gone && n !== FN && W.factions[n].places.length); if (!hirer) continue;
-        const at = sw.halls.find(near); const E = 6 + (sw.members || []).length * .9;
+        const at = sw.halls.find(h => near(h) && !(R38() && W.places[h] && W.places[h].swallowed)); if (!at) continue; const E = 6 + (sw.members || []).length * .9;
         add({ kind: 'rivalco', guildRival: sw.name, employer: hirer, enemy: 'men', E, place: at, pay: payFor(E, estDays(H, W.places[at]), 1.1),
           title: `Break ${sw.name.replace(/^the /, '')}`, desc: joinS(vpick('s' + at + G.T, [`${cap1(sw.name)} are a sword company that sells its swords to ${foe[0]}, and ${hirer} want them broken`, `${cap1(hirer)} are tired of meeting ${sw.name} on the other side of every fight. That company works for ${foe[0]}, and ${hirer} will pay to see it broken`]), causeLine(hirer, foe[0], 4), `It will be a fight between two sword companies, at their hall in ${at}`) }); break; }
       // the Ṭaḍoro exchange houses: debts long overdue
@@ -3537,9 +3537,9 @@ return API;
       const hours = () => (G.T - TR.T) * 24 + G.H - TR.h;  /* the whole trip, nights included */
       G.state = 'march';
       // night or before dawn: wait for the morning (the day turns at midnight on the way)
-      if (G.H >= MARCH_TO || G.H < MARCH_FROM) { if (G.H >= MARCH_TO) { G.H = 24; dayTurn(); if (G.over) { G.state = 'over'; return true; } if (G.halted || G.events.length) { if (G.halted) feed('The company halted to deal with its letters before the season turned.', 'company'); keep(); camp(false); return true; } } G.H = MARCH_FROM; tlPush({ h: 0, night: 1 }); }
+      if (G.H >= MARCH_TO || G.H < MARCH_FROM) { if (G.H >= MARCH_TO) { G.H = 24; dayTurn(); if (G.over) { G.state = 'over'; return true; } if (G.halted || G.events.length) { if (G.halted) feed('The company halted to deal with its letters before the season turned.', 'company'); keep(); camp(false); return true; } } G.H = MARCH_FROM; tlPush({ h: 0, night: 1 }); if (R38()) { const hs = huntSync(); if (hs) { keep(); G.state = 'camp'; G.at = enterAt(G.pos); if (hs.caught) huntCatch(hs.caught); else { G.resume = { x, y, name: o.name || null }; G.cont37 = true; huntWarn(hs.warn); } return true; } } }
       if (G.chk37 == null || G.chk37.T !== G.T) G.chk37 = { T: G.T, h: MARCH_FROM + 1 + r() * (MARCH_TO - MARCH_FROM - 2), done: false };  /* one roll of the road checks a day, even across legs */
-      const checkH = G.chk37.h; let checked = G.chk37.done || G.H > checkH, dayPts = [];
+      const checkH = G.chk37.h; let checked = G.chk37.done || G.H > checkH, dayPts = [], late38 = null;
       while (i < n) {
         if (G.H >= MARCH_TO) { keep(); G.lastTrip = { ...(G.lastTrip || {}), hours: Math.round(hours()), miles: Math.round(TR.miles) }; camp(true); tlPush({ h: 0, dusk: 1 }); return true; }  /* dusk: make camp; the next step carries on at dawn */
         const v = mph37(escort); let budget = v * Math.min(1, MARCH_TO - G.H), used = 0; const pts = [[G.pos.x, G.pos.y]];
@@ -3547,14 +3547,71 @@ return API;
         const took = i >= n ? used / v : Math.min(1, MARCH_TO - G.H); TR.miles += used; G.H += took; G.pos = { x: cells[i][0] * CELL, y: cells[i][1] * CELL };
         if (R25()) { const st = Math.max(1, Math.floor(sightRad() / 2)); for (let k = 0; k < pts.length; k += st) reveal({ x: pts[k][0], y: pts[k][1] }, sightRad()); }
         reveal(G.pos, sightRad()); for (const gp of GRP()) if (!gst(gp).found && du(gp, G.pos) < 1.6) findGroup(gp);
-        dayPts.push(...pts.map(([px, py]) => ({ x: px, y: py }))); tlPush({ h: took, pts });
+        dayPts.push(...pts.map(([px, py]) => ({ x: px, y: py })));
+        if (R38()) { const hs = huntSync(); tlPush({ h: took, pts, hn: huntView() }); if (hs && i >= n) late38 = hs; else if (hs) { keep(); G.lastTrip = { ...(G.lastTrip || {}), hours: Math.round(hours()), miles: Math.round(TR.miles) }; G.state = 'camp'; G.at = enterAt(G.pos); if (hs.caught) huntCatch(hs.caught); else { G.resume = { x, y, name: o.name || null }; G.cont37 = true; huntWarn(hs.warn); } return true; } } else tlPush({ h: took, pts });
         if (i >= n) break;
         if (!checked && G.H >= checkH) { checked = true; G.chk37.done = true; if (march37Checks(x, y, o, escort, dayPts, to)) { keep(); G.lastTrip = { ...(G.lastTrip || {}), hours: Math.round(hours()), miles: Math.round(TR.miles) }; return true; } }
       }
       G.lastTrip = { ...(G.lastTrip || {}), hours: Math.round(hours()), miles: Math.round(TR.miles) }; G.trip37 = null;
       G.state = 'camp'; G.pos = { x, y }; G.at = enterAt(G.pos); if (G.at) G.pos = { x: W.places[G.at].x, y: W.places[G.at].y };
-      G.dest = null; G.resume = null; G.cont37 = false; arrive(); return true;
+      G.dest = null; G.resume = null; G.cont37 = false; arrive();
+      if (late38 && G.state === 'camp' && !G.events.length) { if (late38.caught && !placeAt(G.pos)) huntCatch(late38.caught); else if (late38.warn) huntWarn(late38.warn); }  /* word or a catch in the last hour comes after arriving */
+      return true;
     }
+    // ---- rules 38: parties that come for you. Real parties on the map hunt the company: riders of a house with a grudge, an old enemy's
+    // band, outlaws who take the company for easy prey. They move by the hour, faster than a company on foot and longer each day (6:00 to
+    // 19:00). You see them as far as you see the land; scouts bring word from further off; a town's walls end the chase. New games only.
+    function R38() { return RV >= 38 && R37(); }
+    const HUNT_FROM = 6, HUNT_TO = 19, CATCH_R = 1.1;  // catch distance in squares (about a mile and a half)
+    const huntL = () => (G.hunts || (G.hunts = [])).filter(h => !h.end);
+    const absH = () => G.T * 24 + Math.floor(G.H ?? 8);
+    const huntSeeR = () => sightRad() * CELL, huntWarnR = () => (sightRad() + 3 * (G.gear.scouts || 0)) * CELL;
+    function huntTarget(h) { const pn = placeAt(G.pos); if (!pn) return { x: G.pos.x, y: G.pos.y, open: true };
+      const t = W.places[pn], d = Math.max(.01, du(h, t)); return { x: t.x + (h.x - t.x) / d * 3, y: t.y + (h.y - t.y) / d * 3, open: false, town: pn }; }  /* behind walls: they wait outside */
+    function huntStep(h) { const tg = huntTarget(h), now = absH();
+      if (!h.path || h.pathT + 6 <= now || Math.hypot(h.pathTo.x - tg.x, h.pathTo.y - tg.y) > 1.5 * CELL) { const p = findPath(h, tg, false); h.path = p ? p.cells.map(c => [c[0] * CELL, c[1] * CELL]) : []; h.k = Math.min(1, h.path.length); h.pathT = now; h.pathTo = { x: tg.x, y: tg.y }; }
+      let left = h.mph / MILES_PER_CELL * CELL;
+      while (left > 0 && h.k < h.path.length) { const [px, py] = h.path[h.k], d = Math.hypot(px - h.x, py - h.y); if (d <= left) { h.x = px; h.y = py; left -= d; h.k++; } else { h.x += (px - h.x) / d * left; h.y += (py - h.y) / d * left; left = 0; } }
+      if (left > 0) { const d = Math.hypot(tg.x - h.x, tg.y - h.y), m = Math.min(d, left); if (d > 0) { h.x += (tg.x - h.x) / d * m; h.y += (tg.y - h.y) / d * m; } }
+      return tg; }
+    function huntDay() { if (placeAt(G.pos) || G.over) return; const cap = G.renown >= 60 ? 2 : 1; if (huntL().length >= cap) return;
+      const here = G.pos, pw = power(), opts = [];
+      for (const f of Object.values(W.factions)) { if (f.gone || f.name === FN || !f.places.length) continue; const gr = (A.peek(f.name, FN) || {}).griev || 0; if (gr < 4) continue;
+        const t = f.places.map(p => W.places[p]).filter(p => p && isFinite(p.x)).sort((a, b) => du(a, here) - du(b, here))[0]; if (!t || du(t, here) > 30 * CELL) continue;
+        opts.push({ p: Math.min(.1, .02 * (gr - 3)), h: { kind: 'house', fac: f.name, name: `riders of ${f.name}`, E: 6 + A.strength(f) * .02, mph: 1.7, x: t.x, y: t.y, from: t.name } }); }
+      for (const n of nemL()) if (isFinite(n.x) && du(n, here) < 15 * CELL && G.T - n.last > 30) opts.push({ p: .04, h: { kind: 'nem', nem: n.id, name: `${nemName(n)}'s band`, E: n.E, mph: 1.45, x: n.x, y: n.y, from: n.near } });
+      if (FUW()) for (const b of W.bands || []) { if (b.end || b.kind === 'cult' || !isFinite(b.x) || (G.bandsBroken || {})[b.id] || du(b, here) > 15 * CELL) continue; const E = bandE29(b); if (E < pw * .7) continue;
+        opts.push({ p: .01 * (1 + G.renown / 150), h: { kind: 'band', band: b.id, name: b.name, E: E * (1 + .3 * r()), mph: 1.35, x: b.x, y: b.y, from: b.near } }); }
+      for (const o of opts) { if (r() >= o.p || huntL().some(x => x.name === o.h.name) || G.T - ((G.huntCD || {})[o.h.name] ?? -99) < 20) continue;  /* the same enemy rests about 20 days between hunts */ (G.hunts = G.hunts || []).push({ id: 'h' + G.T + '_' + (G.hunts || []).length, ...o.h, born: G.huntClock, until: G.huntClock + 24 * 4 }); return; } }
+    function huntEnd(h, line) { h.end = G.T; h.path = null; (G.huntCD = G.huntCD || {})[h.name] = G.T; if (h.warned && line) feed(line, 'company'); }
+    // bring the hunters up to now, an hour at a time; stops at the hour that needs the player (caught, or first word of them)
+    function huntSync() { if (!R38()) return null; const now = absH(); if (G.huntClock == null || G.huntClock > now) G.huntClock = now;
+      while (G.huntClock < now) { G.huntClock++; const hr = ((G.huntClock % 24) + 24) % 24; if (hr === 0) huntDay(); let out = null;
+        for (const h of huntL()) { const tg0 = huntTarget(h);
+          if (G.huntClock >= h.until) { huntEnd(h, tg0.open ? `${cap1(h.name)} gave up the hunt and turned back.` : `${cap1(h.name)} gave up waiting outside ${tg0.town} and rode off.`); continue; }
+          if (du(h, G.pos) > 40 * CELL) { huntEnd(h, `${cap1(h.name)} lost the company's trail.`); continue; }
+          if (hr < HUNT_FROM || hr >= HUNT_TO) continue;
+          const tg = huntStep(h); if (tg.open && du(h, G.pos) < 8 * CELL) h.until = Math.max(h.until, G.huntClock + 24);  /* still on the trail */
+          if (!out && tg.open && du(h, G.pos) <= CATCH_R * CELL) out = { caught: h };
+          else if (!out && !h.warned && du(h, G.pos) <= huntWarnR()) { h.warned = true; out = { warn: h }; } }
+        if (out) return out; }
+      return null; }
+    function huntGuess(h) { const sc = G.gear.scouts || 0, ratio = h.E / Math.max(1, power()) * (1 + (r() - .5) * (.7 - .15 * sc)); return ratio < .7 ? 'fewer than the company' : ratio < 1.25 ? 'about as strong as the company' : ratio < 2 ? 'stronger than the company' : 'far stronger than the company'; }
+    function huntWarn(h) { const n0 = G.feedSeq || 0, sc = (G.gear.scouts || 0) && du(h, G.pos) > huntSeeR(), mi = Math.round(du(h, G.pos) / CELL * MILES_PER_CELL);
+      const town = live().filter(p => !shutTo(p.name)).sort((a, b) => du(a, G.pos) - du(b, G.pos))[0], tmi = town ? Math.round(du(town, G.pos) / CELL * MILES_PER_CELL) : 0, fast = h.mph > mph37(false);
+      const who = h.kind === 'house' ? `riders of ${h.fac}` : h.kind === 'nem' ? h.name : `${h.name}, outlaws${h.from ? ` from near ${h.from}` : ''},`;
+      feed(`${sc ? 'Your scouts ride in with word: ' : 'In sight: '}${who} are about ${mi} miles to the ${dirFrom(G.pos, h)} and coming this way. They look ${huntGuess(h)}. ${fast ? `They are ${h.kind === 'house' ? 'mounted and ' : ''}faster than the company.` : 'They are no faster than the company.'}${town ? ` The nearest open town is ${town.name}, ${tmi} miles off.` : ''}`, 'bad');
+      noticeFrom(n0, sc ? 'Word from your scouts' : 'Hunted'); }
+    function huntCatch(h) { h.end = G.T; h.path = null; (G.huntCD = G.huntCD || {})[h.name] = G.T; const hr = ((G.huntClock % 24) + 24) % 24, night = hr < MARCH_FROM || hr >= MARCH_TO, where = inTerrain(G.pos) + (night ? ', at the camp' : ''), ctx = h.warned ? undefined : 'ambush';
+      G.state = 'camp'; G.at = null;
+      if (h.kind === 'nem') { const n = (G.nems || []).find(x => x.id === h.nem); if (n && !n.dead && !n.gone) { n.last = G.T; feed(`${nemName(n)} and ${nemPro(n).his} band caught up with the company ${where}.`, 'bad');
+        startBattle({ kind: 'trouble', nem: n.id, title: `${nemName(n)} caught up with you`, enemy: 'men', E: n.E, road: true, pay: 0, own: true, foe: `${nemName(n)}'s band` }, `${nemName(n)}'s band`, ctx); nemTaunt(n); return; } }
+      if (h.kind === 'house') { feed(`The riders of ${h.fac} caught the company ${where}. They hold a grudge over your past work against them.`, 'bad');
+        return startBattle({ kind: 'revenge', title: `Riders of ${h.fac.replace(/^the /, '')}`, enemy: 'men', E: h.E, road: true, foeFac: h.fac, pay: 0, own: true }, `the riders of ${h.fac}`, ctx); }
+      feed(`${cap1(h.name)} caught the company ${where}.`, 'bad');
+      startBattle({ kind: 'trouble', title: `${cap1(h.name)} caught up with you`, enemy: 'men', E: h.E, road: true, pay: 0, own: true, foe: cap1(h.name) }, cap1(h.name), ctx); }
+    function huntTick() { const hs = huntSync(); if (!hs) return; if (hs.caught) huntCatch(hs.caught); else huntWarn(hs.warn); }
+    const huntView = () => R38() ? huntL().filter(h => du(h, G.pos) <= huntSeeR() || (h.warned && du(h, G.pos) <= huntWarnR())).map(h => ({ id: h.id, name: cap1(h.name), x: h.x, y: h.y, kind: h.kind, seen: du(h, G.pos) <= huntSeeR() })) : [];
     function march37Checks(x, y, o, escort, pts, to) {  /* the old once-a-day road checks, made at the day's drawn hour */
       const stop = () => { G.state = 'camp'; G.at = enterAt(G.pos); G.lastTrip.cut = 1; };
       if (G.events.length && G.events[0].kind === 'heir') { stop(); return true; }
@@ -3809,7 +3866,7 @@ return API;
       add({ kind: 'trouble', nem: n.id, enemy: 'men', foe: `${nemName(n)}'s band`, E, place: n.near && W.places[n.near] ? n.near : here, employer: hf.name, pay: Math.round(E * 20 * 14 + 300 * n.met.length), title: `Hunt down ${nemName(n)}`,
         desc: `${nemName(n)} led ${theFoe(n.band)} against the company${n.first ? ` near ${n.first}` : ''} and got away. Since then ${P2.he} has gathered a band of ${P2.his} own. It camps near ${n.near || here} and robs travellers on the road. ${hf.name === FN ? 'It is your own land; no one will pay, but your people want it ended.' : `${cap1(hf.name)} will pay to see ${P2.him} finished.`}` }); } }
     // on the road: an old enemy may come looking for the company
-    function nemPick() { if (RV < 3 || G.job) return null; const n = nemL().find(n => du(n, G.pos) < 10 && G.T - n.last > 40); if (!n || r() > .025 * (G.gear.scouts ? 1 - .25 * G.gear.scouts : 1)) return null; return n; }
+    function nemPick() { if (RV < 3 || G.job || R38()) return null; const n = nemL().find(n => du(n, G.pos) < 10 && G.T - n.last > 40); if (!n || r() > .025 * (G.gear.scouts ? 1 - .25 * G.gear.scouts : 1)) return null; return n; }
     function nemAmbush(n) { n.last = G.T; const P2 = nemPro(n);
       feed(`${nemName(n)} and ${P2.his} band were waiting for the company in ${terrainName(G.pos)}.`, 'bad');
       startBattle({ kind: 'trouble', nem: n.id, title: `${nemName(n)} on the road`, enemy: 'men', E: n.E, road: true, pay: 0, own: true, foe: `${nemName(n)}'s band` }, `${nemName(n)}'s band`, 'ambush');
@@ -6075,7 +6132,7 @@ return API;
     }
 
     // ---- player inputs
-    function act(type, arg) { if (RV >= 12 && opts.world && !G.uqs) G.uqs = makeCast(); if (RV >= 18 && !LEGACY && G.state === 'camp') { rankTick(); ambTick(); storyTick(); partiesTick(); } if (RV >= 14 && opts.world) { if (!G.roadT) G.roadT = live().map(p => p.name).sort(); if (!ROADLINES) buildRoads(G.roadT); } G.halted = false; G.tl = []; tlPush(); G.contNow = false; if (RV >= 37 && type !== 'march' && type !== 'halt' && type !== 'scene' && type !== 'event' && type !== 'letter') { if (G.cont37) { G.cont37 = false; G.resume = null; } G.trip37 = null; } const T0act = G.T; const c0act = RV >= 9 && !LEGACY ? pf$().coin : null; if (c0act != null) G._booked = 0; const m0act = G.morale; act0(type, arg); heartNote(type, m0act); if (c0act != null && !G.over) { const rest = pf$().coin - c0act - (G._booked || 0); if (Math.abs(rest) >= 1) book(rest, ACT_BOOK[type] || 'Other', null); G._booked = 0; } if (RV >= 9 && !LEGACY && G.state === 'camp' && !G.over && !G.events.length) { const d = (G.dues || []).find(x => x.pend && G.T >= (x.askT || 0)); if (d) { G.events.push(dueEvent(d)); d.pend = null; } else collectorsTick(); } if (G.state === 'camp' && !G.over) pushOut(type); if (!LEGACY && G.state === 'camp' && !G.over && (G.T > T0act || type === 'done')) talkTick(); if (G.debrief && G.state === 'camp' && !G.over) { const d = G.debrief; G.debrief = null; openDebrief(d); } tlPush({ end: true }); { const c0 = capP(); if (!G.over && (!c0 || c0.died)) checkCaptain(); } if (!G.over && G.state === 'camp' && !G.men.length && !G.bands.length && !(G.away || []).length && !pf$().places.length && pf$().coin < 100) { G.over = true; G.state = 'over'; feed('No swords left and no coin to hire more. The company is finished.', 'bad'); } if (!G.over && G.at && G.state === 'camp' && !G.events.length) { board(); pool(); } }
+    function act(type, arg) { if (RV >= 12 && opts.world && !G.uqs) G.uqs = makeCast(); if (RV >= 18 && !LEGACY && G.state === 'camp') { rankTick(); ambTick(); storyTick(); partiesTick(); } if (RV >= 14 && opts.world) { if (!G.roadT) G.roadT = live().map(p => p.name).sort(); if (!ROADLINES) buildRoads(G.roadT); } G.halted = false; G.tl = []; tlPush(); G.contNow = false; if (RV >= 37 && type !== 'march' && type !== 'halt' && type !== 'scene' && type !== 'event' && type !== 'letter') { if (G.cont37) { G.cont37 = false; G.resume = null; } G.trip37 = null; } const T0act = G.T; const c0act = RV >= 9 && !LEGACY ? pf$().coin : null; if (c0act != null) G._booked = 0; const m0act = G.morale; act0(type, arg); heartNote(type, m0act); if (c0act != null && !G.over) { const rest = pf$().coin - c0act - (G._booked || 0); if (Math.abs(rest) >= 1) book(rest, ACT_BOOK[type] || 'Other', null); G._booked = 0; } if (RV >= 9 && !LEGACY && G.state === 'camp' && !G.over && !G.events.length) { const d = (G.dues || []).find(x => x.pend && G.T >= (x.askT || 0)); if (d) { G.events.push(dueEvent(d)); d.pend = null; } else collectorsTick(); } if (G.state === 'camp' && !G.over) pushOut(type); if (!LEGACY && G.state === 'camp' && !G.over && (G.T > T0act || type === 'done')) talkTick(); if (G.debrief && G.state === 'camp' && !G.over) { const d = G.debrief; G.debrief = null; openDebrief(d); } if (R38() && type !== 'march' && G.state === 'camp' && !G.over && !G.events.length) huntTick(); tlPush({ end: true }); { const c0 = capP(); if (!G.over && (!c0 || c0.died)) checkCaptain(); } if (!G.over && G.state === 'camp' && !G.men.length && !G.bands.length && !(G.away || []).length && !pf$().places.length && pf$().coin < 100) { G.over = true; G.state = 'over'; feed('No swords left and no coin to hire more. The company is finished.', 'bad'); } if (!G.over && G.at && G.state === 'camp' && !G.events.length) { board(); pool(); } }
     function act0(type, arg) {
       if (G.over) return;
       G.actions.push([type, arg]);
@@ -6198,7 +6255,7 @@ return API;
         powers: Object.values(W.factions).filter(x => !x.gone && x.name !== FN && x.places.length).map(x => ({ name: x.name, leader: personView(P(x.leader)), families: familiesOf(x), news: factionNews(x) })),
         stories: RV >= 20 && !LEGACY ? (G.stories || []).map(S => { const ch = S.ch && chOf(S); const j = (G.storyJobs || []).find(c => c.sid === S.id); const held = G.job && G.job.sid === S.id;
           return { id: S.id, title: S.title, state: S.state, step: S.step, now: ch ? ch.t : null, kind: ch ? ch.kind : null, left: S.until != null ? Math.max(0, S.until - G.T) : null, job: j ? { id: j.id, title: j.title, desc: j.desc, risk: j.risk, pay: j.pay, days: j.days, place: j.place } : null, held, letter: G.letters.some(L => L.story === S.id), meet: ch && ch.kind === 'meet' && R28() ? (() => { try { const M = ch.meet(S); const p = M.who && P(M.who); return { who: M.speaker ? M.speaker.name : M.whoName ? M.whoName : p ? fullN(p) : 'Someone', place: M.place || null, here: !M.place || G.at === M.place, ...(R30() && M.line ? { line: M.line } : {}) }; } catch (e) { return null; } })() : null, known: S.known, log: S.log.slice(-12) }; }) : null,
-        event: G.events[0] || null, notice: G.notice || null, tl: G.tl || [], cont: RV >= 37 && G.cont37 && G.resume ? { ...G.resume } : null, contNow: !!G.contNow, hour: G.H ?? null, feed: G.feed, milestones: G.milestones, deeds: G.deeds,
+        event: G.events[0] || null, notice: G.notice || null, tl: G.tl || [], cont: RV >= 37 && G.cont37 && G.resume ? { ...G.resume } : null, contNow: !!G.contNow, hour: G.H ?? null, hunters: huntView(), feed: G.feed, milestones: G.milestones, deeds: G.deeds,
         kit: kitView(), capPick: !!opts.capPick, campv: campView(),
         gear: Object.entries(GEAR).filter(([k]) => LEGACY || (k !== 'armour' && k !== 'weapons')).map(([k, g]) => ({ k, name: g.name, lvl: G.gear[k], cost: gearCost(k), day: g.day ? g.day[G.gear[k]] || 0 : 0, now: G.gear[k] ? g.what[G.gear[k] - 1] : 'none', nextName: G.gear[k] < 3 ? g.what[G.gear[k]] : null, eff: g.eff, kit: !!g.kit })),
         used: Object.fromEntries(['feast', 'healer', 'rumours'].map(k => [k, G.used[k] != null && G.T - G.used[k] < 7])), wounded: G.men.filter(m => m.wound).length,
@@ -6236,7 +6293,7 @@ return API;
     if (RV >= 14 && RV < 16 && opts.world) { if (!G.roadT) G.roadT = live().map(p => p.name).sort(); buildRoads(G.roadT); }
     return { CALLS, act, view: () => tidyView(view()), rawView: view, plan, G, W, money, who, entRe: () => entIndex().src, _t: opts.test ? { storyForce: (key, T) => { const c0 = TALE_SHAPES[key].cast([], T || {}); return c0 ? storyBegin(key, c0) : null; }, storyTick, TALE_SHAPES, SP, chAt: q => { const [cx, cy] = cellOf(q); return ch(cx, cy); }, roadPick, tollPick, tollMeet, chatStart, moodOf, lrepAdd, lrepOf, world26, r26Arrive, folkOf, makeCast, uqMeet, startBattle, choose, power, fighters, woundSay, wounds, stanceOf, SP, spJobs, wildWork, siteFrom, lootSite, payOutQuiet, dueChoose, startEnc, makeEnc, takenEvent, tcGet, liegeTerms, breach, notoAdd, uqStory, partySend, loanChoose, duesTick } : undefined };
   }
-  root.SellswordGame = Game; root.SellswordRules = 37; /* rules 37: movement and time (hours, a steady march along the road, wages at midnight, Lopes). rules 36: the cleaned-up generator (sim7): widows remarry, sieges need big armies and can end on terms, guild rivals and specialties. rules 35: roots 1-12 generator (sim6). newest rules this file knows, shown on the start screen */
+  root.SellswordGame = Game; root.SellswordRules = 38; /* rules 37: movement and time (hours, a steady march along the road, wages at midnight, Lopes). rules 36: the cleaned-up generator (sim7): widows remarry, sieges need big armies and can end on terms, guild rivals and specialties. rules 35: roots 1-12 generator (sim6). newest rules this file knows, shown on the start screen */
   root.sellMoney = n => { n = Math.max(0, n); if (n > 0 && n < 1) return Math.round(n * 10) + ' bits'; const c = Math.round(n); return c.toLocaleString('en-US') + (c === 1 ? ' coin' : ' coins'); };
   if (typeof module !== 'undefined') module.exports = Game;
 })(typeof window !== 'undefined' ? window : globalThis);

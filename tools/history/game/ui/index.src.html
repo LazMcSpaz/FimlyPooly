@@ -317,7 +317,7 @@ $('#capfaces').onclick = e => { const b = e.target.closest('[data-cf]'); if (b) 
 saved = store.get();
 if (saved && saved.opts) { $('#cont').innerHTML = `<div class="pn"><div class="row"><div><b>${esc(saved.title || 'Your company')}</b><div class="dim small">${esc(saved.when || '')} · saved on this device</div></div><button class="go" id="resume">Continue</button></div></div>`; $('#begin').textContent = 'Raise a new company (replaces the saved one)'; }
 $('#cont').onclick = e => { if (e.target.id === 'resume') boot(saved.opts, saved.actions || []); };
-$('#begin').onclick = () => { const w = WORLDS.find(x => x.id === opts.world); boot({ seed: w.seed, world: w.id, rv: 37, capPick: { ...opts.capPick }, people: opts.people, sex: opts.sex, face: opts.face, name: $('#cname').value.trim() || undefined, company: normCo($('#coname').value) }, []); };
+$('#begin').onclick = () => { const w = WORLDS.find(x => x.id === opts.world); boot({ seed: w.seed, world: w.id, rv: 38, capPick: { ...opts.capPick }, people: opts.people, sex: opts.sex, face: opts.face, name: $('#cname').value.trim() || undefined, company: normCo($('#coname').value) }, []); };
 function normCo(s) { s = (s || '').trim() || 'the Red Lantern Company'; if (!/^the /i.test(s)) s = 'the ' + s; return s.replace(/^The /, 'the '); }
 
 // ---- boot: run the island's first hundred years, then replay any saved choices
@@ -372,7 +372,7 @@ async function walkHours(seg, v0, v) { /* rules 37: the marker walks every step 
   $('#whereT').textContent = 'On the road'; $('#drawer').style.display = 'none'; $('#tabs').innerHTML = TABS.map(([k, t, i]) => `<button class="${k === 'map' ? 'on' : ''}">${ic(i, 32)}<span class="lbl">${t}</span></button>`).join('');
   fx.className = 'march'; fx.innerHTML = `<div class="pn" style="padding:4px 10px"><div class="row"><span class="cap" id="fxCap">On the march</span><button class="small" id="fxHalt" style="flex:none">Halt at dusk</button></div><div class="tick"><span id="fxDay"></span><span id="fxCoin"></span></div><div class="hint">tap the map to skip</div></div>`;
   const hb = $('#fxHalt'); if (hb) hb.onclick = e => { e.stopPropagation(); FX.halt = !FX.halt; hb.textContent = FX.halt ? 'Halting at dusk' : 'Halt at dusk'; hb.classList.toggle('go', FX.halt); };
-  const base = mapState(v); const dest = v.dest || base.dest || null; let here = { x: seg[0].x, y: seg[0].y };
+  const base = mapState(v); const dest = v.dest || base.dest || null; let here = { x: seg[0].x, y: seg[0].y }; let hn0 = (v0 && v0.hunters) || [];
   for (let i = 1; i < seg.length; i++) { const f = seg[i];
     if ((!f.pts || f.pts.length < 2) && f.h > 0) { /* rough going: an hour that doesn't reach the next square */ fxTop(f); $('#fxDay').textContent = cap1(f.when || ''); await sleep(f.h * MS_H); continue; }
     if (!f.pts || f.pts.length < 2) { /* a night in camp, or the day turning */ fxTop(f); $('#fxDay').textContent = cap1(f.when || ''); if (f.night || f.dusk || f.days) { $('#mapwrap').classList.add('dusk'); await sleep(MS_NIGHT); $('#mapwrap').classList.remove('dusk'); } continue; }
@@ -380,8 +380,9 @@ async function walkHours(seg, v0, v) { /* rules 37: the marker walks every step 
     const ms = Math.max(60, f.h * MS_H), t0 = performance.now();
     while (true) { const k = FX.skip ? 1 : Math.min(1, (performance.now() - t0) / ms); const d = k * tot; let j = 1; while (j < L.length - 1 && L[j] < d) j++;
       const a = P[j - 1], b = P[j], seglen = (L[j] - L[j - 1]) || 1, fr = Math.min(1, Math.max(0, (d - L[j - 1]) / seglen)); here = { x: a[0] + (b[0] - a[0]) * fr, y: a[1] + (b[1] - a[1]) * fr };
-      wm.set(Object.assign({}, base, { here: { ...here, name: null }, dest })); wm.centerOn(here.x, here.y); fxTop(f); $('#fxDay').textContent = cap1(f.when || '');
-      $('#fxCoin').innerHTML = `${ic('coin', 24)} ${fmt(f.coin)}`; if (k >= 1) break; await new Promise(r => requestAnimationFrame(r)); }
+      const hn = f.hn ? f.hn.map(h => { const p = hn0.find(q => q.id === h.id); return p ? { ...h, x: p.x + (h.x - p.x) * k, y: p.y + (h.y - p.y) * k } : h; }) : base.hunters;
+      wm.set(Object.assign({}, base, { here: { ...here, name: null }, dest, hunters: hn })); wm.centerOn(here.x, here.y); fxTop(f); $('#fxDay').textContent = cap1(f.when || '');
+      $('#fxCoin').innerHTML = `${ic('coin', 24)} ${fmt(f.coin)}`; if (k >= 1) { if (f.hn) hn0 = f.hn; break; } await new Promise(r => requestAnimationFrame(r)); }
   }
   await sleep(200);
 }
@@ -484,11 +485,11 @@ function mapState(v) {
   const FC = window.ISLAND_LAND.cell || .875, NCo = window.ISLAND_LAND.rows[0].length, NRo = window.ISLAND_LAND.rows.length, SEEN = g.G.seen;
   const seenXY = q => { if (!SEEN) return true; const cx = Math.max(0, Math.min(NCo - 1, Math.round(q.x / FC))), cy = Math.max(0, Math.min(NRo - 1, Math.round(q.y / FC))); return !!SEEN[cy * NCo + cx]; };
   const known = v.places.filter(p => p.known || p.ours || (v.at && v.at.name === p.name));
-  return { fog: SEEN ? { ver: v.fogVer, cols: NCo, rows: NRo, cell: FC, data: SEEN } : null, land: window.ISLAND_LAND, roads: v.roads || [], tracks: v.tracks || [], places: known.map(p => ({ name: p.name, x: p.x, y: p.y, tier: p.tier, people: p.people, coast: p.coast })), sites: v.sites.filter(x => x.ours || x.small || x.group || x.band || seenXY(x)), here: { x: v.pos.x, y: v.pos.y, name: v.at ? v.at.name : null }, dest: sel ? { x: sel.x, y: sel.y, name: sel.name, path: sel.plan && sel.plan.path } : (v.dest && v.dest.path ? v.dest : (jobLine(v) || v.dest)), marks, season: v.season };
+  return { fog: SEEN ? { ver: v.fogVer, cols: NCo, rows: NRo, cell: FC, data: SEEN } : null, land: window.ISLAND_LAND, roads: v.roads || [], tracks: v.tracks || [], places: known.map(p => ({ name: p.name, x: p.x, y: p.y, tier: p.tier, people: p.people, coast: p.coast })), sites: v.sites.filter(x => x.ours || x.small || x.group || x.band || seenXY(x)), here: { x: v.pos.x, y: v.pos.y, name: v.at ? v.at.name : null }, hunters: v.hunters || [], dest: sel ? { x: sel.x, y: sel.y, name: sel.name, path: sel.plan && sel.plan.path } : (v.dest && v.dest.path ? v.dest : (jobLine(v) || v.dest)), marks, season: v.season };
 }
 function onMapTap(hit, pt) {
   const v = g.view(); if (v.state !== 'camp') return;
-  let name = hit && (hit.name || (hit.names && hit.names[0])); if (name === '\u0000here') name = null;
+  let name = hit && (hit.name || (hit.names && (hit.names.find(n => v.places.some(p => p.name === n) || v.sites.some(x => x.name === n)) || hit.names[0]))); if (name === '\u0000here') name = null;  /* a town beats a party waiting outside it */
   const place = name && v.places.find(p => p.name === name), site = name && v.sites.find(s => s.name === name);
   const q = place || site || pt; if (!q) return;
   sel = { x: q.x, y: q.y, name: place ? place.name : site ? site.name : null, place, site, plan: g.plan(q.x, q.y) };

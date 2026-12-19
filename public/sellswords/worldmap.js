@@ -282,13 +282,14 @@
   const siteSprites = {}; const siteSprite = (kind, state) => { const key = kind + state; if (siteSprites[key]) return siteSprites[key];
     let key2 = SK; if (state === 'cleared') { key2 = {}; for (const k in SK) { const [r, g, b] = hex(SK[k]), l = Math.round((r * 0.3 + g * 0.59 + b * 0.11) * 0.75 + 30); key2[k] = '#' + [l, l, l].map(v => Math.min(255, v).toString(16).padStart(2, '0')).join(''); } }
     return siteSprites[key] = sprite(SITE[kind], key2, state === 'hostile' ? R[2] : state === 'cleared' ? S[1] : K); };
+  const FOE = sprite(['.kk.', 'krrk', '.rr.', 'kddk', '.kk.'], { k: K, r: R[2], d: R[1] });  /* a party hunting the company (rules 38) */
   const HERO = sprite(['.kk.', 'kssk', '.ss.', 'tsst', '.vv.'], { k: Sk[1], s: R[2], t: R[1], v: Wd[1] });
   const FLAG = sprite(['vss..', 'vssss', 'vsss.', 'v....', 'v....', 'v....'], { v: Wd[1], s: R[2] });
 
   // ---------- the map object ----------
   function create(canvas) {
     const ctx = canvas.getContext('2d'); canvas.style.touchAction = 'none'; canvas.style.display = 'block';
-    const st = { land: null, roads: [], tracks: [], places: [], sites: [], here: null, dest: null, marks: [], season: 'spring' };
+    const st = { land: null, roads: [], tracks: [], places: [], sites: [], hunters: [], here: null, dest: null, marks: [], season: 'spring' };
     let fogCv = null, fogVer = -1, terr = null, bakeKey = '', graph = null, dpr = 1, cw = 0, ch = 0, view = { x: 0, y: 0, z: 16 }, started = false, anim = 0, labels = [], raf = 0;
     const wm = { onTap: null };
 
@@ -345,6 +346,9 @@
       // quest marks: a ring and a red pennant
       for (const q of pts) if (marks.has(q.n)) { ctx.lineWidth = 4; ctx.strokeStyle = K; ctx.beginPath(); ctx.arc(q.x, q.y, 17, 0, 7); ctx.stroke(); ctx.lineWidth = 2.2; ctx.strokeStyle = R[2]; ctx.beginPath(); ctx.arc(q.x, q.y, 17, 0, 7); ctx.stroke();
         boxes.push({ b: blit(FLAG, q.x + 12, q.y - 20), n: q.n, rank: -1 }); }
+      // parties hunting the company: a dark red figure in a red ring; one only your scouts have seen is drawn faint
+      for (const h of st.hunters || []) { const [fx2, fy2] = toS(h); if (fx2 < -30 || fy2 < -30 || fx2 > cw + 30 || fy2 > ch + 30) continue; ctx.globalAlpha = h.seen ? 1 : .55; ctx.lineWidth = 5; ctx.strokeStyle = K; ctx.beginPath(); ctx.arc(fx2, fy2, 11, 0, 7); ctx.stroke(); ctx.lineWidth = 2.6; ctx.strokeStyle = R[2]; ctx.beginPath(); ctx.arc(fx2, fy2, 11, 0, 7); ctx.stroke();
+        boxes.push({ b: blit(FOE, fx2, fy2), n: h.name, rank: -1 }); pts.push({ n: h.name, x: fx2, y: fy2, foe: 1 }); ctx.globalAlpha = 1; }
       // the player
       if (st.here) { const [hx, hy] = toS(st.here), own = boxes.find(o => o.n === st.here.name && o.rank < 5), hr = Math.max(15, own ? Math.hypot(own.b[2], own.b[3]) / 2 - 1 : 0); ctx.lineWidth = 6; ctx.strokeStyle = K; ctx.beginPath(); ctx.arc(hx, hy, hr, 0, 7); ctx.stroke(); ctx.lineWidth = 3.2; ctx.strokeStyle = Au[2]; ctx.beginPath(); ctx.arc(hx, hy, hr, 0, 7); ctx.stroke();
         const b = blit(HERO, hx + hr * 0.72, hy + hr * 0.72); boxes.push({ b: [hx - hr - 3, hy - hr - 3, hr * 2 + 6, hr * 2 + 6], n: st.here.name || '\u0000here', rank: -1 }, { b, n: st.here.name || '\u0000here', rank: -1 }); }
@@ -355,6 +359,7 @@
       for (const p of st.places || []) L.push({ n: p.name, x: 0, y: 0, pri: (p.name === atName ? -3 : p.name === destName ? -2 : marks.has(p.name) ? -1 : 0) * 10 + order[p.tier], size: { great: 17, large: 15.5, town: 14, village: 12.5 }[p.tier] || 13, r: { great: 16, large: 14, town: 11, village: 9 }[p.tier] || 9, q: p, kind: 'place' });
       if (view.z >= 22) for (const x of st.sites || []) L.push({ n: x.name, pri: marks.has(x.name) || x.name === destName ? -5 : 8, size: 12, r: 9, q: x, kind: 'site', it: 1 });
       else for (const x of st.sites || []) if (marks.has(x.name) || x.name === destName) L.push({ n: x.name, pri: -5, size: 12, r: 9, q: x, kind: 'site', it: 1 });
+      for (const h of st.hunters || []) L.push({ n: h.name, pri: -6, size: 12, r: 11, q: h, kind: 'site', it: 1 });  /* hunters are always named */
       L.sort((a, b) => a.pri - b.pri);
       const occ = boxes.map(o => ({ ...o, b: [o.b[0] + 2, o.b[1] + 2, o.b[2] - 4, o.b[3] - 4] }));
       for (const l of L) { const [sx, sy] = toS(l.q); if (sx < -150 || sy < -40 || sx > cw + 150 || sy > ch + 40) continue; ctx.font = `${Math.round(l.size * 1.35)}px "Jersey 10", "DotGothic16", sans-serif`; const tw = ctx.measureText(l.n).width, th = l.size, pad = 3;
