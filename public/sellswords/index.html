@@ -214,6 +214,7 @@ details summary{cursor:pointer}
 <style>
 #fx{display:none;position:fixed;inset:0;z-index:30;background:rgba(10,8,6,.55);align-items:center;justify-content:center;padding:12px}
 #fx.march{background:none;align-items:flex-end;padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+#mapwrap{transition:filter .25s}#mapwrap.dusk{filter:brightness(.45) saturate(.6)} /* rules 37: night in camp on the march */
 #fx .pn{width:100%;max-width:420px;text-align:center}
 #fx canvas{width:100%;max-width:384px;aspect-ratio:160/96;image-rendering:pixelated;border:4px solid var(--K);background:#141a22;display:block;margin:4px auto}
 #fx .cap{font-family:"Jersey 10",sans-serif;font-size:24px}
@@ -325,7 +326,7 @@ $('#capfaces').onclick = e => { const b = e.target.closest('[data-cf]'); if (b) 
 saved = store.get();
 if (saved && saved.opts) { $('#cont').innerHTML = `<div class="pn"><div class="row"><div><b>${esc(saved.title || 'Your company')}</b><div class="dim small">${esc(saved.when || '')} · saved on this device</div></div><button class="go" id="resume">Continue</button></div></div>`; $('#begin').textContent = 'Raise a new company (replaces the saved one)'; }
 $('#cont').onclick = e => { if (e.target.id === 'resume') boot(saved.opts, saved.actions || []); };
-$('#begin').onclick = () => { const w = WORLDS.find(x => x.id === opts.world); boot({ seed: w.seed, world: w.id, rv: 36, capPick: { ...opts.capPick }, people: opts.people, sex: opts.sex, face: opts.face, name: $('#cname').value.trim() || undefined, company: normCo($('#coname').value) }, []); };
+$('#begin').onclick = () => { const w = WORLDS.find(x => x.id === opts.world); boot({ seed: w.seed, world: w.id, rv: 37, capPick: { ...opts.capPick }, people: opts.people, sex: opts.sex, face: opts.face, name: $('#cname').value.trim() || undefined, company: normCo($('#coname').value) }, []); };
 function normCo(s) { s = (s || '').trim() || 'the Red Lantern Company'; if (!/^the /i.test(s)) s = 'the ' + s; return s.replace(/^The /, 'the '); }
 
 // ---- boot: run the island's first hundred years, then replay any saved choices
@@ -351,7 +352,7 @@ function boot(o, actions) {
     const t0 = performance.now(); while (W.year < 400 && performance.now() - t0 < 40) A.tick();
     $('#loadBar').style.width = Math.round(100 * (1 - (400 - W.year) / total)) + '%'; $('#loadY').textContent = 'Year ' + W.year;
     if (W.year < 400) return setTimeout(step, 0);
-    g = window.SellswordGame(A, { ...o, theme: wo ? wo.theme : 'standard', render: A.line, land: window.ISLAND_LAND });
+    g = window.SellswordGame(A, { ...o, theme: wo ? wo.theme : 'standard', render: A.line, land: window.ISLAND_LAND }); window.__ssg = g; /* for browser tests */
     { const v0 = g.view.bind(g), p0 = g.plan && g.plan.bind(g); g.view = (...a) => canonDeep(v0(...a)); if (p0) g.plan = (...a) => canonDeep(p0(...a)); }
     if (actions.length) { $('#loadT').textContent = 'Retracing your company’s steps…'; for (const [t, a] of actions) g.act(t, a); }
     saveMeta = o; { const nv = g.view().notice; seenNotice = nv ? nv.id : 0; } $('#load').style.display = 'none'; $('#app').style.display = 'flex';
@@ -360,19 +361,39 @@ function boot(o, actions) {
   setTimeout(step, 30);
 }
 function act(t, a) { if (FX.busy) return; sel = null; const v0 = g.view(); g.act(t, a); const v = g.view(); store.set({ opts: saveMeta, actions: g.G.actions, title: `${v.company} — ${v.cap ? v.cap.name : ''}`, when: v.when });
-  const done = () => { render(); if (t === 'march' && wm) wm.centerOn(v.pos.x, v.pos.y); };
+  const done = () => { render(); if (t === 'march' && wm) wm.centerOn(v.pos.x, v.pos.y);
+    if (v.contNow && v.cont && v.state === 'camp' && !v.event) { const c = v.cont; if (FX.halt) { FX.halt = false; act('halt'); } else if (FX.on) setTimeout(() => act('march', [c.x, c.y, c.name]), 120); } else FX.halt = false; }; /* with animations off, the Carry on button takes the next day */ /* rules 37: a march goes a day at a time; carry on at dawn unless halted */
   const kind = animKind(t, a, v0, v); if (FX.on && kind) playTime(kind, v0, v).catch(() => {}).finally(done); else done(); }
 
 // ---- the passage of time: marching on the map, a day-and-night scene for waiting, a page for each season
 const FX = { on: (() => { try { return localStorage.getItem('ss-anim') !== 'off'; } catch (e) { return true; } })(), busy: false, skip: false };
-function animKind(t, a, v0, v) { const tl = v.tl || []; if (tl.length < 2) return null; const days = tl.reduce((n, f) => n + (f.days || 0), 0); const seasons = tl.some(f => f.season);
-  if (!days && !seasons) return null;
+function animKind(t, a, v0, v) { const tl = v.tl || []; if (tl.length < 2) return null; const days = tl.reduce((n, f) => n + (f.days || 0), 0); const seasons = tl.some(f => f.season); const hrs = tl.reduce((n, f) => n + (f.h || 0), 0);
+  if (!days && !seasons && !hrs) return null;
   const moved = tl.some((f, i) => i && Math.hypot(f.x - tl[i - 1].x, f.y - tl[i - 1].y) > .5);
   if (t === 'march' || (t === 'scene' && v0.scene && v0.scene.kind === 'road') || (moved && t !== 'explore' && t !== 'scoutparty')) return 'march';
   if (t === 'scene' && a === 'scout') return 'scout';
   if (t === 'rest') return a === 'heal' ? 'mend' : 'camp';
   if (t === 'labour') return 'town'; if (t === 'drill') return 'drill'; if (t === 'explore' || t === 'scoutparty') return 'scout';
   if (days >= 3) return 'wait'; return seasons ? 'season' : null; }
+async function walkHours(seg, v0, v) { /* rules 37: the marker walks every step of the road at a steady pace; nights pass quickly */
+  const MS_H = 230, MS_NIGHT = 420; const fx = $('#fx'); fx.style.display = 'flex';
+  tab = 'map'; $('#mapwrap').style.display = ''; $('#page').style.display = 'none'; $('#modal').style.display = 'none';
+  $('#whereT').textContent = 'On the road'; $('#drawer').style.display = 'none'; $('#tabs').innerHTML = TABS.map(([k, t, i]) => `<button class="${k === 'map' ? 'on' : ''}">${ic(i, 32)}<span class="lbl">${t}</span></button>`).join('');
+  fx.className = 'march'; fx.innerHTML = `<div class="pn" style="padding:4px 10px"><div class="row"><span class="cap" id="fxCap">On the march</span><button class="small" id="fxHalt" style="flex:none">Halt at dusk</button></div><div class="tick"><span id="fxDay"></span><span id="fxCoin"></span></div><div class="hint">tap the map to skip</div></div>`;
+  const hb = $('#fxHalt'); if (hb) hb.onclick = e => { e.stopPropagation(); FX.halt = !FX.halt; hb.textContent = FX.halt ? 'Halting at dusk' : 'Halt at dusk'; hb.classList.toggle('go', FX.halt); };
+  const base = mapState(v); const dest = v.dest || base.dest || null; let here = { x: seg[0].x, y: seg[0].y };
+  for (let i = 1; i < seg.length; i++) { const f = seg[i];
+    if ((!f.pts || f.pts.length < 2) && f.h > 0) { /* rough going: an hour that doesn't reach the next square */ fxTop(f); $('#fxDay').textContent = cap1(f.when || ''); await sleep(f.h * MS_H); continue; }
+    if (!f.pts || f.pts.length < 2) { /* a night in camp, or the day turning */ fxTop(f); $('#fxDay').textContent = cap1(f.when || ''); if (f.night || f.dusk || f.days) { $('#mapwrap').classList.add('dusk'); await sleep(MS_NIGHT); $('#mapwrap').classList.remove('dusk'); } continue; }
+    const P = f.pts, L = [0]; for (let k = 1; k < P.length; k++) L.push(L[k - 1] + Math.hypot(P[k][0] - P[k - 1][0], P[k][1] - P[k - 1][1])); const tot = L[L.length - 1] || 1;
+    const ms = Math.max(60, f.h * MS_H), t0 = performance.now();
+    while (true) { const k = FX.skip ? 1 : Math.min(1, (performance.now() - t0) / ms); const d = k * tot; let j = 1; while (j < L.length - 1 && L[j] < d) j++;
+      const a = P[j - 1], b = P[j], seglen = (L[j] - L[j - 1]) || 1, fr = Math.min(1, Math.max(0, (d - L[j - 1]) / seglen)); here = { x: a[0] + (b[0] - a[0]) * fr, y: a[1] + (b[1] - a[1]) * fr };
+      wm.set(Object.assign({}, base, { here: { ...here, name: null }, dest })); wm.centerOn(here.x, here.y); fxTop(f); $('#fxDay').textContent = cap1(f.when || '');
+      $('#fxCoin').innerHTML = `${ic('coin', 24)} ${fmt(f.coin)}`; if (k >= 1) break; await new Promise(r => requestAnimationFrame(r)); }
+  }
+  await sleep(200);
+}
 const sleep = ms => new Promise(res => { const t0 = performance.now(); const tick = () => (FX.skip || performance.now() - t0 >= ms) ? res() : requestAnimationFrame(tick); tick(); });
 function fxTop(f) { if (!f) return; $('#whenT').textContent = f.when; const c = $('#coinV'); if (c) c.textContent = f.coin >= 1e6 ? (f.coin / 1e6).toFixed(1) + 'M' : f.coin >= 1e5 ? Math.floor(f.coin / 1e3) + 'k' : fmt(f.coin); }
 async function playTime(kind, v0, v) {
@@ -386,6 +407,7 @@ async function playTime(kind, v0, v) {
   } finally { fx.style.display = 'none'; fx.className = ''; fx.innerHTML = ''; fx.onclick = null; FX.busy = false; }
 }
 async function playStretch(kind, seg, v0, v) {
+  if (kind === 'march' && seg.some(f => f.h != null)) return walkHours(seg, v0, v);
   const days = seg.reduce((n, f) => n + (f.days || 0), 0); if (!days || kind === 'season') return;
   const ms = Math.max(1100, Math.min(3600, days * (kind === 'march' ? 320 : 260)));
   const fx = $('#fx'); fx.style.display = 'flex';

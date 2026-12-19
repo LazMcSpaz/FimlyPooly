@@ -641,7 +641,7 @@ return API;
     const cname = opts.company || 'the Red Lantern Company';
     const short = cname.replace(/^the /, '').replace(/ Company$/, '');
     const FN = cname;
-    const when = () => `day ${Math.min(G.day, SEASON_DAYS - 1) + 1} of ${SEASON[W.season]}, ${W.year}`;
+    const when = () => `day ${Math.min(G.day, SEASON_DAYS - 1) + 1} of ${SEASON[W.season]}, ${W.year}${RV >= 37 && !LEGACY ? `, ${Math.floor(G.H ?? 8)}:00` : ''}`;
     // family names stored as 'of the Saltpans' would read 'the of the Saltpans family'
     const tidy = t => typeof t !== 'string' ? t : t.replace(/\b([Tt]he (?:[A-Z][\w-]* )*[A-Z][\w-]*s(?: of [A-Z][\w-]+)?) ((?:raided|attacked)[^.]*?) and was driven off/g, '$1 $2 and were driven off').replace(/\b([Tt])he of the ([^\s,.]+) and of the ([^\s,.]+) families/g, '$1he $2 and $3 families').replace(/\b([Tt])he of the ([^,.]+?) (family|families)\b/g, '$1he $2 $3');
     // ==== FINAL WORDING PASS (display only). Nothing below touches the dice or the saved state: these helpers only
@@ -894,13 +894,15 @@ return API;
       scouts: { name: 'Scouts', what: ['Two outriders', 'A scout troop', 'Paid eyes in every town'], buy: [100, 250, 500], day: [20, 50, 90], eff: RV >= 9 ? 'fewer ambushes on the road; they forage and hunt for the company out in the country; from level 2, jobs from further away and more finds when exploring' : 'fewer ambushes on the road; from level 2, jobs from further away and more finds when exploring' },
       banner: { name: 'Banner', what: ['A painted banner', 'A standard-bearer', 'A standard, drummer and piper'], buy: [60, 150, 300], day: [0, 12, 30], eff: '+20% renown a level; heart (morale) never drops below 10 per level; at level 3 no one deserts' },
     };
+    if (RV >= 37) GEAR.mounts = { name: 'Lopes', what: ['Lopes for the scouts and officers', 'Lopes for half the company', 'A Lope for every sword'], buy: [300, 900, 2000], day: [4, 10, 22], eff: '+10% marching speed a level (escorts still go at cart pace)' };
+    if (RV >= 37 && G.gear.mounts == null) G.gear.mounts = 0; /* LEGACY is set later; rules 37 games are never legacy */
     const kitValue = (lv = G.gear) => (lv.armour ? GEAR.armour.kit.slice(0, lv.armour).reduce((a, b) => a + b, 0) : 0) + (lv.weapons ? GEAR.weapons.kit.slice(0, lv.weapons).reduce((a, b) => a + b, 0) : 0);
     const gearCost = k => { const g = GEAR[k], lv = G.gear[k]; if (lv >= 3) return null; return g.kit ? g.kit[lv] * Math.max(1, G.men.length) : g.buy[lv]; };
     const fameMul = () => 1 + Math.min(.25, Math.max(0, (G.renown || 0) - 200) / 3200); // men ask more of a name that is known
     const wageDay = m => RV >= 12 && m.uq != null ? uqWage(m) : (7 + 3 * m.lvl) * (m.trait === 'mage' ? 2.2 : m.trait === 'knife' ? 1.3 : 1) * fameMul();
     const wagesDay = () => [...G.men, ...(G.bands || []).flatMap(b => [b.capt, ...b.men]), ...(G.away || []).map(a => a.m), ...(G.stewMen || [])].reduce((s, m) => s + wageDay(m), 0) * (RV >= 18 && !LEGACY && (G.perks || []).includes('thrift') ? .95 : 1) * heartWage();
-    const campUpDay = () => G.men.length * kitValue() * .02 / SEASON_DAYS + ['pack', 'surgeon', 'scouts', 'banner'].reduce((s, k) => s + (G.gear[k] ? GEAR[k].day[G.gear[k] - 1] : 0), 0); // the men here and their staff, not bands or towns
-    const upkeepDay = () => (G.men.length + (G.bands || []).reduce((s, b) => s + 1 + b.men.length, 0)) * kitValue() * .02 / SEASON_DAYS + ['pack', 'surgeon', 'scouts', 'banner'].reduce((s, k) => s + (G.gear[k] ? GEAR[k].day[G.gear[k] - 1] : 0), 0) + holdUpDay();
+    const campUpDay = () => G.men.length * kitValue() * .02 / SEASON_DAYS + ['pack', 'surgeon', 'scouts', 'banner', 'mounts'].reduce((s, k) => s + (G.gear[k] ? GEAR[k].day[G.gear[k] - 1] : 0), 0); // the men here and their staff, not bands or towns
+    const upkeepDay = () => (G.men.length + (G.bands || []).reduce((s, b) => s + 1 + b.men.length, 0)) * kitValue() * .02 / SEASON_DAYS + ['pack', 'surgeon', 'scouts', 'banner', 'mounts'].reduce((s, k) => s + (G.gear[k] ? GEAR[k].day[G.gear[k] - 1] : 0), 0) + holdUpDay();
 
     function newMan(people, lvl) {
       const tr = r() < .45 ? PEOPLE_TRAIT[people] : r() < .5 ? 'archer' : null;
@@ -1051,6 +1053,7 @@ return API;
     // festivals, town wear, keeps, grudges) rather than inventing it. New games only.
     function R27() { return RV >= 27 && !LEGACY && !!W.keeps; }
     function R31() { return RV >= 31 && R30(); } // heart reaches further, Dec 2026
+    function R37() { return RV >= 37 && R31(); } // movement and time: hours, a steady march along the road, wages at midnight (plan step 1)
     // rules 32 (Dec 18 2026) changes no game rule: new games grow their island with the newer generator (sim3.bundle.js)
     // rules 34 (Dec 18 2026): generator with herds, stocks (salt, timber, metal), crop mixes and local grain prices (sim5.bundle.js)
     // rules 33 (Dec 18 2026): island names and creatures (sim4.bundle.js). Real-world animals and crops in game text are swapped for
@@ -3489,6 +3492,7 @@ return API;
       const path = findPath(G.pos, to, carts()); if (!path) { feed('No way over land from here to there.', 'bad'); return false; }
       const escort = G.job && (G.job.kind === 'escort' || G.job.kind === 'smuggle'); const days = daysFor(path.miles, escort); if (G.job && G.job.caravan && G.job.paidT == null) G.job.paidT = G.T;   // rules 17: caravan wages run from when the carts set out
       const pl16 = RV >= 16 && !LEGACY ? pathLine(path) : null; G.lastTrip = { miles: Math.round(path.dist), days, ...(pl16 ? { path: pl16 } : {}) }; G.dest = { x, y, name: o.name || placeAt(to) || null, ...(pl16 ? { path: pl16 } : {}) };
+      if (R37()) return march37(x, y, o, path, escort);
       const per = (path.cells.length - 1) / days; let d;
       G.state = 'march';
       for (d = 1; d <= days && !G.over; d++) {
@@ -3510,6 +3514,57 @@ return API;
       arrive();
       return true;
     }
+    // ---- rules 37: the march in hours. The company marches from dawn (7) to dusk (17), camps for the night, and the day turns at
+    // midnight, when wages are paid. Each day's march is one step the player can stop after; tapping a point on the route stops there.
+    // The checks the old day-steps made once a day (the wild, road beats, tolls, nemeses, ambushes) are made once a marching day,
+    // at an hour drawn when the day starts, so they come as often as before but happen on the road.
+    const MARCH_FROM = 7, MARCH_TO = 17;
+    function mph37(escort) { const wounded = G.men.length ? G.men.filter(m => m.wound).length / G.men.length : 0;
+      const v = speed(escort) / (MARCH_TO - MARCH_FROM) * (escort ? 1 : (1 + .1 * (G.gear.mounts || 0)) * (1 + .05 * (G.gear.scouts || 0))) * (1 - .35 * wounded);
+      return Math.max(.3, v); }  /* miles of going an hour: pack beasts, Lopes and the Swift charm help, scouts find the easier way, the wounded slow everyone */
+    const tripTime = h => h < 20 ? `${Math.max(1, Math.round(h))} hour${Math.round(h) === 1 ? '' : 's'}` : `${Math.round(h / 24) || 1} day${Math.round(h / 24) > 1 ? 's' : ''}`;
+    const hourWord = h => { const hh = Math.floor(((h % 24) + 24) % 24); return `${hh}:00`; };
+    function dayTurn() { G.H -= 24; advance(1); }  /* midnight: the day turns and wages are paid, wherever the company is */
+    function march37(x, y, o, path, escort) {
+      const to = { x, y }, cells = path.cells, n = cells.length - 1; if (G.H == null) G.H = 8;
+      const goingOn = !!(G.trip37 && G.trip37.x === x && G.trip37.y === y); G.cont37 = false;  /* the same trip, carried on at dawn or after a scene on the road */
+      if (!goingOn) G.trip37 = { x, y, T: G.T, h: G.H, miles: 0, left: 0 };
+      if (n === 0 && Math.hypot(G.pos.x - x, G.pos.y - y) < .5) { G.dest = null; G.resume = null; G.trip37 = null; feed('The company is already there.', 'company'); return false; }
+      const stepCost = i => costAt(cells[i][0], cells[i][1]) * (cells[i][0] !== cells[i - 1][0] && cells[i][1] !== cells[i - 1][1] ? 1.414 : 1) * MILES_PER_CELL;
+      let i = 0; const nearest = cells.reduce((b, c, k) => Math.hypot(c[0] * CELL - G.pos.x, c[1] * CELL - G.pos.y) < Math.hypot(cells[b][0] * CELL - G.pos.x, cells[b][1] * CELL - G.pos.y) ? k : b, 0); i = nearest;
+      const TR = G.trip37; let left = TR.left || 0; const keep = () => { TR.left = left; };  /* progress into a part-crossed square carries over to the next day */
+      const camp = (contNow) => { G.state = 'camp'; G.at = enterAt(G.pos); if (contNow) { G.resume = { x, y, name: o.name || null }; G.cont37 = true; G.contNow = true; } };
+      const hours = () => (G.T - TR.T) * 24 + G.H - TR.h;  /* the whole trip, nights included */
+      G.state = 'march';
+      // night or before dawn: wait for the morning (the day turns at midnight on the way)
+      if (G.H >= MARCH_TO || G.H < MARCH_FROM) { if (G.H >= MARCH_TO) { G.H = 24; dayTurn(); if (G.over) { G.state = 'over'; return true; } if (G.halted || G.events.length) { if (G.halted) feed('The company halted to deal with its letters before the season turned.', 'company'); keep(); camp(false); return true; } } G.H = MARCH_FROM; tlPush({ h: 0, night: 1 }); }
+      if (G.chk37 == null || G.chk37.T !== G.T) G.chk37 = { T: G.T, h: MARCH_FROM + 1 + r() * (MARCH_TO - MARCH_FROM - 2), done: false };  /* one roll of the road checks a day, even across legs */
+      const checkH = G.chk37.h; let checked = G.chk37.done || G.H > checkH, dayPts = [];
+      while (i < n) {
+        if (G.H >= MARCH_TO) { keep(); G.lastTrip = { ...(G.lastTrip || {}), hours: Math.round(hours()), miles: Math.round(TR.miles) }; camp(true); tlPush({ h: 0, dusk: 1 }); return true; }  /* dusk: make camp; the next step carries on at dawn */
+        const v = mph37(escort); let budget = v * Math.min(1, MARCH_TO - G.H), used = 0; const pts = [[G.pos.x, G.pos.y]];
+        while (i < n) { const c = stepCost(i + 1) - left; if (c > budget - used) { left += budget - used; used = budget; break; } used += c; left = 0; i++; pts.push([cells[i][0] * CELL, cells[i][1] * CELL]); }
+        const took = i >= n ? used / v : Math.min(1, MARCH_TO - G.H); TR.miles += used; G.H += took; G.pos = { x: cells[i][0] * CELL, y: cells[i][1] * CELL };
+        if (R25()) { const st = Math.max(1, Math.floor(sightRad() / 2)); for (let k = 0; k < pts.length; k += st) reveal({ x: pts[k][0], y: pts[k][1] }, sightRad()); }
+        reveal(G.pos, sightRad()); for (const gp of GRP()) if (!gst(gp).found && du(gp, G.pos) < 1.6) findGroup(gp);
+        dayPts.push(...pts.map(([px, py]) => ({ x: px, y: py }))); tlPush({ h: took, pts });
+        if (i >= n) break;
+        if (!checked && G.H >= checkH) { checked = true; G.chk37.done = true; if (march37Checks(x, y, o, escort, dayPts, to)) { keep(); G.lastTrip = { ...(G.lastTrip || {}), hours: Math.round(hours()), miles: Math.round(TR.miles) }; return true; } }
+      }
+      G.lastTrip = { ...(G.lastTrip || {}), hours: Math.round(hours()), miles: Math.round(TR.miles) }; G.trip37 = null;
+      G.state = 'camp'; G.pos = { x, y }; G.at = enterAt(G.pos); if (G.at) G.pos = { x: W.places[G.at].x, y: W.places[G.at].y };
+      G.dest = null; G.resume = null; G.cont37 = false; arrive(); return true;
+    }
+    function march37Checks(x, y, o, escort, pts, to) {  /* the old once-a-day road checks, made at the day's drawn hour */
+      const stop = () => { G.state = 'camp'; G.at = enterAt(G.pos); G.lastTrip.cut = 1; };
+      if (G.events.length && G.events[0].kind === 'heir') { stop(); return true; }
+      if (!escort && G.T - (G.wildT || -99) > 6 && !placeAt(G.pos) && du(nearestTown(G.pos), G.pos) > 4 && r() < .06) { G.wildT = G.T; stop(); G.at = null; G.resume = { x, y, name: o.name }; wildScene(); return true; }
+      if (G.job && G.job.jobBeats && du(to, G.job) <= 3 && roadBeatDue(G.job)) { stop(); G.resume = { x, y, name: o.name }; roadScene(G.job); return true; }
+      if (R26() && !escort && !G.events.length) { const tk = tollPick(pts.filter((p, k) => k % 2 === 0)); const rm = tk ? null : roadPick(); if (tk || rm) { stop(); G.resume = { x, y, name: o.name }; G.rdT = G.T; if (tk) tollMeet(tk); else rm(); if (G.state !== 'scene') G.resume = null; return true; } }
+      const nmb = !escort ? nemPick() : null; if (nmb) { stop(); nemAmbush(nmb); return true; }
+      const odds = ((escort ? G.job.ambush : .012) * (THEME === 'outlaws' ? 1.8 : 1) + threatNear(G.pos) * .006) * (charm('luck') ? .5 : 1) * (G.job && G.job.prep && G.job.prep.guide ? .6 : 1); const scout = G.gear.scouts ? 1 - .25 * G.gear.scouts : 1;
+      if (r() < odds * scout) { stop(); encounter(escort); return true; }
+      return false; }
     function encounter(escort) {
       const E = 3 + r() * 7 + threatNear(G.pos) * 2 + power() * .25 * r(); // bandits choose prey they think they can take
       const beastNear = W.beasts.find(b => !b.dead && b.lair && W.places[b.lair] && du(W.places[b.lair], G.pos) < 10 && b.tier === 'lesser');
@@ -3520,15 +3575,15 @@ return API;
     function arrive() {
       errandsTick();
       if (G.at) { repArrive(G.at); woundArrive(G.at); if (RV >= 3) { const ts = G.taleSeen || (G.taleSeen = {}); if (G.T - (ts[G.at] ?? -999) > 150) { const tl = talesAbout(G.at); if (tl) { ts[G.at] = G.T; feed(tl, 'company'); } } lawArrive(G.at); } if (R26()) r26Arrive(G.at); if (R28()) for (const m of meetHere()) feed(`${m.who} is here in ${G.at} and wants to speak with you. (See Stories under House.)`, 'ours'); }
-      if (G.at) { const lt = G.lastTrip, dd = lt ? `${lt.days} day${lt.days === 1 ? '' : 's'}` : ''; const hf = facOf(G.at);
+      if (G.at) { const lt = G.lastTrip, dd = lt ? (R37() && lt.hours != null ? tripTime(lt.hours) : `${lt.days} day${lt.days === 1 ? '' : 's'}`) : ''; const hf = facOf(G.at);
         feed(!lt ? `The company came to ${G.at}.` : vpick('arr' + G.T + G.at, [`The company came to ${G.at} (${dd}, ${lt.miles} miles).`, `After ${dd} on the road (${lt.miles} miles), the company came to ${G.at}${hf && hf.name !== FN ? `, a town of ${hf.name}` : ''}.`, `The company reached ${G.at}: ${lt.miles} miles in ${dd}.`])); }
-      else if (!(G.shut && W.places[G.shut] && du(G.pos, W.places[G.shut]) < 1)) feed(`The company made camp ${inTerrain(G.pos)}${G.lastTrip ? ` after ${G.lastTrip.days} day${G.lastTrip.days === 1 ? '' : 's'} on the march` : ''}.`);
+      else if (!(G.shut && W.places[G.shut] && du(G.pos, W.places[G.shut]) < 1)) feed(`The company made camp ${inTerrain(G.pos)}${G.lastTrip ? ` after ${R37() && G.lastTrip.hours != null ? tripTime(G.lastTrip.hours) : `${G.lastTrip.days} day${G.lastTrip.days === 1 ? '' : 's'}`} on the march` : ''}.`);
       const j = G.job; if (!j) return;
       if (j.caravan && j.leg < j.route.length - 1 && (G.at === j.place || (G.shut === j.place && W.places[j.place] && du(G.pos, W.places[j.place]) <= 2.5))) { caravanStop(j); return; }
       if (j.kind === 'escort' || j.kind === 'smuggle') { if (G.at === j.place || (G.shut === j.place && W.places[j.place] && du(G.pos, W.places[j.place]) <= 2.5)) { if (j.caravan) j.pay = caravanDue(j) + j.bonus; if (j.kind === 'smuggle' && r() < j.caught) { A.L(j.holder, FN).griev += 2; warmFaction(j.holder, -2); feed(`Toll-keepers of ${j.holder} caught the crates at ${j.place}. ${cap1(j.holder)} will remember; ${j.guild} still pay half.`, 'bad'); guildPay(j, .5); }
         else { storyJobEnd(j, 'win'); const pay = j.kind === 'smuggle' ? guildPay(j, 1) : payOutQuiet(j); feed(j.kind === 'smuggle' && pay < Math.round(j.gpay) - 1 ? `${j.title}: delivered. ${guildPaidLine(j, pay, Math.round(j.gpay))}` : R30() && pay <= 0 ? `${j.title}: delivered.` : `${j.title}: delivered. Paid ${money(pay)}.`, 'good'); repJob(j, true); } if (j.jobBeats) chronAdd(j.title, true, (j.story || []).concat([`The company reached ${j.place} with the ${j.kind === 'smuggle' ? 'goods' : 'carts'}.`]), []); G.job = null; } return; }
       if (!stillThere(j)) { storyJobEnd(j, 'gone'); feed(`${j.title}: someone else got there first. No one owes you for it.`, 'company'); refundAdv(j, 'The job is gone.'); G.job = null; G.dest = null; return; }
-      if (!j.own && !j.self && j.kind !== 'war' && G.lastTrip && G.lastTrip.days > 6) { const sw = guilds().find(x => x.kind === 'swords' && x.halls.some(h => W.places[h] && du(W.places[h], j) < 25) && (x.members || []).length > 3); if (sw && r() < .12) { feed(`${cap1(sw.name)} got to ${j.title.toLowerCase().replace(/^./, c => c)} before you and took the pay.`, 'bad'); G.job = null; G.dest = null; return; } }
+      if (!j.own && !j.self && j.kind !== 'war' && !(R37() && j.sid) && G.lastTrip && (R37() && G.lastTrip.hours != null ? G.lastTrip.hours / 24 : G.lastTrip.days) > 6) { const sw = guilds().find(x => x.kind === 'swords' && x.halls.some(h => W.places[h] && du(W.places[h], j) < 25) && (x.members || []).length > 3); if (sw && r() < .12) { feed(`${cap1(sw.name)} got to ${j.title.toLowerCase().replace(/^./, c => c)} before you and took the pay.`, 'bad'); G.job = null; G.dest = null; return; } }
       if (du(G.pos, j) <= 2.5 && j.kind !== 'garrison') { if (j.kind === 'debt' && r() < .4) { settleDebt(j, true); return; } engage(j); }
     }
 
@@ -6020,7 +6075,7 @@ return API;
     }
 
     // ---- player inputs
-    function act(type, arg) { if (RV >= 12 && opts.world && !G.uqs) G.uqs = makeCast(); if (RV >= 18 && !LEGACY && G.state === 'camp') { rankTick(); ambTick(); storyTick(); partiesTick(); } if (RV >= 14 && opts.world) { if (!G.roadT) G.roadT = live().map(p => p.name).sort(); if (!ROADLINES) buildRoads(G.roadT); } G.halted = false; G.tl = []; tlPush(); const T0act = G.T; const c0act = RV >= 9 && !LEGACY ? pf$().coin : null; if (c0act != null) G._booked = 0; const m0act = G.morale; act0(type, arg); heartNote(type, m0act); if (c0act != null && !G.over) { const rest = pf$().coin - c0act - (G._booked || 0); if (Math.abs(rest) >= 1) book(rest, ACT_BOOK[type] || 'Other', null); G._booked = 0; } if (RV >= 9 && !LEGACY && G.state === 'camp' && !G.over && !G.events.length) { const d = (G.dues || []).find(x => x.pend && G.T >= (x.askT || 0)); if (d) { G.events.push(dueEvent(d)); d.pend = null; } else collectorsTick(); } if (G.state === 'camp' && !G.over) pushOut(type); if (!LEGACY && G.state === 'camp' && !G.over && (G.T > T0act || type === 'done')) talkTick(); if (G.debrief && G.state === 'camp' && !G.over) { const d = G.debrief; G.debrief = null; openDebrief(d); } tlPush({ end: true }); { const c0 = capP(); if (!G.over && (!c0 || c0.died)) checkCaptain(); } if (!G.over && G.state === 'camp' && !G.men.length && !G.bands.length && !(G.away || []).length && !pf$().places.length && pf$().coin < 100) { G.over = true; G.state = 'over'; feed('No swords left and no coin to hire more. The company is finished.', 'bad'); } if (!G.over && G.at && G.state === 'camp' && !G.events.length) { board(); pool(); } }
+    function act(type, arg) { if (RV >= 12 && opts.world && !G.uqs) G.uqs = makeCast(); if (RV >= 18 && !LEGACY && G.state === 'camp') { rankTick(); ambTick(); storyTick(); partiesTick(); } if (RV >= 14 && opts.world) { if (!G.roadT) G.roadT = live().map(p => p.name).sort(); if (!ROADLINES) buildRoads(G.roadT); } G.halted = false; G.tl = []; tlPush(); G.contNow = false; if (RV >= 37 && type !== 'march' && type !== 'halt' && type !== 'scene' && type !== 'event' && type !== 'letter') { if (G.cont37) { G.cont37 = false; G.resume = null; } G.trip37 = null; } const T0act = G.T; const c0act = RV >= 9 && !LEGACY ? pf$().coin : null; if (c0act != null) G._booked = 0; const m0act = G.morale; act0(type, arg); heartNote(type, m0act); if (c0act != null && !G.over) { const rest = pf$().coin - c0act - (G._booked || 0); if (Math.abs(rest) >= 1) book(rest, ACT_BOOK[type] || 'Other', null); G._booked = 0; } if (RV >= 9 && !LEGACY && G.state === 'camp' && !G.over && !G.events.length) { const d = (G.dues || []).find(x => x.pend && G.T >= (x.askT || 0)); if (d) { G.events.push(dueEvent(d)); d.pend = null; } else collectorsTick(); } if (G.state === 'camp' && !G.over) pushOut(type); if (!LEGACY && G.state === 'camp' && !G.over && (G.T > T0act || type === 'done')) talkTick(); if (G.debrief && G.state === 'camp' && !G.over) { const d = G.debrief; G.debrief = null; openDebrief(d); } tlPush({ end: true }); { const c0 = capP(); if (!G.over && (!c0 || c0.died)) checkCaptain(); } if (!G.over && G.state === 'camp' && !G.men.length && !G.bands.length && !(G.away || []).length && !pf$().places.length && pf$().coin < 100) { G.over = true; G.state = 'over'; feed('No swords left and no coin to hire more. The company is finished.', 'bad'); } if (!G.over && G.at && G.state === 'camp' && !G.events.length) { board(); pool(); } }
     function act0(type, arg) {
       if (G.over) return;
       G.actions.push([type, arg]);
@@ -6039,6 +6094,7 @@ return API;
           if (c.kind === 'garrison') { if (G.letters.length && crosses(30)) { G.boards[G.at].push(c); lettersDue(); return; } return garrison(c); }
           return openBrief(c); }
         case 'drop': if (G.job && G.state === 'camp') { storyJobEnd(G.job, 'dropped'); refundAdv(G.job, 'You gave the contract up.'); const emp = W.factions[G.job.employer]; if (emp && !G.job.own && !G.job.self) A.L(emp.name, FN).trust -= .4; feed(`You gave up the contract: ${G.job.title}.`, 'bad'); G.job = null; G.dest = null; } return;
+        case 'halt': { if (!R37() || !G.cont37) return; G.cont37 = false; G.resume = null; G.dest = null; G.trip37 = null; arrive(); return; }  /* rules 37: stop at tonight's camp */
         case 'march': { if (G.state !== 'camp' || !Array.isArray(arg)) return; const [x, y, name] = arg; if (!isFinite(x) || !isFinite(y)) return; march(+x, +y, { name }); return; }
         case 'strike': { if (G.state !== 'camp' || !G.job || ['escort', 'smuggle', 'garrison'].includes(G.job.kind)) return; if (du(G.pos, G.job) > 2.5) return; engage(G.job); return; }
         case 'choose': if (G.state === 'prebattle' || G.state === 'turning') choose(arg); return;
@@ -6142,7 +6198,7 @@ return API;
         powers: Object.values(W.factions).filter(x => !x.gone && x.name !== FN && x.places.length).map(x => ({ name: x.name, leader: personView(P(x.leader)), families: familiesOf(x), news: factionNews(x) })),
         stories: RV >= 20 && !LEGACY ? (G.stories || []).map(S => { const ch = S.ch && chOf(S); const j = (G.storyJobs || []).find(c => c.sid === S.id); const held = G.job && G.job.sid === S.id;
           return { id: S.id, title: S.title, state: S.state, step: S.step, now: ch ? ch.t : null, kind: ch ? ch.kind : null, left: S.until != null ? Math.max(0, S.until - G.T) : null, job: j ? { id: j.id, title: j.title, desc: j.desc, risk: j.risk, pay: j.pay, days: j.days, place: j.place } : null, held, letter: G.letters.some(L => L.story === S.id), meet: ch && ch.kind === 'meet' && R28() ? (() => { try { const M = ch.meet(S); const p = M.who && P(M.who); return { who: M.speaker ? M.speaker.name : M.whoName ? M.whoName : p ? fullN(p) : 'Someone', place: M.place || null, here: !M.place || G.at === M.place, ...(R30() && M.line ? { line: M.line } : {}) }; } catch (e) { return null; } })() : null, known: S.known, log: S.log.slice(-12) }; }) : null,
-        event: G.events[0] || null, notice: G.notice || null, tl: G.tl || [], feed: G.feed, milestones: G.milestones, deeds: G.deeds,
+        event: G.events[0] || null, notice: G.notice || null, tl: G.tl || [], cont: RV >= 37 && G.cont37 && G.resume ? { ...G.resume } : null, contNow: !!G.contNow, hour: G.H ?? null, feed: G.feed, milestones: G.milestones, deeds: G.deeds,
         kit: kitView(), capPick: !!opts.capPick, campv: campView(),
         gear: Object.entries(GEAR).filter(([k]) => LEGACY || (k !== 'armour' && k !== 'weapons')).map(([k, g]) => ({ k, name: g.name, lvl: G.gear[k], cost: gearCost(k), day: g.day ? g.day[G.gear[k]] || 0 : 0, now: G.gear[k] ? g.what[G.gear[k] - 1] : 'none', nextName: G.gear[k] < 3 ? g.what[G.gear[k]] : null, eff: g.eff, kit: !!g.kit })),
         used: Object.fromEntries(['feast', 'healer', 'rumours'].map(k => [k, G.used[k] != null && G.T - G.used[k] < 7])), wounded: G.men.filter(m => m.wound).length,
@@ -6180,7 +6236,7 @@ return API;
     if (RV >= 14 && RV < 16 && opts.world) { if (!G.roadT) G.roadT = live().map(p => p.name).sort(); buildRoads(G.roadT); }
     return { CALLS, act, view: () => tidyView(view()), rawView: view, plan, G, W, money, who, entRe: () => entIndex().src, _t: opts.test ? { storyForce: (key, T) => { const c0 = TALE_SHAPES[key].cast([], T || {}); return c0 ? storyBegin(key, c0) : null; }, storyTick, TALE_SHAPES, SP, chAt: q => { const [cx, cy] = cellOf(q); return ch(cx, cy); }, roadPick, tollPick, tollMeet, chatStart, moodOf, lrepAdd, lrepOf, world26, r26Arrive, folkOf, makeCast, uqMeet, startBattle, choose, power, fighters, woundSay, wounds, stanceOf, SP, spJobs, wildWork, siteFrom, lootSite, payOutQuiet, dueChoose, startEnc, makeEnc, takenEvent, tcGet, liegeTerms, breach, notoAdd, uqStory, partySend, loanChoose, duesTick } : undefined };
   }
-  root.SellswordGame = Game; root.SellswordRules = 36; /* rules 36: the cleaned-up generator (sim7): widows remarry, sieges need big armies and can end on terms, guild rivals and specialties. rules 35: roots 1-12 generator (sim6). newest rules this file knows, shown on the start screen */
+  root.SellswordGame = Game; root.SellswordRules = 37; /* rules 37: movement and time (hours, a steady march along the road, wages at midnight, Lopes). rules 36: the cleaned-up generator (sim7): widows remarry, sieges need big armies and can end on terms, guild rivals and specialties. rules 35: roots 1-12 generator (sim6). newest rules this file knows, shown on the start screen */
   root.sellMoney = n => { n = Math.max(0, n); if (n > 0 && n < 1) return Math.round(n * 10) + ' bits'; const c = Math.round(n); return c.toLocaleString('en-US') + (c === 1 ? ' coin' : ' coins'); };
   if (typeof module !== 'undefined') module.exports = Game;
 })(typeof window !== 'undefined' ? window : globalThis);
