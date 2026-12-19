@@ -119,7 +119,7 @@ Risk: medium (world-changing, once)
 Touches: goals_1 … 9 that use rnd, w, x, x2, y, yz
 Done when: only sim.js calls rnd.
 Verify: coherence 1–24; then same-seed-twice
-Done: 2026-12-19, COMMIT. The 18 modules that used the engine's dice each got `const rnd = HELP.dice(<prime>, 1)`; the check script fails on a module that rolls the engine's dice. Coherence 1–24 clean except 2 known 'left but stayed'; same seed twice identical.
+Done: 2026-12-19, 67db2f6. The 18 modules that used the engine's dice each got `const rnd = HELP.dice(<prime>, 1)`; the check script fails on a module that rolls the engine's dice. Coherence 1–24 clean except 2 known 'left but stayed'; same seed twice identical.
 
 ## 12. Readable files
 Why (plain English): lines up to 1,061 characters, comments after code that have twice silently cut code, and files over 400 lines.
