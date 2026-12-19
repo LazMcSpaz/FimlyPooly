@@ -318,7 +318,7 @@ $('#capfaces').onclick = e => { const b = e.target.closest('[data-cf]'); if (b) 
 saved = store.get();
 if (saved && saved.opts) { $('#cont').innerHTML = `<div class="pn"><div class="row"><div><b>${esc(saved.title || 'Your company')}</b><div class="dim small">${esc(saved.when || '')} · saved on this device</div></div><button class="go" id="resume">Continue</button></div></div>`; $('#begin').textContent = 'Raise a new company (replaces the saved one)'; }
 $('#cont').onclick = e => { if (e.target.id === 'resume') boot(saved.opts, saved.actions || []); };
-$('#begin').onclick = () => { const w = WORLDS.find(x => x.id === opts.world); boot({ seed: w.seed, world: w.id, rv: 40, capPick: { ...opts.capPick }, people: opts.people, sex: opts.sex, face: opts.face, name: $('#cname').value.trim() || undefined, company: normCo($('#coname').value) }, []); };
+$('#begin').onclick = () => { const w = WORLDS.find(x => x.id === opts.world); boot({ seed: w.seed, world: w.id, rv: 41, capPick: { ...opts.capPick }, people: opts.people, sex: opts.sex, face: opts.face, name: $('#cname').value.trim() || undefined, company: normCo($('#coname').value) }, []); };
 function normCo(s) { s = (s || '').trim() || 'the Red Lantern Company'; if (!/^the /i.test(s)) s = 'the ' + s; return s.replace(/^The /, 'the '); }
 
 // ---- boot: run the island's first hundred years, then replay any saved choices
@@ -536,7 +536,7 @@ const tile = (icon, title, sub, scr, param, badge, off) => `<button class="tile"
 const TABS = [['map', 'Map', 'map'], ['town', 'Town', 'town'], ['camp', 'Company', 'company'], ['house', 'House', 'house'], ['news', 'News', 'news']];
 $('#tabs').onclick = e => { const b = e.target.closest('[data-t]'); if (!b) return; if (tab === b.dataset.t) stack[tab] = []; tab = b.dataset.t; if (tab === 'news') pg.news = 0; shrink = {}; render(); $('#view').scrollTop = 0; moreHint(); };
 let NOBLES = new Set();
-function render() { window.__unsw = 0; try { const v0 = g.view(); FCOL = v0.fcol || {}; NOBLES = new Set(v0.nobles || []); } catch (e) {}
+function render() { window.__unsw = 0; window.__unsh = 0; try { const v0 = g.view(); FCOL = v0.fcol || {}; NOBLES = new Set(v0.nobles || []); } catch (e) {}
   const v = g.view();
   $('#whereT').textContent = v.at ? v.at.name : cap1(v.terrain); $('#whenT').textContent = v.when;
   const daily = v.wagesDay + v.upkeepDay; const days = daily ? Math.floor(v.coin / daily) : 999;
@@ -885,6 +885,7 @@ function houseHub(v) { const c = v.cap;
     ${v.campv ? tile('build', 'Your camp', v.campv.camp ? `${esc(v.campv.camp.name)}, a ${esc(v.campv.camp.tier)} of ${v.campv.camp.pop}` : 'pitch one in open country', 'seat') : ''}
     ${v.realm ? tile('realm', 'Realm', v.realm.ours ? T(v.realm.ours.name) : v.realm.sworn ? 'sworn to ' + T(v.realm.sworn) : 'swear or raise', 'realm', '', v.host ? '!' : 0) : ''}
     ${tile('houses', 'Great houses', `${v.powers.length} on the island`, 'houses')}
+    ${v.hoath ? tile('realm', 'Your house', `${T(v.hoath.house)}, ${esc(v.hoath.rankName)}`, 'hoath', '', v.hoath.missed ? '!' : 0) : ''}
     ${v.oath ? tile('guilds', 'Your oath', `${T(v.oath.guild)}, ${esc(v.oath.rankName)}`, 'oath', '', v.oath.missed ? '!' : 0) : ''}
     ${v.minor.length ? tile('guilds', 'Guilds', `${v.minor.length} and others`, 'guilds') : ''}
     ${v.trove.length ? tile('trove', 'Treasury', `${v.trove.length} thing${v.trove.length > 1 ? 's' : ''} kept`, 'trove') : ''}
@@ -991,6 +992,12 @@ SCREENS.oath = v => { const O = v.oath; if (!O) return null; const bar = (a, b) 
     ${O.perks.length ? `<p class="small" style="margin:8px 0 2px"><b>What it gives you</b></p>${O.perks.map(x => `<p class="small">• ${esc(x)}</p>`).join('')}` : ''}
     <p class="small" style="margin:8px 0 2px"><b>What you owe</b></p><p class="small">• At least one job for them each season (done this season: ${O.workDone}${O.missed ? '; <span class="bad">you missed last season</span>' : ''}). Their own jobs count, and so do fights against their rivals.</p><p class="small">• ${O.dues} coins a season in dues.</p><p class="small">• No work for their rivals${O.rivals.length ? `: ${esc(O.rivals.join(', '))}` : ''}. Their jobs no longer reach your board.</p>
     <p class="small dim" style="margin:8px 0 2px">Each job for them earns 2 service.</p><p class="small dim">Give the oath back and they will never offer it again.</p><button class="small" data-unswear="1" style="margin-top:6px">Give back the oath</button></div>` }; };
+SCREENS.hoath = v => { const O = v.hoath; if (!O) return null; const bar = (a, b) => `<div style="height:10px;background:#3a2a18;border:2px solid #1a0f07;margin:4px 0"><div style="height:100%;width:${Math.round(100 * Math.min(1, a / Math.max(1, b)))}%;background:#c9a23a"></div></div>`;
+  return { title: 'Your house', body: `<div class="pn"><p><b>In the service of ${T(O.house)}</b></p><p class="small">${O.head ? `Headed by ${esc(O.head)}. ` : ''}${O.towns} towns.${O.liege ? ' You hold your land under them.' : ''}</p>
+    <p class="small" style="margin:8px 0 2px"><b>Standing: ${esc(O.rankName)}</b> (${O.pts} service)</p>${O.next ? `${bar(O.pts, O.next.need)}<p class="small dim">Next: ${esc(O.next.n)} at ${O.next.need}. ${esc(O.next.perk)}</p>` : '<p class="small dim">The highest standing they give.</p>'}
+    ${O.perks.length ? `<p class="small" style="margin:8px 0 2px"><b>What it gives you</b></p>${O.perks.map(x => `<p class="small">• ${esc(x)}</p>`).join('')}` : ''}
+    <p class="small" style="margin:8px 0 2px"><b>What you owe</b></p><p class="small">• At least one job for them each season (done this season: ${O.workDone}${O.missed ? '; <span class="bad">you missed last season</span>' : ''}). Their own jobs count, and so do jobs against their enemies.</p><p class="small">• No work against them${O.enemies.length ? `, and none for those they are at war with: ${esc(O.enemies.join(', '))}` : ''}. Such jobs no longer reach your board.</p>
+    <p class="small dim" style="margin:8px 0 2px">Each job for them earns 2 service.</p><p class="small dim">Leave their service and they will never take you back${O.liege ? ', and they will call it betrayal' : ''}.</p><button class="small" data-unswearh="1" style="margin-top:6px">Leave their service</button></div>` }; };
 SCREENS.guilds = v => (v.minor.length ? { title: 'Guilds and others', body: `<div class="pn">${pager('guilds', v.minor, fit(130, 64), m => `<div class="li"><div class="t" style="white-space:normal"><b>${T(m.name)} <span class="dim small">${esc(m.kind)}</span></b><span>${m.head ? esc(m.head.name) + ' · ' : ''}${m.halls.length ? 'halls at ' + esc(m.halls.join(', ')) : ''}${m.rival ? ' · rivals of ' + esc(m.rival) : ''}${m.kind === "mages' circle" ? ' · once they think well of you, mages will join you' : m.kind === 'syndicate' ? ' · once they think well of you, knives will join you' : m.kind === 'sword company' ? ' · veterans may join you' : ''}</span></div><div class="v ${m.opinion >= 2 ? 'good' : m.opinion <= -2 ? 'bad' : ''}"><span class="dim small">on you</span><br>${m.opinion}</div></div>`)}</div>` } : null);
 SCREENS.trove = v => (v.trove.length ? { title: 'Treasury', body: `<div class="pn">${pager('trove', v.trove, fit(130, 64), t => arow('trove', esc(t.name), `about ${money(t.value)}${t.fac ? ' · forebears of ' + esc(t.fac) : ''}`, `<div style="display:flex;flex-direction:column;gap:2px"><button class="small" data-trove="${t.id}|sell">Sell</button>${t.fac ? `<button class="small" data-trove="${t.id}|give">Give</button>` : ''}</div>`))}</div>` } : null);
 SCREENS.book = v => ({ title: 'The book', body: `<div class="pn"><p class="dim small" style="margin:0 0 4px">What the company has learned about the island.</p>
@@ -1422,6 +1429,7 @@ document.addEventListener('click', e => {
   if (d.fallen) { const v0 = g.view(), bb = v0.battle, m0 = bb && bb.fallen && bb.fallen[fallenAck.i]; const q = m0 && v0.kit && v0.kit.mourn.find(x => String(x.id) === String(m0.id)); if (q) { const S = mournSel[q.id] || { keep: 'bury', rite: 'road' }; act('mourn', `${q.id}|${S.keep}|${S.rite}`); } fade(() => { fallenAck.i++; render(); }); return; }
   if (d.anim) { FX.on = !FX.on; try { localStorage.setItem('ss-anim', FX.on ? 'on' : 'off'); } catch (e) {} render(); return; }
   if (d.amb) { act('ambition', d.amb); return; }
+  if (d.unswearh) { if (window.__unsh) { window.__unsh = 0; act('unswearh'); } else { window.__unsh = 1; t.textContent = 'Tap again: they will not take you back'; } return; }
   if (d.unswear) { if (window.__unsw) { window.__unsw = 0; act('unswear'); } else { window.__unsw = 1; t.textContent = 'Tap again: they will not take you back'; } return; }
   if (d.renounce) { if (window.__ren) { window.__ren = 0; act('renounce'); } else { window.__ren = 1; t.textContent = 'Tap again to renounce your oath'; } return; }
   if (d.audience) { sel = null; act('lord', d.audience); return; }
