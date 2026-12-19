@@ -12,7 +12,7 @@ SITE = sys.argv[1] if len(sys.argv) > 1 else '/home/claude/fimlypooly'
 OUT = os.path.join(SITE, 'public', 'sellswords')
 ROADS = os.path.join(SITE, 'public', 'roads')
 BUILD = os.path.join(GAME, 'build')
-FILES = ['game.js', 'sim.bundle.js', 'sim2.bundle.js', 'sim3.bundle.js', 'sim4.bundle.js', 'sim5.bundle.js', 'sim6.bundle.js', 'worldmap.js']
+FILES = ['game.js', 'sim.bundle.js', 'sim2.bundle.js', 'sim3.bundle.js', 'sim4.bundle.js', 'sim5.bundle.js', 'sim6.bundle.js', 'sim7.bundle.js', 'worldmap.js']
 ICON_SRC = os.path.join(GAME, 'site_icons')  # icon-180/192/512.png
 
 os.makedirs(OUT, exist_ok=True)

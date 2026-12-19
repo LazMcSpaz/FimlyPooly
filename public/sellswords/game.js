@@ -6180,7 +6180,7 @@ return API;
     if (RV >= 14 && RV < 16 && opts.world) { if (!G.roadT) G.roadT = live().map(p => p.name).sort(); buildRoads(G.roadT); }
     return { CALLS, act, view: () => tidyView(view()), rawView: view, plan, G, W, money, who, entRe: () => entIndex().src, _t: opts.test ? { storyForce: (key, T) => { const c0 = TALE_SHAPES[key].cast([], T || {}); return c0 ? storyBegin(key, c0) : null; }, storyTick, TALE_SHAPES, SP, chAt: q => { const [cx, cy] = cellOf(q); return ch(cx, cy); }, roadPick, tollPick, tollMeet, chatStart, moodOf, lrepAdd, lrepOf, world26, r26Arrive, folkOf, makeCast, uqMeet, startBattle, choose, power, fighters, woundSay, wounds, stanceOf, SP, spJobs, wildWork, siteFrom, lootSite, payOutQuiet, dueChoose, startEnc, makeEnc, takenEvent, tcGet, liegeTerms, breach, notoAdd, uqStory, partySend, loanChoose, duesTick } : undefined };
   }
-  root.SellswordGame = Game; root.SellswordRules = 35; /* rules 35: roots 1-12 generator (sim6). newest rules this file knows, shown on the start screen */
+  root.SellswordGame = Game; root.SellswordRules = 36; /* rules 36: the cleaned-up generator (sim7): widows remarry, sieges need big armies and can end on terms, guild rivals and specialties. rules 35: roots 1-12 generator (sim6). newest rules this file knows, shown on the start screen */
   root.sellMoney = n => { n = Math.max(0, n); if (n > 0 && n < 1) return Math.round(n * 10) + ' bits'; const c = Math.round(n); return c.toLocaleString('en-US') + (c === 1 ? ' coin' : ' coins'); };
   if (typeof module !== 'undefined') module.exports = Game;
 })(typeof window !== 'undefined' ? window : globalThis);
