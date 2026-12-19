@@ -16,12 +16,12 @@ Years 300–450, person by person: the engine (sim.js), the goal modules that ad
 
 ## Writing a module
 - Header comment: what it does, what it reads and writes, its dice, and "Runs after: <module>" if order matters.
-- Own dice: `let xs = SEED * <prime> + <n>; const xr = () => ((xs = (xs * 16807) % 2147483647) / 2147483647);` with a prime no other module uses.
+- Own dice: `const xr = HELP.dice(<prime>, <n>);` (or the older `let xs = SEED * <prime> + <n>; const xr = () => ((xs = (xs * 16807) % 2147483647) / 2147483647);`) with a prime no other module uses.
 - Find new facts with a cursor kept on the world, not by filtering the whole history each season.
 - Need another module's result? Read it through `EXT` or the record, never its private variables.
 - Wrapping `fact()` is allowed only to add fields or follow-on facts; say so in the header.
 
-- Modules that still use the engine's shared `rnd` (any change elsewhere reshuffles them): goals_0 to goals_9zy, and the 9zz modules w, x, x2, y, yz. All other 9zz modules have their own dice (cleanup task 11).
+- Every module has its own dice; only sim.js uses the engine's `rnd`. A module may name its dice `rnd` locally (`const rnd = HELP.dice(<prime>, 1)`).
 
 ## Lessons
 - A `//` comment after code on a joined line cut the rest of the line silently, more than once. Use `/* */`.

@@ -1,3 +1,4 @@
+const rnd = HELP.dice(10151, 1); /* this module's own dice (decision 0003); the engine's rnd stays in sim.js */
 // Ripples: things other than wrongs have consequences too.
 // Before this, almost every cause link in the log came from a wrong done to someone, so every story was a feud.
 // Here a success, a gift, a building, a kindness, a death in old age, a hard year or a famous hunt can set off later events,

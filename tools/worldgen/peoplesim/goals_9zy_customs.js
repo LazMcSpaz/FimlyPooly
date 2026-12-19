@@ -1,3 +1,4 @@
+const rnd = HELP.dice(10111, 1); /* this module's own dice (decision 0003); the engine's rnd stays in sim.js */
 // Customs from the broad history that act in the detailed years (BROAD worlds only).
 (function () {
   if (typeof BROAD === 'undefined' || !BROAD) return;

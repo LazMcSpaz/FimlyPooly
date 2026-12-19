@@ -112,6 +112,13 @@ for p in walk(base=ROOT / "peoplesim"):
             if n > 1:
                 fails.append(f"{rel(p)} defines EXT.{name} {n} times. Keep one definition, or wrap the earlier one on purpose.")
 
+# 9. Only sim.js rolls the engine's dice: a module that calls rnd() defines its own (decision 0003).
+for p in walk(base=ROOT / "peoplesim"):
+    if p.name.startswith("goals_") and p.suffix == ".js":
+        t = p.read_text(encoding="utf-8", errors="ignore")
+        if re.search(r"\brnd\(\)", t) and "const rnd = HELP.dice(" not in t:
+            fails.append(f"{rel(p)} rolls the engine's dice. Add `const rnd = HELP.dice(<unused prime>, 1);` at its top.")
+
 # Ratchet: known old problems live in harness/baseline.json and are tolerated.
 # New problems fail. Fixed problems drop out of the baseline automatically.
 # A counted problem ("has N case(s) of X") is tolerated while N stays at or below the baseline's N.

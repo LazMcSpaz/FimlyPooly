@@ -1,3 +1,4 @@
+const rnd = HELP.dice(10099, 1); /* this module's own dice (decision 0003); the engine's rnd stays in sim.js */
 // Guilds (from the broad history): one sword company, one mages' guild, one or more syndicates; sometimes a rival company or guild.
 // They hold no land. Members live in the towns where the guild keeps a hall; the guild takes contracts, commits crimes,
 // and quarrels with its rival. With WATCH=1, a watcher makes sure the last five years hold a live rivalry for the player.

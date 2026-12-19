@@ -1,3 +1,4 @@
+const rnd = HELP.dice(10133, 1); /* this module's own dice (decision 0003); the engine's rnd stays in sim.js */
 // World events in the detailed years, and everyday magic.
 // Sickness that travels from town to town, floods, town fires, storms at sea, strangers arriving; each touches named people
 // and calls up answers: a healer who looks for a cure, someone blamed, orphans taken in, a hero of the fire, a town rebuilt.

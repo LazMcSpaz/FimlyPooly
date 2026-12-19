@@ -1,3 +1,4 @@
+const rnd = HELP.dice(10039, 1); /* this module's own dice (decision 0003); the engine's rnd stays in sim.js */
 // Batch 3 goals: justice and secrets. The missing recipes of avenge (8: duel by proxy, ruin them),
 // learn the truth (9: ask around, judgment, squeeze), end a feud (11: apology, goodwill, exhaustion), win a match (15: persuade, affair);
 // new goals: expose a wrongdoer (10), restore honour (12), get leverage (20), and shift blame (32);

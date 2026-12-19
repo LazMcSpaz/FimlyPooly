@@ -1,3 +1,4 @@
+const rnd = HELP.dice(10079, 1); /* this module's own dice (decision 0003); the engine's rnd stays in sim.js */
 // Legends (epic tier, step 2): renown and dread, rising to legend, and the bonds that tie legends to other people.
 // Deeds earn renown (heroes) or dread (villains). One or two a generation rise to legend and get a by-name.
 // A new legend gathers sworn companions, sometimes a lover, and a rival. Legends draw each other: a villain's rise

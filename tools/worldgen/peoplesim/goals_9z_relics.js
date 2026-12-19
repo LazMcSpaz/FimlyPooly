@@ -1,3 +1,4 @@
+const rnd = HELP.dice(10103, 1); /* this module's own dice (decision 0003); the engine's rnd stays in sim.js */
 // New relics (epic tier, step 6). Rare: a few in a whole history.
 // Made by the great deeds of the age: a dead legend's weapon or mask, the hide or heart of a slain legend beast (rarely a
 // great beast's teeth), what a finished working leaves behind, and things found inside the zone (sometimes a relic lost

@@ -1,3 +1,4 @@
+const rnd = HELP.dice(10061, 1); /* this module's own dice (decision 0003); the engine's rnd stays in sim.js */
 // Batch 4 goals: spread or defend the faith (28), get an object (29), recover something lost (30),
 // secret orders (33), and the missing recipes of take a place (1: marriage, turn its people, paper claim, settle it out).
 (() => {

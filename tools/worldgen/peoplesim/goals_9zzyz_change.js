@@ -1,3 +1,4 @@
+const rnd = HELP.dice(10159, 1); /* this module's own dice (decision 0003); the engine's rnd stays in sim.js */
 // Change over time, ties between people, and mysteries.
 // Laws: a leader answers a disaster or a scandal with a new law, and the law outlives them.
 // Ties: losses shake or deepen faith; shared danger makes friends; friends stand by each other later (ripples file).

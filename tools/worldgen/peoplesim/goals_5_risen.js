@@ -1,3 +1,4 @@
+const rnd = HELP.dice(10067, 1); /* this module's own dice (decision 0003); the engine's rnd stays in sim.js */
 // Heroes and villains from the commons: ordinary people step out of the head-count when an event gives them the chance.
 // A siege held or a wall first scaled, a rising led, a famine endured or preached through, a people driven out:
 // each can lift one commoner into a full character with retainers, a reputation and goals of their own.

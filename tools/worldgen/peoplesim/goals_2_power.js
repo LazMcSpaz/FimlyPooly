@@ -1,3 +1,4 @@
+const rnd = HELP.dice(10037, 1); /* this module's own dice (decision 0003); the engine's rnd stays in sim.js */
 // Batch 2 goals: power and seats. Keep the seat (3), secure the succession (4), overthrow a ruler (5),
 // suppress a group (7), protect kin (13), gain an ally or patron (18), defect (21), return home (26),
 // plus the missing recipes of gain a seat (2: inherit, prove fitness), remove a rival (19: open, disgrace, exile, buy off)

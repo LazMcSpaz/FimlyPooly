@@ -1,3 +1,4 @@
+const rnd = HELP.dice(10093, 1); /* this module's own dice (decision 0003); the engine's rnd stays in sim.js */
 // Hosts, map changes and coalitions (epic tier, step 4).
 // A feared villain legend can raise a host: followers drawn out of several sides, who become a new faction with no land
 // and set out to take some. A hero legend can lead people onto empty land (a place turned back from the zone, or left

@@ -1,3 +1,4 @@
+const rnd = HELP.dice(10091, 1); /* this module's own dice (decision 0003); the engine's rnd stays in sim.js */
 // Great workings and the company (epic tier, step 3).
 // A villain legend sets out on a great working: years gathering rare components (each one a deed: a relic stolen, a beast's
 // heart, earth from the zone, a ruler's blood, a life given), then months performing it at a site, inside a circle that must

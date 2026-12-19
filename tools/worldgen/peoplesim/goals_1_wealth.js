@@ -1,3 +1,4 @@
+const rnd = HELP.dice(10009, 1); /* this module's own dice (decision 0003); the engine's rnd stays in sim.js */
 // Batch 1 goals: wealth (24), raise standing (27 extra recipes), secure safety (23), tribute (6),
 // captives (14), debts (16, 17), food extras (22: tighten, leave), the island grain price, famine's knock-on effects.
 // Loaded by sim.js with eval, so it sees the sim's functions; everything here registers into GOALS, R, HOOKS and the word tables.

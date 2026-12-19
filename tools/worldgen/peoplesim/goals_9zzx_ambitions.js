@@ -1,3 +1,4 @@
+const rnd = HELP.dice(10141, 1); /* this module's own dice (decision 0003); the engine's rnd stays in sim.js */
 // Personal ambitions: things people want that are not about another faction.
 // Build a great work, find something lost, explore beyond the known land, teach, follow a vision, love someone they shouldn't.
 // Each ambition opens with a public fact, and every later step points back to it (cause), so each one is a chain of its own.

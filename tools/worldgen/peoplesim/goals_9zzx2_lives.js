@@ -1,3 +1,4 @@
+const rnd = HELP.dice(10139, 1); /* this module's own dice (decision 0003); the engine's rnd stays in sim.js */
 // Life goals engine: runs the goals defined in lives_data.js.
 // A goal is taken up because of something that happened to the person (most of them), or now and then by character alone.
 // Each stage writes one fact; each fact is caused by the one before it, so a life goal is a chain of its own,

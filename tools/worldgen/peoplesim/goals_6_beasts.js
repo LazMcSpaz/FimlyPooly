@@ -1,3 +1,4 @@
+const rnd = HELP.dice(10069, 1); /* this module's own dice (decision 0003); the engine's rnd stays in sim.js */
 // Beasts and the world's calamity (epic tier, step 1).
 // The calamity's zone creeps into the border places unless held back (by paying its order, burning it back, or a great rite);
 // a place it reaches is swallowed and lost. Beasts come in three tiers: lesser (everyday), great (rare, named), legend (unique).

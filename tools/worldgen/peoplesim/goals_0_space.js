@@ -1,3 +1,4 @@
+const rnd = HELP.dice(10007, 1); /* this module's own dice (decision 0003); the engine's rnd stays in sim.js */
 // Distance and travel (loaded first). Places are linked by the NEIGHBOURS list; the coast links coastal places by boat.
 // dist = border steps between two places. Factions are as near as their nearest places.
 (() => {
