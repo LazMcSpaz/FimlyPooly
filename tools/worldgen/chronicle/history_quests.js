@@ -27,7 +27,7 @@ const roughAge = n => n < 18 ? 'a youngster' : n < 26 ? 'in their early twenties
 const facShort = f => (f || '').replace(/^the /, '');
 const cap = s => s ? s[0].toUpperCase() + s.slice(1) : '';
 // how one person is related to another, in words, from the second person's side ("her husband")
-function rel(a, b) { // a's relation to b
+function rel(a, b) { /* a's relation to b */
   if (b.spouse === a.id) return a.sex === 'F' ? 'wife' : 'husband';
   if ((b.parents || []).includes(a.id)) return a.sex === 'F' ? 'mother' : 'father';
   if ((b.children || []).includes(a.id)) return a.sex === 'F' ? 'daughter' : 'son';
@@ -119,7 +119,7 @@ function killThread(f) {
   const mo = motiveOf(f, K, V), r = rel(V, G), vn = first(V);
   const knew = LOG.find(t => t.verb === 'truthFound' && t.actor === G.id && t.about === f.id);
   const motivePublic0 = (mo.kind === 'answer' && f.cause != null && LOG[f.cause] && LOG[f.cause].vis === 'public') || (mo.kind === 'passed' && mo.year) || (mo.kind === 'grudge' && mo.ev && mo.ev.vis === 'public');
-  if (!hand && !motivePublic0 && K.place === f.place) return miss(26); // nothing anyone could honestly point to
+  if (!hand && !motivePublic0 && K.place === f.place) return miss(26); /* nothing anyone could honestly point to */
   const blamed = f.shown && f.shown !== f.actor ? P[f.shown] : null, blamedLive = blamed && live(blamed.id) && inGame(blamed.id) && !used.has(blamed.id) ? blamed : null;
   const after = blamed ? LOG.filter(t => t.y >= f.y && t.vis === 'public' && (kinOf(V).includes(t.actor) || t.actor === G.id) && (t.target === blamed.id || t.tfac === blamed.faction) && ['raid', 'attackFail', 'capture', 'cattleRaid', 'killOpen', 'shamed'].includes(t.verb))[0] : null;
   const threat = hand && LOG.find(t => t.verb === 'hushThreat' && t.about === f.id && t.target === hand.id && t.actor === K.id);
@@ -213,7 +213,7 @@ function theftThread(f) {
     truth: `${T.full} robbed ${V.full} in ${f.y}`, scenes: { giver: giverScene }, inq: { about: 'the theft', leads, start: [wit.id], report }, heardFrom: [], ways: [{ kind: 'ask', text: `ask at the inn in ${f.place}` }], fromHistory: f.id }; }
 
 // ======== a name blackened by someone else's lie ========
-function blameThread(chain) { // chain: blameSpread facts by one framer, newest first
+function blameThread(chain) { /* chain: blameSpread facts by one framer, newest first */
   const last = chain[0], X = live(last.actor), G = live(last.framed); if (!X || !G || !inGame(X.id) || !inGame(G.id) || used.has(X.id) || used.has(G.id)) return miss(12);
   let root = last; const seen = new Set(); while (root.about != null && !seen.has(root.id)) { seen.add(root.id); const nx = LOG[root.about]; if (!nx || nx.verb !== 'blameSpread') { root = nx || root; break; } root = nx; }
   if (!root || root.verb === 'blameSpread') return miss(13);
@@ -225,8 +225,8 @@ function blameThread(chain) { // chain: blameSpread facts by one framer, newest 
   const gid = npc(G.id, rank(G).label, 'a home'), xid = npc(X.id, rank(X).label, isLeader(X) ? 'hall' : 'a home'), wid = npc(threatened.p.id, rank(threatened.p).label, 'a home');
   if (!gid || !xid || !wid) return miss(15); used.add(X.id); used.add(G.id); used.add(threatened.p.id);
   const R = threatened.p, id = 'h' + (++qn);
-  if (root.actor !== X.id) return miss(28); // the framer is covering for someone else: not handled yet
-  const urged = root.vis === 'public'; // everyone knows X gave the order, so the lie is about who put X up to it
+  if (root.actor !== X.id) return miss(28); /* the framer is covering for someone else: not handled yet */
+  const urged = root.vis === 'public'; /* everyone knows X gave the order, so the lie is about who put X up to it */
   const deed = root.verb === 'drivenOut' ? 'the driving out' : ({ attackFail: 'the attempt', killHidden: 'the killing', killOpen: 'the killing', theft: 'the robbery', capture: 'the capture', placeTaken: 'the taking of ' + root.place, raid: 'the raid' })[root.verb] || 'it';
   const rumour = urged ? `I was the one who talked ${X.full} into ${what}` : `I was behind ${what}`;
   const xs = isLeader(X) ? `${first(X)}, as head of ${X.faction},` : first(X);

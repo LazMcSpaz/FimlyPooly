@@ -4,7 +4,7 @@ const fs = require('fs'), Deep = require('./deephistory.js');
 const SEED = +process.argv[2];
 const ST = require(`${__dirname}/../peoplesim/out/state_${SEED}.json`), H = require(`${__dirname}/../worldmap/out/world300_${SEED}.json`), LOG = require(`${__dirname}/../peoplesim/out/log_${SEED}.json`);
 const M = JSON.parse(fs.readFileSync(__dirname + '/canon/island.json', 'utf8'));
-const CATAMAP = require('./cataexport.js').applyMap(M, ST); // a sundered or drowned coast, for this world only
+const CATAMAP = require('./cataexport.js').applyMap(M, ST); /* a sundered or drowned coast, for this world only */
 const N = M.N, MI = M.cell, idx = (x, y) => y * N + x, X = c => c % N, Y = c => (c / N) | 0;
 const W = { seed: SEED, factions: [] }, L = { build: 'roads', capital: 'holds', calamity: { threat: ST.zoneThreat ? 'overgrowth' : 'none', blows: [], order: '' } }, R = Deep.rng(SEED * 977 + 5);
 const land = c => M.elev[c] > 0 && M.B[c] !== 'islet';
@@ -26,7 +26,7 @@ function cost(c) {
   const b = M.B[c]; let k = 1 + rough[c] / 900;
   k *= { snow: 6, mountain: 2.6, rocky: 2, forest: 1.5, bog: 2.6, hills: 1.25 }[b] || 1;
   if (og[c]) k *= 12;
-  if (river[c] && flow[c] > fmax * .05) k += 2; // a big river slows you down; roads bridge it
+  if (river[c] && flow[c] > fmax * .05) k += 2; /* a big river slows you down; roads bridge it */
   return k * MI;
 }
 const COST = new Float32Array(N * N); for (let c = 0; c < N * N; c++) COST[c] = cost(c);
@@ -40,10 +40,10 @@ function travel(sources, costOf = c => COST[c], limit = Infinity) {
 }
 const compass = (a, b) => { const ang = Math.atan2(-(Y(b) - Y(a)), X(b) - X(a)) * 180 / Math.PI; return ['East', 'Northeast', 'North', 'Northwest', 'West', 'Southwest', 'South', 'Southeast'][((Math.round(ang / 45) % 8) + 8) % 8]; };
 const LAND = []; for (let c = 0; c < N * N; c++) if (land(c)) LAND.push(c);
-const NO = -1e9; // score for 'not a possible site'
+const NO = -1e9; /* score for 'not a possible site' */
 // pick one of the k best sites at least sp miles apart, chosen per world, so seats move between worlds while staying sensible
 const pickTop = (cands, score, k, sp) => { const sc = []; for (const c of cands) { const v = score(c); if (v > NO) sc.push([v, c]); } sc.sort((a, b) => b[0] - a[0]); const top = []; for (const [, c] of sc) { if (top.every(t => miles(t, c) >= sp)) top.push(c); if (top.length >= k) break; } return top.length ? top[Math.floor(jit(W.seed * 31 + k) * top.length)] : -1; };
-const best = (cands, score) => { let b = -1, bs = -Infinity; for (const c of cands) { const s = score(c); if (s > bs) { bs = s; b = c; } } return bs <= NO ? -1 : b; }; // -1 when no candidate qualifies
+const best = (cands, score) => { let b = -1, bs = -Infinity; for (const c of cands) { const s = score(c); if (s > bs) { bs = s; b = c; } } return bs <= NO ? -1 : b; }; /* -1 when no candidate qualifies */
 
 
 // ---------- factions and places from the history ----------
@@ -68,7 +68,7 @@ const places = []; const used = new Set();
 const TOWNSHARE = .7;
 for (const s of ST.places) { if (!s.holder || s.x == null) continue; const t = H.towns.find(t => t.name === s.name); let c = toLand(idx(Math.round(s.x), Math.round(s.y))); if (c < 0 || used.has(c)) c = best(LAND, q => !used.has(q) && !lake[q] && !og[q] && miles(q, idx(s.x, s.y)) < 8 ? -miles(q, idx(s.x, s.y)) : NO); if (c < 0) continue; used.add(c);
   const hf = F.find(f => f.name === s.holder); const own = ST.places.filter(q => q.holder === s.holder); const named = own.find(q => s.holder.endsWith(' of ' + q.name)); const seat = !!hf && (named ? named === s : own.sort((a, b) => b.size - a.size)[0] === s);
-  const pop = Math.round(s.size * TOWNSHARE / 10) * 10; // the sim counts the town with its farms and hamlets; about 70% live in the town itself
+  const pop = Math.round(s.size * TOWNSHARE / 10) * 10; /* the sim counts the town with its farms and hamlets; about 70% live in the town itself */
   const tier = pop >= 2500 ? 'great' : pop >= 900 || (seat && pop >= 600) ? 'large' : pop >= 300 ? 'town' : 'village';
   const founder = t ? (grp(t.holder) || {}).name || 'settlers' : s.holder;
   const fate = []; s.held.forEach((h, i) => { const to = (s.held[i + 1] || { fac: s.holder }).fac; fate.push({ year: h.until, what: h.how === 'returned' ? `${h.fac} gave it back to ${to}` : h.how === 'turned' ? `its people turned from ${h.fac} to ${to}` : `${to} took it from ${h.fac}` }); });
@@ -142,7 +142,7 @@ const sites = [];
 { const seenLine = new Set(); const S = (...a) => { const fresh = a.filter(x => !seenLine.has(typeof x === 'string' ? x : JSON.stringify(x))); const v = pk(fresh.length ? fresh : a); if (typeof v === 'string') seenLine.add(v); return v; };
   const cap = { necromancer: 0, rh: 0, pc: 0 };
   const free = (c, mi) => places.every(p => miles(c, p.cell) >= mi) && sites.every(s => miles(c, s.cell) >= mi);
-  const TOWN = p => `{{p:${p.id}}}`; // resolved to the town's final name after naming
+  const TOWN = p => `{{p:${p.id}}}`; /* resolved to the town's final name after naming */
   const near = (c, pred, mi) => places.filter(p => pred(p) && miles(p.cell, c) < mi).sort((a, b) => miles(a.cell, c) - miles(b.cell, c))[0];
   const bandits = F.filter(f => ['bandits', 'deserters'].includes(f.archetype)), smug = F.filter(f => ['smugglers', 'pirate_coalition'].includes(f.archetype));
   // who moves in, by kind of place; creatures from creatures.md (no real-world animals)
@@ -202,7 +202,7 @@ const sites = [];
     ['a Roduro herder', 'a tally of strayed Turiyu', ['following Turiyu that strayed from the herd', 'looking for a lost calf'], ['den', 'homestead', 'landmark']],
     ['a hunter', 'a hunter\'s marked stick and a letter', ['tracking a beast that had taken livestock', 'after a trophy to win a bride'], ['den', 'cave', 'delve']]];
   const DEATH = { peaceful: () => pk(['long dead, from cold or a fall; whoever lives here now buried them and kept their things', 'old bones; nothing here now killed them']), creature: (w, o) => `killed by ${o && o.whoA || w}`, dead: () => 'killed by the things that walk here', bandits: () => 'robbed and killed; the pockets are empty', deserters: () => 'killed by the men who hold the place', smugglers: () => 'killed for seeing too much', necromancer: () => 'killed, and the body is missing its hands; someone has been taking parts', wards: () => 'struck down by the wards', robbers: (w, o, who) => /grave-robber/.test(who || '') ? 'killed by the rest of the crew, over the share' : 'killed by the grave-robbers who broke in', witch: () => 'the witch left the body at the gate as a warning', zone: () => 'taken by the zone; roots have grown through the bones', mage: () => 'killed by a spell; the scorch marks are still there', cult: () => 'killed as an offering', hermit: () => 'the hermit says they were dead when he found them, and will not say more', scavengers: () => 'stripped and left; the scavengers took everything but the papers', deserters2: () => '' };
-  const reservedWho = new Set(WHO.filter(w => !['a Horaro diver', 'a scout for ' + (fa('mercenaries') ? fa('mercenaries').name : 'a mercenary company')].includes(w[0])).sort((a, b) => jit(a[0].length * 97 + W.seed) - jit(b[0].length * 97 + W.seed) || (a[0] < b[0] ? -1 : 1)).slice(0, 4).map(w => w[0])); // these people are kept for trails
+  const reservedWho = new Set(WHO.filter(w => !['a Horaro diver', 'a scout for ' + (fa('mercenaries') ? fa('mercenaries').name : 'a mercenary company')].includes(w[0])).sort((a, b) => jit(a[0].length * 97 + W.seed) - jit(b[0].length * 97 + W.seed) || (a[0] < b[0] ? -1 : 1)).slice(0, 4).map(w => w[0])); /* these people are kept for trails */
   const usedWho = new Set();
   const vignette = (occ, site) => { if (occ.peaceful && R() < .75) return null; if (R() < .5) return null; const fit = WHO.filter(w => w[3].includes(site.type) && !reservedWho.has(w[0])); if (!fit.length) return null; let w = fit.filter(x => !usedWho.has(x[0] + x[2].join()))[0] && pk(fit.filter(x => !usedWho.has(x[0] + x[2].join()))) || pk(fit); const [who, doc, whys] = w; const why = pk(whys.filter(y => !usedWho.has(who + y)).length ? whys.filter(y => !usedWho.has(who + y)) : whys); usedWho.add(who + why);
     const death = occ.peaceful ? (['empty', 'cache', 'sealed'].includes(occ.kind) ? pk(['old bones; whatever killed them is long gone', 'long dead, from cold or a fall']) : 'long dead; ' + occ.who + ' found them, buried them and kept their things') : (DEATH[occ.kind] || (() => 'cause unknown'))(occ.who, occ, who); return { remains: who, found: doc, story: `${who} came here ${why}; ${death}`, note: `${doc}: ${why}` }; };
@@ -248,7 +248,7 @@ const sites = [];
     if (s.occupant.text) s.layers.push({ year: 450, text: 'now: ' + s.occupant.text });
     if (town) s.nearTown = TOWN(town); }
   // shrines: each people keeps its own kind of sacred place, where its people live
-  const SHR = [['Roduro', 6, c => !og[c] && feet[c] > 300 && feet[c] < 2500 && distSea[c] > 3], ['Horaro', 4, c => distSea[c] === 1 && coastal.includes(c) && feet[c] < 400], ['Qotiro', qot ? 1 + (jit(W.seed) < .5 ? 1 : 0) : 0, c => !og[c] && rough[c] > 400 && !roadUse[c] && (!qSeat || qSeat < 0 || miles(c, qSeat) < 40)], ['church', 0, c => !og[c] && roadUse[c] && fromHC.D[c] < 120]]; // Ṭaḍoro shrines are small and kept indoors, so they are not sites
+  const SHR = [['Roduro', 6, c => !og[c] && feet[c] > 300 && feet[c] < 2500 && distSea[c] > 3], ['Horaro', 4, c => distSea[c] === 1 && coastal.includes(c) && feet[c] < 400], ['Qotiro', qot ? 1 + (jit(W.seed) < .5 ? 1 : 0) : 0, c => !og[c] && rough[c] > 400 && !roadUse[c] && (!qSeat || qSeat < 0 || miles(c, qSeat) < 40)], ['church', 0, c => !og[c] && roadUse[c] && fromHC.D[c] < 120]]; /* Ṭaḍoro shrines are small and kept indoors, so they are not sites */
   for (const [people, n, ok] of SHR) for (const c of pickSites(n, ok, 6)) { const [k, d] = SHRINE[people]; const sh = add('shrine', c, k, 'E1'); sh.people = people === 'church' ? 'Roduro' : people; if (people === 'Qotiro') sh.occupant = S({ kind: 'keeper', who: 'Qotiro worshippers', text: 'Qotiro worshippers still meet here in secret, and do not want it found', peaceful: true }, { kind: 'empty', who: 'no one', text: 'found and smashed by locals; the fire-pit is full of rubble', peaceful: true }, { kind: 'cult', who: 'a fire-cult', text: 'a hard-line fire-cult meets here and plans to answer the smashing of other shrines' });
     sh.layers.push({ year: people === 'church' ? yr0(150, 238) : people === 'Qotiro' ? Math.min(449, (seatOf(qot) || { founded: 300 }).founded + yr0(5, 60)) : yr0(-100, 200), text: d }); if (sh.occupant.text) sh.layers.push({ year: 450, text: 'now: ' + sh.occupant.text }); const t = near(c, p => !p.site && p.tier !== 'site', 25); if (t) sh.nearTown = TOWN(t); }
   // battlefields from the world's own history
@@ -288,7 +288,7 @@ const sites = [];
     if (river[c] && distSea[c] > 1) f.push('Stream'); if (feet[c] < 900 && fertNear(c, 4) / Math.max(1, landNear(c, 4)) > .45) f.push(river[c] ? 'Valley' : 'Plain');
     if (!f.length) f.push(feet[c] > 800 ? 'Hill' : 'Plain'); return [...new Set(f)].slice(0, 3); };
   const FOUND = { mine: 'ore', 'canal town': 'boat', 'stilt village': 'pearl', 'farm town': 'grain', 'legion fort': 'guard', 'abbey town': 'shrine', 'tower village': 'torch', 'wall town': 'wall', 'road town': 'road', 'refugee hill-town': 'hidden', 'market town': 'market', 'timber and bog-iron camp': 'timber', 'watchtower post': 'guard', 'host settlement': 'fight', 'enclave step': 'stair', 'Tadoro waystop': 'rest', 'mountain steading': 'herd', 'stone fort': 'wall', 'toll town with a great bridge': 'bridge', 'fortified shrine-town': 'shrine', 'tower town': 'crystal', 'mine town': 'ore', 'ferry town': 'ford', 'hospice town': 'rest', 'moot town': 'judge', 'fire-temple town': 'fire', 'granary town': 'grain', 'hill camp': 'hidden', 'bandit hold': 'hidden', 'frontier keep': 'timber', 'march fortress': 'guard', 'smugglers\' cove': 'hidden', 'pirate haven on the outer skerries': ['storm', 'black', 'far', 'foam'], 'pirate haven in a hidden cove': ['hidden', 'black', 'storm'] };
-  const todo = sites; // the Throne's refuge keeps the name its history gives it
+  const todo = sites; /* the Throne's refuge keeps the name its history gives it */
   const HIDDEN = new Set(['hill camp', 'bandit hold', 'pirate haven on the outer skerries', 'pirate haven in a hidden cove', 'smugglers\' cove', 'timber and bog-iron camp', 'refugee hill-town', 'reed-island lair', 'lower-town den', 'counting-house']);
   const rootUses = {};
   const qsN = qot && seatOf(qot), qotYearN = qsN ? qsN.founded : 9999;

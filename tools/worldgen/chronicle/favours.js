@@ -94,7 +94,8 @@ for (const g of S.guilds.filter(g => g.kind === 'swords' && !g.gone && alive(g.h
         gives: 'lit', after: [`${nm}'s lamp burns outside the door.`] },
       report: [
         { ending: 'lit_it', label: "\"It's lit, outside their door.\"", needs: ['lit'], effects: [`regard ${head} +1`] },
-        { ending: 'said_it', label: `"It's lit. And ${K} told me who led ${rival.name} that day."`, needs: ['lit', 'turn'], effects: [`regard ${head} ${honest ? '+2' : '-1'}`, `fact ${short(head)}'s ${ledToHead.replace(/^my /, '')} led ${rival.name} the day ${nm} fell`] },
+        { ending: 'said_it', label: `"It's lit. And ${K} told me who led ${rival.name} that day."`, needs: ['lit', 'turn'], effects: [`regard ${head} ${honest ? '+2' : '-1'}`,
+          `fact ${short(head)}'s ${ledToHead.replace(/^my /, '')} led ${rival.name} the day ${nm} fell`] },
         { ending: 'walked_away', label: '"I couldn\'t do it."', needs: [], effects: [`regard ${head} -1`] },
       ],
       facts: [fell.id, clash.id, took && took.id].filter(Boolean),
@@ -123,7 +124,8 @@ for (const g of S.guilds.filter(g => g.kind === 'swords' && !g.gone && alive(g.h
     beats: {
       open: 'You. Have you a few days free?',
       trouble: `${full(dead)} fell at ${T} in ${fell.y}.${sameHouse ? ` ${cap(he(dead))} was of my house.` : ''} ${E.replace(/^t/, 'T')} had hired us to ${job}, and ${he(dead)} died doing it.`,
-      aside: k.length ? `${cap(he(dead))} left ${['no', 'one child', 'two children', 'three children', 'four children', 'five children', 'six children'][k.length] || k.length + ' children'}.` : `${cap(he(dead))} left no one.`,
+      aside: k.length ? `${cap(he(dead))} left ${['no', 'one child', 'two children', 'three children', 'four children', 'five children',
+        'six children'][k.length] || k.length + ' children'}.` : `${cap(he(dead))} left no one.`,
       ask: `${cap(his(dead))} blade is still at our hall in ${T}. Bring it home${k.length ? ' to them' : ''}. I'll pay {pay}.`,
       why: inColours ? `${cap(his(dead))} eldest is in our colours, and I won't send ${him(inColours)} to fetch ${his(inColours) === 'her' ? 'her' : 'his'} ${P[dead].sex === 'F' ? 'mother' : 'father'}'s blade from the place ${he(dead)} died.` : `Because I can't spare anyone in our colours on that road just now, with ${g.rivalOf} at our throats.`,
       where: `Our hall at ${T}.${founded ? ' It has been ours since the company began.' : ''}`,
@@ -144,7 +146,10 @@ for (const g of S.guilds.filter(g => g.kind === 'swords' && !g.gone && alive(g.h
       gives: 'blade', after: [`You have ${short(dead)}'s blade, wrapped in a cloak.`] },
     report: [
       { ending: 'brought_it', label: '"Here is the blade."', needs: ['blade'], effects: [`regard ${head} +1`] },
-      { ending: 'said_it', label: bond ? `"Here is the blade. Did you know ${short(dead)} was ${short(rivalHead)}'s ${bond2.replace(/^my /, '')}?"` : `"Here is the blade. And ${T} is turning against the company."`, needs: ['blade', 'turn'], effects: bond ? [`regard ${head} +2`, `fact ${short(dead)}, who died on a ${base(g.name)} job, was ${short(rivalHead)}'s ${bond2.replace(/^my /, '')}`] : [`regard ${head} ${fair ? '+2' : '+0'}`, `fact ${T} resents ${g.name} for taking ${facShort(E)}' coin against it`] },
+      { ending: 'said_it', label: bond ? `"Here is the blade. Did you know ${short(dead)} was ${short(rivalHead)}'s ${bond2.replace(/^my /,
+        '')}?"` : `"Here is the blade. And ${T} is turning against the company."`, needs: ['blade', 'turn'], effects: bond ? [`regard ${head} +2`,
+        `fact ${short(dead)}, who died on a ${base(g.name)} job, was ${short(rivalHead)}'s ${bond2.replace(/^my /, '')}`] : [`regard ${head} ${fair ? '+2' : '+0'}`,
+        `fact ${T} resents ${g.name} for taking ${facShort(E)}' coin against it`] },
       { ending: 'walked_away', label: '"I couldn\'t get it."', needs: [], effects: [`regard ${head} -1`] },
     ],
     facts: [fell.id, hire.id],
@@ -166,7 +171,9 @@ for (const p of Object.values(P).filter(p => alive(p.id) && inGame(p.id) && p.gu
     title: `A letter for ${F}`, reward: 90,
     beats: {
       open: "You're the one who travels. Good.",
-      trouble: `${full(foe)} lives in ${T}. In ${cause.y} ${foeTie.replace(/^my /, `${his(foe)} `)} ${what === 'tried to rob' ? 'was caught trying to rob' : what} ${myTie} here at ${cause.place}.`.replace(` here at ${named[p.id].town}`, ' here').replace(/ here at (.+)$/, ' at $1'),
+      trouble: `${full(foe)} lives in ${T}. In ${cause.y} ${foeTie.replace(/^my /,
+        `${his(foe)} `)} ${what === 'tried to rob' ? 'was caught trying to rob' : what} ${myTie} here at ${cause.place}.`.replace(` here at ${named[p.id].town}`,
+        ' here').replace(/ here at (.+)$/, ' at $1'),
       aside: `An old matter. I lead ${P[p.id].faction} now, and I would like it settled.`,
       ask: `Carry this letter to ${him(foe)}, sealed, and put it in ${his(foe)} hand. I'll pay {pay}.`,
       why: `Because a letter carried by one of my people would be burned unread at ${his(foe)} gate.`,
@@ -191,7 +198,8 @@ for (const p of Object.values(P).filter(p => alive(p.id) && inGame(p.id) && p.gu
     report: [
       { ending: 'delivered', label: `"${F} has it. Still sealed."`, needs: ['delivered'], effects: [`regard ${p.id} +1`, `fact a deed under ${F}'s seal, sent by ${self}, is in ${F}'s hands`] },
       { ending: 'read_it', label: '"I read it, and handed it over anyway."', needs: ['opened'], effects: [`regard ${p.id} -2`, `fact ${self} forged ${F}'s seal`] },
-      { ending: 'warned', label: `"I read it, and showed ${F} the seal. ${cap(he(foe))} says it isn't ${P[foe].sex === 'F' ? 'hers' : 'his'}."`, needs: ['opened', 'warned'], effects: [`regard ${p.id} -3`, `regard ${foe} +2`, `fact ${self} forged ${F}'s seal, and ${F} knows`] },
+      { ending: 'warned', label: `"I read it, and showed ${F} the seal. ${cap(he(foe))} says it isn't ${P[foe].sex === 'F' ? 'hers' : 'his'}."`, needs: ['opened', 'warned'],
+        effects: [`regard ${p.id} -3`, `regard ${foe} +2`, `fact ${self} forged ${F}'s seal, and ${F} knows`] },
       { ending: 'walked_away', label: '"I didn\'t take it."', needs: [], effects: [`regard ${p.id} -1`] },
     ],
     facts: [cause.id, joined.id],
@@ -209,7 +217,9 @@ const local = town => { const ns = (W.places.find(p => p.name === town) || { det
   return ns.find(n => n.gender === 'Female' && /trader|innkeeper|smith/.test(n.role)) || ns.find(n => n.gender === 'Female') || ns[0]; };
 const out = favours.map((f, i) => {
   const id = 'f' + (i + 1), gid = 'sim-' + f.giver, gn = named[f.giver].n;
-  const leads = {}; const L1 = f.lead; const lw = L1.who ? null : local(L1.town); leads[L1.who ? 'sim-' + L1.who : lw.id] = { town: L1.town, ask: L1.ask, tell: lw ? L1.tell.map(t => t.replace('(The woman ', `(${lw.name}, ${/^[aeiou]/.test(lw.role) ? 'an' : 'a'} ${lw.role}, `)) : L1.tell, clue: L1.clue, ...(L1.needs ? { needs: L1.needs } : {}) };
+  const leads = {}; const L1 = f.lead; const lw = L1.who ? null : local(L1.town);
+    leads[L1.who ? 'sim-' + L1.who : lw.id] = { town: L1.town, ask: L1.ask, tell: lw ? L1.tell.map(t => t.replace('(The woman ',
+    `(${lw.name}, ${/^[aeiou]/.test(lw.role) ? 'an' : 'a'} ${lw.role}, `)) : L1.tell, clue: L1.clue, ...(L1.needs ? { needs: L1.needs } : {}) };
   return { id, family: 'Inquiry', favour: { kind: f.kind, for: feeds(f).map(c => c.id) }, title: f.title, giver: gid, giverName: gn.full, town: f.town, target: f.site.name,
     reward: f.reward, deadline: null, endings: f.report.map(r => ({ ending: r.ending, effects: r.effects })),
     scenes: { giver: { beats: f.beats } },
@@ -228,7 +238,8 @@ if (mdPath) {
     md.push(`## ${f.title}`, `*Given by ${f.giverName}, in ${f.town}. Opens the way to: ${f.favour.for.map(id => W.quests.find(c => c.id === id).title).join('; ') || '(no story)'}*`, '',
       `**${f.giverName.split(' ')[0]}:** ${b.trouble}`, '', `${b.aside}`, '', `${b.ask.replace('{pay}', f.reward + ' coin')}`, '',
       `*If asked why:* ${b.why}`, `*Where:* ${b.where}`, '',
-      `**At ${Object.keys(f.inq.sites)[0]}: ${sc.task}** ${sc.arrive.join(' ')}`, ...sc.options.map(o => `- ${o.label}${o.done ? ` → ${o.done}` : ''}`), sc.after ? `- On success: ${sc.after.join(' ')}` : '', '',
+      `**At ${Object.keys(f.inq.sites)[0]}: ${sc.task}** ${sc.arrive.join(' ')}`, ...sc.options.map(o => `- ${o.label}${o.done ? ` → ${o.done}` : ''}`),
+        sc.after ? `- On success: ${sc.after.join(' ')}` : '', '',
       `**The turn** (${ld.town}${ld.needs ? ', after reading the letter' : ''}). You: "${ld.ask}"`, '', ld.tell.join(' '), '',
       `**Back with ${f.giverName.split(' ')[0]}, you choose what to say:**`,
       ...f.inq.report.map(r => `- ${r.label} → ${b['done.' + r.ending]}  *(${f.endings.find(e => e.ending === r.ending).effects.join('; ')})*`), '',

@@ -10,12 +10,12 @@ const rnd = HELP.dice(10009, 1); /* this module's own dice (decision 0003); the 
   const allied = (a, b) => W.allies.some(x => x.active && ((x.a === a && x.b === b) || (x.a === b && x.b === a)));
   const recentPeace = (a, b) => W.year - (SETTLED[a + '|' + b] || -99) < 6;
   const placeOf = f => f.places.map(n => W.places[n]).sort((x, y) => x.walls - y.walls)[0]
-     || { name: (HELP.leaderOf(f) || {}).place || null, walls: 0 }; // a side with no land is wherever its leader is
+     || { name: (HELP.leaderOf(f) || {}).place || null, walls: 0 }; /* a side with no land is wherever its leader is */
   const lname = a => (a.name || full(a));
   EXT.facs = facs; EXT.borders = borders; EXT.allied = allied; EXT.placeOf = placeOf;
 
   // ---- new verbs: what wrong they are, how onlookers read them
-  Object.assign(WK, { plunder: 'theft', cattleRaid: 'theft', capture: 'harm', theft: 'theft', debtDefault: 'theft', tributeRefused: 'insult', tributeStopped: 'insult', placeForDebt: 'land' }); // a rescue of your own is not a wrong you owe for
+  Object.assign(WK, { plunder: 'theft', cattleRaid: 'theft', capture: 'harm', theft: 'theft', debtDefault: 'theft', tributeRefused: 'insult', tributeStopped: 'insult', placeForDebt: 'land' }); /* a rescue of your own is not a wrong you owe for */
   Object.assign(WRONG, {
     plunder: f => 'the raid on ' + f.place, cattleRaid: f => 'the mossback raid on ' + f.place, capture: f => 'the capture of ' + nameOf(f.target),
     theft: f => 'a theft from ' + nameOf(f.target), debtDefault: () => 'an unpaid debt', tributeRefused: () => 'refusing tribute', tributeStopped: () => 'stopping the tribute',
@@ -82,7 +82,7 @@ const rnd = HELP.dice(10009, 1); /* this module's own dice (decision 0003); the 
       l.principal = l.principal || l.amount; if (!l.called && l.amount < l.principal * 2) l.amount = Math.round(Math.min(l.principal * 2, l.amount * (1 + l.rate)));
       if (W.year < l.due) continue;
       if (l.called) {
-        if (W.year >= l.due + 2) { // the debtor has let it run: default, or land in payment
+        if (W.year >= l.due + 2) { /* the debtor has let it run: default, or land in payment */
           l.open = false;
           const lfac = W.factions[l.from] || fac(lf), dfac = W.factions[l.to] || fac(df);
           if (W.factions[l.from] && W.factions[l.to] && dfac.places.length > 1 && baseStrength(lfac) > baseStrength(dfac) * 1.5 && rnd() < .6) {
@@ -129,7 +129,7 @@ const rnd = HELP.dice(10009, 1); /* this module's own dice (decision 0003); the 
     steps: [(a, g) => { const l = loanOf(g); if (!l || !l.open) return 'done'; const to = facs().filter(f => f.name !== a.faction && f.name !== (P(l.from) || {}).faction).sort(() => rnd() - .5)[0]; if (!to) return 'fail'; const from = a.faction; a.faction = to.name; a.place = to.places[0] || a.place; ALIVE = null; closeLoan(l, 'fled'); fact({ verb: 'fledDebt', actor: a.id, target: l.from, fac: from, tfac: to.name, place: a.place, size: 2 }); L(l.from, a.id).griev += 3; return 'done'; }] });
   recipe({ goal: 'escapeDebt', key: 'escape.refuse', who: 'f', time: 1, cost: 0,
     w: a => mult(leaderOf(a).vals.honour, 1 / leaderOf(a).vals.fair, TEMPER_W(leaderOf(a), 'hard', 1.4)),
-    steps: [(a, g) => { const l = loanOf(g); if (!l || !l.open) return 'done'; l.due = W.year - 2; return 'done'; }] }); // the default lands at the next reckoning
+    steps: [(a, g) => { const l = loanOf(g); if (!l || !l.open) return 'done'; l.due = W.year - 2; return 'done'; }] }); /* the default lands at the next reckoning */
 
   // ======== wealth (24): factions and persons ========
   GOALS.wealth = { who: 'both', maxAge: 12, done: (a, g) => a.id ? a.coin >= (g.aim || 0) : a.coin >= taxYear(a) * .6 };
@@ -315,7 +315,7 @@ const rnd = HELP.dice(10009, 1); /* this module's own dice (decision 0003); the 
       // what a sworn house weighs itself against: the overlord, plus half the strength of the other houses sworn to it, who would
       // answer a summons against an oath-breaker (2026-12-18: before, a vassal counted its allies and the overlord counted none)
       const lordW = baseStrength(to) + (t.kind === 'fealty' ? W.tribute.filter(u => u.active && u.kind === 'fealty' && u.to === to.name && u.from !== from.name).reduce((s, u) => { const v = W.factions[u.from]; return s + (v && !v.gone ? baseStrength(v) * .5 : 0); }, 0) : 0);
-      if (W.season === 1 && t.kind === 'fealty' && ((strength(from) < lordW * 1.8 && !from.inFamine && peek(from.name, to.name).griev <= 5) || (W.realms || []).some(r => r.overlord === to.name && (r.shield || 0) > W.year))) continue; // a sworn house keeps its oath while the overlord is strong (no date; 2026-12-18)
+      if (W.season === 1 && t.kind === 'fealty' && ((strength(from) < lordW * 1.8 && !from.inFamine && peek(from.name, to.name).griev <= 5) || (W.realms || []).some(r => r.overlord === to.name && (r.shield || 0) > W.year))) continue; /* a sworn house keeps its oath while the overlord is strong (no date; 2026-12-18) */
       if (W.season === 1 && (strength(from) > lordW * 1.2 || (fl.vals.honour > 1.3 && fl.temper === 'hard' && rnd() < .05) || (from.coin < taxYear(from) * .05 && rnd() < .3))) {
         t.active = false; for (const x of W.allies) if (x.active && x.kind === 'protector' && x.a === to.name && x.b === from.name) x.active = false;
         const realm = t.kind === 'fealty' && (W.realms || []).find(r => !r.ended && r.overlord === to.name); if (realm) { fact({ verb: 'realmVassalBroke', fac: from.name, tfac: to.name, actor: from.leader, target: to.leader, place: (HELP.leaderOf(from) || {}).place, size: 4, what: realm.name, reason: EXT.reeling && EXT.reeling(realm) ? `could not pay what ${realm.capital} asked after ${EXT.reeling(realm).name}` : strength(from) > lordW * 1.2 ? `had grown stronger than ${to.name}` : `could no longer pay what was owed to ${realm.capital}`, byFac: from.name, harmFaction: to.name }); realm.blows.push('vassalBreaks'); realm.blowYear = W.year; continue; }
@@ -347,7 +347,7 @@ const rnd = HELP.dice(10009, 1); /* this module's own dice (decision 0003); the 
       const to = facs().filter(x => x !== f && x.size > 500).sort((x, y) => ((y.incomers || {})[f.people] || 0) - ((x.incomers || {})[f.people] || 0))[0];
       fact({ verb: 'dispersed', fac: f.name, tfac: to ? to.name : null, actor: f.leader, place: f.places[0] || null, size: 6 });
       for (const pn of f.places) { W.places[pn].lastHolder = f.name; W.places[pn].emptiedY = W.year; W.places[pn].holder = null; W.places[pn].size = 0; }
-      f.places = []; f.gone = true; f.goals = []; if (to) to.coin += f.coin; f.coin = 0; // what was left in the treasury goes with the people
+      f.places = []; f.gone = true; f.goals = []; if (to) to.coin += f.coin; f.coin = 0; /* what was left in the treasury goes with the people */
       for (const p of members(f)) { p.offices = []; if (f.host && p.id === f.leader) { const back = W.factions[p.prevFaction]; p.faction = back && !back.gone ? back.name : (to ? to.name : p.faction); p.outlaw = true; p.hostScatteredY = W.year; continue; } p.faction = to ? to.name : p.faction; } ALIVE = null;
       for (const x of Object.values(W.factions)) if (x !== f) { if (x.wars) x.wars.delete(f.name); x.goals = (x.goals || []).filter(g => g.target !== f.name); }
       for (const c of (W.coalitions || []).filter(c => c.active && c.against === f.name)) { c.active = false; c.endY = W.year; }

@@ -14,7 +14,8 @@ const goal = d => L.push(d);
 
 // ---------------- family and home ----------------
 goal({ key: 'restoreHouse', theme: 'family & home', who: (p, c) => c.grown(p),
-  from: { estateSold: (f, c) => { const a = c.P(f.actor); const k = a && a.children.map(c.P).filter(x => x && !x.died && c.grown(x))[0]; return k && { p: k, target: a.id, what: 'the land ' + c.P(f.actor).name + ' sold' }; } },
+  from: { estateSold: (f, c) => { const a = c.P(f.actor); const k = a && a.children.map(c.P).filter(x => x && !x.died && c.grown(x))[0];
+    return k && { p: k, target: a.id, what: 'the land ' + c.P(f.actor).name + ' sold' }; } },
   stages: [
     { out: [{ id: 'Vow', p: 1, text: '{a} swore to buy back {w}.', then: 'next' }] },
     { cool: 8, out: [
@@ -27,8 +28,11 @@ goal({ key: 'restoreHouse', theme: 'family & home', who: (p, c) => c.grown(p),
       { id: 'Ruined', w: c => c.prev === 'Saved' ? .2 : 2, text: '{A} lost everything chasing {w}.', size: 3, then: 'done', fx: c => c.coin(c.a, -.9) }] }] });
 
 goal({ key: 'findKin', theme: 'family & home', who: (p, c) => c.grown(p) || c.age(p) >= 12,
-  from: { wentAway: (f, c) => { const kid = c.P(f.actor); const sib = kid && kid.parents.map(c.P).filter(Boolean).flatMap(x => x.children).map(c.P).find(s => s && s.id !== kid.id && !s.died && c.age(s) >= 14); return sib && { p: sib, target: kid.id, what: f.where }; },
-    vanished: (f, c) => { const v = c.P(f.actor); const k = v && [...v.children, v.spouse].map(c.P).find(x => x && !x.died && c.grown(x)); return k && { p: k, target: v.id, what: 'near the Overgrowth' }; } },
+  from: { wentAway: (f, c) => { const kid = c.P(f.actor);
+    const sib = kid && kid.parents.map(c.P).filter(Boolean).flatMap(x => x.children).map(c.P).find(s => s && s.id !== kid.id && !s.died && c.age(s) >= 14);
+    return sib && { p: sib, target: kid.id, what: f.where }; },
+    vanished: (f, c) => { const v = c.P(f.actor); const k = v && [...v.children, v.spouse].map(c.P).find(x => x && !x.died && c.grown(x));
+      return k && { p: k, target: v.id, what: 'near the Overgrowth' }; } },
   stages: [
     { cool: 6, out: [{ id: 'Set', p: 1, text: '{a} set out to find {t}, last heard of {w}.', then: 'next' }] },
     { cool: 4, out: [
@@ -37,7 +41,8 @@ goal({ key: 'findKin', theme: 'family & home', who: (p, c) => c.grown(p) || c.ag
       { id: 'Lost', w: c => c.t && !c.t.died ? .5 : 0, text: '{A} looked for {t} for two years and came home without word.', then: 'done' }] },
     { out: [
       { id: 'Home', p: 1, text: '{t} came home with {A}.', size: 3, then: 'done', fx: c => { if (c.t) { c.t.place = c.home(c.a); c.t.away = false; } } },
-      { id: 'Stayed', w: c => c.leaderish(c.t) ? 0 : .8, leaves: true, alt: '{t} came home with {A}, though they had not wanted to.', text: '{t} would not come home with {A}; they had a life where they were now.', then: 'done', fx: c => { c.t.away = false; return c.leave(c.t); } }] }] });
+      { id: 'Stayed', w: c => c.leaderish(c.t) ? 0 : .8, leaves: true, alt: '{t} came home with {A}, though they had not wanted to.',
+        text: '{t} would not come home with {A}; they had a life where they were now.', then: 'done', fx: c => { c.t.away = false; return c.leave(c.t); } }] }] });
 
 goal({ key: 'reconcile', theme: 'family & home', who: (p, c) => c.grown(p),
   from: { siblingsQuarrel: (f, c) => ({ p: c.P(f.target), target: f.actor }) },
@@ -64,7 +69,9 @@ goal({ key: 'raiseOrphans', theme: 'family & home', who: (p, c) => c.grown(p),
 
 // ---------------- craft, trade, wealth ----------------
 goal({ key: 'workshop', theme: 'craft & great works', who: (p, c) => c.grown(p) && !!p.craft,
-  from: { mastered: (f, c) => ({ p: c.P(f.actor), what: f.craft }), craftPatron: (f, c) => { const x = c.P(f.target); if (x && !x.craft) x.craft = f.craft; return x && { p: x, what: f.craft }; }, studentSurpassed: (f, c) => !/reading|song|writing|old ways/.test(f.art || '') && ({ p: c.P(f.actor), what: f.art }), craftOutdone: (f, c) => ({ p: c.P(f.actor), what: f.craft }) },
+  from: { mastered: (f, c) => ({ p: c.P(f.actor), what: f.craft }), craftPatron: (f, c) => { const x = c.P(f.target); if (x && !x.craft) x.craft = f.craft;
+    return x && { p: x, what: f.craft }; }, studentSurpassed: (f, c) => !/reading|song|writing|old ways/.test(f.art || '') && ({ p: c.P(f.actor), what: f.art }), craftOutdone: (f,
+    c) => ({ p: c.P(f.actor), what: f.craft }) },
   stages: [
     { out: [{ id: 'Opened', p: 1, text: '{a} opened a workshop of {w} at {p}.', then: 'next' }] },
     { cool: 8, out: [
@@ -103,7 +110,8 @@ goal({ key: 'fleet', theme: 'trade & wealth', who: (p, c) => c.grown(p),
       { id: 'Kept', p: .7, text: '{A} kept the pattern of the new boats to the house, and grew rich on it.', then: 'done', fx: c => c.coin(c.a, 1) }] }] });
 
 goal({ key: 'invent', theme: 'new ways & change', who: (p, c) => c.grown(p) && c.age(p) < c.life(p) * .75 && V(p, 'order') > 1.15, rate: .00012,
-  what: c => c.pick(['tide-turned mill', 'plough with an iron share', 'smokeless fish-oil lamp', 'lock no picker could open', 'saw that cuts stone with water', 'cart with a turning front axle', 'loom worked by the feet', 'kiln that fires twice as hot']),
+  what: c => c.pick(['tide-turned mill', 'plough with an iron share', 'smokeless fish-oil lamp', 'lock no picker could open', 'saw that cuts stone with water',
+    'cart with a turning front axle', 'loom worked by the feet', 'kiln that fires twice as hot']),
   stages: [
     { out: [{ id: 'Begun', p: 1, text: '{a} set to work on a new {w}.', then: 'next' }] },
     { cool: 8, out: [
@@ -119,13 +127,16 @@ goal({ key: 'payDebt', theme: 'trade & wealth', who: (p, c) => c.grown(p),
   stages: [
     { cool: 6, out: [
       { id: 'Worked', w: c => V(c.a, 'honour'), text: '{a} hired out as a labourer to pay off what was owed.', then: 'next' },
-      { id: 'Fled', w: c => (2 - V(c.a, 'honour')) * (c.leaderish(c.a) ? 0 : 1), leaves: true, alt: '{a} meant to run from the debt, and could not.', text: '{a} ran from the debt and left {p} by night with the household.', size: 2, then: 'done', fx: c => c.leave(c.a, true) }] },
+      { id: 'Fled', w: c => (2 - V(c.a, 'honour')) * (c.leaderish(c.a) ? 0 : 1), leaves: true, alt: '{a} meant to run from the debt, and could not.',
+        text: '{a} ran from the debt and left {p} by night with the household.', size: 2, then: 'done', fx: c => c.leave(c.a, true) }] },
     { cool: 10, out: [
       { id: 'Paid', p: 1.5, text: '{A} paid back the last of the debt, and people at {p} thought better of the house for it.', size: 2, then: 'done', fx: c => c.rep(c.a, 2) },
       { id: 'Bonded', p: .6, text: '{A} could not pay, and was bound to work for the lender.', size: 2, then: 'done' }] }] });
 
 // ---------------- standing and fame ----------------
-goal({ key: 'councilSeat', theme: 'power & office', who: (p, c) => c.grown(p) && c.age(p) > c.life(p) * .25 && c.age(p) < c.life(p) * .8 && p.role !== 'head' && !p.offices.length && c.fac(p) && c.fac(p).gov === 'council' && c.fac(p).leader !== p.id, rate: .00015,
+goal({ key: 'councilSeat', theme: 'power & office', who: (p,
+  c) => c.grown(p) && c.age(p) > c.life(p) * .25 && c.age(p) < c.life(p) * .8 && p.role !== 'head' && !p.offices.length && c.fac(p) && c.fac(p).gov === 'council' && c.fac(p).leader !== p.id,
+  rate: .00015,
   stages: [
     { out: [{ id: 'Seek', p: 1, text: '{a} began working for a seat on the council at {p}.', then: 'next' }] },
     { cool: 6, out: [
@@ -157,8 +168,10 @@ goal({ key: 'greatFeast', theme: 'culture & custom', who: (p, c) => c.grown(p) &
       { id: 'Snub', p: .5, text: 'The leading houses stayed away from {A}\'s feast, and everyone noticed.', size: 2, then: 'done', fx: c => c.rep(c.a, -2) }] }] });
 
 goal({ key: 'earnName', theme: 'travel & fortune', who: (p, c) => c.grown(p) && c.age(p) < c.life(p) * .35 && V(p, 'honour') > 1.05, rate: .0002,
-  from: { songMade: (f, c) => { const y = c.pick(c.alive().filter(p => p.place === f.place && c.grown(p) && c.age(p) < 35 && p.id !== f.target)); return y && { p: y }; }, fameWon: (f, c) => { const y = c.pick(c.alive().filter(p => p.place === f.place && c.grown(p) && c.age(p) < 35 && p.id !== f.actor)); return y && { p: y }; } },
-  what: c => c.pick(['swimming the strait in winter', 'walking the bounds of the whole island alone', 'carrying the leader\'s word through the Overgrowth', 'spending a winter on the high peak', 'guarding the pass for a season alone']),
+  from: { songMade: (f, c) => { const y = c.pick(c.alive().filter(p => p.place === f.place && c.grown(p) && c.age(p) < 35 && p.id !== f.target)); return y && { p: y };
+    }, fameWon: (f, c) => { const y = c.pick(c.alive().filter(p => p.place === f.place && c.grown(p) && c.age(p) < 35 && p.id !== f.actor)); return y && { p: y }; } },
+  what: c => c.pick(['swimming the strait in winter', 'walking the bounds of the whole island alone', 'carrying the leader\'s word through the Overgrowth',
+    'spending a winter on the high peak', 'guarding the pass for a season alone']),
   stages: [
     { out: [{ id: 'Swore', p: 1, text: '{a} swore to make a name by {w}.', then: 'next' }] },
     { cool: 4, out: [
@@ -168,7 +181,8 @@ goal({ key: 'earnName', theme: 'travel & fortune', who: (p, c) => c.grown(p) && 
 
 // ---------------- faith ----------------
 goal({ key: 'pilgrim', theme: 'faith & prophecy', who: (p, c) => c.grown(p),
-  from: { faithDeepened: (f, c) => ({ p: c.P(f.actor), what: 'the holy places of the island' }), pilgrimsCame: (f, c) => { const x = c.pick(c.alive().filter(p => c.grown(p) && V(p, 'piety') > 1.1 && p.place !== f.place)); return x && { p: x, what: f.what }; } },
+  from: { faithDeepened: (f, c) => ({ p: c.P(f.actor), what: 'the holy places of the island' }), pilgrimsCame: (f, c) => { const x = c.pick(c.alive().filter(p => c.grown(p) && V(p,
+    'piety') > 1.1 && p.place !== f.place)); return x && { p: x, what: f.what }; } },
   stages: [
     { out: [{ id: 'Left', p: 1, text: '{a} set out on foot to {w}.', then: 'next' }] },
     { cool: 4, out: [
@@ -180,7 +194,8 @@ goal({ key: 'pilgrim', theme: 'faith & prophecy', who: (p, c) => c.grown(p),
       { id: 'Order', p: .7, text: '{A} gave up their house and joined the keepers of the shrines.', then: 'done' }] }] });
 
 goal({ key: 'convert', theme: 'faith & prophecy', who: (p, c) => c.grown(p) && V(p, 'piety') > 1.1,
-  from: { sectFounded: (f, c) => { const x = c.pick(c.alive().filter(p => p.place === f.place && c.grown(p) && p.id !== f.actor && V(p, 'piety') > 1.1)); return x && { p: x, target: f.actor, what: c.pick(c.otherPeoples(x)) }; } },
+  from: { sectFounded: (f, c) => { const x = c.pick(c.alive().filter(p => p.place === f.place && c.grown(p) && p.id !== f.actor && V(p, 'piety') > 1.1));
+    return x && { p: x, target: f.actor, what: c.pick(c.otherPeoples(x)) }; } },
   stages: [
     { out: [{ id: 'Went', p: 1, text: '{a}, a follower of {t}, went to preach among the {w}.', then: 'next' }] },
     { cool: 6, out: [
@@ -188,11 +203,14 @@ goal({ key: 'convert', theme: 'faith & prophecy', who: (p, c) => c.grown(p) && V
       { id: 'Driven', p: .8, text: 'The {w} drove {A} out.', size: 2, then: 'done' },
       { id: 'Killed', p: .2, text: '{A} was killed preaching among the {w}.', size: 3, then: 'done', fx: c => c.kill(c.a) }] },
     { cool: 8, out: [
-      { id: 'Shared', p: 1, text: 'The {w} and the people of {p} began to keep one feast day together, because of {A}.', size: 3, then: 'done', fx: c => c.change(c.a.faction, 'a shared feast day with the ' + c.g.what) },
+      { id: 'Shared', p: 1, text: 'The {w} and the people of {p} began to keep one feast day together, because of {A}.', size: 3, then: 'done', fx: c => c.change(c.a.faction,
+        'a shared feast day with the ' + c.g.what) },
       { id: 'Split', p: .6, text: 'The converts {A} made among the {w} quarrelled with their own kin, and some were cast out.', size: 2, then: 'done' }] }] });
 
 goal({ key: 'vigil', theme: 'faith & prophecy', who: (p, c) => c.grown(p) && V(p, 'piety') > 1.2,
-  from: { diedOfSickness: (f, c) => { const d = c.P(f.actor); const k = d && [d.spouse, ...d.children].map(c.P).find(x => x && !x.died && c.grown(x) && V(x, 'piety') > 1.1); return k && { p: k, target: d.id }; }, omenSeen: (f, c) => { const x = c.pick(c.alive().filter(p => p.place === f.place && V(p, 'piety') > 1.3 && c.grown(p))); return x && { p: x, what: f.what }; } },
+  from: { diedOfSickness: (f, c) => { const d = c.P(f.actor); const k = d && [d.spouse, ...d.children].map(c.P).find(x => x && !x.died && c.grown(x) && V(x, 'piety') > 1.1);
+    return k && { p: k, target: d.id }; }, omenSeen: (f, c) => { const x = c.pick(c.alive().filter(p => p.place === f.place && V(p, 'piety') > 1.3 && c.grown(p)));
+    return x && { p: x, what: f.what }; } },
   stages: [
     { out: [{ id: 'Began', p: 1, text: '{a} began a vigil at the shrine at {p}, and swore to keep it for a year.', then: 'next' }] },
     { cool: 4, out: [
@@ -202,7 +220,8 @@ goal({ key: 'vigil', theme: 'faith & prophecy', who: (p, c) => c.grown(p) && V(p
 
 // ---------------- knowledge and magic ----------------
 goal({ key: 'learnMagic', theme: 'magic', who: (p, c) => c.age(p) >= 12 && !p.guild,
-  from: { workingWorked: (f, c) => { const y = c.pick(c.alive().filter(p => p.place === f.place && c.age(p) >= 12 && c.age(p) < 25 && !p.guild)); return y && { p: y, target: f.actor }; }, mageFamed: (f, c) => { const y = c.pick(c.alive().filter(p => c.near(p, f.place) && c.age(p) >= 12 && c.age(p) < 25 && !p.guild)); return y && { p: y, target: f.actor }; } },
+  from: { workingWorked: (f, c) => { const y = c.pick(c.alive().filter(p => p.place === f.place && c.age(p) >= 12 && c.age(p) < 25 && !p.guild)); return y && { p: y, target: f.actor };
+    }, mageFamed: (f, c) => { const y = c.pick(c.alive().filter(p => c.near(p, f.place) && c.age(p) >= 12 && c.age(p) < 25 && !p.guild)); return y && { p: y, target: f.actor }; } },
   stages: [
     { out: [
       { id: 'Asked', p: 1, text: '{a} went to {t} and asked to be taught the workings.', then: 'next' },
@@ -216,7 +235,10 @@ goal({ key: 'learnMagic', theme: 'magic', who: (p, c) => c.age(p) >= 12 && !p.gu
 
 goal({ key: 'studyZone', theme: 'mystery', who: (p, c) => c.grown(p) && (p.guild || p.people === 'Tadoro' || V(p, 'order') > 1.2),
   trigP: .15,
-  from: { vanished: (f, c) => { const x = c.pick(c.alive().filter(p => c.near(p, f.place) && c.grown(p) && (p.guild || p.people === 'Tadoro' || V(p, 'order') > 1.3))); return x && { p: x, what: 'the Overgrowth' }; }, zoneSurge: (f, c) => { const x = c.pick(c.alive().filter(p => c.grown(p) && (p.guild || p.people === 'Tadoro') && c.W.zone && c.W.zone.border && (c.W.zone.border.has ? c.W.zone.border.has(p.place) : false))); return x && { p: x, what: 'the Overgrowth' }; } },
+  from: { vanished: (f, c) => { const x = c.pick(c.alive().filter(p => c.near(p, f.place) && c.grown(p) && (p.guild || p.people === 'Tadoro' || V(p, 'order') > 1.3)));
+    return x && { p: x, what: 'the Overgrowth' };
+    }, zoneSurge: (f, c) => { const x = c.pick(c.alive().filter(p => c.grown(p) && (p.guild || p.people === 'Tadoro') && c.W.zone && c.W.zone.border
+    && (c.W.zone.border.has ? c.W.zone.border.has(p.place) : false))); return x && { p: x, what: 'the Overgrowth' }; } },
   stages: [
     { out: [{ id: 'Began', p: 1, text: '{a} began going to the edge of the Overgrowth to study it.', then: 'next' }] },
     { cool: 6, out: [
@@ -235,12 +257,14 @@ goal({ key: 'chronicle', theme: 'learning', who: (p, c) => c.age(p) > c.life(p) 
       { id: 'Done', p: 1, text: '{A} finished a history of {p}, and copies were made.', size: 3, then: 'next' },
       { id: 'Died', p: .5, text: '{A} died with the history of {p} half written.', size: 2, then: 'done', fx: c => c.kill(c.a) }] },
     { cool: 4, out: [
-      { id: 'Quarrel', p: .8, who: c => c.rival(), text: '{o} was angered by what the history said of their house, and demanded {A} change it.', size: 2, then: 'done', fx: c => c.grudge(c.o, c.a, 2) },
+      { id: 'Quarrel', p: .8, who: c => c.rival(), text: '{o} was angered by what the history said of their house, and demanded {A} change it.', size: 2, then: 'done', fx: c => c.grudge(c.o,
+        c.a, 2) },
       { id: 'Kept', p: 1, text: '{A}\'s history of {p} was kept at the shrine and read from at feasts.', then: 'done' }] }] });
 
 // ---------------- justice and the town ----------------
 goal({ key: 'clearName', theme: 'crime & secrets', who: (p, c) => c.grown(p),
-  from: { sicknessBlamed: (f, c) => ({ p: c.P(f.target), what: f.what }), fireBlamed: (f, c) => ({ p: c.P(f.target), what: 'the fire' }), workshopArson: (f, c) => f.other && ({ p: c.P(f.other), target: f.actor, what: 'the fire at the workshop' }) },
+  from: { sicknessBlamed: (f, c) => ({ p: c.P(f.target), what: f.what }), fireBlamed: (f, c) => ({ p: c.P(f.target), what: 'the fire' }), workshopArson: (f,
+    c) => f.other && ({ p: c.P(f.other), target: f.actor, what: 'the fire at the workshop' }) },
   stages: [
     { out: [{ id: 'Swore', p: 1, text: '{a}, blamed for {w}, swore to clear their name.', then: 'next' }] },
     { cool: 4, out: [
@@ -248,11 +272,13 @@ goal({ key: 'clearName', theme: 'crime & secrets', who: (p, c) => c.grown(p),
       { id: 'Nothing', p: .8, text: '{A} could find no one to speak for them about {w}.', then: 'next' }] },
     { out: [
       { id: 'Cleared', w: c => c.prev === 'Witness' ? 2 : .3, text: 'The council at {p} cleared {A} of {w}.', size: 3, then: 'done', fx: c => c.rep(c.a, 3) },
-      { id: 'Left', w: c => c.prev === 'Nothing' && !c.leaderish(c.a) ? .8 : 0, leaves: true, alt: '{A} meant to leave {p}, and stayed.', text: '{A} left {p} for good with the household, still blamed for {w}.', size: 2, then: 'done', fx: c => c.leave(c.a, true) },
+      { id: 'Left', w: c => c.prev === 'Nothing' && !c.leaderish(c.a) ? .8 : 0, leaves: true, alt: '{A} meant to leave {p}, and stayed.',
+        text: '{A} left {p} for good with the household, still blamed for {w}.', size: 2, then: 'done', fx: c => c.leave(c.a, true) },
       { id: 'Lived', w: c => c.prev === 'Nothing' ? .6 : .1, text: '{A} stayed at {p}, and lived the rest of their life with people crossing the street.', then: 'done' }] }] });
 
 goal({ key: 'militia', theme: 'feud & violence', who: (p, c) => c.grown(p) && V(p, 'honour') > 1.1 && p.role !== 'head' && !(c.fac(p) && c.fac(p).leader === p.id),
-  from: { raid: (f, c) => { const x = c.pick(c.alive().filter(p => p.place === f.place && c.grown(p) && V(p, 'honour') > 1.1 && p.faction === f.tfac)); return x && { p: x, what: f.place }; }, cattleRaid: (f, c) => { const x = c.pick(c.alive().filter(p => p.place === f.place && c.grown(p) && V(p, 'honour') > 1.1)); return x && { p: x, what: f.place }; } },
+  from: { raid: (f, c) => { const x = c.pick(c.alive().filter(p => p.place === f.place && c.grown(p) && V(p, 'honour') > 1.1 && p.faction === f.tfac)); return x && { p: x, what: f.place };
+    }, cattleRaid: (f, c) => { const x = c.pick(c.alive().filter(p => p.place === f.place && c.grown(p) && V(p, 'honour') > 1.1)); return x && { p: x, what: f.place }; } },
   stages: [
     { out: [{ id: 'Raised', p: 1, text: '{a} gathered the young of {p} to keep watch on the roads, without the council asking.', then: 'next' }] },
     { cool: 6, out: [
@@ -263,19 +289,23 @@ goal({ key: 'militia', theme: 'feud & violence', who: (p, c) => c.grown(p) && V(
       { id: 'Broken', w: c => c.prev === 'Bullies' ? 2 : .3, text: 'The council at {p} broke up {A}\'s watch.', size: 2, then: 'done', fx: c => c.rep(c.a, -1) }] }] });
 
 goal({ key: 'hospice', theme: 'kindness', who: (p, c) => c.grown(p) && V(p, 'mercy') > 1.1,
-  from: { sicknessEnded: (f, c) => { const x = c.pick(c.alive().filter(p => p.place === f.place && c.grown(p) && V(p, 'mercy') > 1.15)); return x && { p: x, what: f.what }; }, cureFound: (f, c) => ({ p: c.P(f.actor), what: f.what }), famineEnd: (f, c) => { const x = c.pick(c.alive().filter(p => c.grown(p) && V(p, 'mercy') > 1.25 && p.faction === f.fac)); return x && { p: x, what: 'the hunger' }; } },
+  from: { sicknessEnded: (f, c) => { const x = c.pick(c.alive().filter(p => p.place === f.place && c.grown(p) && V(p, 'mercy') > 1.15)); return x && { p: x, what: f.what };
+    }, cureFound: (f, c) => ({ p: c.P(f.actor), what: f.what }), famineEnd: (f, c) => { const x = c.pick(c.alive().filter(p => c.grown(p) && V(p, 'mercy') > 1.25 && p.faction === f.fac));
+    return x && { p: x, what: 'the hunger' }; } },
   stages: [
     { out: [{ id: 'Opened', p: 1, text: '{a} opened a house at {p} for the sick and the poor, after {w}.', then: 'next', fx: c => c.coin(c.a, -.4) }] },
     { cool: 8, out: [
       { id: 'Grew', p: 1, text: '{A}\'s house for the sick at {p} grew; other towns sent people to learn how it was run.', size: 2, then: 'next', fx: c => c.rep(c.a, 2) },
       { id: 'Poor', p: .6, text: '{A} ran out of money for the house at {p} and had to beg the council for help.', then: 'next' }] },
     { out: [
-      { id: 'Kept', p: 1, text: 'The council at {p} took on {A}\'s house for the sick, and it outlived them.', size: 2, then: 'done', fx: c => c.change(c.a.faction, 'a house for the sick at ' + c.home(c.a)) },
+      { id: 'Kept', p: 1, text: 'The council at {p} took on {A}\'s house for the sick, and it outlived them.', size: 2, then: 'done', fx: c => c.change(c.a.faction,
+        'a house for the sick at ' + c.home(c.a)) },
       { id: 'Closed', p: .5, text: '{A}\'s house for the sick at {p} closed.', then: 'done' }] }] });
 
 // ---------------- adventure and the wild ----------------
 goal({ key: 'tameBeast', theme: 'beasts & the wild', who: (p, c) => c.grown(p) && c.age(p) < 45 && V(p, 'mercy') > 1,
-  from: { beastCame: (f, c) => { const x = c.pick(c.alive().filter(p => c.near(p, f.place) && c.grown(p) && c.age(p) < 45 && V(p, 'mercy') > 1.1 && p.people !== 'Qotiro')); return x && { p: x, what: f.beast || f.name || 'the beast' }; } },
+  from: { beastCame: (f, c) => { const x = c.pick(c.alive().filter(p => c.near(p, f.place) && c.grown(p) && c.age(p) < 45 && V(p, 'mercy') > 1.1 && p.people !== 'Qotiro'));
+    return x && { p: x, what: f.beast || f.name || 'the beast' }; } },
   stages: [
     { out: [{ id: 'Went', p: 1, text: '{a} said {w} could be calmed, not killed, and went out to it alone.', size: 2, then: 'next' }] },
     { out: [
@@ -284,7 +314,8 @@ goal({ key: 'tameBeast', theme: 'beasts & the wild', who: (p, c) => c.grown(p) &
       { id: 'Fled', p: .5, text: '{A} came back from {w} and would not say what they had seen.', size: 2, then: 'done' }] }] });
 
 goal({ key: 'mapCoast', theme: 'discovery & exploration', who: (p, c) => c.grown(p),
-  from: { newLandFound: (f, c) => { const x = c.pick(c.alive().filter(p => c.grown(p) && c.age(p) < 50 && (p.people === 'Horaro' || p.people === 'Tadoro'))); return x && { p: x, what: f.where }; }, expeditionWonder: (f, c) => { const x = c.pick(c.alive().filter(p => c.grown(p) && p.people === 'Tadoro')); return x && { p: x, what: f.where }; } },
+  from: { newLandFound: (f, c) => { const x = c.pick(c.alive().filter(p => c.grown(p) && c.age(p) < 50 && (p.people === 'Horaro' || p.people === 'Tadoro')));
+    return x && { p: x, what: f.where }; }, expeditionWonder: (f, c) => { const x = c.pick(c.alive().filter(p => c.grown(p) && p.people === 'Tadoro')); return x && { p: x, what: f.where }; } },
   stages: [
     { out: [{ id: 'Set', p: 1, text: '{a} set out to map the way to {w}.', then: 'next' }] },
     { cool: 6, out: [
@@ -302,7 +333,8 @@ goal({ key: 'winBack', theme: 'love & family', who: (p, c) => c.grown(p) && !c.m
       { id: 'Wrote', p: 1, text: '{a} wrote to {t} for the first time in years.', then: 'next' },
       { id: 'Went', p: .6, text: '{a} went to {t}\'s town, and stood outside the house a long time before knocking.', then: 'next' }] },
     { out: [
-      { id: 'Wed', w: c => c.t && !c.married(c.t) && !c.t.died && !c.married(c.a) ? 1.5 : 0, marries: true, alt: '{t} would not have {A} after all.', size: 3, then: 'done', fx: c => c.wed(c.a, c.t, 'years after they were kept apart') },
+      { id: 'Wed', w: c => c.t && !c.married(c.t) && !c.t.died && !c.married(c.a) ? 1.5 : 0, marries: true, alt: '{t} would not have {A} after all.', size: 3, then: 'done',
+        fx: c => c.wed(c.a, c.t, 'years after they were kept apart') },
       { id: 'Wed2', w: c => c.t && c.married(c.t) ? 1 : 0, text: '{t} was married by then, and sent {A} away kindly.', then: 'done' },
       { id: 'Grave', w: c => c.t && c.t.died ? 2 : 0, text: '{A} came too late: {t} was dead.', size: 2, then: 'done' },
       { id: 'Cold', p: .4, text: '{t} did not answer {A}.', then: 'done' }] }] });
@@ -316,28 +348,35 @@ goal({ key: 'secretAffair', theme: 'love & family', who: (p, c) => c.grown(p) &&
       { id: 'Ended', p: 1, text: '{A} and {t} ended it, and no one ever knew.', vis: 'hidden', then: 'done' }] },
     { out: [
       { id: 'Shamed', p: 1, text: '{A} was shamed before the whole town for the affair with {t}.', size: 2, then: 'done', fx: c => c.rep(c.a, -3) },
-      { id: 'Duel', w: c => c.t && c.married(c.t) ? .5 : 0, who: c => c.t && c.P(c.t.spouse), text: '{o}, married to {t}, struck {A} in the street over the affair.', size: 3, then: 'done', fx: c => c.grudge(c.o, c.a, 4) },
-      { id: 'Left', w: c => c.leaderish(c.a) || c.leaderish(c.t) ? 0 : .3, leaves: true, alt: '{A} and {t} meant to run away together, and lost their nerve.', text: '{A} and {t} left their families and went away together.', size: 3, then: 'done', fx: c => { if (!c.leave(c.a)) return false; c.unwed(c.a); c.unwed(c.t); if (c.t) { c.t.place = c.a.place; c.t.faction = c.a.faction; c.t.movedY = c.a.movedY; } return true; } }] }] });
+      { id: 'Duel', w: c => c.t && c.married(c.t) ? .5 : 0, who: c => c.t && c.P(c.t.spouse), text: '{o}, married to {t}, struck {A} in the street over the affair.', size: 3, then: 'done',
+        fx: c => c.grudge(c.o, c.a, 4) },
+      { id: 'Left', w: c => c.leaderish(c.a) || c.leaderish(c.t) ? 0 : .3, leaves: true, alt: '{A} and {t} meant to run away together, and lost their nerve.',
+        text: '{A} and {t} left their families and went away together.', size: 3, then: 'done', fx: c => { if (!c.leave(c.a)) return false; c.unwed(c.a); c.unwed(c.t);
+        if (c.t) { c.t.place = c.a.place; c.t.faction = c.a.faction; c.t.movedY = c.a.movedY; } return true; } }] }] });
 
 goal({ key: 'matchmaker', theme: 'love & family', who: (p, c) => c.grown(p) && p.role === 'head', rate: .0006,
-  target: (p, c) => { const k = p.children.map(c.P).find(k => k && !c.married(k) && !k.died && !k.away && c.grown(k) && c.age(k) < c.life(k) * .4); return k && k.id; }, // a match for a young unmarried child, not a widowed one of 80
+  target: (p, c) => { const k = p.children.map(c.P).find(k => k && !c.married(k) && !k.died && !k.away && c.grown(k) && c.age(k) < c.life(k) * .4); return k && k.id;
+    }, /* a match for a young unmarried child, not a widowed one of 80 */
   stages: [
     { out: [{ id: 'Sought', p: 1, text: '{a} set out to find a great match for {t}.', then: 'next' }] },
     { cool: 4, out: [
       { id: 'Found', p: 1, text: '{A} arranged for {t} to marry into one of the first houses of another people.', size: 2, then: 'next' },
       { id: 'Refused', p: .6, text: '{t} refused the match {A} had made.', size: 2, then: 4 }] },
     { out: [
-      { id: 'Wed', w: c => c.t && !c.married(c.t) && !c.t.died ? 1 : 0, marries: true, alt: 'The match {A} arranged for {t} fell through.', size: 2, then: 'done', fx: c => c.wedAny(c.t, 'a match made by ' + c.a.name, o => o.faction !== c.a.faction) },
+      { id: 'Wed', w: c => c.t && !c.married(c.t) && !c.t.died ? 1 : 0, marries: true, alt: 'The match {A} arranged for {t} fell through.', size: 2, then: 'done', fx: c => c.wedAny(c.t,
+        'a match made by ' + c.a.name, o => o.faction !== c.a.faction) },
       { id: 'Broke', p: .4, text: 'The match {A} made for {t} was broken off at the last, and the other house took it as an insult.', size: 3, then: 'done' }] },
     { out: [{ id: 'none', p: 1, text: '', then: 'done' }] },
     { out: [
-      { id: 'Own', w: c => c.t && !c.married(c.t) && !c.t.died ? 1 : 0, marries: true, alt: '{t} would not marry at all, to spite {A}.', size: 2, then: 'done', fx: c => c.wedAny(c.t, 'for love, against ' + c.a.name + '\'s wishes') },
+      { id: 'Own', w: c => c.t && !c.married(c.t) && !c.t.died ? 1 : 0, marries: true, alt: '{t} would not marry at all, to spite {A}.', size: 2, then: 'done', fx: c => c.wedAny(c.t,
+        'for love, against ' + c.a.name + '\'s wishes') },
       { id: 'Gave', p: .7, text: '{A} gave way, and let {t} choose.', then: 'done' }] }] });
 
 
 // ---------------- more lives ----------------
 goal({ key: 'healerPath', theme: 'kindness', who: (p, c) => c.age(p) >= 12 && c.age(p) < 30,
-  from: { diedOfSickness: (f, c) => { const d = c.P(f.actor); const k = d && d.children.map(c.P).find(x => x && !x.died && c.age(x) >= 12 && c.age(x) < 30); return k && { p: k, target: d.id, what: f.what }; },
+  from: { diedOfSickness: (f, c) => { const d = c.P(f.actor); const k = d && d.children.map(c.P).find(x => x && !x.died && c.age(x) >= 12 && c.age(x) < 30);
+    return k && { p: k, target: d.id, what: f.what }; },
     hospiceGrew: (f, c) => { const y = c.pick(c.alive().filter(p => p.place === f.place && c.age(p) >= 12 && c.age(p) < 25)); return y && { p: y, target: f.actor, what: 'the sickness' }; } },
   stages: [
     { out: [{ id: 'Swore', p: 1, text: '{a} swore to learn healing, because of {t} and {w}.', then: 'next' }] },
@@ -349,7 +388,8 @@ goal({ key: 'healerPath', theme: 'kindness', who: (p, c) => c.age(p) >= 12 && c.
       { id: 'Blamed', p: .4, text: 'A patient of {A}\'s died, and the family called it murder.', size: 3, then: 'done', fx: c => c.rep(c.a, -2) }] }] });
 
 goal({ key: 'poet', theme: 'culture & custom', who: (p, c) => c.grown(p),
-  from: { vowedAlone: (f, c) => ({ p: c.P(f.actor), target: f.other }), expeditionLost: (f, c) => { const x = c.pick(c.alive().filter(p => p.place === f.place && c.grown(p) && V(p, 'kin') > 1.2)); return x && { p: x, target: f.actor }; } },
+  from: { vowedAlone: (f, c) => ({ p: c.P(f.actor), target: f.other }), expeditionLost: (f, c) => { const x = c.pick(c.alive().filter(p => p.place === f.place && c.grown(p) && V(p,
+    'kin') > 1.2)); return x && { p: x, target: f.actor }; } },
   stages: [
     { cool: 4, out: [{ id: 'Wrote', p: 1, text: '{a} made a song about {t} that people at {p} began to sing.', then: 'next' }] },
     { cool: 8, out: [
@@ -377,18 +417,22 @@ goal({ key: 'orchard', theme: 'family & home', who: (p, c) => c.grown(p) && c.ag
       { id: 'Burned', p: .3, text: 'Raiders burned the young trees {A} had planted at {p}.', size: 2, then: 'done' }] }] });
 
 goal({ key: 'newVillage', theme: 'places & settling', who: (p, c) => c.grown(p) && p.role !== 'head',
-  from: { familiesMoved: (f, c) => { const x = c.pick(c.alive().filter(p => p.place === f.place && c.grown(p) && p.defiance > 1.05)); return x && { p: x, what: f.place }; }, settlersLeft: (f, c) => ({ p: c.P(f.actor), what: f.where }) },
+  from: { familiesMoved: (f, c) => { const x = c.pick(c.alive().filter(p => p.place === f.place && c.grown(p) && p.defiance > 1.05)); return x && { p: x, what: f.place };
+    }, settlersLeft: (f, c) => ({ p: c.P(f.actor), what: f.where }) },
   stages: [
     { out: [{ id: 'Led', p: 1, text: '{a} led a few families out from {p} to found a hamlet of their own nearby.', then: 'next' }] },
     { cool: 8, out: [
       { id: 'Rooted', p: 1, text: 'The hamlet {A} had founded took root; its people still say the founder\'s name at every harvest.', size: 3, then: 'next' },
       { id: 'Failed', p: .6, text: 'The hamlet {A} had founded was given up after two hard winters.', size: 2, then: 'done' }] },
     { cool: 10, out: [
-      { id: 'Claimed', p: .7, text: 'A leading house claimed the land of {A}\'s hamlet, and {A}\'s people would not pay.', size: 3, then: 'done', fx: c => c.grudge(c.a, c.P(c.fac(c.a) && c.fac(c.a).leader), 2) },
+      { id: 'Claimed', p: .7, text: 'A leading house claimed the land of {A}\'s hamlet, and {A}\'s people would not pay.', size: 3, then: 'done', fx: c => c.grudge(c.a,
+        c.P(c.fac(c.a) && c.fac(c.a).leader), 2) },
       { id: 'Grew', p: 1, text: '{A}\'s hamlet grew into a village with a market day.', size: 2, then: 'done' }] }] });
 
 goal({ key: 'recover', theme: 'crime & secrets', who: (p, c) => c.grown(p),
-  from: { objectTaken: (f, c) => { const fv = c.W.factions[f.tfac]; const v = fv && c.P(fv.leader); return v && f.what && { p: v, what: f.what }; }, objectStolen: (f, c) => { const fv = c.W.factions && (f.harmFaction || f.tfac) && c.W.factions[f.harmFaction || f.tfac]; const v = fv && c.P(fv.leader); return v && f.what && { p: v, what: f.what }; } },
+  from: { objectTaken: (f, c) => { const fv = c.W.factions[f.tfac]; const v = fv && c.P(fv.leader); return v && f.what && { p: v, what: f.what };
+    }, objectStolen: (f, c) => { const fv = c.W.factions && (f.harmFaction || f.tfac) && c.W.factions[f.harmFaction || f.tfac]; const v = fv && c.P(fv.leader);
+    return v && f.what && { p: v, what: f.what }; } },
   stages: [
     { out: [{ id: 'Swore', p: 1, text: '{a} swore to get back {w}.', then: 'next' }] },
     { cool: 4, out: [
@@ -405,30 +449,40 @@ goal({ key: 'leaveMarriage', theme: 'love & family', who: (p, c) => c.grown(p) &
   stages: [
     { out: [{ id: 'Unhappy', p: 1, text: '{a} told the elders of {p} that they could no longer live with {t}.', size: 2, then: 'next' }] },
     { out: [
-      { id: 'Released', w: c => V(c.a, 'fair'), text: 'The elders of {p} released {A} from the marriage to {t}.', size: 2, then: 'done', fx: c => { if (c.t) { c.t.spouse = null; c.a.spouse = null; } } },
+      { id: 'Released', w: c => V(c.a, 'fair'), text: 'The elders of {p} released {A} from the marriage to {t}.', size: 2, then: 'done', fx: c => { if (c.t) { c.t.spouse = null;
+        c.a.spouse = null; } } },
       { id: 'Refused', p: 1, text: 'The elders of {p} told {A} to go home to {t}.', then: 'next' }] },
     { cool: 4, out: [
-      { id: 'Fled', w: c => c.leaderish(c.a) ? 0 : .6, leaves: true, alt: '{A} meant to leave {t}, and stayed.', text: '{A} left {t} and {p} without leave.', size: 2, then: 'done', fx: c => { if (!c.leave(c.a)) return false; c.unwed(c.a); return true; } },
+      { id: 'Fled', w: c => c.leaderish(c.a) ? 0 : .6, leaves: true, alt: '{A} meant to leave {t}, and stayed.', text: '{A} left {t} and {p} without leave.', size: 2, then: 'done',
+        fx: c => { if (!c.leave(c.a)) return false; c.unwed(c.a); return true; } },
       { id: 'Stayed', p: 1, text: '{A} stayed with {t}, and in time they made a kind of peace.', then: 'done' }] }] });
 
 goal({ key: 'sponsor', theme: 'learning', who: (p, c) => c.grown(p) && p.coin > 15 * c.DAY * 10 && V(p, 'mercy') > 1, rate: .0002,
-  from: { schoolGrew: (f, c) => { const x = c.pick(c.alive().filter(p => p.place === f.place && c.grown(p) && p.coin > 15 * c.DAY * 10 && p.id !== f.actor)); return x && { p: x }; }, studentSurpassed: (f, c) => { const x = c.pick(c.alive().filter(p => p.place === f.place && c.grown(p) && p.coin > 15 * c.DAY * 10)); return x && { p: x }; } },
-  target: (p, c) => { const kids = x => (c.P(x) || { children: [] }).children, gps = p.parents.flatMap(x => (c.P(x) || { parents: [] }).parents); const fam = new Set([...p.children, ...p.children.flatMap(kids), ...p.parents.flatMap(kids), ...gps.flatMap(kids), ...gps.flatMap(kids).flatMap(kids)]); /* children, grandchildren, siblings, aunts/uncles, cousins */ const k = c.pick(c.alive().filter(o => c.age(o) >= 10 && c.age(o) < 16 && o.place === p.place && !fam.has(o.id) && !o.parents.some(x => fam.has(x)) && o.parents.every(x => !c.P(x) || c.P(x).coin < p.coin * .5))); return k && k.id; }, // a poor child, not their own kin
+  from: { schoolGrew: (f, c) => { const x = c.pick(c.alive().filter(p => p.place === f.place && c.grown(p) && p.coin > 15 * c.DAY * 10 && p.id !== f.actor)); return x && { p: x };
+    }, studentSurpassed: (f, c) => { const x = c.pick(c.alive().filter(p => p.place === f.place && c.grown(p) && p.coin > 15 * c.DAY * 10)); return x && { p: x }; } },
+  target: (p, c) => { const kids = x => (c.P(x) || { children: [] }).children, gps = p.parents.flatMap(x => (c.P(x) || { parents: [] }).parents);
+    const fam = new Set([...p.children, ...p.children.flatMap(kids), ...p.parents.flatMap(kids), ...gps.flatMap(kids), ...gps.flatMap(kids).flatMap(kids)]);
+    /* children, grandchildren, siblings, aunts/uncles, cousins */ const k = c.pick(c.alive().filter(o => c.age(o) >= 10 && c.age(o) < 16 && o.place === p.place && !fam.has(o.id)
+    && !o.parents.some(x => fam.has(x)) && o.parents.every(x => !c.P(x) || c.P(x).coin < p.coin * .5))); return k && k.id; }, /* a poor child, not their own kin */
   stages: [
     { out: [{ id: 'Took', p: 1, text: '{a} paid for {t}, a poor child of {p}, to be taught.', then: 'next', fx: c => c.coin(c.a, -.2) }] },
     { cool: 40, out: [
-      { id: 'Rose', w: c => c.t && !c.t.died && c.grown(c.t) ? 1 : 0, text: '{t}, whom {A} had paid to teach, rose to be one of the first people of {p}.', size: 3, then: 'done', fx: c => c.t && c.rep(c.t, 3) },
-      { id: 'Ungrateful', w: c => c.t && !c.t.died && c.grown(c.t) ? .5 : 0, text: '{t}, whom {A} had paid to teach, turned against their old patron.', size: 2, then: 'done', fx: c => c.grudge(c.a, c.t, 2) },
+      { id: 'Rose', w: c => c.t && !c.t.died && c.grown(c.t) ? 1 : 0, text: '{t}, whom {A} had paid to teach, rose to be one of the first people of {p}.', size: 3, then: 'done',
+        fx: c => c.t && c.rep(c.t, 3) },
+      { id: 'Ungrateful', w: c => c.t && !c.t.died && c.grown(c.t) ? .5 : 0, text: '{t}, whom {A} had paid to teach, turned against their old patron.', size: 2, then: 'done',
+        fx: c => c.grudge(c.a, c.t, 2) },
       { id: 'Nothing', p: .6, text: '{t}, whom {A} had paid to teach, came to nothing much.', then: 'done' }] }] });
 
 goal({ key: 'rebuildHome', theme: 'family & home', who: (p, c) => c.grown(p),
-  from: { townFire: (f, c) => { const x = c.pick(c.alive().filter(p => p.place === f.place && c.grown(p) && p.role === 'head')); return x && { p: x, what: 'the fire in ' + f.street }; }, flood: (f, c) => { const x = c.pick(c.alive().filter(p => p.place === f.place && c.grown(p) && p.role === 'head')); return x && { p: x, what: 'the flood' }; } },
+  from: { townFire: (f, c) => { const x = c.pick(c.alive().filter(p => p.place === f.place && c.grown(p) && p.role === 'head')); return x && { p: x, what: 'the fire in ' + f.street };
+    }, flood: (f, c) => { const x = c.pick(c.alive().filter(p => p.place === f.place && c.grown(p) && p.role === 'head')); return x && { p: x, what: 'the flood' }; } },
   stages: [
     { out: [{ id: 'Began', p: 1, text: '{a} began rebuilding the house lost in {w}.', then: 'next', fx: c => c.coin(c.a, -.3) }] },
     { cool: 4, out: [
       { id: 'Done', p: 1, text: '{A} rebuilt the house lost in {w}, bigger than before.', then: 'done' },
       { id: 'Help', p: .7, text: 'Neighbours who had lost nothing came to help {A} rebuild, and that was never forgotten.', size: 2, then: 'done', fx: c => c.friend(c.a) },
-      { id: 'Moved', w: c => c.leaderish(c.a) ? 0 : .4, leaves: true, alt: '{A} gave up rebuilding, and lived in a borrowed house.', text: '{A} gave up rebuilding and moved the household away from {p}.', then: 'done', fx: c => c.leave(c.a, true) }] }] });
+      { id: 'Moved', w: c => c.leaderish(c.a) ? 0 : .4, leaves: true, alt: '{A} gave up rebuilding, and lived in a borrowed house.',
+        text: '{A} gave up rebuilding and moved the household away from {p}.', then: 'done', fx: c => c.leave(c.a, true) }] }] });
 
 goal({ key: 'foreignWays', theme: 'places & settling', who: (p, c) => c.grown(p) && c.age(p) < 40 && V(p, 'outsiders') > .9,
   from: { strangersStayed: (f, c) => { const x = c.pick(c.alive().filter(p => p.place === f.place && c.grown(p) && c.age(p) < 40 && V(p, 'outsiders') > .9)); return x && { p: x, what: f.who }; } },
@@ -437,7 +491,8 @@ goal({ key: 'foreignWays', theme: 'places & settling', who: (p, c) => c.grown(p)
     { cool: 6, out: [
       { id: 'Bridge', p: 1, text: '{A} became the one {p} sent to speak with {w}.', size: 2, then: 'done', fx: c => c.rep(c.a, 1) },
       { id: 'Cast', p: .5, text: '{A}\'s family cast them out for living like {w}.', size: 2, then: 'done' },
-      { id: 'Wed', w: c => c.married(c.a) ? 0 : .6, marries: true, alt: '{A} hoped to marry among {w}, and was refused.', size: 2, then: 'done', fx: c => c.wedAny(c.a, 'against the wishes of the family', o => o.people !== c.a.people) }] }] });
+      { id: 'Wed', w: c => c.married(c.a) ? 0 : .6, marries: true, alt: '{A} hoped to marry among {w}, and was refused.', size: 2, then: 'done', fx: c => c.wedAny(c.a,
+        'against the wishes of the family', o => o.people !== c.a.people) }] }] });
 
 
 // ---- revivals: old matters taken up again by someone new, for reasons of their own (started only by the fates, rarely).
@@ -446,7 +501,8 @@ goal({ key: 'reclaim', theme: 'family & home', revival: true, who: (p, c) => c.g
   stages: [
     { out: [{ id: 'Swore', p: 1, text: '{a}, young and out to make a name, swore to win back {w}.', size: 2, then: 'next' }] },
     { cool: 4, out: [
-      { id: 'Bought', w: c => c.a.coin > 20 * c.DAY * 10 ? 1 : .2, text: '{A} paid what was asked and won back {w}; the old people of the family wept.', size: 3, then: 'done', fx: c => c.coin(c.a, -.5) },
+      { id: 'Bought', w: c => c.a.coin > 20 * c.DAY * 10 ? 1 : .2, text: '{A} paid what was asked and won back {w}; the old people of the family wept.', size: 3, then: 'done',
+        fx: c => c.coin(c.a, -.5) },
       { id: 'Claimed', w: c => V(c.a, 'fair'), text: '{A} laid the family\'s claim to {w} before the elders of {p}, and they heard it.', size: 2, then: 'done' },
       { id: 'Refused', p: .8, text: 'Those who held {w} would not give it up, and {A} made enemies trying.', size: 2, then: 'done' }] }] });
 

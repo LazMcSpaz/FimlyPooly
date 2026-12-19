@@ -16,7 +16,8 @@ module.exports = (goal, V) => {
         { id: 'Gathered', w: c => 1 + (c.a.renown || 0) * .2, text: '{A} gathered what was needed to try: old books, a relic, and companions who would not run.', then: 'next' },
         { id: 'GaveUp', p: .5, text: '{A} saw what {w} had become, and gave up the attempt.', then: 'done' }] },
       { cool: 4, out: [
-        { id: 'Sealed', w: c => c.EXT.cataSealable() ? .35 + (c.a.renown || 0) * .05 : 0, text: '{A} went to the heart of {w} and sealed it.', size: 6, then: 'done', fx: c => { c.EXT.cataSeal(c.a, true); c.rep(c.a, 5); } },
+        { id: 'Sealed', w: c => c.EXT.cataSealable() ? .35 + (c.a.renown || 0) * .05 : 0, text: '{A} went to the heart of {w} and sealed it.', size: 6, then: 'done',
+          fx: c => { c.EXT.cataSeal(c.a, true); c.rep(c.a, 5); } },
         { id: 'Failed', p: .5, text: '{A} went to the heart of {w} and came back broken; it was weakened for a while, no more.', size: 3, then: 'done', fx: c => c.EXT.cataSeal(c.a, false) },
         { id: 'Died', p: .45, text: '{A} went to the heart of {w} and did not come back.', size: 4, then: 'done', fx: c => c.kill(c.a) }] }] });
 
@@ -36,11 +37,13 @@ module.exports = (goal, V) => {
       { out: [{ id: 'Vow', p: 1, text: '{a} swore to see {w} lived in again.', then: 'next' }] },
       { cool: 6, out: [
         { id: 'Camp', p: .45, text: '{A} led a few families back to the edge of {w} and kept a camp there, behind a ditch and stakes.', size: 3, then: 'done', fx: c => c.rep(c.a, 3) },
-        { id: 'Driven', p: .4, text: '{A} led a few families back toward {w}; they were driven off, and some did not come back.', size: 3, then: 'done', fx: c => { if (c.pick([0, 1])) c.kill(c.a); } },
+        { id: 'Driven', p: .4, text: '{A} led a few families back toward {w}; they were driven off, and some did not come back.', size: 3, then: 'done', fx: c => { if (c.pick([0,
+          1])) c.kill(c.a); } },
         { id: 'Old', p: .3, text: '{A} grew old still talking about going back to {w}.', then: 'done' }] }] });
 
   goal({ key: 'caravan', once: true, theme: 'trade & wealth', trigP: .3, who: (p, c) => c.grown(p),
-    from: { cataStrike: (f, c) => ({ p: c.pick(c.alive().filter(q => c.grown(q) && q.place !== f.place && q.coin > 150 * c.DAY && V(q, 'order') < 1.2 && !c.leaderish(q))), what: f.place }), cataRaiders: (f, c) => ({ p: pickIn(c, f.place, q => q.coin > 150 * c.DAY), what: f.place }) },
+    from: { cataStrike: (f, c) => ({ p: c.pick(c.alive().filter(q => c.grown(q) && q.place !== f.place && q.coin > 150 * c.DAY && V(q, 'order') < 1.2 && !c.leaderish(q))), what: f.place }),
+      cataRaiders: (f, c) => ({ p: pickIn(c, f.place, q => q.coin > 150 * c.DAY), what: f.place }) },
     stages: [
       { out: [{ id: 'Set', p: 1, text: '{a} began running armed caravans between the towns still standing, at three times the old prices.', then: 'next' }] },
       { cool: 4, out: [
@@ -49,12 +52,14 @@ module.exports = (goal, V) => {
         { id: 'Killed', p: .15, text: '{A} was killed on the road with a caravan.', then: 'done', fx: c => c.kill(c.a) }] }] });
 
   goal({ key: 'blameMages', once: true, theme: 'justice', trigP: .5, who: (p, c) => c.grown(p) && V(p, 'mercy') < 1.1,
-    from: { cataclysm: (f, c) => f.actor && ['rift', 'wildmagic', 'silence', 'sundering', 'longdark', 'drowning'].includes(f.kind) && { p: c.pick(c.alive().filter(q => c.grown(q) && !isMage(q, c) && V(q, 'mercy') < 1 && !c.leaderish(q))), what: f.what } },
+    from: { cataclysm: (f, c) => f.actor && ['rift', 'wildmagic', 'silence', 'sundering', 'longdark',
+      'drowning'].includes(f.kind) && { p: c.pick(c.alive().filter(q => c.grown(q) && !isMage(q, c) && V(q, 'mercy') < 1 && !c.leaderish(q))), what: f.what } },
     stages: [
       { out: [{ id: 'Rouse', p: 1, text: '{a} said the mages had brought {w} down on everyone, and that they should answer for it.', size: 3, then: 'next' }] },
       { cool: 2, out: [
         { id: 'Mob', p: .5, text: 'A crowd led by {A} burned a mage\'s house in {p}; the mage escaped with nothing.', size: 3, then: 'done' },
-        { id: 'Hanged', p: .25, text: 'A crowd led by {A} hanged a mage in {p}, who had had nothing to do with {w}.', size: 4, then: 'done', fx: c => { const m = c.pick(c.alive().filter(q => isMage(q, c) && q.place === c.a.place && !c.leaderish(q))); if (m) c.kill(m); } },
+        { id: 'Hanged', p: .25, text: 'A crowd led by {A} hanged a mage in {p}, who had had nothing to do with {w}.', size: 4, then: 'done',
+          fx: c => { const m = c.pick(c.alive().filter(q => isMage(q, c) && q.place === c.a.place && !c.leaderish(q))); if (m) c.kill(m); } },
         { id: 'TalkedDown', p: .35, text: '{A} was talked down by the elders of {p} before anyone was hurt.', then: 'done' }] }] });
 
   goal({ key: 'embrace', once: true, theme: 'faith & prophecy', trigP: .45, who: (p, c) => c.grown(p),
@@ -67,7 +72,8 @@ module.exports = (goal, V) => {
         { id: 'Gone', p: .25, text: '{A} walked into the lost lands with {w} and did not come out.', then: 'done', fx: c => c.kill(c.a) }] }] });
 
   goal({ key: 'keepRecords', once: true, theme: 'knowledge', trigP: .35, who: (p, c) => c.grown(p) && (p.people === 'Tadoro' || V(p, 'order') > 1.2),
-    from: { cataLost: (f, c) => f.fled && { p: pickIn(c, f.fled, q => q.people === 'Tadoro' || V(q, 'order') > 1.2), what: f.place }, cataGuildFell: (f, c) => ({ p: c.pick(c.alive().filter(q => c.grown(q) && q.guild === f.guild)), what: f.guild }) },
+    from: { cataLost: (f, c) => f.fled && { p: pickIn(c, f.fled, q => q.people === 'Tadoro' || V(q, 'order') > 1.2), what: f.place }, cataGuildFell: (f,
+      c) => ({ p: c.pick(c.alive().filter(q => c.grown(q) && q.guild === f.guild)), what: f.guild }) },
     stages: [
       { out: [{ id: 'Saved', p: 1, text: '{a} set out to save the books and records of {w} before they were lost.', then: 'next' }] },
       { cool: 3, out: [
@@ -79,12 +85,14 @@ module.exports = (goal, V) => {
     stages: [
       { out: [{ id: 'Vow', p: 1, text: '{a} set out to find a cure for {w}.', then: 'next' }] },
       { cool: 5, out: [
-        { id: 'Slowed', p: .35, text: '{A} found a draught that slowed {w}; it spread more slowly for some years.', size: 4, then: 'done', fx: c => { if (c.W.cata) c.W.cata.weak = c.W.year + 8; c.rep(c.a, 3); } },
+        { id: 'Slowed', p: .35, text: '{A} found a draught that slowed {w}; it spread more slowly for some years.', size: 4, then: 'done',
+          fx: c => { if (c.W.cata) c.W.cata.weak = c.W.year + 8; c.rep(c.a, 3); } },
         { id: 'Changed', p: .3, text: '{A} was changed by {w} while tending the changed.', size: 3, then: 'done' },
         { id: 'Nothing', p: .4, text: '{A} tried every cure in the old books against {w}, and none worked.', then: 'done' }] }] });
 
   goal({ key: 'rebuild', once: true, theme: 'survival', trigP: .3, who: (p, c) => c.grown(p),
-    from: { cataWrecked: (f, c) => ({ p: pickIn(c, f.place, q => V(q, 'order') > 1), what: f.place }), quakeStruck: (f, c) => ({ p: pickIn(c, f.place, q => V(q, 'order') > 1), what: f.place }), stormStruck: (f, c) => ({ p: pickIn(c, f.place, q => V(q, 'order') > 1), what: f.place }) },
+    from: { cataWrecked: (f, c) => ({ p: pickIn(c, f.place, q => V(q, 'order') > 1), what: f.place }), quakeStruck: (f, c) => ({ p: pickIn(c, f.place, q => V(q, 'order') > 1),
+      what: f.place }), stormStruck: (f, c) => ({ p: pickIn(c, f.place, q => V(q, 'order') > 1), what: f.place }) },
     stages: [
       { out: [{ id: 'Began', p: 1, text: '{a} set the people of {w} to rebuilding.', then: 'next' }] },
       { cool: 4, out: [
@@ -102,7 +110,8 @@ module.exports = (goal, V) => {
 
   // ---------------- the end of realms ----------------
   goal({ key: 'restoreRealm', once: true, theme: 'power', trigP: .7, who: (p, c) => c.grown(p),
-    from: { realmEnded: (f, c) => ({ p: c.pick(c.alive().filter(q => c.grown(q) && q.faction === f.fac && V(q, 'order') + V(q, 'honour') > 2.2) ) || c.pick(c.alive().filter(q => c.grown(q) && q.faction === f.fac)), what: f.what }) },
+    from: { realmEnded: (f, c) => ({ p: c.pick(c.alive().filter(q => c.grown(q) && q.faction === f.fac && V(q, 'order') + V(q,
+      'honour') > 2.2) ) || c.pick(c.alive().filter(q => c.grown(q) && q.faction === f.fac)), what: f.what }) },
     stages: [
       { out: [{ id: 'Vow', p: 1, text: '{a} swore that {w} would rise again.', size: 3, then: 'next' }] },
       { cool: 6, out: [
@@ -115,11 +124,17 @@ module.exports = (goal, V) => {
         { id: 'Settled', p: .3, text: '{A} gave up the claim to {w} for a seat on a town council.', then: 'done', fx: c => c.office(c.a) }] }] });
 
   goal({ key: 'holdRealm', once: true, theme: 'power', trigP: .25, who: (p, c) => c.grown(p),
-    from: { realmVassalBroke: (f, c) => !(c.W.realms || []).some(r => r.name === f.what && !r.ended) ? null : ({ p: c.pick(c.alive().filter(q => c.grown(q) && q.faction === f.tfac && !c.leaderish(q) && V(q, 'honour') > 1.1)), what: f.what }), realmProvinceRose: (f, c) => !(c.W.realms || []).some(r => r.name === f.what && !r.ended) ? null : ({ p: c.pick(c.alive().filter(q => c.grown(q) && q.faction === f.tfac && !c.leaderish(q) && V(q, 'honour') > 1.1)), what: f.what }) },
+    from: { realmVassalBroke: (f, c) => !(c.W.realms || []).some(r => r.name === f.what && !r.ended) ? null : ({ p: c.pick(c.alive().filter(q => c.grown(q) && q.faction === f.tfac
+      && !c.leaderish(q) && V(q, 'honour') > 1.1)), what: f.what }), realmProvinceRose: (f,
+      c) => !(c.W.realms || []).some(r => r.name === f.what && !r.ended) ? null : ({ p: c.pick(c.alive().filter(q => c.grown(q) && q.faction === f.tfac && !c.leaderish(q) && V(q,
+      'honour') > 1.1)), what: f.what }) },
     stages: [
       { out: [{ id: 'Vow', p: 1, text: '{a} swore to hold what was left of {w} together.', then: 'next' }] },
       { cool: 3, out: [
-        { id: 'Held', w: c => (c.W.realms || []).some(r => r.name === c.g.what && !r.ended) ? .35 : 0, text: '{A} rode from house to house and kept the rest of {w} from breaking away for a few years.', size: 3, then: 'done', fx: c => { c.rep(c.a, 3); const r = (c.W.realms || []).find(r => r.name === c.g.what && !r.ended); if (r) r.shield = c.W.year + 5; } },
+        { id: 'Held', w: c => (c.W.realms || []).some(r => r.name === c.g.what && !r.ended) ? .35 : 0,
+          text: '{A} rode from house to house and kept the rest of {w} from breaking away for a few years.', size: 3, then: 'done', fx: c => { c.rep(c.a, 3);
+          const r = (c.W.realms || []).find(r => r.name === c.g.what && !r.ended); if (r) r.shield = c.W.year + 5; } },
         { id: 'Fell', w: c => (c.W.realms || []).some(r => r.name === c.g.what && !r.ended) ? .3 : 0, text: '{A} died holding a ford for {w}.', size: 3, then: 'done', fx: c => c.kill(c.a) },
-        { id: 'Turned', p: .35, text: '{A} saw how things were going, and made terms with the new masters.', then: 'done' }, { id: 'TooLate', w: c => (c.W.realms || []).some(r => r.name === c.g.what && !r.ended) ? 0 : 2, text: 'There was nothing left of {w} for {A} to hold; {a} went home.', then: 'done' }] }] });
+        { id: 'Turned', p: .35, text: '{A} saw how things were going, and made terms with the new masters.', then: 'done' }, { id: 'TooLate',
+          w: c => (c.W.realms || []).some(r => r.name === c.g.what && !r.ended) ? 0 : 2, text: 'There was nothing left of {w} for {A} to hold; {a} went home.', then: 'done' }] }] });
 };

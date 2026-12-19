@@ -10,7 +10,9 @@
   const live = () => HELP.liveTowns();
   const grownUp = q => q && !q.died && !q.captive && age(q) >= PEOPLES[q.people].adult;
   const hab = pl => pl.hab || ['plains'];
-  const NAMES = { storm: ['the Great Storm', 'the Drowning Gale', 'the Black Tide', 'the Long Storm', 'the Grey Gale', 'the Salt Winter', 'the Wind of Nine Days', 'the High Water', 'the Roof-Taker', 'the Storm of Wrecks'], quake: ['the Great Shaking', 'the Breaking of the Hills', 'the Shaking', 'the Day the Ground Split', 'the Groaning', 'the Fall of Stones', 'the Night the Hills Moved', 'the Long Tremor', 'the Cracking', 'the Day of Dust'] };
+  const NAMES = { storm: ['the Great Storm', 'the Drowning Gale', 'the Black Tide', 'the Long Storm', 'the Grey Gale', 'the Salt Winter', 'the Wind of Nine Days', 'the High Water',
+    'the Roof-Taker', 'the Storm of Wrecks'], quake: ['the Great Shaking', 'the Breaking of the Hills', 'the Shaking', 'the Day the Ground Split', 'the Groaning', 'the Fall of Stones',
+    'the Night the Hills Moved', 'the Long Tremor', 'the Cracking', 'the Day of Dust'] };
 
   function strike(kind, at, forced) {
     const name = cp(NAMES[kind].filter(n => !W.calamities.some(c => c.name.startsWith(n)))) + ' of ' + W.year;
@@ -24,32 +26,40 @@
       const boats = kind === 'storm' ? 3 + Math.floor(cr() * 12 * hit) : 0;
       fact({ verb: kind === 'storm' ? 'stormStruck' : 'quakeStruck', place: pl.name, size: 3, what: name, lost, wallsFell, boats, cause: main.id, fac: pl.holder });
       // notable people die in it
-      for (const q of alive().filter(q => q.place === pl.name && grownUp(q) && cr() < .03 * hit).slice(0, 2)) { kill(q, null); c.dead.push(q.id); fact({ verb: 'diedInCalamity', actor: q.id, place: pl.name, size: 2, what: name, cause: main.id }); }
+      for (const q of alive().filter(q => q.place === pl.name && grownUp(q) && cr() < .03 * hit).slice(0, 2)) { kill(q, null); c.dead.push(q.id);
+        fact({ verb: 'diedInCalamity', actor: q.id, place: pl.name, size: 2, what: name, cause: main.id }); }
       if (kind === 'storm' && boats) W.wrecks.push({ y: W.year, place: pl.name, what: `${boats > 8 ? 'a fleet' : 'boats'} of ${pl.name} lost in ${name}`, boats });
       // works under the ground: some fall in, sealed ones split open, low ones flood
       for (const w of (W.works || []).filter(w => w.town === pl.name)) {
-        if (kind === 'quake' && w.state === 'inUse' && cr() < .35 * hit) { w.state = 'left'; w.dead = cr() < .5; w.collapsed = true; w.layers.push({ y: W.year, t: `${name} brought the roof down${w.dead ? ' on those inside' : ''}, and it was left`, fact: main.id }); }
+        if (kind === 'quake' && w.state === 'inUse' && cr() < .35 * hit) { w.state = 'left'; w.dead = cr() < .5; w.collapsed = true;
+          w.layers.push({ y: W.year, t: `${name} brought the roof down${w.dead ? ' on those inside' : ''}, and it was left`, fact: main.id }); }
         else if (kind === 'quake' && w.state === 'sealed' && cr() < .5 * hit) { w.state = 'left'; w.opened = true; w.layers.push({ y: W.year, t: `${name} split the old seal open`, fact: main.id }); }
-        else if (kind === 'storm' && ['tidevault', 'cistern', 'warren', 'undercroft', 'refuge'].includes(w.kind) && cr() < .6 * hit) { w.flooded = true; w.layers.push({ y: W.year, t: `${name} drowned the lower halls`, fact: main.id }); }
+        else if (kind === 'storm' && ['tidevault', 'cistern', 'warren', 'undercroft', 'refuge'].includes(w.kind) && cr() < .6 * hit) { w.flooded = true;
+          w.layers.push({ y: W.year, t: `${name} drowned the lower halls`, fact: main.id }); }
       } }
     // survivors of the worst-hit town go to the nearest town that was spared
     const worst = W.places[at.name], safe = live().filter(pl => !near.includes(pl) && pl.holder).sort((a, b) => EXT.placeDist(a.name, at.name) - EXT.placeDist(b.name, at.name))[0];
-    if (safe) { const go = alive().filter(q => q.place === at.name && grownUp(q) && !facs().some(f => f.leader === q.id || f.heir === q.id) && cr() < .15).slice(0, 4); for (const q of go) { q.place = safe.name; q.movedY = W.year; }
-      const n = Math.round((worst.size || 0) * .1); worst.size -= n; safe.size = (safe.size || 0) + n; fact({ verb: 'calamityRefugees', place: safe.name, from: at.name, size: 3, what: name, count: n, who: go.map(q => q.id), cause: main.id }); }
+    if (safe) { const go = alive().filter(q => q.place === at.name && grownUp(q) && !facs().some(f => f.leader === q.id || f.heir === q.id) && cr() < .15).slice(0, 4);
+      for (const q of go) { q.place = safe.name; q.movedY = W.year; }
+      const n = Math.round((worst.size || 0) * .1); worst.size -= n; safe.size = (safe.size || 0) + n;
+        fact({ verb: 'calamityRefugees', place: safe.name, from: at.name, size: 3, what: name, count: n, who: go.map(q => q.id), cause: main.id }); }
     // the ruler is blamed; a prophet says it was a judgement
     for (const f of facs().filter(f => near.some(pl => pl.holder === f.name))) { const l = HELP.leaderOf(f); if (l) l.legit = Math.max(.2, (l.legit || 1) - .15); }
     const realm = (W.realms || []).find(r => !r.ended && near.some(pl => pl.holder === r.overlord || pl.name === r.capital));
     const prophet = alive().find(q => q.prophet && grownUp(q)) || alive().find(q => grownUp(q) && q.vals && q.vals.piety > 1.3 && near.some(pl => pl.name === q.place));
-    if (prophet) fact({ verb: 'calamityBlamed', actor: prophet.id, place: prophet.place, size: 3, what: name, tfac: realm ? realm.overlord : at.holder, realm: realm ? realm.name : null, title: realm ? realm.title : null, cause: main.id });
+    if (prophet) fact({ verb: 'calamityBlamed', actor: prophet.id, place: prophet.place, size: 3, what: name, tfac: realm ? realm.overlord : at.holder, realm: realm ? realm.name : null,
+      title: realm ? realm.title : null, cause: main.id });
     // the realm cannot meet it all at once: for some years its sworn houses cannot pay and its walls are down
-    for (const r of (W.realms || []).filter(r => !r.ended)) if (near.some(pl => pl.holder === r.overlord || W.tribute.some(t => t.active && t.to === r.overlord && t.from === pl.holder))) r.reeling = { until: W.year + 6 + Math.floor(cr() * 4), name, y: W.year, hit: near.map(pl => pl.name) };
+    for (const r of (W.realms || []).filter(r => !r.ended)) if (near.some(pl => pl.holder === r.overlord || W.tribute.some(t => t.active && t.to === r.overlord
+      && t.from === pl.holder))) r.reeling = { until: W.year + 6 + Math.floor(cr() * 4), name, y: W.year, hit: near.map(pl => pl.name) };
     return c;
   }
   // a great calamity: rare by nature, and aimed at no one
   HOOKS.economy.push(() => {
     if (W.season !== 3) return;
     let kind = null, at = null, forced = false;
-    if (W.calamities.length < 2 && W.year - (W.calamities.length ? W.calamities[W.calamities.length - 1].y : 0) > 60 && cr() < .0015 * K.disasters) { kind = cr() < .5 ? 'storm' : 'quake'; at = cp(kind === 'storm' ? live().filter(pl => pl.coast) : live().filter(pl => hab(pl).some(h => ['hills', 'high'].includes(h)))) || cp(live()); }
+    if (W.calamities.length < 2 && W.year - (W.calamities.length ? W.calamities[W.calamities.length - 1].y : 0) > 60 && cr() < .0015 * K.disasters) { kind = cr() < .5 ? 'storm' : 'quake';
+      at = cp(kind === 'storm' ? live().filter(pl => pl.coast) : live().filter(pl => hab(pl).some(h => ['hills', 'high'].includes(h)))) || cp(live()); }
     if (kind && at) strike(kind, at, forced);
   });
   EXT.reeling = r => r.reeling && W.year <= r.reeling.until ? r.reeling : null;

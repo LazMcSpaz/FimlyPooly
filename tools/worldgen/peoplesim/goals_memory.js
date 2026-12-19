@@ -15,7 +15,8 @@
   EXT.keepGrudge = k => { if (cacheY !== W.year) { for (const x in cache) delete cache[x]; cacheY = W.year; } if (cache[k] != null) return cache[k];
     const [x, y] = k.split('|'); let m = 1;
     if (W.factions[x] && W.factions[y]) { if (Object.values(W.places).some(pl => pl.holder === y && (pl.held || []).some(h => h.fac === x))) m = .3; }
-    else { const a = P(x); if (a && (W.wrongs || []).some(w => w.open && w.byP === y && w.toP && P(w.toP) && P(w.toP).died && (a.parents.includes(w.toP) || a.children.includes(w.toP) || a.spouse === w.toP))) m = .5; }
+    else { const a = P(x); if (a && (W.wrongs || []).some(w => w.open && w.byP === y && w.toP && P(w.toP) && P(w.toP).died && (a.parents.includes(w.toP) || a.children.includes(w.toP)
+      || a.spouse === w.toP))) m = .5; }
     return (cache[k] = m); };
   W.songs = W.songs || [];
   let idx = 0, vidx = 0;
@@ -30,7 +31,11 @@
           const hated = h && Object.values(W.factions).filter(o => o !== h && !o.gone && peek(h.name, o.name).griev >= 4).sort((a, b) => peek(h.name, b.name).griev - peek(h.name, a.name).griev)[0];
           const v = { bigger: mr() < .6 }; if (hated && x.fac && hated.name !== x.fac && mr() < .3) v.blamed = hated.name; (x.told = x.told || {})[t] = v; } } }
     if (W.season !== 4) return;
-    if (process.env.DEBUGMEM && W.year % 25 === 0) { const ws = W.wrongs || []; console.error('MEM', W.year, 'wrongs', ws.length, 'open', ws.filter(w => w.open).length, 'toP', ws.filter(w => w.open && w.toP).length, 'old', ws.filter(w => w.open && w.toP && W.year - w.y >= 25).length, 'deadVictim', ws.filter(w => w.open && w.toP && W.year - w.y >= 25 && P(w.toP) && P(w.toP).died).length, 'big', W.facts.filter(x => (x.size || 0) >= 4 && x.vis === 'public').length, 'far', W.facts.filter(x => (x.size || 0) >= 4 && x.vis === 'public' && [...(x.publicIn || [])].some(t => EXT.placeDist(x.place, t) >= 2)).length); }
+    if (process.env.DEBUGMEM && W.year % 25 === 0) { const ws = W.wrongs || [];
+      console.error('MEM', W.year, 'wrongs', ws.length, 'open', ws.filter(w => w.open).length, 'toP', ws.filter(w => w.open && w.toP).length, 'old',
+      ws.filter(w => w.open && w.toP && W.year - w.y >= 25).length, 'deadVictim', ws.filter(w => w.open && w.toP && W.year - w.y >= 25 && P(w.toP) && P(w.toP).died).length, 'big',
+      W.facts.filter(x => (x.size || 0) >= 4 && x.vis === 'public').length, 'far',
+      W.facts.filter(x => (x.size || 0) >= 4 && x.vis === 'public' && [...(x.publicIn || [])].some(t => EXT.placeDist(x.place, t) >= 2)).length); }
     // 12.2 songs spread
     for (const s of W.songs) { if (s.reach.length > 12 || mr() > .35) continue; const last = s.reach[s.reach.length - 1];
       const nb = (NEIGHBOURS || []).filter(e => e.includes(last)).map(e => e[0] === last ? e[1] : e[0]).filter(n => !s.reach.includes(n) && W.places[n] && !W.places[n].swallowed);
@@ -39,7 +44,8 @@
       if (s.reach.length === 5) fact({ verb: 'songTravelled', target: s.subject, place: to, size: 1, song: s.song, from: s.from }); }
     // 12.4 a grandchild takes up an old wrong
     for (const w of (W.wrongs || [])) { if (!w.open || W.year - w.y < 25 || w.revived || !w.toP || !w.by) continue; const v = P(w.toP); if (!v || !v.died) continue;
-      const gk = (v.children || []).map(P).filter(Boolean).flatMap(c => (c.children || []).map(P)).filter(g => g && !g.died && age(g) >= PEOPLES[g.people].adult && age(g) < PEOPLES[g.people].adult + 2);
+      const gk = (v.children || []).map(P).filter(Boolean).flatMap(c => (c.children || []).map(P)).filter(g => g && !g.died && age(g) >= PEOPLES[g.people].adult
+        && age(g) < PEOPLES[g.people].adult + 2);
       const g = gk[0]; if (!g || mr() > .5 || !W.factions[w.by] || W.factions[w.by].gone) continue; w.revived = W.year;
       L(g.id, w.byP || w.by).griev = Math.max(peek(g.id, w.byP || w.by).griev, 5); if (W.factions[g.faction]) L(g.faction, w.by).griev = Math.max(peek(g.faction, w.by).griev, 3);
       if (w.byP && P(w.byP) && !P(w.byP).died) addGoal(g, 'avenge', w.byP, ['grew up on the story of what was done to ' + v.name + ' in ' + w.y]);

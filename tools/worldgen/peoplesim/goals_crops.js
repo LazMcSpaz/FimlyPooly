@@ -14,8 +14,9 @@
     for (const x of Object.keys(c)) c[x] = Math.max(0, c[x] + (cr() - .5) * .08); const t = Object.values(c).reduce((s, v) => s + v, 0); for (const x of Object.keys(c)) c[x] /= t;
     pl.crops = c; pl.orchard = 1; return c; };
   // was the town taken by force in the last year (not inherited, sold or handed over)?
-  const takenByForce = pn => { for (let i = W.facts.length - 1; i >= 0; i--) { const x = W.facts[i]; if ((x.y || x.year || 0) < W.year - 1) break; if (x.verb === 'placeTaken' && x.place === pn) return !(W.places[pn] && (W.places[pn].termsY || -9) >= W.year - 1); } return false; }; /* a town given up on terms keeps its orchards */
-  const blights = {}; // crop + region -> year it ends
+  const takenByForce = pn => { for (let i = W.facts.length - 1; i >= 0; i--) { const x = W.facts[i]; if ((x.y || x.year || 0) < W.year - 1) break;
+    if (x.verb === 'placeTaken' && x.place === pn) return !(W.places[pn] && (W.places[pn].termsY || -9) >= W.year - 1); } return false; }; /* a town given up on terms keeps its orchards */
+  const blights = {}; /* crop + region -> year it ends */
   const regionOf_ = pl => HELP.regionOf(pl, 'all');
   // the harvest multiplier for a house's towns: weather softened or sharpened by what is planted, blights, burned orchards
   EXT.cropMult = pls => { if (!pls.length) return W.weather || 1; let tot = 0, wsum = 0;
@@ -26,12 +27,15 @@
   EXT.cropsOf = pl => plantOf(pl);
 
   HOOKS.economy.push(() => {
-    if (W.season !== 2) return; // early summer: blights show, orchards regrow, fields burned in last year's fighting are counted
+    if (W.season !== 2) return; /* early summer: blights show, orchards regrow, fields burned in last year's fighting are counted */
     for (const pl of Object.values(W.places)) { if (pl.swallowed) continue; plantOf(pl);
-      if (pl.holderSeen !== undefined && pl.holder !== pl.holderSeen && pl.holder && pl.holderSeen && takenByForce(pl.name)) { if (pl.orchard > .5) fact({ verb: 'orchardsBurned', place: pl.name, fac: pl.holder, size: 1 }); pl.orchard *= .35; }
-      pl.holderSeen = pl.holder; pl.orchard = Math.min(1, pl.orchard + .07); } // about ten years to bear fully again
-    if (cr() < .06 * K.harvests && W.clim) { const ks = ['hardgrain', 'stonebean', 'brinekale', 'stoneapple']; const k = ks[Math.floor(cr() * ks.length)]; const regs = ['north-west', 'north-east', 'south-west', 'south-east']; const r = regs[Math.floor(cr() * 4)];
-      if ((blights[k + '|' + r] || 0) <= W.year) { blights[k + '|' + r] = W.year + 1 + (cr() < .3 ? 1 : 0); const pls = Object.values(W.places).filter(pl => !pl.swallowed && regionOf_(pl) === r && (pl.crops || {})[k] > .05);
+      if (pl.holderSeen !== undefined && pl.holder !== pl.holderSeen && pl.holder && pl.holderSeen && takenByForce(pl.name)) { if (pl.orchard > .5) fact({ verb: 'orchardsBurned',
+        place: pl.name, fac: pl.holder, size: 1 }); pl.orchard *= .35; }
+      pl.holderSeen = pl.holder; pl.orchard = Math.min(1, pl.orchard + .07); } /* about ten years to bear fully again */
+    if (cr() < .06 * K.harvests && W.clim) { const ks = ['hardgrain', 'stonebean', 'brinekale', 'stoneapple']; const k = ks[Math.floor(cr() * ks.length)];
+      const regs = ['north-west', 'north-east', 'south-west', 'south-east']; const r = regs[Math.floor(cr() * 4)];
+      if ((blights[k + '|' + r] || 0) <= W.year) { blights[k + '|' + r] = W.year + 1 + (cr() < .3 ? 1 : 0);
+        const pls = Object.values(W.places).filter(pl => !pl.swallowed && regionOf_(pl) === r && (pl.crops || {})[k] > .05);
         if (pls.length) fact({ verb: 'blight', place: pls[0].name, size: 2, region: r, what: k, places: pls.map(pl => pl.name) }); } }
   });
 })();

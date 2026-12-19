@@ -72,7 +72,7 @@ for (const f of LOG.filter(f => f.verb === 'killHidden' && live(f.actor) && !LOG
 const seenObj = new Set(); for (const o of (S.objects || []).slice().reverse()) if (!seenObj.has(o.name) && seenObj.add(o.name)) if (o.lost || o.hidden || (o.holderFac && o.origin && o.holderFac !== o.origin)) {
   const hidF = LOG.find(f => f.verb === 'orderHides' && f.what === o.name);
   const movedSince = hidF && LOG.some(f => f.y >= hidF.y && f.id !== hidF.id && (f.what === o.name || f.relic === o.name) && /objectStolen|objectTaken|objectShown|objectSold|componentGot/.test(f.verb));
-  if (movedSince) continue; // the state's hidden flag is stale: it has moved since
+  if (movedSince) continue; /* the state's hidden flag is stale: it has moved since */
   if ((o.hiddenBy || (o.hiddenBy === undefined && o.hidden)) && hidF && hidF.order === (o.hiddenBy || hidF.order) && facOf(o.origin) && !facOf(o.origin).gone) {
     const hider = [hidF.actor, ...(hidF.helpers || [])], mem = S.persons.filter(p => !p.died && (hider.some(h => h === p.id || tie(h, p.id))) && LOG.some(f => f.verb === 'joinedOrder' && f.actor === p.id && f.order === hidF.order)).sort((a, b) => (b.place === o.place) - (a.place === o.place) || weight(b) - weight(a))[0];
     if (mem && leaderOf(o.origin) && leaderOf(o.origin).id !== mem.id) { add({ kind: 'hidden relic', object: o, order: hidF.order, seeker: leaderOf(o.origin).id, other: mem.id, fact: hidF.id, relicFacts: LOG.filter(f => f.relic === o.name || f.what === o.name).map(f => f.id), y: hidF.y, fac: o.origin }); continue; } }
@@ -160,7 +160,7 @@ for (const f of LOG.filter(f => f.verb === 'foundedSettlement' && f.y >= NOW - 2
 for (const f of LOG.filter(f => f.verb === 'zoneNear' && f.y >= NOW - 15 && f.place && !LOG.some(x => x.verb === 'swallowed' && x.place === f.place))) { const g = holderOf(f.place) || leaderOf((S.places.find(x => x.name === f.place) || {}).holder); if (g && !ends.some(e => e.kind === 'the green comes' && e.place === f.place)) add({ kind: 'the green comes', invented: true, fact: f.id, seeker: g.id, place: f.place, y: f.y, want: `the Overgrowth held back from ${f.place}: ${say(f)}` }); }
 
 // ---------- 2. RANK ----------
-function chain(e) { // how much history stands behind it: the cause links, plus earlier dealings between the same people or houses
+function chain(e) { /* how much history stands behind it: the cause links, plus earlier dealings between the same people or houses */
   const seen = new Set(); const walk = id => { const f = F(id); if (!f || seen.has(id) || seen.size > 40) return; seen.add(id); if (f.cause != null) walk(f.cause); if (f.about != null) walk(f.about); };
   if (e.fact != null) walk(e.fact); for (const id of e.relicFacts || []) walk(id);
   const ids = [e.seeker, e.other].filter(Boolean);
@@ -179,7 +179,7 @@ for (const e of ends) {
   e.score = +(Math.min(e.chain.length, 15) * 1.2 + Math.min(e.people.length, 8) + e.weight + e.cares * 1.5 + Math.min(e.span, 120) / 20).toFixed(1); }
 const THEME = { blameSpread: 'lies', forgery: 'lies', spreadWord: 'lies', hushThreat: 'lies', blackmail: 'lies', killHidden: 'blood', killOpen: 'blood', attackFail: 'blood', capture: 'blood', objectStolen: 'theft', theft: 'theft', objectTaken: 'theft', placeTaken: 'war', siegeFailed: 'war', raid: 'war', marry: 'family', elope: 'family', heirNamed: 'family', matchRefused: 'family', orderHides: 'faith', joinedOrder: 'faith', shrine: 'faith', exiled: 'exile', pardonRefused: 'exile' };
 for (const e of ends) { const c = {}; for (const f of e.chain) if (THEME[f.verb]) c[THEME[f.verb]] = (c[THEME[f.verb]] || 0) + 1; e.theme = Object.entries(c).sort((a, b) => b[1] - a[1]).map(x => x[0])[0] || e.kind;
-  if (e.kind === 'relic' && (e.object.hidden || e.object.lost)) e.score += 8; // a hidden or lost relic is a story by itself
+  if (e.kind === 'relic' && (e.object.hidden || e.object.lost)) e.score += 8; /* a hidden or lost relic is a story by itself */
 }
 const RARE = { 'sleeping legend': 10, 'guild rivalry': 18, syndicate: 10, 'swallowed town': 10, affair: 8, hostage: 8, 'forbidden match': 8, exile: 8, 'broken oath': 8, 'guest of an enemy': 8, 'new faith': 6, rivalry: 6, ambition: 4, disgrace: 3, abandoned: 3, grudge: -4, 'unsolved killing': -2 };
 for (const e of ends) e.score += RARE[e.kind] || 0;
@@ -374,7 +374,7 @@ function review(b) { const { st, e, O, G } = b;
   if (e.kind === 'place' && !st.obstacle) { const rvl = pool.find(l => l.type === 'someone else wants it'); if (rvl && live(rvl.id)) { const q = live(rvl.id); st.obstacle = { name: q.full, faction: q.faction, place: q.place, why: (e.past || []).some(l => l.text.includes(q.faction.replace(/^the /, ''))) ? `${q.faction} are in that place's history: ${(e.past.find(l => l.text.includes(q.faction.replace(/^the /, ''))) || {}).text}` : `${q.faction} hold the nearest land on the other side, and want a say (invented)` }; pool.splice(pool.indexOf(rvl), 1); } } const target = e.score > 50 ? 3 : e.score > 30 ? 2 : 1;
   for (const l of pool) { if (s.turns >= target && s.reveal && s.stakes >= 3) break; if (layerUsed.has(l.type) && pool.some(x => !layerUsed.has(x.type) && !st.layers.includes(x))) continue; st.layers.push(l); layerUsed.add(l.type); s = score(); }
   st.route = route(b); st.size = st.route.length <= 4 ? 'small' : st.route.length <= 7 ? 'medium' : 'large';
-  if (!st.layers.length && pool.length) { st.layers.push(pool[0]); layerUsed.add(pool[0].type); s = score(); } // every story gets at least one complication when the world offers any
+  if (!st.layers.length && pool.length) { st.layers.push(pool[0]); layerUsed.add(pool[0].type); s = score(); } /* every story gets at least one complication when the world offers any */
   st.review = s; shapesUsed.add(st.kind + '|' + st.layers.map(l => l.type).join(','));
   return st; }
 

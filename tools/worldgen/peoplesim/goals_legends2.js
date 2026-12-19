@@ -40,7 +40,8 @@
         case 'componentGot': if (f.cata && f.target && P(f.target)) fate([P(f.target), ...kin(P(f.target))], 'hero', P(f.actor)); break;
         case 'cataCult': if (P(f.actor)) dread(P(f.actor), 4, 'zeal'); break;
         case 'warlordBand': if (P(f.actor)) dread(P(f.actor), 3, 'bandit'); break;
-        case 'workingStopped': if (f.win && f.byHero && P(f.target)) fate([P(f.target), ...(EXT.bondOf ? EXT.bondOf(P(f.target), 'companion') : [])].filter(q => !q.legend), 'villain', P(f.actor)); break;
+        case 'workingStopped': if (f.win && f.byHero && P(f.target)) fate([P(f.target), ...(EXT.bondOf ? EXT.bondOf(P(f.target), 'companion') : [])].filter(q => !q.legend), 'villain',
+          P(f.actor)); break;
         case 'cataEnded': if (f.actor && P(f.actor) && X && X.cult && P(X.cult.lead)) fate([P(X.cult.lead)], 'villain', P(f.actor)); break;
         case 'hvLeague': { const t = W.factions[f.tfac]; if (t) fate([HELP.leaderOf(t), ...t.council.map(P)].filter(Boolean), 'villain', P(f.actor)); break; }
       }
@@ -49,7 +50,8 @@
 
   // ---------------- villains ----------------
   const threatenedBy = X => Object.values(W.places).filter(pl => pl.holder && !pl.swallowed && pl.holder !== X.invader && pl.holder !== X.changedFac && pl.holder !== X.theocracy &&
-    (((X.edge || {})[pl.name] || 0) >= 3 || (X.kind === 'waking' && X.beastAt && near(pl.name, X.beastAt, 1)) || (X.kind === 'fleet' && pl.coast) || (X.kind === 'plague' && (X.changed || []).some(c => near(pl.name, c, 1)))));
+    (((X.edge || {})[pl.name] || 0) >= 3 || (X.kind === 'waking' && X.beastAt && near(pl.name, X.beastAt,
+      1)) || (X.kind === 'fleet' && pl.coast) || (X.kind === 'plague' && (X.changed || []).some(c => near(pl.name, c, 1)))));
   W.warlords = [];
   HOOKS.economy.push(() => {
     if (W.season !== 1) return;
@@ -57,7 +59,8 @@
     for (const v of legends().filter(p => p.legend === 'villain' && free(p))) {
       // the seat of a dying realm
       if (!v.hvCrownY && !v.hostY && !(v.offices || []).includes('leader') && (v.dread || 0) >= 6) {
-        const r = (W.realms || []).find(r => !r.ended && !r.restored && (r.blows || []).length >= 1 && W.factions[r.overlord] && !W.factions[r.overlord].gone && okPlace(r.capital) && W.places[r.capital].holder === r.overlord && near(v.place, r.capital, 3));
+        const r = (W.realms || []).find(r => !r.ended && !r.restored && (r.blows || []).length >= 1 && W.factions[r.overlord] && !W.factions[r.overlord].gone && okPlace(r.capital)
+          && W.places[r.capital].holder === r.overlord && near(v.place, r.capital, 3));
         if (r && hr() < .25) { v.hvCrownY = W.year; seizeCrown(v, r); if (v.died) continue; }
       }
       // a god-king where a god has answered
@@ -80,7 +83,8 @@
     for (const m of pt) m.place = r.capital;
     if (s > d) {
       if (cur && !cur.died) kill(cur, v.id);
-      fact({ verb: 'hvCrownSeized', actor: v.id, target: cur ? cur.id : null, place: r.capital, size: 6, what: r.name, title: r.title, fac: o.name, men: v.retainers, harm: cur ? 6 : 0, wrongKind: cur ? 'death' : undefined, tags: 'seize' });
+      fact({ verb: 'hvCrownSeized', actor: v.id, target: cur ? cur.id : null, place: r.capital, size: 6, what: r.name, title: r.title, fac: o.name, men: v.retainers, harm: cur ? 6 : 0,
+        wrongKind: cur ? 'death' : undefined, tags: 'seize' });
       endOffices(v); v.prevFaction = v.faction; v.faction = o.name; ALIVE = null; o.leader = v.id; o.vacant = false; v.offices.push('leader'); v.legit = .4;
       dread(v, 5, 'usurp'); for (const f of facs()) if (f !== o) L(f.name, o.name).fear = (peek(f.name, o.name).fear || 0) + 2;
       if (cur) fate([...kin(cur)].filter(q => grown(q)), 'hero', v);
@@ -104,7 +108,9 @@
     W.warlords.push({ by: v.id, payers, until: W.year + 8 + Math.floor(hr() * 6), active: payers.length > 0 });
     dread(v, 2, 'bandit');
     const rf = refusers[0] && W.factions[refusers[0]]; const pn = rf && (tp.find(pl => pl.holder === rf.name) || {}).name;
-    if (pn) { const pl = W.places[pn]; const lost = Math.round((pl.size || 0) * .03); pl.size = Math.max(50, (pl.size || 0) - lost); L(rf.name, v.id).griev = Math.min(10, peek(rf.name, v.id).griev + 4); fact({ verb: 'hvWarlordRaid', actor: v.id, place: pn, size: 3, fac: rf.name, what: X.name, tags: 'raid' }); dread(v, 2, 'burn'); }
+    if (pn) { const pl = W.places[pn]; const lost = Math.round((pl.size || 0) * .03); pl.size = Math.max(50, (pl.size || 0) - lost);
+      L(rf.name, v.id).griev = Math.min(10, peek(rf.name, v.id).griev + 4); fact({ verb: 'hvWarlordRaid', actor: v.id, place: pn, size: 3, fac: rf.name, what: X.name, tags: 'raid' });
+      dread(v, 2, 'burn'); }
   }
 
   // ---------------- heroes ----------------
@@ -117,11 +123,14 @@
       const gk = W.hvGodKing && W.factions[W.hvGodKing.fac]; const gkOk = gk && !gk.gone && gk.godKing && P(gk.godKing) && !P(gk.godKing).died && gk.leader === gk.godKing;
       const T = X && X.active && X.kind === 'fleet' && W.factions[X.invader] && !W.factions[X.invader].gone ? W.factions[X.invader]
         : X && X.active && X.kind === 'god' && W.factions[X.theocracy] && !W.factions[X.theocracy].gone ? W.factions[X.theocracy] : gkOk ? gk : null;
-      if (T && T !== Hf && !allied(Hf.name, T.name) && EXT.facDist(Hf, T) <= 3 && !W.coalitions.some(c => c.against === T.name && (c.active || W.year - (c.endY || 0) < 8 || (c.hv && c.hero === h.id))) && hr() < .25) league(h, Hf, T, X);
+      if (T && T !== Hf && !allied(Hf.name, T.name) && EXT.facDist(Hf,
+        T) <= 3 && !W.coalitions.some(c => c.against === T.name && (c.active || W.year - (c.endY || 0) < 8 || (c.hv && c.hero === h.id))) && hr() < .25) league(h, Hf, T, X);
       // leading their people out of the lost lands
-      if (X && !W.hvExodus && (X.lost || []).length && W.year - X.y >= 2 && W.year - X.y <= 40 && hr() < .1 && (Hf.homeless || W.facts.some(f => f.verb === 'cataLost' && f.fac === Hf.name))) exodus(h, Hf, X);
+      if (X && !W.hvExodus && (X.lost || []).length && W.year - X.y >= 2 && W.year - X.y <= 40 && hr() < .1 && (Hf.homeless || W.facts.some(f => f.verb === 'cataLost'
+        && f.fac === Hf.name))) exodus(h, Hf, X);
       // a new realm, rare: only where an old one fell and none stands now
-      if (!(W.realms || []).some(r => !r.ended) && (isLeader(h) || (h.offices || []).includes('council') || (HELP.leaderOf(Hf) && kin(HELP.leaderOf(Hf)).some(k => k.id === h.id))) && Hf.places.length && (h.renown || 0) >= 7 && !(W.realms || []).some(r => r.restored) && (W.realms || []).some(r => r.ended) && hr() < .025) restoreRealm(h, Hf);
+      if (!(W.realms || []).some(r => !r.ended) && (isLeader(h) || (h.offices || []).includes('council') || (HELP.leaderOf(Hf) && kin(HELP.leaderOf(Hf)).some(k => k.id === h.id)))
+        && Hf.places.length && (h.renown || 0) >= 7 && !(W.realms || []).some(r => r.restored) && (W.realms || []).some(r => r.ended) && hr() < .025) restoreRealm(h, Hf);
     }
   });
   function league(h, Hf, T, X) {
@@ -130,19 +139,23 @@
     const join = [Hf, ...others.slice(0, 3)]; const kind = X && T.name === X.invader ? 'fleet' : X && T.name === X.theocracy ? 'theocracy' : 'godking';
     const c = { id: W.coalitions.length, against: T.name, members: join.map(o => o.name), y: W.year, active: true, why: 'a league raised by ' + full(h), hv: true, hero: h.id };
     W.coalitions.push(c); W.warY = W.warY || {};
-    for (let i = 0; i < join.length; i++) { for (let j = i + 1; j < join.length; j++) W.allies.push({ a: join[i].name, b: join[j].name, kind: 'coalition', active: true, since: W.year, against: T.name, coalition: c.id }); join[i].wars.add(T.name); T.wars.add(join[i].name); W.warY[[join[i].name, T.name].sort().join('|')] = W.year; }
+    for (let i = 0; i < join.length; i++) { for (let j = i + 1; j < join.length;
+      j++) W.allies.push({ a: join[i].name, b: join[j].name, kind: 'coalition', active: true, since: W.year, against: T.name, coalition: c.id }); join[i].wars.add(T.name);
+      T.wars.add(join[i].name); W.warY[[join[i].name, T.name].sort().join('|')] = W.year; }
     const lead = T.leader && HELP.leaderOf(T);
     fact({ verb: 'hvLeague', actor: h.id, place: h.place, size: 6, fac: Hf.name, tfac: T.name, members: c.members, kind, what: X ? X.name : null, ruler: lead ? lead.id : null });
     renown(h, 3, 'war');
   }
   function exodus(h, Hf, X) {
-    const land = Object.values(W.places).filter(pl => !pl.holder && !pl.swallowed && (pl.land0 || pl.land || 0) >= .5 && ((W.zone.creepAt || {})[pl.name] || 0) < 5 && !((X.edge || {})[pl.name] >= 3) && near(pl.name, h.place, 3)).sort((a, b) => EXT.placeDist(a.name, h.place) - EXT.placeDist(b.name, h.place))[0];
+    const land = Object.values(W.places).filter(pl => !pl.holder && !pl.swallowed && (pl.land0 || pl.land || 0) >= .5 && ((W.zone.creepAt || {})[pl.name] || 0) < 5 && !((X.edge
+      || {})[pl.name] >= 3) && near(pl.name, h.place, 3)).sort((a, b) => EXT.placeDist(a.name, h.place) - EXT.placeDist(b.name, h.place))[0];
     const from = (W.facts.filter(f => f.verb === 'cataLost' && f.fac === Hf.name).pop() || {}).place || X.lost[X.lost.length - 1];
     const comps = party(h).slice(1);
     if (land) {
       const n = Math.max(150, Math.min(Math.round((Hf.size || 0) * .25), 400 + Math.round((h.renown || 0) * 20)));
       W.hvExodus = { y: W.year, by: h.id, to: land.name };
-      if (land.holder && land.holder !== Hf.name) (land.held = land.held || []).push({ fac: land.holder, until: W.year, how: 'granted' }); land.holder = Hf.name; land.people = Hf.people; land.size = n; land.lord = h.id; land.changedY = W.year; Hf.places.push(land.name); Hf.homeless = false;
+      if (land.holder && land.holder !== Hf.name) (land.held = land.held || []).push({ fac: land.holder, until: W.year, how: 'granted' }); land.holder = Hf.name; land.people = Hf.people;
+        land.size = n; land.lord = h.id; land.changedY = W.year; Hf.places.push(land.name); Hf.homeless = false;
       for (const pl of Hf.places) if (pl !== land.name && W.places[pl]) W.places[pl].size = Math.max(50, (W.places[pl].size || 0) - Math.round(n / Math.max(1, Hf.places.length - 1)));
       for (const m of [h, ...comps]) { m.place = land.name; m.home = land.name; } ALIVE = null;
       fact({ verb: 'hvExodus', actor: h.id, place: land.name, size: 6, fac: Hf.name, from, count: n, what: X.name, companions: comps.map(c => full(c)) });
@@ -150,20 +163,24 @@
     } else if (hr() < .4 && W.year - X.y >= 5) {
       const port = Object.values(W.places).filter(pl => !pl.swallowed && pl.coast && pl.holder).sort((a, b) => EXT.placeDist(a.name, h.place) - EXT.placeDist(b.name, h.place))[0]; if (!port) return;
       const n = Math.max(100, Math.round((Hf.size || 0) * .15)); W.hvExodus = { y: W.year, by: h.id, sea: true };
-      Hf.size = Math.max(0, (Hf.size || 0) - n); for (const pn of Hf.places) if (W.places[pn]) W.places[pn].size = Math.max(50, (W.places[pn].size || 0) - Math.round(n / Math.max(1, Hf.places.length)));
+      Hf.size = Math.max(0, (Hf.size || 0) - n);
+        for (const pn of Hf.places) if (W.places[pn]) W.places[pn].size = Math.max(50, (W.places[pn].size || 0) - Math.round(n / Math.max(1, Hf.places.length)));
       fact({ verb: 'hvExodusSea', actor: h.id, place: port.name, size: 6, fac: Hf.name, from, count: n, what: X.name, companions: comps.map(c => full(c)) });
       if (isLeader(h)) endOffices(h); for (const m of [h, ...comps]) { if (m !== h && isLeader(m)) endOffices(m); m.away = true; m.place = port.name; } ALIVE = null;
     }
   }
   function restoreRealm(h, Hf) {
     const ended = W.realms.filter(r => r.ended && !r.restored); const old = ended.find(r => r.overlord === Hf.name) || ended.sort((a, b) => b.ended - a.ended)[0]; if (!old) return;
-    const cands = facs().filter(o => o !== Hf && o.places.length && !o.host && !o.godKing && o.leader && EXT.facDist(o, Hf) <= 2 && !o.wars.has(Hf.name) && !Hf.wars.has(o.name) && peek(o.name, Hf.name).griev < 2 && !(W.realms || []).some(r => !r.ended && r.overlord === o.name));
+    const cands = facs().filter(o => o !== Hf && o.places.length && !o.host && !o.godKing && o.leader && EXT.facDist(o,
+      Hf) <= 2 && !o.wars.has(Hf.name) && !Hf.wars.has(o.name) && peek(o.name, Hf.name).griev < 2 && !(W.realms || []).some(r => !r.ended && r.overlord === o.name));
     const yes = cands.filter(() => hr() < .35 + (h.renown || 0) * .015).slice(0, 3); if (!yes.length) return;
     const base = old.name.replace(/^the /, ''); const name = ['the New ' + base, 'the Second ' + base].find(n => !W.realms.some(r => r.name === n)) || 'the New ' + base + ' of ' + W.year;
     const capital = Hf.places.slice().sort((a, b) => (W.places[b].size || 0) - (W.places[a].size || 0))[0];
-    const r = { name, form: old.form, title: old.title, how: 'restored', overlord: Hf.name, capital, y: W.year, since: W.year, founder: full(h), rival: null, lastLeader: h.id, blows: [], restored: true, from: old.name, shield: W.year + 30 };
+    const r = { name, form: old.form, title: old.title, how: 'restored', overlord: Hf.name, capital, y: W.year, since: W.year, founder: full(h), rival: null, lastLeader: h.id, blows: [],
+      restored: true, from: old.name, shield: W.year + 30 };
     W.realms.push(r);
-    for (const o of yes) { W.tribute.push({ from: o.name, to: Hf.name, share: .05, since: W.year, active: true, kind: 'fealty' }); L(o.name, Hf.name).trust = Math.max(peek(o.name, Hf.name).trust || 0, 3); }
+    for (const o of yes) { W.tribute.push({ from: o.name, to: Hf.name, share: .05, since: W.year, active: true, kind: 'fealty' });
+      L(o.name, Hf.name).trust = Math.max(peek(o.name, Hf.name).trust || 0, 3); }
     fact({ verb: 'hvRealmRestored', actor: h.id, place: capital, size: 7, fac: Hf.name, what: name, old: old.name, oldY: old.ended, title: old.title, members: yes.map(o => o.name) });
     renown(h, 8, 'war');
   }
@@ -180,9 +197,11 @@
         const ph = party(h), pv = party(v); for (const m of ph.concat(pv)) m.place = place;
         const sh = might(h) * (.5 + hr()), sv = might(v) * (.5 + hr()); const win = sh >= sv ? h : v, lose = win === h ? v : h;
         const dead = hr() < .55; const fled = !dead && lose === v;
-        const why = W.cata && W.cata.byVillain === v.id ? 'cata' : (W.workings || []).some(w => w.by === v.id && w.side === 'villain' && w.known) ? 'working' : W.hvGodKing && W.hvGodKing.by === v.id ? 'godking' : W.facts.some(f => f.verb === 'hvCrownSeized' && f.actor === v.id && f.target) ? 'crown' : null;
+        const why = W.cata && W.cata.byVillain === v.id ? 'cata' : (W.workings || []).some(w => w.by === v.id && w.side === 'villain' && w.known) ? 'working' : W.hvGodKing
+          && W.hvGodKing.by === v.id ? 'godking' : W.facts.some(f => f.verb === 'hvCrownSeized' && f.actor === v.id && f.target) ? 'crown' : null;
         const fallen = [...ph.slice(1), ...pv.slice(1)].filter(() => hr() < .15).slice(0, 2);
-        fact({ verb: 'hvShowdown', actor: h.id, target: v.id, winner: win.id, place, size: 7, dead, fled, cause: why, what: W.cata ? W.cata.name : null, party: ph.slice(1).map(m => full(m)), vparty: pv.slice(1).map(m => full(m)), fallen: fallen.map(m => full(m)), tags: dead ? 'killOpen' : 'attackOpen', harm: dead ? 6 : 0, wrongKind: dead ? 'death' : undefined });
+        fact({ verb: 'hvShowdown', actor: h.id, target: v.id, winner: win.id, place, size: 7, dead, fled, cause: why, what: W.cata ? W.cata.name : null, party: ph.slice(1).map(m => full(m)),
+          vparty: pv.slice(1).map(m => full(m)), fallen: fallen.map(m => full(m)), tags: dead ? 'killOpen' : 'attackOpen', harm: dead ? 6 : 0, wrongKind: dead ? 'death' : undefined });
         for (const m of fallen) kill(m, ph.includes(m) ? v.id : h.id);
         if (win === h) renown(h, dead ? 10 : 6, 'duel'); else dread(v, dead ? 8 : 4, 'kill');
         if (dead) kill(lose, win.id); else L(lose.id, win.id).griev = 10;

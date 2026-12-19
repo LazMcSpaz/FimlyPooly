@@ -8,7 +8,8 @@ const PEOPLES = {
     temper: { hard: .3, soft: .3, sharp: .1, wary: .3 },
     duels: false, marriage: 'wifeJoins', leaderSex: null,
     names: { a: ['Ro', 'Qe', 'Du', 'Ha', 'Ma', 'Te', 'Do', 'Ka', 'Ru', 'Ne'], b: ['du', 'qo', 'ḍu', 'shu', 'ra', 'ʻe', 'wo', 'ri', 'ge'], c: ['ro', 'ʻu', 'qa', 'ha', 'ke', 'o', 'ʻo', 'ra'] },
-    houses: ['Grey-Stone', 'Long-Wall', 'Deep-Root', 'Seventh-Hearth', 'Root-Well', 'Grey-Step', 'Deep-Wall', 'Broad-Hearth', 'Old-Ring', 'High-Cairn', 'Ashen-Hand', 'Quarry', 'Fieldgate', 'Low-Arch', 'Black-Lintel', 'Oak-Door', 'Moss-Wall', 'Iron-Gate', 'Cold-Spring', 'Hollow-Stair', 'Twin-Pillar', 'Elder-Root'],
+    houses: ['Grey-Stone', 'Long-Wall', 'Deep-Root', 'Seventh-Hearth', 'Root-Well', 'Grey-Step', 'Deep-Wall', 'Broad-Hearth', 'Old-Ring', 'High-Cairn', 'Ashen-Hand', 'Quarry', 'Fieldgate',
+      'Low-Arch', 'Black-Lintel', 'Oak-Door', 'Moss-Wall', 'Iron-Gate', 'Cold-Spring', 'Hollow-Stair', 'Twin-Pillar', 'Elder-Root'],
   },
   Qotiro: {
     life: 60, adult: 16, faith: 'the Sun-Mothers',
@@ -113,9 +114,16 @@ const ARRIVALS = [{ year: 312, faction: { name: 'the Last Wave', people: 'Qotiro
 // The world's calamity: one per world (picked by the seed, or CALAMITY=overgrowth|blight|wildmagic|deepwood).
 // Its zone lies beyond the border places and creeps into them unless held back. Deepwood is ordinary old forest: no creep.
 const CALAMITIES = {
-  overgrowth: { w: .35, zone: 'the Overgrowth', order: 'the Wardens', creep: 'the green', rate: .18, desc: 'a living forest that creeps over roads, fields and towns', rite: 'the Holding of the Overgrowth', surge: ['thorn and root broke through in a single spring', 'the old roads it had swallowed sprouted overnight', 'a wet year fed it, and it grew a mile'], burn: 'sent its people out to cut and burn the green back from' },
-  blight: { w: .25, zone: 'the Blightlands', order: 'the Ashkeepers', creep: 'the rot', rate: .16, desc: 'rotting country where nothing grows and the dead do not stay still', rite: 'the Rite of Salt and Ash', surge: ['the spring floods carried it into new fields', 'a dry wind blew its spores over the hedges', 'the dead walked out of it in a crowd and the rot followed'], burn: 'burned the rot out of the farms around' },
-  wildmagic: { w: .2, zone: 'the Wild Lands', order: 'the Quiet Order', creep: 'the wild magic', rate: .14, desc: 'country where magic runs loose, stone flows like water and the sky is the wrong colour', rite: 'the Great Quieting', surge: ['a wild storm rolled out of it and did not stop for a season', 'a hill at its edge ran like water and settled somewhere new', 'the sky over it turned the wrong colour and the wrongness spread'], burn: 'paid hedge-casters to ward the fields around' },
+  overgrowth: { w: .35, zone: 'the Overgrowth', order: 'the Wardens', creep: 'the green', rate: .18, desc: 'a living forest that creeps over roads, fields and towns',
+    rite: 'the Holding of the Overgrowth', surge: ['thorn and root broke through in a single spring', 'the old roads it had swallowed sprouted overnight',
+    'a wet year fed it, and it grew a mile'], burn: 'sent its people out to cut and burn the green back from' },
+  blight: { w: .25, zone: 'the Blightlands', order: 'the Ashkeepers', creep: 'the rot', rate: .16, desc: 'rotting country where nothing grows and the dead do not stay still',
+    rite: 'the Rite of Salt and Ash', surge: ['the spring floods carried it into new fields', 'a dry wind blew its spores over the hedges',
+    'the dead walked out of it in a crowd and the rot followed'], burn: 'burned the rot out of the farms around' },
+  wildmagic: { w: .2, zone: 'the Wild Lands', order: 'the Quiet Order', creep: 'the wild magic', rate: .14,
+    desc: 'country where magic runs loose, stone flows like water and the sky is the wrong colour', rite: 'the Great Quieting',
+    surge: ['a wild storm rolled out of it and did not stop for a season', 'a hill at its edge ran like water and settled somewhere new',
+    'the sky over it turned the wrong colour and the wrongness spread'], burn: 'paid hedge-casters to ward the fields around' },
   deepwood: { w: .2, zone: 'the Deepwood', order: null, creep: null, rate: 0, desc: 'old forest no lord has ever cleared' },
 };
 const ZONE_BORDER = ['Greenshaw', 'Whitemount'];
@@ -145,9 +153,11 @@ const BEASTS = {
   },
   legend: [
     { name: 'the Thorn Wyrm', cal: 'overgrowth', str: 40, creep: 3, feed: 'driving herds into the thorns for', text: 'a serpent of living briar a mile long; where it crawls, the green follows' },
-    { name: 'the Carrion King', cal: 'blight', str: 40, creep: 3, raises: true, feed: 'leaving its dead unburied for', text: 'a vast rotting beast whose breath spoils the fields; what it kills gets up again' },
+    { name: 'the Carrion King', cal: 'blight', str: 40, creep: 3, raises: true, feed: 'leaving its dead unburied for',
+      text: 'a vast rotting beast whose breath spoils the fields; what it kills gets up again' },
     { name: 'the Shimmer', cal: 'wildmagic', str: 35, roams: true, text: 'a thing like a moth of glass that steps from place to place; where it lands, magic and stone go wrong' },
-    { name: 'the Old Mountain', hab: ['hills', 'high'], str: 50, sacred: 'Roduro', walls: true, feed: 'leaving fields unharvested for', text: 'a Hillback the size of a hill, woken from a sleep of centuries; walls crack where it walks' },
+    { name: 'the Old Mountain', hab: ['hills', 'high'], str: 50, sacred: 'Roduro', walls: true, feed: 'leaving fields unharvested for',
+      text: 'a Hillback the size of a hill, woken from a sleep of centuries; walls crack where it walks' },
     { name: 'the Mother of Coils', hab: ['coast'], str: 40, sea: true, text: 'the queen of the Deepcoils, risen from the deep trench; no boat crosses her water' },
     { name: 'the Pale Queen', str: 35, under: true, text: 'a queen of the pale crawlers out of the deep, who makes her nest in the cellars of a town' },
     { name: 'the Long Shadow', str: 35, roams: true, text: 'a night-flyer with wings like storm cloud that takes herds and children from the fields' },
@@ -155,7 +165,8 @@ const BEASTS = {
 };
 
 // Which places border which (for everyday contact between neighbours).
-const NEIGHBOURS = [['Highcrossing', 'Reedbeck'], ['Highcrossing', 'Brookwood'], ['Highcrossing', 'Dalebank'], ['Brookwood', 'Stillford'], ['Brookwood', 'Dalebank'], ['Stillford', 'Houndcrag'], ['Houndcrag', 'Greenshaw'], ['Houndcrag', 'Whitemount'], ['Greenshaw', 'Pearlbay'], ['Pearlbay', 'Dalebank'], ['Whitemount', 'Reedbeck']];
+const NEIGHBOURS = [['Highcrossing', 'Reedbeck'], ['Highcrossing', 'Brookwood'], ['Highcrossing', 'Dalebank'], ['Brookwood', 'Stillford'], ['Brookwood', 'Dalebank'], ['Stillford',
+  'Houndcrag'], ['Houndcrag', 'Greenshaw'], ['Houndcrag', 'Whitemount'], ['Greenshaw', 'Pearlbay'], ['Pearlbay', 'Dalebank'], ['Whitemount', 'Reedbeck']];
 
 // Everyday incidents between neighbours: the small frictions that feuds grow from.
 // {doer}/{victim} are faction names; kind decides what kind of wrong it is; size 1-6.
@@ -189,17 +200,25 @@ if (process.env.BROAD) { BROAD = require('./broad_world.js').build(+(process.arg
 // Dec 2026, fuller worlds: more house names, made the way the hand-written ones are (fixed order, no dice), so keeps and
 // sworn lesser houses never run out. The hand-written names stay first.
 { const more = (pp, list) => { for (const h of list) if (!pp.houses.includes(h)) pp.houses.push(h); };
-  const RA = ['Grey', 'Long', 'Deep', 'Broad', 'Old', 'High', 'Black', 'Moss', 'Iron', 'Cold', 'Hollow', 'Elder', 'Low', 'Ash', 'Stone', 'Red', 'White', 'Ninth', 'Root', 'Lichen'], RB = ['Stone', 'Wall', 'Hearth', 'Ring', 'Cairn', 'Gate', 'Door', 'Arch', 'Step', 'Well', 'Stair', 'Lintel', 'Root', 'Pillar', 'Spring', 'Roof'];
-  const rod = []; for (let i = 0; i < RB.length; i++) for (let j = 0; j < RA.length; j++) { const a = RA[(j + i * 7) % RA.length], b = RB[i]; if (a !== b) rod.push(a + '-' + b); } more(PEOPLES.Roduro, rod);
-  const HA = ['Tide', 'Shell', 'Reef', 'Skreel', 'Kelp', 'Pearl', 'Spray', 'Brine', 'Driftwood', 'Mist', 'Coral', 'Gale', 'Coil', 'Claw', 'Shoal', 'Foam', 'Sand', 'Squall', 'Lagoon', 'Rockpool', 'Raftback', 'Wave', 'Anchor', 'Sail', 'Swell', 'Current', 'Shingle', 'Spine', 'Strand', 'Ripple']; // no real-world sea creatures (Laz)
+  const RA = ['Grey', 'Long', 'Deep', 'Broad', 'Old', 'High', 'Black', 'Moss', 'Iron', 'Cold', 'Hollow', 'Elder', 'Low', 'Ash', 'Stone', 'Red', 'White', 'Ninth', 'Root', 'Lichen'],
+    RB = ['Stone', 'Wall', 'Hearth', 'Ring', 'Cairn', 'Gate', 'Door', 'Arch', 'Step', 'Well', 'Stair', 'Lintel', 'Root', 'Pillar', 'Spring', 'Roof'];
+  const rod = []; for (let i = 0; i < RB.length; i++) for (let j = 0; j < RA.length; j++) { const a = RA[(j + i * 7) % RA.length], b = RB[i]; if (a !== b) rod.push(a + '-' + b);
+    } more(PEOPLES.Roduro, rod);
+  const HA = ['Tide', 'Shell', 'Reef', 'Skreel', 'Kelp', 'Pearl', 'Spray', 'Brine', 'Driftwood', 'Mist', 'Coral', 'Gale', 'Coil', 'Claw', 'Shoal', 'Foam', 'Sand', 'Squall', 'Lagoon',
+    'Rockpool', 'Raftback', 'Wave', 'Anchor', 'Sail', 'Swell', 'Current', 'Shingle', 'Spine', 'Strand', 'Ripple']; /* no real-world sea creatures (Laz) */
   more(PEOPLES.Horaro, HA.map(x => x + ' Line'));
-  const QA = ['Shield', 'Sun', 'Ash', 'Bronze', 'Red', 'Bell', 'Spear', 'Blood', 'Fire', 'Stone', 'Jaguar', 'Obsidian', 'Feather', 'Skull', 'Smoke', 'Iron'], QB = ['splitter', 'born', 'hand', 'eye', 'step', 'keeper', 'breaker', 'singer', 'walker', 'brand', 'cleaver', 'caller'];
+  const QA = ['Shield', 'Sun', 'Ash', 'Bronze', 'Red', 'Bell', 'Spear', 'Blood', 'Fire', 'Stone', 'Jaguar', 'Obsidian', 'Feather', 'Skull', 'Smoke', 'Iron'], QB = ['splitter', 'born',
+    'hand', 'eye', 'step', 'keeper', 'breaker', 'singer', 'walker', 'brand', 'cleaver', 'caller'];
   const qot = []; for (let i = 0; i < QB.length; i++) for (let j = 0; j < QA.length; j++) qot.push(QA[(j + i * 5) % QA.length] + '-' + QB[i]); more(PEOPLES.Qotiro, qot);
-  more(PEOPLES.Tadoro, ['of the Ledger', 'of the Lamp', 'of the Scales', 'of the Quill', 'of the Index', 'of the Long Count', 'of the Second Copy', 'of the Archive', 'of the Map', 'of the Bound Book', 'of the Witness', 'of the Abacus', 'of the Clear Hand', 'of the Red Ink', 'of the Tally', 'of the Covenant']);
+  more(PEOPLES.Tadoro, ['of the Ledger', 'of the Lamp', 'of the Scales', 'of the Quill', 'of the Index', 'of the Long Count', 'of the Second Copy', 'of the Archive', 'of the Map',
+    'of the Bound Book', 'of the Witness', 'of the Abacus', 'of the Clear Hand', 'of the Red Ink', 'of the Tally', 'of the Covenant']);
 }
 // Dec 2026: given names from the canon list (names_canon.json: 160 male, 160 female and 56 either per people, each with a meaning).
 // Five names per people and sex are common, like Johns and Michaels: anyone may share them. All others are unique among the living.
 { const CN = require('./names_canon.json'); const up = n => n.replace(/\p{L}/u, c => c.toUpperCase());
-  for (const [k, list] of Object.entries(CN)) { if (!PEOPLES[k]) continue; const by = { M: [], F: [] }; for (const x of list) { const n = up(x.n); if (x.g === 'Male' || x.g === 'Either') by.M.push(n); if (x.g === 'Female' || x.g === 'Either') by.F.push(n); }
-    const short = a => { const s5 = a.filter(n => n.length <= 5); return [0, 1, 2, 3, 4].map(i => s5[Math.floor(i * s5.length / 5)]); }; PEOPLES[k].given = { M: by.M, F: by.F, commonM: short(list.filter(x => x.g === 'Male').map(x => up(x.n))), commonF: short(list.filter(x => x.g === 'Female').map(x => up(x.n))), meaning: Object.fromEntries(list.map(x => [up(x.n), x.m])) }; } }
+  for (const [k, list] of Object.entries(CN)) { if (!PEOPLES[k]) continue; const by = { M: [], F: [] }; for (const x of list) { const n = up(x.n);
+    if (x.g === 'Male' || x.g === 'Either') by.M.push(n); if (x.g === 'Female' || x.g === 'Either') by.F.push(n); }
+    const short = a => { const s5 = a.filter(n => n.length <= 5); return [0, 1, 2, 3, 4].map(i => s5[Math.floor(i * s5.length / 5)]); };
+      PEOPLES[k].given = { M: by.M, F: by.F, commonM: short(list.filter(x => x.g === 'Male').map(x => up(x.n))), commonF: short(list.filter(x => x.g === 'Female').map(x => up(x.n))),
+      meaning: Object.fromEntries(list.map(x => [up(x.n), x.m])) }; } }
 module.exports = { CALAMITIES, ZONE_BORDER, BEASTS, MONEY, PEOPLES, TAGS, LEAN, PLACES, FACTIONS, ARRIVALS, NEIGHBOURS, INCIDENTS, BROAD };

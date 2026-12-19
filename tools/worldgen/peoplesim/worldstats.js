@@ -16,7 +16,8 @@ const st = {
   sides: facs.filter(f => !f.gone).length + ' of ' + facs.length + ' sides left',
   killings: n(/^kill(Open|Hidden)$/), warsWon: n(/^placeTaken$/), raids: n(/raid|plunder/i), heldBack: n(/^(holdPaid|holdBurn|riteHeld)$/),
   outbreaks: n(/^sicknessCame$/), sickDead: L.filter(e => e.verb === 'sicknessEnded').reduce((s, e) => s + (e.toll || 0), 0), famines: n(/^famine$/), disasters: n(/^(flood|townFire|seaStorm)$/),
-  beasts: n(/^beastCame$/), trade: n(/venture|tradePact|tradeRoute/), works: n(/greatWorkDone|masterworkGift/), faith: n(/visionSeen|sectFounded|pilgrim/), magic: n(/^working(Hired|Found)$/), mysteries: n(/^(omenSeen|vanished|strangeLights)$/),
+  beasts: n(/^beastCame$/), trade: n(/venture|tradePact|tradeRoute/), works: n(/greatWorkDone|masterworkGift/), faith: n(/visionSeen|sectFounded|pilgrim/),
+    magic: n(/^working(Hired|Found)$/), mysteries: n(/^(omenSeen|vanished|strangeLights)$/),
   eras: (T.match(/^\*\*(.+?) \(\d+–\d+\)\*\*$/gm) || []).map(s => s.replace(/\*\*/g, '').replace(/ \(.*/, '')),
 };
 if (process.argv.includes('--json')) console.log(JSON.stringify(st));

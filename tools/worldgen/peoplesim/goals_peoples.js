@@ -11,13 +11,15 @@
   let ps = SEED * 4421 + 31; const pr = () => ((ps = (ps * 16807) % 2147483647) / 2147483647);
   const reg = pl => HELP.regionOf(pl, 'all', true);
   const mixOf = pl => { if (!pl.mix) { const h = pl.holder && W.factions[pl.holder]; const p0 = pl.people || (h && h.people) || 'Roduro'; pl.mix = { [p0]: 1 }; } return pl.mix; };
-  const shift = (pl, people, amt) => { const m = mixOf(pl); for (const k of Object.keys(m)) m[k] *= 1 - amt; m[people] = (m[people] || 0) + amt; for (const k of Object.keys(m)) if (m[k] < .01) delete m[k]; };
+  const shift = (pl, people, amt) => { const m = mixOf(pl); for (const k of Object.keys(m)) m[k] *= 1 - amt; m[people] = (m[people] || 0) + amt;
+    for (const k of Object.keys(m)) if (m[k] < .01) delete m[k]; };
   EXT.mixOf = mixOf;
   // 5.3 drift: per people and quarter, small offsets to the values new-born people get
   W.drift = W.drift || {};
   EXT.drift = (people, pn, k) => { const d = W.drift[people + '|' + reg(W.places[pn])]; return d ? (d[k] || 0) : 0; };
   // 5.2 arrivals
-  const pull = () => { let p = 0; for (let i = W.facts.length - 1; i >= 0 && W.facts[i].y >= W.year - 5; i--) { const v = W.facts[i].verb; if (v === 'sicknessCame') p += .25; else if (v === 'famine') p += .1; else if (v === 'swordsHired') p += .05; }
+  const pull = () => { let p = 0; for (let i = W.facts.length - 1; i >= 0 && W.facts[i].y >= W.year - 5; i--) { const v = W.facts[i].verb; if (v === 'sicknessCame') p += .25;
+    else if (v === 'famine') p += .1; else if (v === 'swordsHired') p += .05; }
     const crowded = Object.values(W.factions).filter(f => !f.gone && f.places.length && f.size >= f.places.reduce((s, n) => s + (W.places[n].base || 0) * 1.2, 0)).length;
     return p - crowded * .05; };
   EXT.arrivalDue = a => { if (a.done) return false; if (W.year < a.year - 6) return false; if (W.year >= a.year + 10) return true;
@@ -30,19 +32,24 @@
       if (h && seen[pl.name] && seen[pl.name] !== h.name) { const prev = W.factions[seen[pl.name]]; if (prev && prev.people !== h.people) shift(pl, h.people, .08); }
       if (h) seen[pl.name] = h.name;
       // a crowded town sends people to its neighbours
-      if (h && h.size >= h.places.reduce((s, n) => s + (W.places[n].base || 0) * 1.15, 0) && pr() < .3) { const nb = (NEIGHBOURS || []).filter(e => e.includes(pl.name)).map(e => e[0] === pl.name ? e[1] : e[0]).map(n => W.places[n]).filter(o => o && !o.swallowed);
+      if (h && h.size >= h.places.reduce((s, n) => s + (W.places[n].base || 0) * 1.15,
+        0) && pr() < .3) { const nb = (NEIGHBOURS || []).filter(e => e.includes(pl.name)).map(e => e[0] === pl.name ? e[1] : e[0]).map(n => W.places[n]).filter(o => o && !o.swallowed);
         const to = nb[Math.floor(pr() * nb.length)]; if (to) { const main = Object.entries(mixOf(pl)).sort((a, b) => b[1] - a[1])[0][0]; shift(to, main, .03); } }
       // unrest under a ruler of a small people
-      if (h && h.people) { const share = mixOf(pl)[h.people] || 0; if (share < .4) { if (share < .25 && pr() < .02) fact({ verb: 'peoplesUneasy', fac: h.name, place: pl.name, size: 2, people: Object.entries(mixOf(pl)).sort((a, b) => b[1] - a[1])[0][0] }); } }
-      const m = mixOf(pl); const n = Object.keys(m).length; if (n >= 2 && !pl.mixedY && Object.values(m).filter(v => v >= .25).length >= 2) { pl.mixedY = W.year; fact({ verb: 'townMixed', place: pl.name, size: 1, peoples: Object.keys(m).filter(k => m[k] >= .25) }); } }
+      if (h && h.people) { const share = mixOf(pl)[h.people] || 0;
+        if (share < .4) { if (share < .25 && pr() < .02) fact({ verb: 'peoplesUneasy', fac: h.name, place: pl.name, size: 2, people: Object.entries(mixOf(pl)).sort((a, b) => b[1] - a[1])[0][0] }); } }
+      const m = mixOf(pl); const n = Object.keys(m).length; if (n >= 2 && !pl.mixedY && Object.values(m).filter(v => v >= .25).length >= 2) { pl.mixedY = W.year;
+        fact({ verb: 'townMixed', place: pl.name, size: 1, peoples: Object.keys(m).filter(k => m[k] >= .25) }); } }
     // marriages across peoples this year mix the town a little
-    for (let i = W.facts.length - 1; i >= 0 && W.facts[i].y >= W.year; i--) { const x = W.facts[i]; if (x.verb !== 'marry' || !x.place || !W.places[x.place]) continue; const a = P(x.actor), b = P(x.target); if (a && b && a.people !== b.people) shift(W.places[x.place], b.people, .004); }
+    for (let i = W.facts.length - 1; i >= 0 && W.facts[i].y >= W.year; i--) { const x = W.facts[i]; if (x.verb !== 'marry' || !x.place || !W.places[x.place]) continue;
+      const a = P(x.actor), b = P(x.target); if (a && b && a.people !== b.people) shift(W.places[x.place], b.people, .004); }
     // 5.3 drift, by people and quarter
     const regs = ['north-west', 'north-east', 'south-west', 'south-east'];
     const peoples = [...new Set(Object.values(W.factions).filter(f => !f.gone && f.people).map(f => f.people))];
     for (const p of peoples) for (const r of regs) { const k = p + '|' + r; const d = W.drift[k] = W.drift[k] || { order: 0, outsiders: 0, mercy: 0 };
       const pls = Object.values(W.places).filter(pl => !pl.swallowed && reg(pl) === r && (mixOf(pl)[p] || 0) > .1); if (!pls.length) continue;
-      let hard = 0, war = 0; for (let i = W.facts.length - 1; i >= 0 && W.facts[i].y >= W.year; i--) { const x = W.facts[i]; if (!pls.some(pl => pl.name === x.place)) continue; if (x.verb === 'famine' || x.verb === 'sicknessCame') hard++; if (x.verb === 'placeTaken' || x.verb === 'siegeFailed') war++; }
+      let hard = 0, war = 0; for (let i = W.facts.length - 1; i >= 0 && W.facts[i].y >= W.year; i--) { const x = W.facts[i]; if (!pls.some(pl => pl.name === x.place)) continue;
+        if (x.verb === 'famine' || x.verb === 'sicknessCame') hard++; if (x.verb === 'placeTaken' || x.verb === 'siegeFailed') war++; }
       const mixed = pls.reduce((s, pl) => s + (1 - (mixOf(pl)[p] || 0)), 0) / pls.length;
       d.order = Math.max(-.25, Math.min(.25, d.order * .97 + hard * .02));
       d.outsiders = Math.max(-.25, Math.min(.25, d.outsiders * .97 + (mixed - .1) * .02));

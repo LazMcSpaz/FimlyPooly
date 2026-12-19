@@ -31,7 +31,8 @@ const SLIDERS = {
   lives:       { group: 'People', label: 'Personal goals', what: 'How often people take up goals of their own (a trade, a search, a love, a name to clear).' },
   ripples:     { group: 'People', label: 'Consequences', what: 'How often good and ordinary events lead to something else (1 is the most).', max: 1 },
   mysteries:   { group: 'People', label: 'Mysteries', what: 'Omens, strange lights, people vanishing.' },
-  cataclysm:   { group: 'Threats', label: 'Cataclysms', what: 'How likely the world is to suffer one great cataclysm (a rift, the risen dead, a sundered coast, a god answering...). 1 = about one world in six; 0 = never; 5 = almost always, and worse.' },
+  cataclysm:   { group: 'Threats', label: 'Cataclysms',
+    what: 'How likely the world is to suffer one great cataclysm (a rift, the risen dead, a sundered coast, a god answering...). 1 = about one world in six; 0 = never; 5 = almost always, and worse.' },
 };
 // 0 = never for the goal-level parts of war, forgiveness, infighting, grabbing power, secret dealings and crime;
 // above 1 they are chosen more often when the chance comes up. Threat sliders scale rates directly.
@@ -71,7 +72,8 @@ const RECIPE = {
 const BYKEY = {}; for (const [k, keys] of Object.entries(RECIPE)) for (const key of keys) (BYKEY[key] = BYKEY[key] || []).push(k);
 const forRecipe = key => (BYKEY[key] || []).reduce((m, k) => m * K[k], 1);
 // Whole kinds of goal: how often people and peoples take the goal up at all.
-const GOALS = { avenge: 'infighting', remove: 'infighting', takePlace: 'war', tribute: 'war', peace: 'peace', seat: 'ambition', overthrow: 'ambition', hush: 'secrecy', shiftBlame: 'secrecy', leverage: 'secrecy', banditry: 'crime' };
+const GOALS = { avenge: 'infighting', remove: 'infighting', takePlace: 'war', tribute: 'war', peace: 'peace', seat: 'ambition', overthrow: 'ambition', hush: 'secrecy', shiftBlame: 'secrecy',
+  leverage: 'secrecy', banditry: 'crime' };
 const forGoal = type => GOALS[type] ? K[GOALS[type]] : 1;
 const changed = () => Object.entries(K).filter(([k, v]) => v !== 1).map(([k, v]) => `${k} ${v}`).join(', ') || 'none';
 module.exports = { K, DEF, SLIDERS, PRESETS, RECIPE, GOALS, forRecipe, forGoal, changed };
