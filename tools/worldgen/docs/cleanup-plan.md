@@ -94,7 +94,7 @@ Done: 2026-12-18, be90d7f.
 - Scattered host (a landless host, so it never had towns to hand over): every member's offices end with it, and its seat and council are emptied. Coherence also checks no town is ever held by a gone house.
 - Siege tales: the true cause comes from HELP.siegeCause, which the reasons layer also uses for its text; nothing reads the reasons layer's words any more.
 - `NOREASONS=1` turns the reasons layer off; harness/no-reasons.sh shows seeds 1–8 give the same history either way.
-- Finding, not changed: siege tales almost never pick "terms" (0 before, 1 now in seeds 1–24).
+- Siege terms (2026-12-19): the war module sacked every taken town before the tale chose how it fell, and a sacked town ruled out terms, so terms came up in 1 of 335. The war module now decides first whether a town yields on terms (likelier when its lord has other towns and the besiegers far outnumber it); a town that yields pays a small fee and is not sacked, and the tale reads that. Seeds 1–12, towns taken: stormed 94, terms 27, betrayed 17, starved 3.
 
 ## 10b. Guilds: independent rivals and an optional specialty (Sellswords plan step 3)
 Why (plain English): Laz (2026-12-17): rival sword companies, mages' guilds or syndicates needn't be breakaways; two can spring up in different parts of the island to fill a need. A guild may gain a specialty through its history (for example caravan protection) and feud when it moves into another's work, but needn't. Today every rival is a breakaway (`origin: 'split'`, broad.js) and no guild has a specialty.

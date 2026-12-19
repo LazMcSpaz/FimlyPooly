@@ -33,14 +33,12 @@
     let how, who = null, other = null;
     if (won) {
       const grudged = atTown(D, pl.name).filter(p => !(p.offices || []).includes('council') && (peek(p.id, D.leader).griev > 2 || (p.vals && p.vals.honour < .75)));
-      how = forced || pickW([
+      how = pl.termsY === W.year ? 'terms' : forced || pickW([ /* terms is decided by the war module, before any sack */
         { k: 'stormed', w: 3 },
         { k: 'starved', w: (INSIDE ? INSIDE.months : months(D)) < 4 ? 3 : 0 },
-        { k: 'betrayed', w: grudged.length ? 1.5 : 0 },
-        { k: 'terms', w: W.facts.slice(-8).some(f => f.verb === 'townSacked' && f.place === pl.name && f.y === W.year) ? 0 : D.places.length > 1 ? 1 : .3 }]).k;
+        { k: 'betrayed', w: grudged.length ? 1.5 : 0 }]).k;
       if (how === 'betrayed') who = grudged[Math.floor(sr() * grudged.length)];
     }
-    if (won && how === 'terms') pl.termsY = W.year;
     const turn = () => { if (how !== 'betrayed' || !who) return; endOffices(who); who.faction = A.name; L(D.name, who.id).griev = Math.max(peek(D.name, who.id).griev, 5); if (D.leader) L(D.leader, who.id).griev = Math.max(peek(D.leader, who.id).griev, 4); L(who.id, A.name).trust += 1; };
     if (!won) {
       const friends = Object.values(W.factions).filter(o => o !== A && o !== D && !o.gone && o.places.length && peek(o.name, D.name).trust > 1.5 && !o.wars.has(D.name) && peek(o.name, A.name).griev >= peek(o.name, D.name).griev - 1);

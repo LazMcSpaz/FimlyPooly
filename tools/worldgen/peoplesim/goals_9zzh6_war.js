@@ -10,6 +10,7 @@
 (() => {
   let xs = SEED * 5381 + 7; const xr = () => ((xs = (xs * 16807) % 2147483647) / 2147483647);
   const key = (a, b) => [a, b].sort().join('|');
+  const TERMS_OTHER_TOWNS = .2, TERMS_LAST_TOWN = .07, TERMS_HOPELESS = 1.5; /* chance a taken town yields on terms */
   const months = f => f.size ? (f.grain || 0) / f.size : 0; // grain in months of food (a person eats 3 a season, 1 a month)
   // the harvest of a house at war: a war with no fighting in the growing season costs little; each fight in summer or at harvest
   // time costs a share of the crop, because the men were in the field with spears instead of sickles
@@ -27,6 +28,11 @@
     if (W.season === 2 || W.season === 3) for (const x of [a, hf]) { if (x.fieldFightsY !== W.year) { x.fieldFightsY = W.year; x.fieldFights = 0; } x.fieldFights++; }
     for (const [f, n] of [[a, lossA], [hf, lossD]]) { const h = Math.min(f.hired || 0, Math.round(n * .6)); if (h) f.hired -= h; wy.dead[f.name] = (wy.dead[f.name] || 0) + n; }
     if (win) { const share = 1 / Math.max(1, hf.places.length);
+      /* a town that sees it cannot hold opens its gates on terms, and is spared the sack: likelier when its lord has other
+         towns to fall back on, and when the besiegers far outnumber it */
+      const yieldP = (hf.places.length > 1 ? TERMS_OTHER_TOWNS : TERMS_LAST_TOWN) * (s > d * 2 ? TERMS_HOPELESS : 1);
+      if (xr() < yieldP) { pl.termsY = W.year; const fee = Math.round(Math.max(0, hf.coin || 0) * share * .1); if (fee > 0) { hf.coin -= fee; a.coin += fee; }
+        wy.cost[hf.name] = (wy.cost[hf.name] || 0) + Math.round(fee / (DAY * 10)); return; }
       const loot = Math.round(Math.min(Math.max(0, hf.coin || 0) * share * .35, Math.max(DAY * 3000, taxYear(hf) * .5))); if (loot > 0) { hf.coin -= loot; a.coin += loot; }
       if (hf.stock && a.places.length && EXT.stockOf) { EXT.stockOf(a); EXT.stockOf(hf); for (const g of ['salt', 'timber', 'metal']) { const t = (hf.stock[g] || 0) * share * .7; hf.stock[g] -= t; a.stock[g] += t; } }
       const herd = EXT.herdTake && a.places.length ? EXT.herdTake(pl.name, .2, a, .7) : null;
