@@ -94,6 +94,7 @@ Done: 2026-12-18, be90d7f.
 - Scattered host (a landless host, so it never had towns to hand over): every member's offices end with it, and its seat and council are emptied. Coherence also checks no town is ever held by a gone house.
 - Siege tales: the true cause comes from HELP.siegeCause, which the reasons layer also uses for its text; nothing reads the reasons layer's words any more.
 - `NOREASONS=1` turns the reasons layer off; harness/no-reasons.sh shows seeds 1–8 give the same history either way.
+- Sieges need big armies (Laz, 2026-12-19: sieges are big deals that need big armies, but shouldn't vanish): a house lays siege only when its army is at least 0.8 of the town's defence and walls (SIEGE_MIN, sim.js); weaker houses don't try. Seeds 1–12: sieges 284 → 174 (failed 143 → 64, taken 141 → 110), about one per world every ten years.
 - Siege terms (2026-12-19): the war module sacked every taken town before the tale chose how it fell, and a sacked town ruled out terms, so terms came up in 1 of 335. The war module now decides first whether a town yields on terms (likelier when its lord has other towns and the besiegers far outnumber it); a town that yields pays a small fee and is not sacked, and the tale reads that. Seeds 1–12, towns taken: stormed 94, terms 27, betrayed 17, starved 3.
 
 ## 10b. Guilds: independent rivals and an optional specialty (Sellswords plan step 3)
