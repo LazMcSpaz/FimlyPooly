@@ -81,7 +81,7 @@ Risk: medium
 Touches: sim.js loader, the bundle's file list, every goals_ file name
 Done when: one list says which module runs when and why; files have plain names; no module depends on another's file name.
 Verify: same-worlds
-Done: 2026-12-19, COMMIT. `peoplesim/order.js` lists the 48 modules in run order with a line each; files renamed to plain names (goals_9zzh7_sieges.js → goals_sieges.js; the second faith module is goals_beliefs.js); references and baseline entries renamed with them (same problems, same counts). The check script fails on a module missing from the list. Same worlds on seeds 1–8; the Sellswords bundle builds and boots.
+Done: 2026-12-19, 0016a0e. `peoplesim/order.js` lists the 48 modules in run order with a line each; files renamed to plain names (goals_9zzh7_sieges.js → goals_sieges.js; the second faith module is goals_beliefs.js); references and baseline entries renamed with them (same problems, same counts). The check script fails on a module missing from the list. Same worlds on seeds 1–8; the Sellswords bundle builds and boots.
 
 ## 10. Fix the behaviour bugs found in the survey
 Why (plain English): spawnBeast drops its "from the zone" switch; a scattered host keeps its towns and offices; the siege tale reads the reason's wording instead of its data.
