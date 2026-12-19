@@ -135,7 +135,7 @@ Risk: low
 Touches: harness/check.py or a new check script
 Done when: the check fails on a verb with no text.
 Verify: harness/check.py
-Done: 2026-12-19, COMMIT. check.py rule 11 fails on any verb a module writes that has no entry in words.js or words_more.js (shown failing on a test verb). Ten verbs had none (affair, buriedEvidence, forgery, guarded, joinedGuild, joinedOrder, orderHides, orderPlaced, orderSteers, sheltered); each now has a plain line, except joinedGuild, which is kept out of the timeline on purpose (about 100 a world).
+Done: 2026-12-19, 77ca0ee. check.py rule 11 fails on any verb a module writes that has no entry in words.js or words_more.js (shown failing on a test verb). Ten verbs had none (affair, buriedEvidence, forgery, guarded, joinedGuild, joinedOrder, orderHides, orderPlaced, orderSteers, sheltered); each now has a plain line, except joinedGuild, which is kept out of the timeline on purpose (about 100 a world).
 
 ## 14. Island words in the chronicle exporters
 Why (plain English): the exporters' text (small places, steadings, people, quests) still uses real-world animals and crops: cattle, sheep, wolves, dogs, gulls, foxes, owls, barley, rye, flax, vines.
