@@ -1018,10 +1018,39 @@ return API;
       (G.parties = G.parties || []).push({ id: 'wp' + G.nid++, fac: a.name, foe: b.name, town: tn, fx: from.x, fy: from.y, from: from.name, t0: G.T, t1: G.T + days, men: Math.round(20 + A.strength(a) * .04) });
       if (b.name === FN) feed(`Scouts bring word: a war party of ${a.name} has left ${from.name}, riding for ${tn}, your town. They will be there in about ${days} days.`, 'bad'); }
     const partyPos = w => { const to = W.places[w.town]; const f = Math.max(0, Math.min(1, (G.T - w.t0) / Math.max(1, w.t1 - w.t0))); return to ? { x: w.fx + (to.x - w.fx) * f, y: w.fy + (to.y - w.fy) * f } : { x: w.fx, y: w.fy }; };
-    function partiesTick() { if (!R25()) return; for (const w of (G.parties || []).filter(w => !w.done && G.T >= w.t1)) { w.done = true; const a = W.factions[w.fac], b = W.factions[w.foe], pl = W.places[w.town]; if (!a || a.gone || !b || b.gone || !pl || pl.swallowed || pl.holder !== b.name) continue; houseRaid(a, b, w.town); } G.parties = (G.parties || []).filter(w => !w.done); }
+    function partiesTick() { if (!R25()) return; for (const w of (G.parties || []).filter(w => !w.done && G.T >= w.t1)) { w.done = true; const a = W.factions[w.fac], b = W.factions[w.foe], pl = W.places[w.town]; if (!a || a.gone || !b || b.gone || !pl || pl.swallowed || pl.holder !== b.name) continue; if (R39() && b.name === FN) { const s0 = siegeAt(w.town); if (!s0) { siegeStart(a, w); continue; } s0.men += w.men; s0.fall = Math.max(G.T + 1, s0.fall - 2); feed(`Another war party, of ${a.name}, has joined the siege of ${w.town}. There are about ${s0.men} men around the walls now, and they will not hold as long.`, 'bad'); continue; } houseRaid(a, b, w.town); } G.parties = (G.parties || []).filter(w => !w.done); siegeTick(); }
     function partySites() { return (G.parties || []).filter(w => !w.done).map(w => { const q = partyPos(w); return { name: `War party of ${w.fac.replace(/^the /, '')}`, x: q.x, y: q.y, type: 'camp', hostile: true, party: w.id, small: w.foe === FN, near: du(G.pos, q) <= 3, about: `About ${w.men} riders of ${w.fac}, out of ${w.from} and riding for ${w.town}, a town of ${w.foe}. They will be there in about ${Math.max(0, w.t1 - G.T)} days.` }; }); }
     function hitParty(id) { const w = (G.parties || []).find(x => x.id === id && !x.done); if (!w || G.state !== 'camp' || G.job) return; const q = partyPos(w); if (du(G.pos, q) > 3) return;
       startBattle({ kind: 'revenge', title: `The war party of ${w.fac.replace(/^the /, '')}`, enemy: 'men', E: Math.max(6, w.men * .45), place: G.at, party: w.id, foeFac: w.fac, pay: 0, ...(R26() ? { ptown: w.town } : {}) }, `the riders of ${w.fac}`); }
+    // ---- rules 39: your holdings besieged. A war party that reaches one of your towns no longer raids it at once: it camps around the
+    // walls. The steward reckons how long they hold (walls, guard, a steward in charge). Ride there in time and break the siege with the
+    // garrison sallying out beside you, buy them off, or let the town go. New games only.
+    function R39() { return RV >= 39 && R38(); }
+    const siegeL = () => (G.sieges || (G.sieges = [])).filter(s => !s.end);
+    const siegeAt = pn => siegeL().find(s => s.town === pn);
+    function siegeHold(tn) { const b = G.builds[tn] || {}, walls = Math.min(3, b.walls || W.places[tn].walls || 0), t = tcGet(tn), h = holdOf(tn);
+      return { walls, days: Math.max(4, Math.round(5 + walls * 5 + (t ? t.guard : 40) / 12 + (stewardP(h) ? 2 : 0) + (r() - .5) * 4)) }; }
+    function siegeStart(a, w) { const tn = w.town, hd = siegeHold(tn), est = Math.max(3, hd.days + Math.round((r() - .5) * 4)), id = 'sg' + G.nid++, bribe = Math.round(w.men * 45 + A.taxYear(pf$()) * .03), n0 = G.feedSeq || 0;
+      const s = { id, fac: a.name, town: tn, men: w.men, walls: hd.walls, t0: G.T, fall: G.T + hd.days, est, bribe, when: when() }; (G.sieges = G.sieges || []).push(s);
+      const mi = Math.round(du(G.pos, W.places[tn]) / CELL * MILES_PER_CELL), sn = stewardName(holdOf(tn));
+      feed(`The war party of ${a.name} has reached ${tn}, your town, and laid siege to it: about ${w.men} men camped around the walls. ${sn ? `${sn}, your steward,` : 'The townsfolk'} send word that the walls will hold about ${est} days. The company is ${mi} miles away.`, 'bad');
+      noticeFrom(n0, `${tn} is besieged`);
+      G.events.push({ kind: 'siege', title: `${tn} under siege`, text: `${cap1(a.name)} have ${w.men} men around ${tn}. ${sn ? `${sn} thinks` : 'The town reckons'} the walls hold about ${est} days. If no one comes, the town falls to them.`,
+        choices: [{ label: G.at === tn ? `Sally out against them` : `Ride for ${tn} (${mi} miles)`, siegeGo: id }, { label: `Offer them ${money(bribe)} to break camp and go home`, siegePay: id }, { label: `Leave ${tn} to hold on its own`, siegeLeave: id }] }); }
+    function siegeEnd(s, line, kind) { s.end = G.T; if (line) feed(line, kind || 'company'); }
+    function siegeFall(s) { const a = W.factions[s.fac], f = pf$(), tn = s.town, pl = W.places[tn]; siegeEnd(s);
+      if (!a || a.gone || !pl || pl.holder !== FN) return; A.giveLand(f, a, tn, 'taken'); const t = tcGet(tn); if (t) { t.guard = 35; t.holder = a.name; } notoAdd(a.name, 4, 0);
+      const ld = P(a.leader), ruthless = ld && ld.vals && ld.vals.mercy < .85;
+      if (ruthless && r() < .35 && t) { const n = townFlee(tn, .4); const loot = Math.round(t.wealth / 100 * Math.min(pl.size + n, 12000) * .3); a.coin += loot; t.wealth = 0; t.guard = 10; feed(`${tn} fell to ${a.name} after ${G.T - s.t0} days of siege, and they sacked it. Its people flee to the towns nearby.`, 'bad'); }
+      else feed(`${tn} fell to ${a.name} after ${G.T - s.t0} days of siege. It is theirs now.`, 'bad');
+      A.fact({ verb: 'companyDeed', text: `${cap1(a.name)} took ${tn} from ${cname} by siege in ${W.year}.`, fac: a.name, place: tn, size: 5 }); }
+    function siegeTick(noFight) { if (!R39()) return; for (const s of siegeL()) { const a = W.factions[s.fac], pl = W.places[s.town];
+      if (!a || a.gone || !pl || pl.holder !== FN || pl.swallowed) { siegeEnd(s, !a || a.gone ? `The siege camp around ${s.town} breaks up: ${s.fac} are finished.` : pl && pl.holder !== FN ? `${s.town} is no longer yours, so the siege of it is over.` : `The siege of ${s.town} is over.`, pl && pl.holder !== FN ? 'bad' : 'company'); continue; }
+      if (!noFight && G.at === s.town && G.state === 'camp' && !G.events.length && !G.job) { siegeRelief(s, true); return; }  /* the company is inside: it sallies out rather than wait */
+      if (G.T >= s.fall) siegeFall(s); } }
+    function siegeSites() { return R39() ? siegeL().map(s => { const pl = W.places[s.town]; return { name: `Siege camp of ${s.fac.replace(/^the /, '')}`, x: pl.x + 1.4, y: pl.y + 1.1, type: 'camp', hostile: true, small: true, siege: s.id, about: `About ${s.men} men of ${s.fac} camped around ${s.town}, your town. When the siege began (${s.when}) the walls were reckoned to hold about ${s.est} days.` }; }) : []; }
+    function siegeRelief(s, inside) { const E = Math.max(6, s.men * .45) * (1 - .1 * s.walls); feed(inside ? `The company is inside ${s.town}, and the siege camp of ${s.fac} is around the walls. There is no waiting it out: the company and the garrison sally out together.` : `The company came to ${s.town} and found the siege camp of ${s.fac} around it. The garrison makes ready to sally out beside you.`, 'bad');
+      startBattle({ kind: 'revenge', title: `Break the siege of ${s.town}`, enemy: 'men', E, place: s.town, siege39: s.id, foeFac: s.fac, pay: 0, own: true }, `the besiegers of ${s.town}`); }
     // lords at their keeps: an audience, and work of their own
     function keepJobs(k) { const J = G.keepJobs = G.keepJobs || {}; const key = k.id + ':' + Math.floor(G.T / 45); if (J[key]) return J[key]; for (const kk of Object.keys(J)) if (kk.startsWith(k.id + ':')) delete J[kk];
       const lp = keepLord(k); const hf = W.factions[k.holder]; const out = []; if (!lp || !hf || k.state !== 'standing') return J[key] = out; const here = { x: k.x, y: k.y }; const mk = (j, at) => { const days = estDays(G.pos, at); Object.assign(j, { id: 'kj' + k.id + '_' + G.T + '_' + out.length, x: at.x, y: at.y, days, giver: lp.id, employer: hf.name, keepJob: k.id }); j.pay = Math.round(j.E * 20 * (days + 8) * 1.15); j.risk = risk(j.E, j.ally); out.push(j); };
@@ -3016,6 +3045,10 @@ return API;
     function letter(L) { L.id = 'L' + G.nid++; L.came = when(); G.letters.push(L); feed(`${L.title}. (Read it under House.)`, 'ours'); }
     function answer(id, i) { const L = G.letters.find(x => x.id === id); if (!L) return; const ch = L.choices[i]; if (!ch) return; G.letters = G.letters.filter(x => x !== L); if (ch.cool) warm(P(ch.cool), -1); resolveEvent(L, ch); }
     function resolveEvent(ev, ch) {
+      if (ch.siegeGo || ch.siegePay || ch.siegeLeave) { const s = (G.sieges || []).find(x => x.id === (ch.siegeGo || ch.siegePay || ch.siegeLeave)); if (!s || s.end) return; const pl = W.places[s.town];
+        if (ch.siegeGo) { if (G.at === s.town && G.state === 'camp') return siegeRelief(s, true); G.dest = { x: pl.x, y: pl.y, name: s.town }; feed(`The company makes ready to ride for ${s.town}.`, 'company'); return; }
+        if (ch.siegePay) { const f = pf$(); if (f.coin < s.bribe) { feed(`You do not have ${money(s.bribe)} to offer. The siege of ${s.town} goes on.`, 'bad'); G.events.unshift({ ...ev, choices: ev.choices.filter(c => !c.siegePay) }); return; } f.coin -= s.bribe; const a = W.factions[s.fac]; if (a) a.coin += s.bribe; book(-s.bribe, 'Siege bought off', s.fac); fame(-2); siegeEnd(s, `You paid ${s.fac} ${money(s.bribe)}. They break camp and go home, and people say the company buys its peace.`, 'company'); return; }
+        feed(`You leave ${s.town} to hold out on its own.`, 'company'); return; }
       if (ev.kind === 'heir') return takeHeir(ch);
       if (ev.kind === 'due') return;
       if (ev.kind === 'story') return storyLetter(ev, ch);
@@ -3630,11 +3663,12 @@ return API;
       startBattle({ kind: escort ? 'escort' : 'trouble', title: escort ? `Ambush on the road to ${G.job.place}` : 'Ambushed on the road', enemy: 'men', E, road: true, pay: 0, own: !escort }, 'bandits', 'ambush');
     }
     function arrive() {
-      errandsTick();
+      errandsTick(); if (R39()) siegeTick(true);
       if (G.at) { repArrive(G.at); woundArrive(G.at); if (RV >= 3) { const ts = G.taleSeen || (G.taleSeen = {}); if (G.T - (ts[G.at] ?? -999) > 150) { const tl = talesAbout(G.at); if (tl) { ts[G.at] = G.T; feed(tl, 'company'); } } lawArrive(G.at); } if (R26()) r26Arrive(G.at); if (R28()) for (const m of meetHere()) feed(`${m.who} is here in ${G.at} and wants to speak with you. (See Stories under House.)`, 'ours'); }
       if (G.at) { const lt = G.lastTrip, dd = lt ? (R37() && lt.hours != null ? tripTime(lt.hours) : `${lt.days} day${lt.days === 1 ? '' : 's'}`) : ''; const hf = facOf(G.at);
         feed(!lt ? `The company came to ${G.at}.` : vpick('arr' + G.T + G.at, [`The company came to ${G.at} (${dd}, ${lt.miles} miles).`, `After ${dd} on the road (${lt.miles} miles), the company came to ${G.at}${hf && hf.name !== FN ? `, a town of ${hf.name}` : ''}.`, `The company reached ${G.at}: ${lt.miles} miles in ${dd}.`])); }
       else if (!(G.shut && W.places[G.shut] && du(G.pos, W.places[G.shut]) < 1)) feed(`The company made camp ${inTerrain(G.pos)}${G.lastTrip ? ` after ${R37() && G.lastTrip.hours != null ? tripTime(G.lastTrip.hours) : `${G.lastTrip.days} day${G.lastTrip.days === 1 ? '' : 's'}`} on the march` : ''}.`);
+      if (R39() && G.at && siegeAt(G.at) && G.state === 'camp' && !G.events.length) { G.dest = null; return siegeRelief(siegeAt(G.at)); }  /* rules 39: arriving at your besieged town means cutting through the siege camp */
       const j = G.job; if (!j) return;
       if (j.caravan && j.leg < j.route.length - 1 && (G.at === j.place || (G.shut === j.place && W.places[j.place] && du(G.pos, W.places[j.place]) <= 2.5))) { caravanStop(j); return; }
       if (j.kind === 'escort' || j.kind === 'smuggle') { if (G.at === j.place || (G.shut === j.place && W.places[j.place] && du(G.pos, W.places[j.place]) <= 2.5)) { if (j.caravan) j.pay = caravanDue(j) + j.bonus; if (j.kind === 'smuggle' && r() < j.caught) { A.L(j.holder, FN).griev += 2; warmFaction(j.holder, -2); feed(`Toll-keepers of ${j.holder} caught the crates at ${j.place}. ${cap1(j.holder)} will remember; ${j.guild} still pay half.`, 'bad'); guildPay(j, .5); }
@@ -4882,7 +4916,7 @@ return API;
     function startBattle(c, foe, ctx) {
       if (!foe && RV >= 13 && !LEGACY && c.foe) foe = c.foe;
       ctx = ctx || CTX_OF(c);
-      if (ctx === 'field' && c.kind === 'revenge' && G.at && (W.places[G.at].walls || 0) > 0 && pf$().places.includes(G.at)) ctx = 'walls';
+      if (ctx === 'field' && c.kind === 'revenge' && !c.siege39 && G.at && (W.places[G.at].walls || 0) > 0 && pf$().places.includes(G.at)) ctx = 'walls';
       let E = c.E; if (c.prep && !G.enc && !c.encFinal && !c.encMid) E = Math.max(1, E * (1 - .08 * Math.min(3, c.prep.edge) + .1 * c.prep.alert)); if (RV >= 18 && !LEGACY) E *= (perk('steady') && c.enemy !== 'beast' ? .95 : 1) * (perk('armed') ? .95 : 1) * (perk('hunters') && c.enemy === 'beast' ? .9 : 1) * (perk('delvers') && c.kind === 'delve' ? .9 : 1) * (perk('veterans') && c.E >= power() ? .95 : 1); const rounds = clamp(3 + (E >= 18) + (E >= 35) + (E >= 70), 3, 6);
       let arcanePen = false; if (!LEGACY && c.arcane && magicOn() && !hasMagic()) { E *= 1.5; arcanePen = true; }
       G.bn = (G.bn || 0) + 1; G.battle = { n: G.bn, c, ctx, E, EH: E * 2.5, EH0: E * 2.5, foe, beast: c.enemy === 'beast', rounds, round: 0, ally: c.ally || 0, P0: power() + (c.ally || 0), log: [], mods: { out: 1, inn: 1 }, dead: [], loot: 1, griev: 0, hurt: 0, walls: G.at ? (W.places[G.at].walls || 0) : 0 };
@@ -5437,6 +5471,10 @@ return API;
       } else if (c.kind === 'collectors') { const L = (G.loans || []).find(x => x.id === c.loan);
         if (payF) { if (L) { L.beaten = (L.beaten || 0) + 1; if (L.beaten >= 2) { G.loans = G.loans.filter(x => x !== L); B.log.push(`The collectors are beaten off again. The moneylender at ${L.from} writes the debt off, and no moneylender will lend to you again.`); } else { L.collectT = G.T + SEASON_DAYS; B.log.push('The collectors are beaten off. They will be back.'); } } }
         else if (L) { const take = Math.round(Math.min(f.coin, L.amt)); f.coin -= take; L.amt -= take; book(-take, 'Taken by debt collectors', L.from); if (L.amt <= 0) G.loans = G.loans.filter(x => x !== L); else L.collectT = G.T + SEASON_DAYS; B.log.push(`The collectors take ${money(take)} from your camp.`); }
+      } else if (c.kind === 'revenge' && c.siege39) { const s = (G.sieges || []).find(x => x.id === c.siege39);
+        if ((res === 'win' || res === 'yield') && s && !s.end) { siegeEnd(s); fame(5); notoAdd(FN, 0, 4); A.L(s.fac, FN).griev += 3; const h = holdOf(s.town); h.mood = clamp(h.mood + 12, 0, 100); const t = tcGet(s.town); if (t) t.guard = Math.min(100, t.guard + 10); (h.log = h.log || []).push(`${when()}: the company broke the siege of ${s.fac}`); deed(`${cname} broke the siege of ${s.town}.`, 4); B.log.push(`The siege is broken. ${cap1(s.fac)} leave their camp burning and ride for home. ${s.town} cheers the company in.`); }
+        else if (s && !s.end && res === 'partial') { s.men = Math.max(10, Math.round(s.men * .6)); s.fall += 2; B.log.push(`You cut into the siege camp but could not break it. They have fewer men now, and the walls will hold a little longer.`); }
+        else if (s && !s.end) { s.fall = Math.max(G.T + 1, s.fall - 2); G.morale = clamp(G.morale - 6, 0, 100); B.log.push(`The siege camp threw you back. The garrison lost men in the sally, and the walls will not hold as long now.`); }
       } else if (c.kind === 'revenge' && c.party) { const w = (G.parties || []).find(x => x.id === c.party);
         if (payF) { if (w) w.done = true; G.parties = (G.parties || []).filter(x => !x.done); fame(3); notoAdd(FN, 0, 3); if (w) { A.L(w.fac, FN).griev += 3; if (w.foe !== FN) { A.L(w.foe, FN).trust += 1.5; warmFaction(w.foe, 3); B.log.push(`The war party is broken before it reaches ${w.town}. ${cap1(w.foe)} will hear who saved their town.`); } else B.log.push(`The war party is broken before it reaches ${w.town}. Your town is safe.`); if (pf$().liege === w.fac) breach(w.fac, `fell on a war party of your own liege`); } }
         else { if (w) A.L(w.fac, FN).griev += 1; B.log.push('The riders beat you off and ride on.'); }
@@ -6274,7 +6312,7 @@ return API;
           ...(G.camp && !G.camp.real ? [{ name: G.camp.name, x: G.camp.x, y: G.camp.y, type: (G.camp.tier || 0) >= 1 ? 'homestead' : 'camp', ours: true, mine: true, about: `Your ${TIERN[G.camp.tier || 0]}: ${G.camp.pop} people.` }] : []),
           ...G.sites.map(s => ({ name: s.name, x: s.x, y: s.y, type: s.beasty ? 'den' : 'delve', cleared: !!s.cleared, hostile: !s.cleared, ours: true, about: sitePlain(siteWork(s), s) })),
           ...W.beasts.filter(b => !b.dead && b.lair && W.places[b.lair]).map(b => { const t = W.places[b.lair], a = h01(b.id, 'b') * 6.28; return { name: (b.name || b.kind), x: t.x + Math.cos(a) * 1.8, y: t.y + Math.sin(a) * 1.8, type: 'den', hostile: true, beast: b.tier, lair: b.lair }; }),
-          ...(FUW() ? fwSites() : []), ...(R25() ? partySites() : []),
+          ...(FUW() ? fwSites() : []), ...(R25() ? partySites() : []), ...siegeSites(),
           ...(W.menaces || []).filter(m => !m.end && m.kind !== 'reeve' && P(m.id) && !P(m.id).died && !P(m.id).captive && m.home && W.places[m.home]).map(m => { const t = W.places[m.home], a = h01(m.id, 'm') * 6.28; return { name: fullN(P(m.id)) + "'s band", x: t.x + Math.cos(a) * 1.6, y: t.y + Math.sin(a) * 1.6, type: 'camp', hostile: true, menace: m.kind, home: m.home }; }),
         ],
         factions: Object.values(W.factions).filter(x => !x.gone && x.name !== FN).map(x => ({ name: x.name, rel: relTo(x.name), people: PEOPLE_NAME[x.people] || x.people, towns: x.places.length, trust: +(A.peek(x.name, FN).trust ?? 3).toFixed(1), griev: +(A.peek(x.name, FN).griev || 0).toFixed(1) })),
@@ -6293,7 +6331,7 @@ return API;
     if (RV >= 14 && RV < 16 && opts.world) { if (!G.roadT) G.roadT = live().map(p => p.name).sort(); buildRoads(G.roadT); }
     return { CALLS, act, view: () => tidyView(view()), rawView: view, plan, G, W, money, who, entRe: () => entIndex().src, _t: opts.test ? { storyForce: (key, T) => { const c0 = TALE_SHAPES[key].cast([], T || {}); return c0 ? storyBegin(key, c0) : null; }, storyTick, TALE_SHAPES, SP, chAt: q => { const [cx, cy] = cellOf(q); return ch(cx, cy); }, roadPick, tollPick, tollMeet, chatStart, moodOf, lrepAdd, lrepOf, world26, r26Arrive, folkOf, makeCast, uqMeet, startBattle, choose, power, fighters, woundSay, wounds, stanceOf, SP, spJobs, wildWork, siteFrom, lootSite, payOutQuiet, dueChoose, startEnc, makeEnc, takenEvent, tcGet, liegeTerms, breach, notoAdd, uqStory, partySend, loanChoose, duesTick } : undefined };
   }
-  root.SellswordGame = Game; root.SellswordRules = 38; /* rules 37: movement and time (hours, a steady march along the road, wages at midnight, Lopes). rules 36: the cleaned-up generator (sim7): widows remarry, sieges need big armies and can end on terms, guild rivals and specialties. rules 35: roots 1-12 generator (sim6). newest rules this file knows, shown on the start screen */
+  root.SellswordGame = Game; root.SellswordRules = 39; /* rules 37: movement and time (hours, a steady march along the road, wages at midnight, Lopes). rules 36: the cleaned-up generator (sim7): widows remarry, sieges need big armies and can end on terms, guild rivals and specialties. rules 35: roots 1-12 generator (sim6). newest rules this file knows, shown on the start screen */
   root.sellMoney = n => { n = Math.max(0, n); if (n > 0 && n < 1) return Math.round(n * 10) + ' bits'; const c = Math.round(n); return c.toLocaleString('en-US') + (c === 1 ? ' coin' : ' coins'); };
   if (typeof module !== 'undefined') module.exports = Game;
 })(typeof window !== 'undefined' ? window : globalThis);
