@@ -143,7 +143,7 @@ Risk: low (changes export text for Gahturiyu Roads)
 Touches: chronicle/placestates.js, steadings.js, storyteller.js, narrative_quests.js, deephistory.js, people.js, export_history.js
 Done when: the check script finds no real-world words in chronicle/ (export_history.js's own replacement code for "gull" can stay, marked as allowed).
 Verify: export seed 3; read the changed lines
-Done: 2026-12-19, COMMIT. Island words in placestates, steadings, people, storyteller, narrative_quests, deephistory and broad.js (Ridgehounds, Tufters, Grumblers, Mossbacks, Skreel, Slinkit, Duskwing, Hardgrain, Bluestem, Stonebean, Firepod rows); bird and beast names without an island word (lark, wheatear, otter, tern, wildcat) replaced too. Name meanings in both canon name files said "gull" (10 names): now "Skreel". A line marked `canon-ok` (export_history's own replacement code) passes the word check. Seed 3's history and province exports have no real-world animal or crop words.
+Done: 2026-12-19, 482f10c. Island words in placestates, steadings, people, storyteller, narrative_quests, deephistory and broad.js (Ridgehounds, Tufters, Grumblers, Mossbacks, Skreel, Slinkit, Duskwing, Hardgrain, Bluestem, Stonebean, Firepod rows); bird and beast names without an island word (lark, wheatear, otter, tern, wildcat) replaced too. Name meanings in both canon name files said "gull" (10 names): now "Skreel". A line marked `canon-ok` (export_history's own replacement code) passes the word check. Seed 3's history and province exports have no real-world animal or crop words.
 
 ## 15. One copy of the exporters' shared pieces
 Why (plain English): the same dice, `hash`, `slug` and `pick` are pasted into many chronicle files, and the `slug` versions turn names into different keys.
