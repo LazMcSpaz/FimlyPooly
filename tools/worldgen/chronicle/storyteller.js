@@ -12,7 +12,7 @@ const told = f => (f.verb === 'objectShown' && f.fake ? `${f.fac} showed what th
   blameSpread: () => `${nm(f.actor)} quietly spread word blaming ${nm(f.framed || f.target)}${f.victim ? ` for what happened to ${nm(f.victim)}` : ''}.`,
   objectNotSold: () => `${nm(f.actor) || f.fac} offered to sell ${f.what} to ${f.tfac}${f.amount ? ' for ' + f.amount.toLocaleString() + ' coin' : ''}; no deal was made.`,
   objectShown: () => `${f.fac} showed ${f.what} in public at ${f.place}.`,
-  cattleRaid: () => `${nm(f.actor)} led a raid on the herds of ${f.tfac} at ${f.place}${f.lootCoin ? ` and came home with ${f.lootCoin.toLocaleString()} coin of cattle` : ''}.`,
+  cattleRaid: () => `${nm(f.actor)} led a raid on the herds of ${f.tfac} at ${f.place}${f.lootCoin ? ` and came home with ${f.lootCoin.toLocaleString()} coin of Mossbacks` : ''}.`,
 })[f.verb]?.() || (f.actor ? `${nm(f.actor)}: ${f.verb.replace(/([A-Z])/g, ' $1').toLowerCase()}${f.target ? ' — ' + nm(f.target) : ''}${f.place ? ' at ' + f.place : ''}.` : '');
 const first = id => (P[id] ? P[id].name : '?');
 const KEEP = new Set(['released', 'forgery']);

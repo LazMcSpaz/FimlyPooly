@@ -42,7 +42,7 @@ const TOWNWORDS = {
   crossing: [['High', 'Old', 'Stone', 'Broad'], ['crossing', 'ford', 'bridge']],
   timber: [['Oak', 'Elder', 'Holly', 'Ash', 'Yew'], ['wood', 'holt', 'hurst', 'shaw']],
   stone: [['Grey', 'White', 'Hollow', 'Flint'], ['cairn', 'crag', 'stones', 'edge']],
-  pasture: [['Tuft', 'Turf', 'High', 'Heather'], /* Tufter and Mossback herds, not sheep */ ['fold', 'moor', 'garth', 'shiel']],
+  pasture: [['Tuft', 'Turf', 'High', 'Heather'], /* Tufter and Mossback herds */ ['fold', 'moor', 'garth', 'shiel']],
   salt: [['Salt', 'Reed', 'Brine'], ['marsh', 'pans', 'fleet']],
 };
 const usedPre = new Set(), usedSuf = {};
@@ -710,7 +710,7 @@ ARCS.push(
   { id: 'gift', title: () => 'The Paid Gift', lesson: st => st.mended ? 'a gift is a bond, not a bargain' : 'a gift paid for is a bond refused',
     start: () => { const p = pairsNear(80, (a, b) => (a.people === 'Horaro') !== (b.people === 'Horaro'))[0]; return p ? { h: (p[0].people === 'Horaro' ? p[0] : p[1]).id, r: (p[0].people === 'Horaro' ? p[1] : p[0]).id } : null; },
     steps: [
-      st => { const h = G(st.h), r = G(st.r); st.what = pick(["a whole season's catch of eels", 'a new boat', 'the feast for their eldest daughter\'s wedding']); st.hh = cast(h, 40, 60); st.rh = cast(r, 40, 60); st.pay = W.island.coin ? 'its price in coin' : 'its exact worth in grain and sheep';
+      st => { const h = G(st.h), r = G(st.r); st.what = pick(["a whole season's catch of eels", 'a new boat', 'the feast for their eldest daughter\'s wedding']); st.hh = cast(h, 40, 60); st.rh = cast(r, 40, 60); st.pay = W.island.coin ? 'its price in coin' : 'its exact worth in grain and Tufters';
         say(`After a hard year, ${who(st, st.hh)} of ${h.name} gave ${r.name} ${st.what}, as Horaro do for neighbours. ${who(st, st.rh)} tallied it and sent back ${st.pay} the next day.`, 'arc');
         beat(st, `After a hard year, ${st.hh.given} of ${h.name} gave their Roduro neighbours ${st.what}, as Horaro do. ${st.rh.given} of ${r.name}, meaning to be fair, tallied it and sent back ${st.pay} the next day.`); return [0, 0]; },
       st => { const h = G(st.h), r = G(st.r); addGriev(h, r, 2); R(h, r).noGift = true;

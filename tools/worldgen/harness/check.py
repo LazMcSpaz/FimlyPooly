@@ -92,8 +92,9 @@ for p in walk():
         if n:
             fails.append(f"{rel(p)} has {n} case(s) of {x['name']} ({x['why']}).")
     if wrx:
-        hits = sorted({m.group(1).lower() for l in lines for m in wrx.finditer(l)})
-        n = sum(len(wrx.findall(l)) for l in lines)
+        wl = [l for l in lines if "canon-ok" not in l]  # a line marked canon-ok replaces real words with island ones
+        hits = sorted({m.group(1).lower() for l in wl for m in wrx.finditer(l)})
+        n = sum(len(wrx.findall(l)) for l in wl)
         if n:
             fails.append(f"{rel(p)} has {n} case(s) of real-world-word ({', '.join(hits)}). {R.get('forbid_words_why', '')} Use the island word.")
     if maxc:

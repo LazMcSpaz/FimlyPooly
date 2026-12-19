@@ -13,7 +13,7 @@ const LIFE = { Roduro: 150, Horaro: 100, Tadoro: 90, Qotiro: 60 }; // rough life
 const TEMPER = { Roduro: ['patient', 'stubborn', 'careful', 'dry', 'proud', 'kind'], Qotiro: ['bold', 'fierce', 'devout', 'proud', 'restless', 'blunt'], Horaro: ['warm', 'easygoing', 'guarded', 'generous', 'teasing', 'sad'], Tadoro: ['curious', 'quick', 'chatty', 'solitary', 'sly', 'cheerful'] };
 const HOUSE = [['First', 'Long', 'Grey', 'Low', 'Ninth', 'Old', 'Deep', 'Moss', 'Ash', 'Broad', 'Still', 'High', 'Cold', 'Root', 'Seventh', 'Lichen'], ['Stone', 'Ring', 'Wall', 'Hearth', 'Root', 'Door', 'Cairn', 'Roof', 'Arch', 'Step', 'Well']];
 const DEED = ['Sea-crosser', 'Wall-breaker', 'Fire-keeper', 'Oath-holder', 'Gate-holder', 'Spear-breaker', 'Storm-walker', 'Brand-bearer', 'Hill-taker', 'Duel-ender', 'Ash-walker', 'Shield-splitter'];
-const LINE = ['Reef', 'Kelp', 'Pearl', 'Shell', 'Tide', 'Foam', 'Long Swell', 'Grey Shoal', 'Low Water', 'Gull Rock', 'Deep Lagoon', 'Wrack'];
+const LINE = ['Reef', 'Kelp', 'Pearl', 'Shell', 'Tide', 'Foam', 'Long Swell', 'Grey Shoal', 'Low Water', 'Skreel Rock', 'Deep Lagoon', 'Wrack'];
 function people(o) {
   let seed = (o.world || 1) * 104729 + 17; const R = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
   const pk = a => a[Math.floor(R() * a.length)];

@@ -243,7 +243,7 @@ const Deep = (() => {
     syndicate: ['the Gilded Hand', 'the Weighmasters', 'the Copper Table', 'the Black Ledger', 'the Bellmen'], bandits: ['the Thorn Riders', 'the Roadwolves', 'the Red Hoods', 'the Gallows Band'],
     sea_shrine: ['the Tide Shrines', 'the Keepers of the Shallows'], ember_temple: ['the Ember Temple', 'the Keepers of the Fire'], heretics: ['the Unkneeling', 'the Second Rite', 'the Bare Altar'], pilgrims: ['the Road Hospitallers', 'the Pilgrims of the Lamp'],
     peasant_league: ['the Plough Moots', 'the Valley Leagues'], miners: ['the Deep Brotherhood', 'the Hammer Guild'], hunters: ['the Antler Lodge', 'the Greenwardens'], ferrymen: ['the Ferry Brotherhood', 'the Pole-and-Rope'],
-    reef_clans: ['the Reef Clans', 'the Tide Houses', 'the Shallows Kin'], mountain_clans: ['the Highfolk', 'the Snow Clans', 'the Crag Houses'], thieves: ['the Ash Courts', 'the Quiet Knives', 'the Cutpurse Kings'], river_pirates: ['the Reed Wolves', 'the Ferry Thieves'],
+    reef_clans: ['the Reef Clans', 'the Tide Houses', 'the Shallows Kin'], mountain_clans: ['the Highfolk', 'the Snow Clans', 'the Crag Houses'], thieves: ['the Ash Courts', 'the Quiet Knives', 'the Cutpurse Kings'], river_pirates: ['the Reed Knives', 'the Ferry Thieves'],
         throne: ['the Throne'], the_waiting: ['the Waiting'], traitors_heirs: ['the Unforgiven'], city_guilds: ['the Highcrossing Guilds'], banner_lords: ['the Banner Lords', 'the Loyal Lords'], free_lords: ['the Free Lords', 'the Far Holders'],
   };
   const SEATS = ['Hollowmere', 'Greystair', 'Aldrath', 'Kestrow'];
