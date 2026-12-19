@@ -474,6 +474,17 @@ module.exports = {
   // heroes and villains from the commons
   risen: (f, x) => { const who = { hero: 'a common soldier', captain: 'a common soldier', rebel: 'a commoner', bandit: 'a commoner', prophet: 'a common preacher', healer: 'a village healer', refugee: 'one of the newcomers' }[f.kind] || 'a commoner'; const what = f.why && f.why[0] ? f.why[0] : ''; return f.kind === 'prophet' ? `${x.a}, ${who}, began to preach in the famine among ${f.fac}.` : f.kind === 'healer' ? `${x.a}, ${who}, became known for tending the starving of ${f.fac}.` : f.kind === 'bandit' ? `${x.a}, ${who}, ${what}, and took to the hills as an outlaw.` : f.kind === 'rebel' ? `${x.a}, ${who}, ${what} and was given a seat on the council of ${f.fac}.` : f.kind === 'refugee' ? `${x.a}, ${who}, ${what} and became their voice among ${f.fac}.` : `${x.a}, ${who}, ${what} and was raised to a place among the notables of ${f.fac}.`; },
   turnedBandit: (f, x) => `${x.a} turned bandit.`,
+  /* hidden and quiet acts: shown when they come out, or in the private record */
+  affair: (f, x) => `${x.short(f.actor)} began a secret affair with ${x.short(f.target)}.`,
+  buriedEvidence: (f, x) => `${x.short(f.actor)} got rid of the evidence of what had been done.`,
+  forgery: (f, x) => `${x.short(f.actor)} had a forgery of ${f.what} made.`,
+  guarded: (f, x) => `${x.short(f.actor)} set a guard on ${x.short(f.target)}.`,
+  joinedGuild: () => null, /* too routine for the timeline (about a hundred a world); the guild's member list keeps it */
+  joinedOrder: (f, x) => `${x.short(f.actor)} was taken into ${f.order}${f.target ? ` by ${x.short(f.target)}` : ''}.`,
+  orderHides: (f, x) => `${C(f.order)} hid ${x.short(f.target)}, the lost heir, from those who were looking.`,
+  orderPlaced: (f, x) => `${x.short(f.actor)} saw ${x.short(f.target)}, one of ${f.order}, put into a seat.`,
+  orderSteers: (f, x) => `${C(f.order)} used what they knew to bend ${x.short(f.target)} to their wishes.`,
+  sheltered: (f, x) => `${x.short(f.actor)} sheltered ${x.short(f.target)} from ${x.short(f.other)}.`,
   banditRaid: (f, x) => (f.first || f.big) ? `${x.a} and an outlaw band ${f.first ? 'began robbing' : 'robbed'} travellers and stores of ${f.tfac} near ${f.place}, taking ${n(f.lootCoin)} coin.` : null,
   banditRepulsed: () => null,
   banditBroken: (f, x) => `${C(f.fac)} hunted down the outlaw ${x.t}${f.dead ? ' and killed them' : ' and took them prisoner'}.`,

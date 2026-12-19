@@ -129,6 +129,16 @@ if od.exists():
     for n in sorted(set(listed) - have):
         fails.append(f"peoplesim/order.js lists {n}, which does not exist. Remove it or restore the file.")
 
+# 11. Every fact verb has words (standard 7): a case in words.js or an entry in words_more.js.
+NOT_FACTS = {"missed"}  # verb-shaped values that are never written as facts
+ps = ROOT / "peoplesim"
+if (ps / "words.js").exists():
+    wt = (ps / "words.js").read_text(encoding="utf-8") + (ps / "words_more.js").read_text(encoding="utf-8")
+    have = set(re.findall(r"case '(\w+)'", wt)) | set(re.findall(r"\b(\w+): (?:f|\(f)\b", wt)) | set(re.findall(r"\bM\.(\w+) = ", wt))
+    for p in sorted(list(ps.glob("goals_*.js")) + [ps / "sim.js"]):
+        for v in sorted(set(re.findall(r"verb: '(\w+)'", p.read_text(encoding="utf-8"))) - have - NOT_FACTS):
+            fails.append(f"{rel(p)} writes the verb '{v}', which has no words. Add a plain line to words_more.js.")
+
 # Ratchet: known old problems live in harness/baseline.json and are tolerated.
 # New problems fail. Fixed problems drop out of the baseline automatically.
 # A counted problem ("has N case(s) of X") is tolerated while N stays at or below the baseline's N.
