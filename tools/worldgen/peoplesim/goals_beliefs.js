@@ -1,4 +1,4 @@
-// Root 9, faiths, sects and schools (2026-12-18; weak spots 9.1, 9.2, 9.3; 9.4 is in goals_4_faith.js).
+// Root 9, faiths, sects and schools (2026-12-18; weak spots 9.1, 9.2, 9.3; 9.4 is in goals_faith.js).
 // 9.1 Each town keeps the share of its people who follow each faith, starting from the peoples who live there. A shrine that
 //     feeds the town in a famine wins followers; a faith whose prayers visibly fail in a disaster loses some; a ruler's faith
 //     gains a little in his towns each year; a faith strong next door seeps across. Children born in a town take a faith in

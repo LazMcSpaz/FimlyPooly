@@ -119,6 +119,16 @@ for p in walk(base=ROOT / "peoplesim"):
         if re.search(r"\brnd\(\)", t) and "const rnd = HELP.dice(" not in t:
             fails.append(f"{rel(p)} rolls the engine's dice. Add `const rnd = HELP.dice(<unused prime>, 1);` at its top.")
 
+# 10. Every module is in peoplesim/order.js, and the list names no missing file (a module left out never runs).
+od = ROOT / "peoplesim" / "order.js"
+if od.exists():
+    listed = re.findall(r"'(goals_[\w]+\.js)'", od.read_text(encoding="utf-8"))
+    have = {p.name for p in (ROOT / "peoplesim").glob("goals_*.js")}
+    for n in sorted(have - set(listed)):
+        fails.append(f"peoplesim/{n} is not in peoplesim/order.js, so it never runs. Add it where it belongs in the order.")
+    for n in sorted(set(listed) - have):
+        fails.append(f"peoplesim/order.js lists {n}, which does not exist. Remove it or restore the file.")
+
 # Ratchet: known old problems live in harness/baseline.json and are tolerated.
 # New problems fail. Fixed problems drop out of the baseline automatically.
 # A counted problem ("has N case(s) of X") is tolerated while N stays at or below the baseline's N.

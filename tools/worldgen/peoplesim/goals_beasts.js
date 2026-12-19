@@ -83,7 +83,7 @@ const rnd = HELP.dice(10069, 1); /* this module's own dice (decision 0003); the 
   const habOf = pn => (W.places[pn] && W.places[pn].hab) || ['plains'];
   const fits = (def, pn) => !def.hab || def.hab.some(h => habOf(pn).includes(h));
   const where = def => { const ps = Object.values(W.places).filter(pl => !pl.swallowed && fits(def, pl.name) && (!def.under || pl.size > 1000)); if (!ps.length) return null;
-    if (!EXT.wildWeight) return pick(ps).name; const ws = ps.map(pl => EXT.wildWeight(pl)); let r = rnd() * ws.reduce((s, v) => s + v, 0); for (let i = 0; i < ps.length; i++) { r -= ws[i]; if (r <= 0) return ps[i].name; } return ps[ps.length - 1].name; }; // beasts come where the wild larder has failed (goals_9zzj_wild.js)
+    if (!EXT.wildWeight) return pick(ps).name; const ws = ps.map(pl => EXT.wildWeight(pl)); let r = rnd() * ws.reduce((s, v) => s + v, 0); for (let i = 0; i < ps.length; i++) { r -= ws[i]; if (r <= 0) return ps[i].name; } return ps[ps.length - 1].name; }; // beasts come where the wild larder has failed (goals_wild.js)
   const LAIRWORD = { forest: 'in the woods near', hills: 'in the crags above', high: 'on the heights above', bog: 'in the fens of', coast: 'in the waters off', plains: 'in the country around' };
   const bn = b => b.name || b.kind;
   const notice = b => { if (b.tier !== 'lesser' || b.noticed) return; b.noticed = true; fact({ verb: 'lesserNoticed', place: b.ground || b.lair, size: 1, beast: b.kind, beastId: b.id, fromZone: !!b.fromZone, zone: b.def.zoneName || Z.zone }); };

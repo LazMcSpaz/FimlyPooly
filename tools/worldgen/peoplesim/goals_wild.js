@@ -5,7 +5,7 @@
 //     the hungry predators turn on herds and people: that is when beasts come down to the towns (wildPress raises the chance of a
 //     beast, wildWeight picks where). A long glut of grazers can raise a great beast too.
 // 3.3 The Overgrowth creeps faster over fields nobody works and ground where many died, and slower where herds graze it down
-//     and fields are worked (creepMult, read by goals_6_beasts.js).
+//     and fields are worked (creepMult, read by goals_beasts.js).
 // 3.4 Beasts from the deep history: a great beast that a town drove off but never killed before year 300 may still be out there,
 //     and can come back early in the later history. Own dice.
 (() => {
@@ -18,7 +18,7 @@
   // how hungry the predators of a quarter are (0 = fed, 1+ = starving and many)
   const hunger = r => { const L = larder()[r]; if (!L) return 0; return Math.max(0, L.p / Math.max(1, L.g) * 6 - .5); };
   EXT.wildPress = tier => { if (!W.wild) return 1; const h = Math.max(...REGS.map(hunger)); const glut = Math.max(...REGS.map(r => W.wild[r].g / wildGround(r))); return tier === 'great' ? .7 + h * .5 + Math.max(0, glut - 1.1) : .6 + h * .8; };
-  EXT.wildWeight = pl => .3 + (W.wild ? hunger(reg(pl)) : 0) + (1 - (pl.worked == null ? .75 : pl.worked)) + Math.min(1, (pl.strain || 0) / 15); // strain draws beasts (goals_9zzq2_magic.js)
+  EXT.wildWeight = pl => .3 + (W.wild ? hunger(reg(pl)) : 0) + (1 - (pl.worked == null ? .75 : pl.worked)) + Math.min(1, (pl.strain || 0) / 15); // strain draws beasts (goals_magic.js)
   EXT.creepMult = pn => { const pl = W.places[pn]; if (!pl) return 1; const empty = !pl.holder || pl.size <= 0 ? .6 : 0; const worked = pl.worked == null ? .75 : pl.worked;
     const h = pl.herds ? (pl.herds.mossback + pl.herds.tufter) / Math.max(1, (pl.base || pl.size || 1000) / 10) : 0; // grazing per head of people
     let dead = 0; for (let i = W.facts.length - 1; i >= 0 && W.facts[i].y >= W.year - 3; i--) { const x = W.facts[i]; if (x.place === pn && (x.verb === 'placeTaken' || x.verb === 'siegeFailed')) dead += .2; }

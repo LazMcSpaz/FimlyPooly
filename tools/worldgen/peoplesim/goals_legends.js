@@ -69,7 +69,7 @@ const rnd = HELP.dice(10079, 1); /* this module's own dice (decision 0003); the 
   const fatedOf = (p, kind) => { const x = W.fated[p.id]; return x && x.kind === kind && W.year - x.y <= 30 ? x : null; };
   const recent = () => W.legends.filter(l => W.year - l.y < GEN);
   const livingLegends = () => W.legends.map(l => P(l.id)).filter(p => p && !p.died);
-  // villain tiers (goals_7v_villains.js): a local menace has to become notorious before they can become a legend
+  // villain tiers (goals_villains.js): a local menace has to become notorious before they can become a legend
   const eligible = p => !p.captive && !p.legend && p.villainTier !== 1 && age(p) >= PEOPLES[p.people].adult && age(p) < PEOPLES[p.people].life * .5;
   function harmedBy(v) { // people whose kin or selves the villain struck
     const ids = new Set(); for (const f of W.facts) if (f.actor === v.id && f.target && P(f.target)) { ids.add(f.target); for (const k of kin(P(f.target))) ids.add(k.id); } ids.delete(v.id); return [...ids].map(P).filter(p => p && !p.died);

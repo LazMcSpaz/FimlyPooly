@@ -5,7 +5,7 @@
 // someone judged or cast out, a mage whose guild threw them out, a zealot after a famine, a reeve who did a hard lord's work,
 // someone who grew rich on a cataclysm). Several are about at once; most end: killed, taken, pardoned, dismissed, or gone.
 // Tier 2, notorious: a menace who keeps winning gets a by-name and followers, holds a ruin as a lair, raids towns, works small
-// dark rites. Tier 3 are the legends of goals_7_legends.js (p.legend === 'villain'); dread from tier 1 and 2 deeds feeds them.
+// dark rites. Tier 3 are the legends of goals_legends.js (p.legend === 'villain'); dread from tier 1 and 2 deeds feeds them.
 // p.villainTier: 1 local, 2 notorious, 3 legend. Own dice, so the rest of the world's stream moves as little as it can.
 (() => {
   let vs = ((SEED * 69621 + 1231) % 2147483646) + 1; const vr = () => ((vs = (vs * 48271) % 2147483647) / 2147483647); const vp = a => a.length ? a[Math.floor(vr() * a.length)] : null;
@@ -46,7 +46,7 @@
         case 'banditEscaped': if (t && t.outlaw) cand({ pid: t.id, kind: 'bandit', src: f.id, origin: 'escaped' }); break;
         case 'risen': if (f.kind === 'bandit' && a) cand({ pid: a.id, kind: 'bandit', src: f.id, origin: 'rising' }); break;
         case 'turnedBandit': if (a) cand({ pid: a.id, kind: 'bandit', src: f.id, origin: 'exileBandit' }); break;
-        case 'swordsTurned': if (a) cand({ pid: a.id, kind: 'bandit', src: f.id, origin: 'rising' }); break; // unpaid swords on the roads (goals_9zzh5_swords.js)
+        case 'swordsTurned': if (a) cand({ pid: a.id, kind: 'bandit', src: f.id, origin: 'rising' }); break; // unpaid swords on the roads (goals_swords.js)
         case 'exiled': if (t && f.size >= 3) cand({ pid: t.id, kind: vp(['bandit', 'bandit', 'smuggler', 'slaver', 'poisoner', 'cult']), src: f.id, origin: 'exiled' }); break;
         case 'siegeFailed': case 'placeTaken': { const lf = f.verb === 'siegeFailed' ? W.factions[f.fac] : W.factions[f.tfac]; if (lf && !lf.gone && (f.dead || 0) >= 40 && vr() < .5) cand({ fac: lf.name, place: f.place, kind: 'bandit', src: f.id, origin: 'deserter' }); break; }
         case 'banditRaid': if (a && f.first && a.outlaw) cand({ pid: a.id, kind: 'bandit', src: f.id, origin: 'outlawRaid' }); break;
@@ -119,7 +119,7 @@
   const LAIR = ['waystation', 'pens', 'archive', 'undercroft', 'sanctum', 'fortress', 'warren', 'gravehall', 'pit', 'tidevault', 'vault'];
   const say = (w, fct, t) => { if (w && w.layers) w.layers.push({ y: W.year, t, fact: fct.id }); };
   const DEEDS = {
-    bandit: (m, p) => { // the road-robbing is the outlaw's own goal (goals_5_risen.js); a chief also takes captives for ransom
+    bandit: (m, p) => { // the road-robbing is the outlaw's own goal (goals_risen.js); a chief also takes captives for ransom
       if (vr() > .4) return; const f = prey(p); if (!f) return; const pl = townOf(p, f); const v = victimIn(f, pl); if (!v) return;
       const ask = Math.round(DAY * (150 + vr() * 250) * (m.tier + 1) / 2); const paid = f.coin > ask * 2 && vr() < .55; const dead = !paid && vr() < .2;
       if (paid) moveCoin(f, p, ask); if (dead) { kill(v, p.id); grieveKin(v, p, 5); }

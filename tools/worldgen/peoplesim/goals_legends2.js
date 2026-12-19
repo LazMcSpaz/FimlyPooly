@@ -1,10 +1,10 @@
 // Heroes and villains v2 (Laz, 2026-12-09): what legends aim for, now that people can bend the whole world.
 // Villains: seize the seat of a dying realm; declare themselves god-king where a god has answered; sell protection as a
-// warlord while a cataclysm lasts. (Their cataclysm workings, and the binding of a cataclysm's beast, are in goals_8_workings.js.)
+// warlord while a cataclysm lasts. (Their cataclysm workings, and the binding of a cataclysm's beast, are in goals_workings.js.)
 // Heroes: raise a league to break a theocracy or a god-king, or to drive an invading fleet off the island; lead their people
 // out of the lost lands to new land; and, rarely, unite two or more sides into a new small realm in a
-// world whose old realm fell, if none stands (no date gate since 2026-12-18). (Their workings against a cataclysm are in goals_8_workings.js.)
-// The fates match them: those a cataclysm or a villain's working harmed are marked for a hero's rising (goals_7_legends.js reads
+// world whose old realm fell, if none stands (no date gate since 2026-12-18). (Their workings against a cataclysm are in goals_workings.js.)
+// The fates match them: those a cataclysm or a villain's working harmed are marked for a hero's rising (goals_legends.js reads
 // the marks), those a hero harmed for a villain's; and a hero and a villain sworn against each other come to a showdown.
 // Own dice. Every sentence is about something that happens now, or repeats what the log holds.
 (() => {
@@ -26,7 +26,7 @@
   WRONG.hvCrownSeized = f => 'the murder of ' + nameOf(f.target) + ' and the taking of the seat at ' + f.place;
   WRONG.hvShowdown = f => 'the killing of ' + nameOf(f.winner === f.actor ? f.target : f.actor);
 
-  // ---------------- the fates: marks for a rising, read by goals_7_legends.js ----------------
+  // ---------------- the fates: marks for a rising, read by goals_legends.js ----------------
   let idx = 0;
   HOOKS.economy.push(() => {
     for (; idx < W.facts.length; idx++) {

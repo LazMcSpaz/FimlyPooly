@@ -18,7 +18,7 @@
   const WRONG_T = { killOpen: [12, 35], killHidden: [12, 35], duelKill: [10, 30], capture: [8, 25], exiled: [8, 25], burned: [8, 25], raid: [4, 12], theft: [3, 10], theftFail: [2, 6], attackFail: [3, 10], blameSpread: [4, 15] };
   const OLD_WRONG = new Set(['killOpen', 'killHidden', 'theft', 'theftFail', 'blameSpread', 'exiled', 'capture', 'raid', 'burned', 'duelKill', 'attackFail']);
   const adultP = p => !p.died && age(p) >= 16 && age(p) < PEOPLES[p.people].life * .75; // nobody near the end of life is set on a new course
-  // any open goal a quest can start from counts as a seed, not only grudges (see goals_9zzzzy_hooks.js)
+  // any open goal a quest can start from counts as a seed, not only grudges (see goals_hooks.js)
   const SEEDGOAL = new Set(['avenge', 'remove', 'truth', 'seat', 'hush', 'build', 'seek', 'explore', 'teach', 'prophesy', 'love', 'cure', 'slayBeast', 'freeCaptive', 'leverage', 'expose', 'honour', 'returnHome', 'overthrow', 'escapeDebt', 'getObject', 'huntBandit', 'affair']);
   const THEME = { revenge: 'feud & violence', truth: 'crime & secrets', secret: 'crime & secrets', return: 'power & office', seat: 'power & office' };
   const seedsAt = place => { let n = 0;
@@ -29,7 +29,7 @@
   const fade = (yrs, half, floor = 0) => Math.max(floor, Math.pow(.5, Math.max(0, yrs) / half));
   const NOT_FATED = new Set(['leaveMarriage', 'secretAffair']); // a marriage breaks, or an affair starts, from what happens to people, not by the fates' design
   const CAP = { hermit: 1, greatFeast: 2 }; // a few ambitions read oddly in bunches
-  const want = pl => 2 + Math.min(3, Math.floor((pl.size || 0) / 800)); // 2 in a hamlet, up to 5 in a city (one fewer than before 2026-12-18: goals_9zzs2_memory.js also revives old wrongs through the history) // the fates aim for a town full of stories: 2 in a hamlet, up to 6 in a city
+  const want = pl => 2 + Math.min(3, Math.floor((pl.size || 0) / 800)); // 2 in a hamlet, up to 5 in a city (one fewer than before 2026-12-18: goals_memory.js also revives old wrongs through the history) // the fates aim for a town full of stories: 2 in a hamlet, up to 6 in a city
   // the raw stuff complications are made of: ties across the lines, kindnesses owed, secret orders with a foot in more than one camp.
   // Once a year in the window, if the world is short of any of these, the watchers make one more through things the sim already does.
   let lastC = -1; W.watchC = [];

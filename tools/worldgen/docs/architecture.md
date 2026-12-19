@@ -7,7 +7,7 @@
   - `maprender.py` and `overlay.py` draw pictures.
 - `peoplesim/`: years 300–450, person by person.
   - Engine: `sim.js` (world, people, the record, plans, the season loop, file output). `broad_world.js` turns year-300 into the starting world. `data.js` holds the tables, `knobs.js` the sliders, `detsort.js` a stable sort.
-  - Layers: about 49 `goals_*.js` modules, run inside the engine in file-name order (decision 0002).
+  - Layers: 48 `goals_*.js` modules, run inside the engine in the order `peoplesim/order.js` lists (decision 0002), after `helpers.js`.
   - Words: `words.js`, `words_more.js`, `routine.js`, `stories.js`, `ledger.js`. Life goals: `lives_data.js`, `lives_cata.js`.
   - Checks and reports: `coherence.js`, `audit.js`, `variety.js`, `worldstats.js`, `watch_report.js`, `run_recipe.js`.
 - Outside this folder:

@@ -1,4 +1,4 @@
-// Ruins to delve (Laz, 2026-12-09): every great work the history dug (peoplesim goals_9zzv_works.js, and the crude works of
+// Ruins to delve (Laz, 2026-12-09): every great work the history dug (peoplesim goals_works.js, and the crude works of
 // the first centuries from worldmap/broad.js) becomes a site: where it is, how it was made, what happened to it, and who or
 // what is inside now. Hostile ones are hostile for their own reasons: guardians still keeping a dead master's orders, the dead
 // walled up in a sickness, what a failed working left, a syndicate's hideout, the Overgrowth's creatures, outlaws, a cult,

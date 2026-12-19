@@ -43,8 +43,8 @@ function makePerson(o) {
     id: 'p' + W.nid++, sex: o.sex || (rnd() < .5 ? 'F' : 'M'), people: o.people,
     born: o.born, died: null, faction: o.faction, place: o.place, house: o.house,
   }; p.name = o.name || newName(o.people, p.sex); Object.assign(p, {
-    faiths: [{ faith: (o.born >= W.year - 1 && o.parents && EXT.faithFor ? EXT.faithFor(o.people, o.place) : null) || pp.faith, dev: clamp(1 + dev(), .5, 1.5) }], // the newborn takes a faith from the town's shares (goals_9zzp_faith.js)
-    vals: Object.fromEntries(Object.entries(pp.values).map(([k, v]) => [k, clamp(+(v + dev() + (EXT.drift ? EXT.drift(o.people, o.place, k) : 0)).toFixed(2), .4, 1.8)])), // values drift by region (goals_9zzl_peoples.js)
+    faiths: [{ faith: (o.born >= W.year - 1 && o.parents && EXT.faithFor ? EXT.faithFor(o.people, o.place) : null) || pp.faith, dev: clamp(1 + dev(), .5, 1.5) }], // the newborn takes a faith from the town's shares (goals_beliefs.js)
+    vals: Object.fromEntries(Object.entries(pp.values).map(([k, v]) => [k, clamp(+(v + dev() + (EXT.drift ? EXT.drift(o.people, o.place, k) : 0)).toFixed(2), .4, 1.8)])), // values drift by region (goals_peoples.js)
     charisma: clamp(1 + dev(), .5, 1.5), defiance: clamp(1 + dev() * 1.5, .4, 1.8),
     temper: wpick(Object.entries(pp.temper).map(([k, w]) => ({ k, w }))).k,
     coin: o.coin || 10, estate: o.estate || 10, retainers: o.retainers || 0, needs: { standing: 3 },
@@ -98,10 +98,10 @@ function landEffects(f, place) {
 function kin(p) { const ids = new Set([...p.parents, ...p.children, p.spouse].filter(Boolean)); for (const par of p.parents) for (const c of (P(par) || { children: [] }).children) ids.add(c); ids.delete(p.id); return [...ids].map(P).filter(k => k && !k.died); }
 
 // ---------------- setup ----------------
-W.villages = BROAD && BROAD.VILLAGES ? BROAD.VILLAGES.map(v => ({ ...v, notes: [...(v.notes || [])] })) : [];   // Dec 2026: the villages that feed each town (goals_9zzw3_domains.js)
+W.villages = BROAD && BROAD.VILLAGES ? BROAD.VILLAGES.map(v => ({ ...v, notes: [...(v.notes || [])] })) : [];   // Dec 2026: the villages that feed each town (goals_domains.js)
 for (const pl of PLACES) W.places[pl.name] = { ...pl, holder: null, lord: null, food: 3, size: pl.empty ? 0 : (pl.size || 4000), base: pl.empty ? 3000 : (pl.size || 4000) };
 const DAY = MONEY.DAY, GRAIN = MONEY.GRAIN;
-const taxYear = f => f.size * MONEY.ADULTS * (f.tax || 6) * DAY * (f.taxBonus || 1) * ((f.taxHike || 0) > W.year ? 1.3 : 1) * (EXT.taxMult ? EXT.taxMult(f) : 1) * (EXT.schoolMult ? EXT.schoolMult(f) : 1); /* what the land and the market actually yielded (goals_9zzn_coin.js); clerks from a school near (goals_9zzp_faith.js) */ // coin a year from the faction's own people (holdings and hard taxing raise it)
+const taxYear = f => f.size * MONEY.ADULTS * (f.tax || 6) * DAY * (f.taxBonus || 1) * ((f.taxHike || 0) > W.year ? 1.3 : 1) * (EXT.taxMult ? EXT.taxMult(f) : 1) * (EXT.schoolMult ? EXT.schoolMult(f) : 1); /* what the land and the market actually yielded (goals_coin.js); clerks from a school near (goals_beliefs.js) */ // coin a year from the faction's own people (holdings and hard taxing raise it)
 const months = f => f.size ? f.grain / f.size : 0;
 function tadoroFac() { return Object.values(W.factions).find(f => f.people === 'Tadoro' && !f.gone); }
 function addFaction(def, year) {
@@ -166,8 +166,8 @@ function baseStrength(f) {
   const ms = members(f);
   const ret = ms.filter(p => !(p.sittingOut > W.year)).reduce((s, p) => s + p.retainers, 0);
   const levy = f.size * 0.02 * clamp(1 - f.food / 15, .3, 1);
-  // coin counts only once it is spent on swords (goals_9zzh5_swords.js, 2026-12-18); short of metal, fighters count for less (goals_9zzh2_stocks.js)
-  return (ret + levy + (EXT.hiredOf ? EXT.hiredOf(f) : (f.coin || 0) / (DAY * 200))) * (EXT.armsMult ? EXT.armsMult(f) : 1) * (EXT.smithMult ? EXT.smithMult(f) : 1); // good smiths arm a house better (goals_9zzk_craft.js)
+  // coin counts only once it is spent on swords (goals_swords.js, 2026-12-18); short of metal, fighters count for less (goals_stocks.js)
+  return (ret + levy + (EXT.hiredOf ? EXT.hiredOf(f) : (f.coin || 0) / (DAY * 200))) * (EXT.armsMult ? EXT.armsMult(f) : 1) * (EXT.smithMult ? EXT.smithMult(f) : 1); // good smiths arm a house better (goals_craft.js)
 }
 
 // what a grievance is about: the latest wrong the target's side did to us (as we believe it)
@@ -519,7 +519,7 @@ function townClaim(fn, pl) { const f = W.factions[fn]; if (!f || !pl) return { s
   for (const h of held) { if (h.fac === fn) years += Math.max(0, h.until - since); since = h.until; } if (pl.holder === fn) years += Math.max(0, W.year - since);
   const firstHolder = held.length ? held[0].fac : pl.holder; if (firstHolder === fn) { score += 2; basis = `${fn} had held ${pl.name} first`; }
   if (years >= 40) { score += 2; basis = basis || `${fn} had held ${pl.name} for ${Math.round(years / 10) * 10} years`; }
-  { const share = pl.mix ? (pl.mix[f.people] || 0) : pl.people === f.people ? 1 : 0; if (share >= .35) { score += share >= .65 ? 1 : .5; basis = basis || (share >= .65 ? `the people of ${pl.name} were ${f.people}, like ${fn}` : `many of the people of ${pl.name} were ${f.people}, like ${fn}`); } } // the mix of peoples in a town (goals_9zzl_peoples.js)
+  { const share = pl.mix ? (pl.mix[f.people] || 0) : pl.people === f.people ? 1 : 0; if (share >= .35) { score += share >= .65 ? 1 : .5; basis = basis || (share >= .65 ? `the people of ${pl.name} were ${f.people}, like ${fn}` : `many of the people of ${pl.name} were ${f.people}, like ${fn}`); } } // the mix of peoples in a town (goals_peoples.js)
   if (fn.endsWith(' of ' + pl.name)) { score += 2; basis = `${fn} were named for ${pl.name}`; }
   if (held.some(h => h.how === 'deed' && h.fac !== fn) && held.find(h => h.how === 'deed').fac !== fn) score += 0;
   return { score, basis }; }
@@ -594,7 +594,7 @@ function lifecycle() {
     }
     // inheritance of estate on death handled at death time below
   }
-  for (const p of alive().filter(q => q.role !== 'head' && age(q) >= PEOPLES[q.people].adult)) { const par = p.parents.map(P).find(q => q && q.role === 'head'); if (par && par.died && p === par.children.map(P).filter(c => c && !c.died && age(c) >= PEOPLES[c.people].adult).sort((a, b) => a.born - b.born)[0]) { p.role = 'head'; p.estate += par.estate; p.retainers += Math.floor(par.retainers * .7); par.estate = 0; par.retainers = 0; } /* the coin is shared out among the heirs by goals_9zzh4_hoards.js (2026-12-18) */ }
+  for (const p of alive().filter(q => q.role !== 'head' && age(q) >= PEOPLES[q.people].adult)) { const par = p.parents.map(P).find(q => q && q.role === 'head'); if (par && par.died && p === par.children.map(P).filter(c => c && !c.died && age(c) >= PEOPLES[c.people].adult).sort((a, b) => a.born - b.born)[0]) { p.role = 'head'; p.estate += par.estate; p.retainers += Math.floor(par.retainers * .7); par.estate = 0; par.retainers = 0; } /* the coin is shared out among the heirs by goals_hoards.js (2026-12-18) */ }
 }
 // Hunger (0-10) comes from stores: 4+ months of food in hand is no hunger; none is 10.
 // months still to eat before the next autumn harvest
@@ -630,7 +630,7 @@ function economy() {
     if (f.gone || !f.size) continue;
     if (f.player && !f.places.length) { f.grain = f.size * 10; continue; } // a landless company lives on its pay (the game keeps its purse)
     const pls = f.places.map(n => W.places[n]);
-    const land = pls.length ? pls.reduce((s, p) => s + p.land * (EXT.fieldMult ? EXT.fieldMult(p) : 1) * (p.size || 1), 0) / pls.reduce((s, p) => s + (p.size || 1), 0) : 0.2; // fields cleared and soil worn (goals_9zzi_land.js)
+    const land = pls.length ? pls.reduce((s, p) => s + p.land * (EXT.fieldMult ? EXT.fieldMult(p) : 1) * (p.size || 1), 0) / pls.reduce((s, p) => s + (p.size || 1), 0) : 0.2; // fields cleared and soil worn (goals_land.js)
     const cutOff = Object.values(f.withheld).filter(x => x > 0).length + W.ties.filter(t => t.to === f.name && t.cutY && (t.kind === 'tenders' || t.kind === 'boats')).length;
     const war = f.wars.size;
     // food: harvest in autumn, fish all year on the coast, three months eaten a season
@@ -661,7 +661,7 @@ function economy() {
     f.coin = Math.max(0, Math.round(f.coin + tax * (1 - MONEY.UPKEEP) + fees - warCost));
     if (!f.player) { const keep = taxYear(f) * 2.5; if (f.coin > keep) f.coin = Math.round(f.coin - (f.coin - keep) * .03); } // a great treasury doesn't sit idle: halls, retainers, gifts and the court spend what's above a couple of years' taxes
     if (f.player && f.places.length) { const keep = Math.max(60000, taxYear(f) * 3); if (f.coin > keep) f.coin = Math.round(f.coin - (f.coin - keep) * .12); } // the player's house: stewards, kin and hangers-on eat a hoard, but slowly
-    const rich = taxYear(f) * 2; if (!f.player && f.coin > rich) { const spent = Math.round((f.coin - rich) * .25); f.coin -= spent; if (EXT.spendOut) EXT.spendOut(f, spent); } // a fat treasury gets spent on works and display; the coin goes to the people who build and sell (goals_9zzn_coin.js)
+    const rich = taxYear(f) * 2; if (!f.player && f.coin > rich) { const spent = Math.round((f.coin - rich) * .25); f.coin -= spent; if (EXT.spendOut) EXT.spendOut(f, spent); } // a fat treasury gets spent on works and display; the coin goes to the people who build and sell (goals_coin.js)
     // Qotiro hire out to guard the fields of Roduro neighbours they have no feud with
     if (f.people === 'Qotiro' && rnd() < .05) { const o = Object.values(W.factions).find(o => !o.gone && o.people === 'Roduro' && !liveTies(f.name, o.name).some(t => t.kind === 'guards') && !W.ties.some(t => t.kind === 'guards' && t.from === f.name && t.to === o.name && !t.active && W.year - (t.since || 0) < 10) && !cutBetween(f.name, o.name) && feudLevel(f.name, o.name) === 0 && peek(o.name, f.name).griev < 3 && o.coin > taxYear(o) * .3);
       if (o) { const old = W.ties.find(t => t.kind === 'guards' && t.from === f.name && t.to === o.name); if (old) { old.active = true; old.since = W.year; } else addTie(f.name, o.name, 'guards'); fact({ verb: 'guardsHired', fac: f.name, tfac: o.name, actor: o.leader, target: f.leader, place: (HELP.leaderOf(o) || {}).place, size: 2 }); } }
@@ -830,7 +830,7 @@ function gossip() {
     for (const k of Object.keys(f.hushed)) f.hushed[k] = Math.max(0, f.hushed[k] - .5);
   }
 }
-function decay() { for (const [k, l] of Object.entries(W.links)) { l.griev = Math.max(0, l.griev - .08 * (l.griev > 0 && EXT.keepGrudge ? EXT.keepGrudge(k) : 1)); l.fear = Math.max(0, l.fear - .05); } } // a grudge with something to keep it alive fades slower (goals_9zzs2_memory.js)
+function decay() { for (const [k, l] of Object.entries(W.links)) { l.griev = Math.max(0, l.griev - .08 * (l.griev > 0 && EXT.keepGrudge ? EXT.keepGrudge(k) : 1)); l.fear = Math.max(0, l.fear - .05); } } // a grudge with something to keep it alive fades slower (goals_memory.js)
 
 // everyday incidents between neighbours: friction grows with distrust of outsiders and with open quarrels
 function incidents() {
@@ -854,7 +854,7 @@ function arrivals() { for (const a of ARRIVALS) if ((EXT.arrivalDue ? EXT.arriva
 
 // ---------------- goal files ----------------
 const HELP = eval(fs.readFileSync(__dirname + '/helpers.js', 'utf8')); /* shared answers (decision 0008), before every module */
-for (const gf of fs.readdirSync(__dirname).filter(n => /^goals_.*\.js$/.test(n)).sort()) eval(fs.readFileSync(__dirname + '/' + gf, 'utf8'));
+for (const gf of require('./order.js')) eval(fs.readFileSync(__dirname + '/' + gf, 'utf8')); /* modules, in the order order.js gives */
 
 // ---------------- run ----------------
 initTies();

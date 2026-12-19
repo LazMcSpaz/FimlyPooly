@@ -12,7 +12,7 @@
   // what a town makes in a year, in loads per hundred people, by what it is
   const MAKES = { salt: { salt: 6, fishing: .6, harbour: .4 }, timber: { timber: 5, valley: .5, crossing: .3, pasture: .3 }, metal: { ore: 3, stone: .4 } };
   const makes = (pl, g) => { const k = (MAKES[g] || {})[pl.kind] || 0; const hab = pl.hab || []; const forest = g === 'timber' && hab.includes('forest') ? .8 : 0, hills = g === 'metal' && hab.some(h => h === 'hills' || h === 'high') ? .15 : 0, sea = g === 'salt' && pl.coast ? .5 : 0; // any shore can boil a little sea salt
-    return (k + forest + hills + sea) * (pl.size || 0) / 100 * (g === 'metal' && EXT.veinMult ? EXT.veinMult(pl) : 1); }; // a worked-out vein gives less (goals_9zzi_land.js)
+    return (k + forest + hills + sea) * (pl.size || 0) / 100 * (g === 'metal' && EXT.veinMult ? EXT.veinMult(pl) : 1); }; // a worked-out vein gives less (goals_land.js)
   // what a house needs in a year: salt and timber by its people, metal by its fighters
   const metalNeed = f => (members(f).reduce((s, p) => s + (p.retainers || 0), 0) + f.size * .02) * .06;
   const needs = (f, g) => g === 'salt' ? f.size / 550 : g === 'timber' ? f.size / 450 : metalNeed(f); // set so the island as a whole makes a little more than it uses

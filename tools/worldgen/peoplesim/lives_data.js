@@ -1,4 +1,4 @@
-// Life goals: what people want for themselves, as data. Read by goals_9zzx2_lives.js (the engine) and words_more.js (the sentences).
+// Life goals: what people want for themselves, as data. Read by goals_lives.js (the engine) and words_more.js (the sentences).
 // Each goal:
 //   key, theme      name and theme (for the variety report)
 //   who(p, c)       may this person take it up (c = helpers)

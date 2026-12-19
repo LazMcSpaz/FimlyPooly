@@ -1,5 +1,5 @@
 // Root 11, know-how, upkeep and works that matter (2026-12-18; weak spots 11.1, 11.2, 11.3).
-// 11.1 Each town knows how to do some things: ironwork, shipbuilding and stonework where it has masters (goals_9zzk_craft.js),
+// 11.1 Each town knows how to do some things: ironwork, shipbuilding and stonework where it has masters (goals_craft.js),
 //      writing and healing near a working school, siegecraft in houses that have taken towns before. Know-how spreads to
 //      neighbouring towns now and then, and is lost when its last masters are gone. A house that knows siegecraft besieges
 //      better; towns that build ships fish further out.
@@ -17,7 +17,7 @@
   const prevWar = EXT.warMods; EXT.warMods = (a, hf, pl) => { const m = prevWar ? prevWar(a, hf, pl) : { s: 1, d: 1 };
     if (a.siegecraft) m.s *= 1.12; if (worksAt(pl.name).some(w => /fortress|hold/.test(w.kind))) m.d *= 1.25; return m; };
   const prevCreep = EXT.creepMult; EXT.creepMult = pn => (prevCreep ? prevCreep(pn) : 1) * (worksAt(pn).some(w => /warren|refuge/.test(w.kind)) ? .8 : 1);
-  EXT.shipMult = f => ((f.places || []).some(n => EXT.knows(n, 'ships')) ? 1.1 : 1) * ((f.places || []).some(n => W.places[n] && W.places[n].calmY === W.year) ? 1.15 : 1); // good boats; a sea calmed by a working (goals_9zzq2_magic.js)
+  EXT.shipMult = f => ((f.places || []).some(n => EXT.knows(n, 'ships')) ? 1.1 : 1) * ((f.places || []).some(n => W.places[n] && W.places[n].calmY === W.year) ? 1.15 : 1); // good boats; a sea calmed by a working (goals_magic.js)
   let idx = 0;
   HOOKS.economy.push(() => {
     for (; idx < W.facts.length; idx++) { const x = W.facts[idx]; if (x.verb === 'placeTaken' && W.factions[x.fac]) { const f = W.factions[x.fac]; f.taken = (f.taken || 0) + 1; if (f.taken >= 3 && !f.siegecraft) { f.siegecraft = W.year; fact({ verb: 'siegecraftLearned', fac: f.name, place: x.place, size: 2 }); } } }

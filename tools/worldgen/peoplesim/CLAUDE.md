@@ -10,7 +10,8 @@ Years 300–450, person by person: the engine (sim.js), the goal modules that ad
 
 ## Key files
 - `sim.js`: engine. New behaviour goes in a module, not here (decision 0002).
-- `goals_*.js`: modules, run inside sim.js in file-name order today. Don't rename them until cleanup task 9.
+- `goals_*.js`: modules, run inside sim.js in the order `order.js` lists. A new module must be added to order.js (the check script fails otherwise).
+- `helpers.js`: one shared answer per shared question (decision 0008).
 - `words.js`, `words_more.js`: one plain line per verb. `data.js`: everything that differs between peoples. `knobs.js`: sliders, multipliers where 1 = normal.
 - `coherence.js`: things that must never happen. `audit.js`: many worlds, with targets Laz set.
 

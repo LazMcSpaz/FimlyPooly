@@ -81,16 +81,17 @@ Risk: medium
 Touches: sim.js loader, the bundle's file list, every goals_ file name
 Done when: one list says which module runs when and why; files have plain names; no module depends on another's file name.
 Verify: same-worlds
+Done: 2026-12-19, COMMIT. `peoplesim/order.js` lists the 48 modules in run order with a line each; files renamed to plain names (goals_9zzh7_sieges.js → goals_sieges.js; the second faith module is goals_beliefs.js); references and baseline entries renamed with them (same problems, same counts). The check script fails on a module missing from the list. Same worlds on seeds 1–8; the Sellswords bundle builds and boots.
 
 ## 10. Fix the behaviour bugs found in the survey
 Why (plain English): spawnBeast drops its "from the zone" switch; a scattered host keeps its towns and offices; the siege tale reads the reason's wording instead of its data.
 Risk: medium (world-changing)
-Touches: goals_6_beasts.js, goals_9_hosts.js, goals_9zz_reasons.js, goals_9zzh7_sieges.js
+Touches: goals_beasts.js, goals_hosts.js, goals_reasons.js, goals_sieges.js
 Note: the siege module picks how a siege went from the reasons layer's `r2`, so the history now changes if the reasons layer is off. That breaks decision 0005. The siege module must work out its own true causes from the world.
 Done when: each bug has a fix and a coherence rule that would catch it; a switch (`NOREASONS=1`) turns the reasons layer off, and seeds 1–8 give the same history with and without it.
 Verify: coherence 1–24
 Done: 2026-12-18, be90d7f.
-- spawnBeast: a second definition in goals_6_beasts.js replaced the first and dropped "from the zone"; removed. Check script now fails on an EXT hook defined twice in one file. 23 beasts across seeds 1–24 now say they came out of the zone.
+- spawnBeast: a second definition in goals_beasts.js replaced the first and dropped "from the zone"; removed. Check script now fails on an EXT hook defined twice in one file. 23 beasts across seeds 1–24 now say they came out of the zone.
 - Scattered host (a landless host, so it never had towns to hand over): every member's offices end with it, and its seat and council are emptied. Coherence also checks no town is ever held by a gone house.
 - Siege tales: the true cause comes from HELP.siegeCause, which the reasons layer also uses for its text; nothing reads the reasons layer's words any more.
 - `NOREASONS=1` turns the reasons layer off; harness/no-reasons.sh shows seeds 1–8 give the same history either way.
@@ -100,7 +101,7 @@ Done: 2026-12-18, be90d7f.
 ## 10b. Guilds: independent rivals and an optional specialty (Sellswords plan step 3)
 Why (plain English): Laz (2026-12-17): rival sword companies, mages' guilds or syndicates needn't be breakaways; two can spring up in different parts of the island to fill a need. A guild may gain a specialty through its history (for example caravan protection) and feud when it moves into another's work, but needn't. Today every rival is a breakaway (`origin: 'split'`, broad.js) and no guild has a specialty.
 Risk: medium (world-changing; ships with tasks 6, 7, 8, 10 so worlds shift once)
-Touches: worldmap/broad.js (founding), peoplesim/goals_9g_guilds.js (contracts, clashes), words.js, sim.js state export
+Touches: worldmap/broad.js (founding), peoplesim/goals_guilds.js (contracts, clashes), words.js, sim.js state export
 Rules: causes, not targets (standard 4): a second guild founds where the first has no hall and there is unmet work; a specialty comes from the work a guild actually took; feuds come from moving into a rival's work. History and state only: no ranks, perks or job rules (standard 5). Record what the games need: each guild's region, origin (split or independent), specialty if any, and its feuds, in the state file.
 Done when: across seeds 1–24 some worlds have independent rivals, some have breakaways, some have none; some guilds have a specialty and some don't; every feud has a recorded cause.
 Verify: coherence 1–24; read the guild lines in three timelines

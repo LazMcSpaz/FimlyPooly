@@ -64,7 +64,7 @@ module.exports = {
   workingSpread: (f, x) => `${U(f.what)}, found by ${x.short(f.actor)}, came into use.`,
   workingForbidden: (f, x) => `${C(f.fac)} forbade ${f.what}, found by ${x.short(f.actor)}.`,
 
-  // cataclysms (goals_9zzq_cataclysm.js)
+  // cataclysms (goals_cataclysm.js)
   cataclysm: (f, x) => f.text,
   cataMakerDied: (f, x) => `${x.a} did not live through ${f.what}.`,
   cataLost: (f, x) => f.how === 'first' ? `${f.place} was the first place lost to ${f.what}.` : f.how === 'overrun' ? `${f.place} was overrun in ${f.what}${f.fled ? `; the survivors fled to ${f.fled}` : ''}.` : `${f.place} was ${f.how} in ${f.what}${f.fled ? `; the survivors fled to ${f.fled}` : ''}.`,
@@ -106,7 +106,7 @@ module.exports = {
   cataBeastsGone: (f, x) => ({ rift: `When ${f.what} closed, the things that had come through it went with it, or fell still and rotted.`, risen: `When ${f.what} ended, the dead lay down where they stood.`, engines: `When ${f.what} ended, the engines stopped where they stood, and rusted.`, waking: `The Hill That Walks lay down and slept, and the land grew over it.` }[f.kind] || `The creatures of ${f.what} were seen no more.`),
   cataMagicBeastsDied: (f, x) => `In ${f.what}, the beasts that lived by magic sickened and died: ${f.beasts.join(', ')}.`,
   cataHeld: (f, x) => `The edge of ${f.zone || f.what} stopped moving${f.places && f.places.length ? ' at ' + f.places.slice(0, 3).join(', ') : ''}${f.order ? `, where ${f.order} held the line` : ''}; it has not taken a town since.`,
-  // great calamities (goals_9zzs_calamity.js)
+  // great calamities (goals_calamity.js)
   greatStorm: (f, x) => `${U(f.what)} came in off the sea and struck ${f.places.join(', ')}.`,
   greatQuake: (f, x) => `${U(f.what)}: the ground shook under ${f.places.join(', ')}.`,
   stormStruck: (f, x) => `${f.place} lost about ${n2(f.lost)} people${f.boats ? ` and ${f.boats} boats` : ''} in ${f.what}.`,
@@ -114,7 +114,7 @@ module.exports = {
   diedInCalamity: (f, x) => `${x.a} died in ${f.what}.`,
   calamityRefugees: (f, x) => `About ${n2(f.count)} survivors of ${f.from} came to ${f.place} after ${f.what}.`,
   calamityBlamed: (f, x) => `${x.a} said ${f.what} was a judgement on ${f.realm ? 'the ' + f.title + ' and ' + f.realm : f.tfac}.`,
-  // realms (goals_9zzu_realms.js)
+  // realms (goals_realms.js)
   realmVassalBroke: (f, x) => `${C(f.fac)} ${f.reason}, and no longer counted themselves part of ${f.what}.`,
   realmProvinceRose: (f, x) => `${x.a} led ${f.place} out of ${f.what}, and it became ${f.fac}: ${f.reason}.`,
   realmSeatMoved: (f, x) => `${U(f.what)} moved its seat from ${f.from} to ${f.place}.`,
@@ -122,7 +122,7 @@ module.exports = {
   realmSeatLost: (f, x) => `${C(f.fac)} lost ${f.place} to ${f.by || 'their enemies'} and held no town at all; ${f.what} lived on only in its ${f.title || 'ruler'}'s camp, for now.`,
   realmEnded: (f, x) => { const pl = /^the [\w' -]*(Lands|Isles|Holds|Marches|Kingdoms|Realms|Reaches)\b/.test(f.what); const W2 = pl ? 'were' : 'was'; const r = f.reason || 'it had come apart'; const k = ((f.y || 0) + (f.what || '').length) % 4;
     return [`${U(f.what)} ${W2} no more: ${r}.`, `There was no ${f.title || 'ruler'} left to obey, and ${f.what} ${W2} only a name: ${r}.`, `${U(f.what)} came apart for good. ${U(r)}.`, `No one at ${f.place} could call themselves ${f.title || 'its ruler'} any longer; ${f.what} had ended. ${U(r)}.`][k]; },
-  // great works under the ground (goals_9zzv_works.js)
+  // great works under the ground (goals_works.js)
   delveBegun: (f, x) => `${x.a} began ${f.what}, ${f.why}.`,
   delveDone: (f, x) => `${x.a} finished ${f.what}.`,
   delveUnfinished: (f, x) => `${U(f.what)} ${PLW(f.what)} left half-dug.`,
@@ -482,7 +482,7 @@ module.exports = {
   banditDefiant: (f, x) => `${C(f.fac)} offered the outlaw ${x.t} a pardon for service; it was refused.`,
   prophetPreached: (f, x) => `${x.a} preached that ${f.faith} had turned from ${x.t}, and the people of ${f.fac} listened.`,
   oldThread: f => f.text,
-  keepRaised: f => f.text, keepRebuilt: f => f.text, keepTurned: f => f.text, keepTaken: f => f.text, keepBurned: f => f.text, keepHeld: f => f.text, villageBurned: f => f.text, villageFounded: f => f.text, bandFormed: f => f.text, brokeAway: f => f.text, // domains (goals_9zzw3_domains.js)
+  keepRaised: f => f.text, keepRebuilt: f => f.text, keepTurned: f => f.text, keepTaken: f => f.text, keepBurned: f => f.text, keepHeld: f => f.text, villageBurned: f => f.text, villageFounded: f => f.text, bandFormed: f => f.text, brokeAway: f => f.text, // domains (goals_domains.js)
   boundsWalk: f => f.moved ? [`When ${f.fac} walked their bounds in the spring, they found a boundary stone moved toward ${f.tfac}'s land, and said so loudly.`, `${C(f.fac)}'s spring walk of the bounds turned up a stone shifted a field's width onto their side of the line; they blamed ${f.tfac}.`, `At the walking of the bounds, the elders of ${f.fac} counted one stone short on the side facing ${f.tfac}.`][f.id % 3] : `${C(f.fac)} walked their bounds in the spring, as their custom is; every stone was where it should be.`,
   omen: (f, x) => `The priestesses read the hunger among ${f.fac} as an omen against ${x.a}.`,
 };
@@ -490,7 +490,7 @@ module.exports = {
 const LIFEFILL = (txt, f, x) => { const t = txt.replace(/\{a\}/g, x.a).replace(/\{A\}/g, x.short(f.actor)).replace(/\{t\}/g, f.target ? x.short(f.target) : 'them').replace(/\{o\}/g, f.other ? x.short(f.other) : 'them').replace(/\{p\}/g, f.place || 'home').replace(/\{w\}/g, f.what || 'it');
   return t.charAt(0).toUpperCase() + t.slice(1); };
 for (const d of LIVES) for (const st of d.stages) for (const o of st.out) { if (o.text) module.exports[d.key + o.id] = (f, x) => LIFEFILL(o.text, f, x); if (o.alt) module.exports[d.key + o.id + 'Not'] = (f, x) => LIFEFILL(o.alt, f, x); }
-// heroes and villains v2 (goals_8_workings.js cataclysm and answer workings; goals_9zzuz_legends2.js aims, fates and showdowns)
+// heroes and villains v2 (goals_workings.js cataclysm and answer workings; goals_legends2.js aims, fates and showdowns)
 { const M = module.exports; const base = { componentGot: M.componentGot, workingPerform: M.workingPerform, workingDone: M.workingDone };
   const died = (f, n) => f.dies ? `; it cost them their life` : '';
   base.workingBacklash = M.workingBacklash;
@@ -533,7 +533,7 @@ for (const d of LIVES) for (const st of d.stages) for (const o of st.out) { if (
       const out = f.winner === f.actor ? (f.dead ? `${hn} killed ${vn}` : `${hn} won, and ${vn} fled`) : (f.dead ? `${vn} killed ${hn}` : `${vn} won, and ${hn} barely escaped alive`);
       return `At ${f.place}, ${x.a}${f.party && f.party.length ? ', with ' + J(f.party) + ',' : ''} met ${x.t}${who}${who ? ',' : ''} face to face at last; ${out}.${f.fallen && f.fallen.length ? ` ${J(f.fallen)} ${f.fallen.length > 1 ? 'were' : 'was'} killed in the fighting.` : ''}`; },
   }); }
-// villains tiers (goals_7v_villains.js): local menaces, the notorious, and how they end
+// villains tiers (goals_villains.js): local menaces, the notorious, and how they end
 { const M = module.exports; const C2 = s => (s || '').replace(/^t/, 'T'); const nmOf = (f, r) => (f.snap && f.snap[r] && f.snap[r].name) || 'someone';
   const ORIGIN = (f, x) => { const s = x.facts[f.src] || {}; const y = f.srcY; switch (f.origin) {
     case 'escaped': return `had slipped away when ${s.fac || 'their hunters'} came after them in ${y}`;

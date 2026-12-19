@@ -30,7 +30,7 @@
     return f;
   }
   const nameFor = (people, place, kind) => { const opts = kind === 'claim' ? [`the Claimants of ${place}`, `the Second Seat of ${place}`] : people === 'Horaro' ? [`the Free Lines of ${place}`, `the Risen Lines of ${place}`] : people === 'Qotiro' ? [`the Free Band of ${place}`] : [`the Free Hearths of ${place}`, `the Unbowed Houses of ${place}`, `the Free Houses of ${place}`]; return opts.find(n => !W.factions[n]) || `the Free Folk of ${place} ${W.year}`; };
-  EXT.carve = carve; EXT.nameFor = nameFor; // also used by the domains (goals_9zzw3_domains.js) when a sworn house breaks away
+  EXT.carve = carve; EXT.nameFor = nameFor; // also used by the domains (goals_domains.js) when a sworn house breaks away
 
   // does an event fall on these towns? a bad harvest can cover the whole island or a quarter of it (2026-12-18)
   // a real succession: the last ruler died or was put out; a council that rotates its chair each year is not a new reign
@@ -80,7 +80,7 @@
 
   HOOKS.economy.push(() => {
     if (W.season !== 1) return;
-    for (const r of W.realms.filter(r => !r.ended && !r.restored)) { const o = W.factions[r.overlord]; // a realm a hero restores (goals_9zzuz_legends2.js) keeps its own rules
+    for (const r of W.realms.filter(r => !r.ended && !r.restored)) { const o = W.factions[r.overlord]; // a realm a hero restores (goals_legends2.js) keeps its own rules
       if (!o || o.gone) { end(r, `${r.overlord} was no more`); continue; }
       // hard years sour the sworn houses toward the overlord, whose due they still owe
       for (const f of recent(['famine', 'sicknessCame', 'siegeFailed', 'badHarvest', 'flood'], 0)) for (const v of sworn(r)) if (touches(f, v.places) || f.fac === v.name || f.fac === o.name) L(v.name, o.name).griev = Math.min(10, peek(v.name, o.name).griev + .6);

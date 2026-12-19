@@ -39,7 +39,7 @@ for (const w of (S.wrongs || []).filter(w => NOW - w.y >= 20 && ['death', 'land'
   add({ kind: 'old grudge', old: true, cast: [], facts: [], facs: [w.by, w.to], places: [w.place, facTown(w.by), facTown(w.to)], base: 2, note: w.text });
 
 // everything else still live at the end (open personal goals, outbreaks, beasts, captives, mysteries, new sects, laws...),
-// listed by the sim itself (goals_9zzzzy_hooks.js). A hook the watchers set up counts a little more.
+// listed by the sim itself (goals_hooks.js). A hook the watchers set up counts a little more.
 // small places in trouble, or taken over (outlaws, a beast, a cult): small stories that start at the place itself
 for (const x of W.steads || []) if (x.offers === 'problem' || x.hostile) add({ kind: x.hostile ? `${x.kind} taken over` : `trouble at a ${x.kind}`, cast: [], facts: x.fromEvent != null ? [x.fromEvent] : [], stead: x.name, places: [x.nearTown], base: x.hostile ? 2 : 1.5, note: `${x.name}: ${x.now}` });
 for (const h of S.hooks || []) add({ kind: h.kind, theme: h.theme, old: false, watcher: !!h.watcher, cast: h.cast || [], facts: h.facts || [], places: [h.place], base: 2 + (h.watcher ? 1 : 0), note: h.note });
