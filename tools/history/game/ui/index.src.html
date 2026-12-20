@@ -353,8 +353,11 @@ function boot(o, actions) {
   setTimeout(step, 30);
 }
 function act(t, a) { if (FX.busy) return; sel = null; const v0 = g.view(); g.act(t, a); const v = g.view(); store.set({ opts: saveMeta, actions: g.G.actions, title: `${v.company} — ${v.cap ? v.cap.name : ''}`, when: v.when });
-  const done = () => { render(); if (t === 'march' && wm) wm.centerOn(v.pos.x, v.pos.y);
+  const done = () => { if (FX.cont43 && !FX.halt && FX.on) { if (!FX.pend) { FX.pend = true; setTimeout(() => { FX.pend = false; if (FX.halt) { FX.halt = false; FX.cont43 = false; $('#fx').style.display = 'none'; $('#fx').className = ''; act('halt'); } else act('march', [v.cont.x, v.cont.y, v.cont.name]); }, 0); } return; }  /* on the road: no camp screen between stretches */
+    if (FX.cont43) { FX.cont43 = false; $('#fx').style.display = 'none'; $('#fx').className = ''; } $('#mapwrap').classList.remove('dusk');
+    render(); if (t === 'march' && wm) wm.centerOn(v.pos.x, v.pos.y);
     if (v.contNow && v.cont && v.state === 'camp' && !v.event) { const c = v.cont; if (FX.halt) { FX.halt = false; act('halt'); } else if ((FX.on || v.m43) && !FX.pend) { FX.pend = true; setTimeout(() => { FX.pend = false; if (FX.halt) { FX.halt = false; act('halt'); } else act('march', [c.x, c.y, c.name]); }, FX.on ? 60 : 250); } } else FX.halt = false; }; /* rules 43: the march carries on stretch after stretch, even with animations off */ /* with animations off, the Carry on button takes the next day */ /* rules 37: a march goes a day at a time; carry on at dawn unless halted */
+  FX.cont43 = !!(FX.on && v.m43 && v.contNow && v.cont && v.state === 'camp' && !v.event);  /* rules 43: this stretch runs straight into the next */
   const kind = animKind(t, a, v0, v); if (FX.on && kind) playTime(kind, v0, v).catch(() => {}).finally(done); else done(); }
 
 // ---- the passage of time: marching on the map, a day-and-night scene for waiting, a page for each season
@@ -386,19 +389,19 @@ async function walkHours(seg, v0, v) { /* rules 37: the marker walks every step 
       wm.set(Object.assign({}, base, { here: { ...here, name: null }, dest, hunters: hn })); wm.centerOn(here.x, here.y); fxTop(f); $('#fxDay').textContent = cap1(f.when || '');
       $('#fxCoin').innerHTML = `${ic('coin', 24)} ${fmt(f.coin)}`; if (k >= 1) { if (f.hn) hn0 = f.hn; break; } await new Promise(r => requestAnimationFrame(r)); }
   }
-  $('#mapwrap').classList.remove('dusk'); await sleep(200);
+  if (!FX.cont43) { $('#mapwrap').classList.remove('dusk'); await sleep(200); }
 }
 const sleep = ms => new Promise(res => { const t0 = performance.now(); const tick = () => (FX.skip || performance.now() - t0 >= ms) ? res() : requestAnimationFrame(tick); tick(); });
 function fxTop(f) { if (!f) return; $('#whenT').textContent = f.when; const c = $('#coinV'); if (c) c.textContent = f.coin >= 1e6 ? (f.coin / 1e6).toFixed(1) + 'M' : f.coin >= 1e5 ? Math.floor(f.coin / 1e3) + 'k' : fmt(f.coin); }
 async function playTime(kind, v0, v) {
   FX.busy = true; FX.skip = false; const fx = $('#fx'); const tl = v.tl; $('#modal').style.display = 'none';
-  fx.onclick = () => { FX.skip = true; };
+  fx.onclick = () => { if (v.m43) { FX.halt = true; const c = $('#fxCap'); if (c) c.textContent = 'Stopping…'; } else FX.skip = true; };  /* rules 43: a tap stops the march, never skips */
   try {
     // split the timeline at season turns: play the stretch, show the season page, carry on
     let seg = [tl[0]];
     for (let i = 1; i < tl.length; i++) { const f = tl[i]; if (f.season) { if (seg.length > 1) await playStretch(kind, seg, v0, v); await seasonPage(f); seg = [f]; } else seg.push(f); }
     if (seg.length > 1) await playStretch(kind, seg, v0, v);
-  } finally { fx.style.display = 'none'; fx.className = ''; fx.innerHTML = ''; fx.onclick = null; FX.busy = false; }
+  } finally { if (!(FX.cont43 && !FX.halt)) { fx.style.display = 'none'; fx.className = ''; fx.innerHTML = ''; } fx.onclick = null; FX.busy = false; }
 }
 async function playStretch(kind, seg, v0, v) {
   if (kind === 'march' && seg.some(f => f.h != null)) return walkHours(seg, v0, v);
@@ -490,7 +493,7 @@ function mapState(v) {
   return { fog: SEEN ? { ver: v.fogVer, cols: NCo, rows: NRo, cell: FC, data: SEEN } : null, land: window.ISLAND_LAND, roads: v.roads || [], tracks: v.tracks || [], places: known.map(p => ({ name: p.name, x: p.x, y: p.y, tier: p.tier, people: p.people, coast: p.coast })), sites: v.sites.filter(x => x.ours || x.small || x.group || x.band || seenXY(x)), here: { x: v.pos.x, y: v.pos.y, name: v.at ? v.at.name : null }, hunters: v.hunters || [], dest: sel ? { x: sel.x, y: sel.y, name: sel.name, path: sel.plan && sel.plan.path } : (v.dest && v.dest.path ? v.dest : (jobLine(v) || v.dest)), marks, season: v.season };
 }
 function onMapTap(hit, pt) {
-  let onRoad43 = false; try { const vq = g.view(); onRoad43 = !!(vq.m43 && vq.cont && vq.contNow && vq.state === 'camp'); } catch (e) {} if (onRoad43 && !FX.busy) { FX.halt = true; return; }  /* between two stretches of a march: still marching */
+  let onRoad43 = false; try { const vq = g.view(); onRoad43 = !!(vq.m43 && vq.cont && vq.contNow && vq.state === 'camp'); } catch (e) {} if (onRoad43 && !FX.busy && FX.pend) { FX.halt = true; return; }  /* between two stretches of a march: still marching */
   if (FX.busy) { let m43 = false; try { m43 = !!g.view().m43; } catch (e) {} if (m43) { FX.halt = true; const c = $('#fxCap'); if (c) c.textContent = 'Stopping…'; } else FX.skip = true; return; }  /* during a march a tap on the map stops the company (rules 43), or skips ahead in older games */
   const v = g.view(); if (v.state !== 'camp') return;
   let name = hit && (hit.name || (hit.names && (hit.names.find(n => v.places.some(p => p.name === n) || v.sites.some(x => x.name === n)) || hit.names[0]))); if (name === '\u0000here') name = null;  /* a town beats a party waiting outside it */
