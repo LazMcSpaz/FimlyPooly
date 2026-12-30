@@ -220,6 +220,11 @@ html,body{touch-action:manipulation}  /* no page zoom from a double tap; pinches
 
 <script src="sim.bundle.js"></script>
 <script src="worldmap.js"></script>
+<script src="battle/pieces.js"></script>
+<script src="battle/maps.js"></script>
+<script src="battle/engine.js"></script>
+<script src="battle/ai.js"></script>
+<script src="battle/screen.js"></script>
 <script src="game.js"></script>
 <script>
 {
@@ -318,7 +323,7 @@ $('#capfaces').onclick = e => { const b = e.target.closest('[data-cf]'); if (b) 
 saved = store.get();
 if (saved && saved.opts) { $('#cont').innerHTML = `<div class="pn"><div class="row"><div><b>${esc(saved.title || 'Your company')}</b><div class="dim small">${esc(saved.when || '')} · saved on this device</div></div><button class="go" id="resume">Continue</button></div></div>`; $('#begin').textContent = 'Raise a new company (replaces the saved one)'; }
 $('#cont').onclick = e => { if (e.target.id === 'resume') boot(saved.opts, saved.actions || []); };
-$('#begin').onclick = () => { const w = WORLDS.find(x => x.id === opts.world); boot({ seed: w.seed, world: w.id, rv: 43, capPick: { ...opts.capPick }, people: opts.people, sex: opts.sex, face: opts.face, name: $('#cname').value.trim() || undefined, company: normCo($('#coname').value) }, []); };
+$('#begin').onclick = () => { const w = WORLDS.find(x => x.id === opts.world); boot({ seed: w.seed, world: w.id, rv: 44, capPick: { ...opts.capPick }, people: opts.people, sex: opts.sex, face: opts.face, name: $('#cname').value.trim() || undefined, company: normCo($('#coname').value) }, []); };
 function normCo(s) { s = (s || '').trim() || 'the Red Lantern Company'; if (!/^the /i.test(s)) s = 'the ' + s; return s.replace(/^The /, 'the '); }
 
 // ---- boot: run the island's first hundred years, then replay any saved choices
@@ -1364,10 +1369,20 @@ function ticker(now) { if (!tq.length) return; const cur = ticker.cur, hold = (c
     return { cls, s }; }
 })();
 
+// ---- hex battles (rules 44): battle/screen.js draws the fight and plays it; every order goes into the game's own list, so a save can resume half-way
+const HEXPACKS = window.BKPacks || [];
+function hexSave() { const v = g.view(); store.set({ opts: saveMeta, actions: g.G.actions, title: `${v.company} — ${v.cap ? v.cap.name : ''}`, when: v.when }); }
+let hexBid = null;
+function hexShow(v) { const B = g.G.battle; if (!B || !B.H || (HexScreen.isOpen() && hexBid === B.n)) return; hexBid = B.n;
+  const face1 = (m, px) => { if (m.cap) return face(v.cap, px, { fac: '__company' }); const w = g.G.men.find(x => String(x.id) === String(m.id)); return face(w || m, px, { armour: true, fac: '__company' }); };
+  HexScreen.open({ cfg: B.H.cfg, log: B.H.log, art: { base: 'battle/', packs: HEXPACKS }, face: face1, sergeant: true, onOrder: t => { g.act('hx', t); hexSave(); }, onDone: () => { hexBid = null; fade(() => act('hxend')); } })
+    .catch(e => { console.error(e); hexBid = null; HexScreen.close(); const m = $('#modal'); m.style.display = 'block'; $('#sheet').innerHTML = `<h2>The battlefield did not load</h2><p>The pictures for it could not be fetched. Check your connection and try again, or let the sergeant fight this one.</p><button class="go" data-hexr="1" style="width:100%;margin:4px 0">Try again</button><button data-hexz="1" style="width:100%">Let the sergeant fight it</button>`; }); }
+document.addEventListener('click', e => { const t = e.target.closest('[data-hexr],[data-hexz]'); if (!t || !g) return; if (t.dataset.hexz) { g.act('hx', 'z'); act('hxend'); } else render(); });
+
 function modal(v) {
   const m = $('#modal'), s = $('#sheet');
   if (v.event) { m.style.display = 'block'; s.innerHTML = `<h2>${esc(v.event.title)}</h2><p>${lx(v.event.text)}</p><div class="opts">${v.event.choices.map((c, i) => `<button ${i === 0 ? 'class="go"' : ''} data-ev="${i}">${esc(c.label)}</button>`).join('')}</div>`; return; }
-  if (v.notice && v.notice.id > seenNotice && !['prebattle', 'turning', 'live', 'calls', 'result', 'encounter', 'scene'].includes(v.state)) { m.style.display = 'block'; s.innerHTML = `<h2>${esc(v.notice.title)}</h2><div class="log">${v.notice.lines.map(l => `<p class="${l.kind === 'good' ? 'good' : l.kind === 'bad' ? 'bad' : ''}">${lx(l.text)}</p>`).join('')}</div><button class="go" data-notice="${v.notice.id}" style="width:100%;margin-top:8px">Continue</button>`; return; }
+  if (v.notice && v.notice.id > seenNotice && !['prebattle', 'turning', 'live', 'calls', 'hex', 'result', 'encounter', 'scene'].includes(v.state)) { m.style.display = 'block'; s.innerHTML = `<h2>${esc(v.notice.title)}</h2><div class="log">${v.notice.lines.map(l => `<p class="${l.kind === 'good' ? 'good' : l.kind === 'bad' ? 'bad' : ''}">${lx(l.text)}</p>`).join('')}</div><button class="go" data-notice="${v.notice.id}" style="width:100%;margin-top:8px">Continue</button>`; return; }
   if (heartOpen && v.heart && v.state === 'camp') { const h = v.heart; m.style.display = 'block'; s.innerHTML = `<div class="row" style="justify-content:flex-start;gap:8px">${ic('heart', 32)}<h2 style="margin:0">Heart: ${h.now} (${h.word})</h2></div>
     <p>Heart is how willing the men are to fight for you.</p>
     <div class="log"><p>${h.fight > 0 ? `In a fight the company is <b class="good">${h.fight}% stronger</b> than at a steady heart of ${h.rest}.` : h.fight < 0 ? `In a fight the company is <b class="bad">${-h.fight}% weaker</b> than at a steady heart of ${h.rest}.` : 'In a fight the company is neither stronger nor weaker for it.'}</p><p>The higher it is, the longer the men hold their nerve when a fight goes badly.</p><p>${h.desert ? '<b class="bad">Men are slipping away.</b> That goes on while heart is below 25.' : 'Below 25, men start to slip away.'}</p><p>${h.fading ? `Good heart fades toward ${h.rest} as the days pass.` : `Above ${h.rest}, heart fades as the days pass.`} Wins, feasts and proper funerals lift it. Deaths, defeats and hunger lower it.</p>${h.wage != null ? `<p>${h.wage < 0 ? `The men ask <b class="good">${-h.wage}% less</b> in wages than at a steady heart.` : h.wage > 0 ? `The men ask <b class="bad">${h.wage}% more</b> in wages than at a steady heart.` : 'The men ask the usual wage.'}</p><p>${h.check > 0 ? `When you try something by skill, the men's backing adds up to about <b class="good">${h.check}</b> to your chance in a hundred.` : h.check < 0 ? `When you try something by skill, the men's doubt takes up to about <b class="bad">${-h.check}</b> from your chance in a hundred.` : 'The men neither help nor hinder what you try by skill.'}</p><p>${h.shut ? '<b class="bad">Nobody in a hiring hall will sign on</b> with a company whose heart is below 25.' : h.sign < 0 ? `New men sign on for <b class="good">${-h.sign}% less</b>.` : h.sign > 0 ? `New men want <b class="bad">${h.sign}% more</b> to sign on.` : 'New men sign on for the usual fee. Below 40 they want more, and from 80 they take less.'}</p>` : ''}</div>
@@ -1375,6 +1390,7 @@ function modal(v) {
     <button class="go" data-heartx="1" style="width:100%;margin-top:8px">Close</button>`; return; }
   if (v.state === 'scene' && v.scene) { m.style.display = 'block'; s.innerHTML = sceneSheet(v); return; }
   if (v.state === 'encounter' && v.enc) { m.style.display = 'block'; s.innerHTML = encSheet(v); return; }
+  if (v.state === 'hex') { m.style.display = 'none'; hexShow(v); return; }
   if (v.state === 'calls' && v.battle && v.battle.calls) { m.style.display = 'block'; KV.show(v); return; }
   if (v.state === 'live' && v.battle && v.battle.live) { m.style.display = 'block'; if (!document.getElementById('lfield') || LV.bid !== v.battle.bid) s.innerHTML = liveSheet(v); else { LV.L = v.battle.live; LV.b = v.battle; if (LV.t > LV.L.endT) LV.t = LV.L.endT; LV.ended = LV.ended && LV.t >= LV.L.endT; } liveStartDraw(); return; }
   const b = v.battle;
@@ -1382,7 +1398,7 @@ function modal(v) {
   m.style.display = 'block';
   const vs = `<div class="vs"><div class="side">${ic('company', 32)}<br>Your side<b>${b.result ? Math.round(b.P0) : b.now}</b>${b.round && !b.result ? `<span class="dim small">from ${Math.round(b.P0)}</span>` : ''}</div><b>vs</b><div class="side">${ic('skull', 32)}<br>${esc(cap1(b.foe))}<b>${Math.round(b.E)}</b><div class="hp"><i style="width:${Math.round(b.enemyLeft * 100)}%"></i></div></div></div>`;
   const log = b.log.length ? `<div class="log">${b.log.map(l => `<p>${lx(l)}</p>`).join('')}</div>` : '';
-  const head = `<h2>${esc(b.title)}</h2><p class="dim small" style="margin:0">${CTXNAME[b.ctx] || ''} · ${b.callsNext || b.calls || b.callsDone ? 'captain\'s calls' : b.round ? `round ${b.round} of ${b.rounds}` : `up to ${b.rounds} rounds`} · odds <span class="risk r-${b.risk}">${b.risk}</span></p>`;
+  const head = `<h2>${esc(b.title)}</h2><p class="dim small" style="margin:0">${CTXNAME[b.ctx] || ''} · ${b.hexNext || b.hexDone ? 'fought on the map' : b.callsNext || b.calls || b.callsDone ? 'captain\'s calls' : b.round ? `round ${b.round} of ${b.rounds}` : `up to ${b.rounds} rounds`} · odds <span class="risk r-${b.risk}">${b.risk}</span></p>`;
   /* the outcome comes in screens: the enemy, then your men (the fallen first), then pay. Older saves mid-result keep the one screen. */
   const split = v.state === 'result' && b.logAt != null;
   if (split && resPg.bid !== b.bid) resPg = { bid: b.bid, i: 0 };
@@ -1408,11 +1424,11 @@ function modal(v) {
     const scene = bart(b, b.result === 'loss' ? 'defeat' : b.result === 'withdrew' ? 'retreat' : 'victory');
     s.innerHTML = `${scene || '<canvas id="bfield" class="bfield" width="192" height="87"></canvas>'}<p class="bcall" id="bcall"></p><div style="text-align:center">${scene ? '' : ic(b.result === 'loss' ? 'skull' : b.result === 'withdrew' ? 'march' : 'star', 48)}<h2 class="${b.result === 'loss' ? 'bad' : b.result === 'win' || b.result === 'yield' ? 'good' : ''}">${t}</h2><p class="dim">${esc(b.title)}</p></div>${log}${b.callsDone ? '<ul class="kverd" id="kverd"></ul>' : ''}<button class="go" data-done="1" style="width:100%;margin-top:8px">Back to the march</button>`; drawBattle(b); if (b.callsDone) KV.verdicts(b);
   } else {
-    const q = v.state === 'prebattle' ? (b.callsNext ? 'How do you start it? After that the fight runs, and stops when it needs your call.' : 'How do you start it?') : 'What now?';
+    const q = v.state === 'prebattle' ? (b.hexNext ? 'What do you do?' : b.callsNext ? 'How do you start it? After that the fight runs, and stops when it needs your call.' : 'How do you start it?') : 'What now?';
     const so = b.standoff ? `<div class="standoff"><p class="foe">${ic('skull', 24)} ${esc(b.standoff.foe)}</p><p class="ours">${ic('sword', 24)} ${esc(b.standoff.ours)}</p></div>` : '';
     const tw = b.twist && v.state === 'prebattle' ? `<p class="twist">${ic('skull', 20)} ${esc(b.twist)}</p>` : '';
     const opener = v.state === 'prebattle' ? bart(b, b.ctx === 'battle' ? 'start' : 'skirmish') : '';   /* the picture alone opens the fight; the field comes with the fight */
-    s.innerHTML = `${head}${opener || '<canvas id="bfield" class="bfield" width="192" height="87"></canvas>'}<p class="bcall" id="bcall"></p>${tw}${so}${vs}${log}<p style="font-size:18px;margin:8px 0 2px"><b>${q}</b></p><div class="opts">${b.opts.map(o => `<button data-choose="${o.k}"><b>${esc(o.t)}</b><span>${esc(o.d)}</span></button>`).join('')}${b.grps && b.grps.length ? grpBox(b.grps, b.callsNext) : ''}${v.state === 'turning' ? `<button data-choose="pull"><b>Pull back</b><span>Get the company out now; keep what you have.</span></button>` : ''}</div>`; drawBattle(b);
+    s.innerHTML = `${head}${opener || (b.hexNext ? '' : '<canvas id="bfield" class="bfield" width="192" height="87"></canvas>')}<p class="bcall" id="bcall"></p>${tw}${so}${vs}${log}<p style="font-size:18px;margin:8px 0 2px"><b>${q}</b></p><div class="opts">${b.opts.map(o => `<button data-choose="${o.k}"><b>${esc(o.t)}</b><span>${esc(o.d)}</span></button>`).join('')}${b.grps && b.grps.length ? grpBox(b.grps, b.callsNext) : ''}${v.state === 'turning' ? `<button data-choose="pull"><b>Pull back</b><span>Get the company out now; keep what you have.</span></button>` : ''}</div>`; drawBattle(b);
   }
 }
 document.addEventListener('change', e => { const c = e.target.closest('[data-bandman]'); if (!c || !pickBand) return; const id = c.dataset.bandman; pickBand.men = c.checked ? [...new Set([...pickBand.men, id])] : pickBand.men.filter(x => x !== id); render(); });

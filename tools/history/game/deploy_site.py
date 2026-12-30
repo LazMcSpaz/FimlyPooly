@@ -13,9 +13,11 @@ OUT = os.path.join(SITE, 'public', 'sellswords')
 ROADS = os.path.join(SITE, 'public', 'roads')
 BUILD = os.path.join(GAME, 'build')
 FILES = ['game.js', 'sim.bundle.js', 'sim2.bundle.js', 'sim3.bundle.js', 'sim4.bundle.js', 'sim5.bundle.js', 'sim6.bundle.js', 'sim7.bundle.js', 'worldmap.js']
+BATTLE = ['battle/' + f for f in sorted(os.listdir(os.path.join(BUILD, 'battle')))]  # hex battles: rules, screen and art, all kept offline
+FILES += BATTLE
 ICON_SRC = os.path.join(GAME, 'site_icons')  # icon-180/192/512.png
 
-os.makedirs(OUT, exist_ok=True)
+os.makedirs(os.path.join(OUT, 'battle'), exist_ok=True)
 for f in FILES:
     shutil.copy(os.path.join(BUILD, f), os.path.join(OUT, f))
 for f in ['icon-180.png', 'icon-192.png', 'icon-512.png']:
