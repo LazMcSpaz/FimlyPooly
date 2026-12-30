@@ -16,7 +16,7 @@ open(G+'/build/index_t.html','w').write(s.replace('{ ...o, theme:', '{ ...o, tes
 print(len(s))
 shutil.copy(G+'/game.js', G+'/build/game.js')
 os.makedirs(G+'/build/battle',exist_ok=True)   # hex battles: rules load with the page, pictures with the first fight
-for f in ['maps.js','engine.js','ai.js','pieces.js','screen.js']: shutil.copy(G+'/hexbattle/'+f, G+'/build/battle/'+f)
+for f in ['maps.js','engine.js','place.js','ai.js','pieces.js','screen.js']: shutil.copy(G+'/hexbattle/'+f, G+'/build/battle/'+f)
 for f in glob.glob(G+'/hexbattle/art/*'): shutil.copy(f, G+'/build/battle/')
 # the page loads build/game.js: keep it the same as the source
 

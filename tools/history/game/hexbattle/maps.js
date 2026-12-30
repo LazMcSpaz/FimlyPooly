@@ -2,12 +2,13 @@
 
    ONE FUNCTION matters: buildMap(o) -> map
      o = { kind,      what the fight is: field ambush escort raid relic rescue beast delve walls
-           ctx,       { terrain, people, night, foe } anything known about the place (terrain = the overland name, e.g. 'forest')
+           ctx,       the place card from place.js (battlekit/CONTRACT.md): land, near, season, town, site..; any part may be missing
            culture,   roduro | horaro | qotiro | tadoro | generic: whose buildings stand here
            seed,      whole number; the same o always gives the same map
            foeKind,   outlaw house guard dead pack great
            goal,      rout hold grab rescue raid cart (what the engine will ask for; see goals below)
-           size }     0 small (9x13), 1 middle (11x15), 2 large (13x17)
+           fight,     the fight's own whole number: only for where people start and small clutter (seed belongs to the place)
+     size }     0 small (9x13), 1 middle (11x15), 2 large (13x17)
      map = { w, h,
              cells:  { 'q,r': { t: terrain type (a BKGround.TYPES key), h: level 0|1|2 } }   every hex of the board
              pieces: [{ id, yaw, q, r }]   art pieces; what they block comes ONLY from the piece data (PIECES)
