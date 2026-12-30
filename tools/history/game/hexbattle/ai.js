@@ -2,7 +2,7 @@
    the difficulty is measured with) choose through the same small set of values. Pure: only the battle's own dice. */
 (function (root) {
   const E = (root && root.HexEngine) || require('./engine.js');
-  const { P, FOES, options, forecast, reach, canStop, moveOf, at, active, steady, has, cover, nbs, D, height, act, canShoot, shoveOdds, shoveTo, ev, say, rnd, clash, land, occ, walk, shake, face } = E;
+  const { P, FOES, options, forecast, reach, canStop, moveOf, at, active, steady, has, cover, nbs, D, height, act, canShoot, shoveOdds, shoveTo, ev, say, rnd, touch, ridge, field, clash, land, occ, walk, shake, face } = E;
   const hpOf = g => g.men.reduce((s, m) => s + m.hp, 0);
   const seen = (S, g) => S.groups.filter(x => x.s !== g.s && active(x) && !x.hid);
 
@@ -12,7 +12,7 @@
   const nearestFoe = (S, g, i) => { let b = 99; for (const e of seen(S, g)) if (!e.broke) b = Math.min(b, D(S, i, e.i)); return b; };
 
   /* best blow from hex i: { v, k, t } */
-  function blow(S, g, i, W) { let b = null; const L = seen(S, g); for (const B of L) { const d = D(S, i, B.i); let what = d === 1 ? 'strike' : null; if (!what && has(g, 'archer').length && canShoot(S, g, B, i)) what = 'shoot'; if (!what) continue; const f = forecast(S, g, B, what, i); let v = f.hits * W.hit - f.back * W.back + (f.kills ? 1.6 : 0) + (B.nv < 40 && !B.broke ? .5 : 0) + (f.flank ? .5 : 0); if (B.broke) v *= .35; if (has(B, 'archer').length * 2 > B.men.length && what === 'strike') v += .7; if (B.carry) v += 3; if (B.men.some(m => m.boss) && !B.big) v += .4;
+  function blow(S, g, i, W) { let b = null; const L = seen(S, g); for (const B of L) { let what = touch(S, i, B.i) ? 'strike' : null; if (!what && has(g, 'archer').length && canShoot(S, g, B, i)) what = 'shoot'; if (!what) continue; const f = forecast(S, g, B, what, i); let v = f.hits * W.hit - f.back * W.back + (f.kills ? 1.6 : 0) + (B.nv < 40 && !B.broke ? .5 : 0) + (f.flank ? .5 : 0); if (B.broke) v *= .35; if (has(B, 'archer').length * 2 > B.men.length && what === 'strike') v += .7; if (B.carry) v += 3; if (B.men.some(m => m.boss) && !B.big) v += .4;
       if (g.s === 1 && B.men.some(m => m.cap)) v += .2; if (!b || v > b.v) b = { v, k: 'attack', t: B.n, what, f }; } return b; }
 
   /* what the player's side is trying to reach: { i, w } */
@@ -40,17 +40,19 @@
   function pickHex(S, g, W, mood, bow) { const R = reach(S, g), G = S.G, cur = g.i; let best = cur, bv = -1e9; const A = g.s === 0 ? aim(S, g) : null, near0 = nearestFoe(S, g, cur), eng = near0 === 1; S.moving = g;
     const friends = S.groups.filter(o => o !== g && o.s === g.s && steady(o) && !o.hid), foes = seen(S, g).filter(e => !e.broke), bodies = g.s === 0 ? S.bodies.filter(b => !b.m.cap) : [];
     const hold = mood === 'hold' && !S.alarm && near0 > 5, away = foes.length && foes.every(e => e.s === 1 && (e.mood === 'hold' || has(e, 'archer').length * 2 > e.men.length)); if (hold) { S.moving = null; return cur; }
+    const walk = field(S, g, foes.map(e => e.i)), toAim = A ? field(S, g, [A.i]) : null, brutes = has(g, 'brute').length; const edge = i => G[i].h > 0 && nbs(S, i).some(k => ridge(S, i, k) && height(G[k]) < height(G[i])), gate = i => G[i].h > 0 && nbs(S, i).some(k => G[k].h < G[i].h && !G[k].full && !ridge(S, i, k));   /* a ridge edge to shoot from, a slope top to hold */
     const calm = g.s === 0 && !A && !away && S.turn < 5; const range = P.range;
     for (const k in R) { const i = +k; if (i !== cur && !canStop(S, g, i)) continue; const r = R[k], c = G[i]; let v = 0; const b = blow(S, g, i, W), d = nearestFoe(S, g, i);
-      if (b) v += Math.max(-.2, b.v) * 1.5; v -= r.blows * (g.s ? .8 : 1.3) * Math.min(3, g.men.length * .4); v += height(c) * .25; if (S.fires[i]) v -= 4; if (c.water) v -= .4;
+      if (b) v += Math.max(-.2, b.v) * 1.5; v -= r.blows * (g.s ? .8 : 1.3) * Math.min(3, g.men.length * .4); v += height(c) * .25; if (S.fires[i]) v -= 4; if (c.water) v -= .4; if (bow && edge(i)) v += .5; if (!bow && mood !== 'rush' && gate(i)) v += .35;
+      if (brutes && !g.acts.shove) { const was = g.i; g.i = i; for (const B of foes) if (!B.big && touch(S, i, B.i)) { const T = shoveTo(S, g, B).k; if (T === 'drop' || T === 'pit' || T === 'fire' || T === 'water') { v += .9 * shoveOdds(S, g, B); break; } } g.i = was; }
       const dn = danger(S, g, i); v -= dn * W.danger * (b ? .6 : g.s ? .5 : 1);
       if (bow) { if (d === 1) v -= 2.2; else if (d <= range) v += .6; else v -= (d - range) * (g.s === 0 && calm ? .2 : .5); if (friends.some(o => D(S, o.i, i) <= 1)) v += .3; v += cover(S, i, cur) * .15; }
-      else if (mood === 'rush') { if (!b) v -= d * .6; } else if (mood === 'line') { if (!b) v -= d * .45; v += friends.filter(o => D(S, o.i, i) === 1).length * .3; if (!b && d <= 3 && S.turn < 6) v -= .4; }
-      else if (mood === 'hold') { if (!b) v -= d * .3; v -= D(S, i, g.post == null ? cur : g.post) * .22; v += c.cover * .3; }
+      else if (mood === 'rush') { if (!b) v -= Math.min(30, walk[i]) * .6; } else if (mood === 'line') { if (!b) v -= Math.min(30, walk[i]) * .45; v += friends.filter(o => D(S, o.i, i) === 1).length * .3; if (!b && d <= 3 && S.turn < 6) v -= .4; }
+      else if (mood === 'hold') { if (!b) v -= Math.min(30, walk[i]) * .3; v -= D(S, i, g.post == null ? cur : g.post) * .22; v += c.cover * .3; }
       else if (mood === 'circle') { if (b) { v += b.f.flank ? 1.2 : 0; const pals = friends.filter(o => D(S, o.i, S.groups[b.t].i) <= 4).length; if (!pals && friends.length && S.turn < 6) v -= 1.6; } else { v -= Math.abs(d - (S.turn > 5 ? 1 : 3)) * .5; const side = foes[0] ? Math.abs(c.c - G[foes[0].i].c) : 0; v += Math.min(3, side) * .15; } }
       else { /* the sergeant: keep the line together, let them come onto braced men, take a good blow when it is there */
-        v += Math.min(2, friends.filter(o => D(S, o.i, i) === 1).length) * .35 + c.cover * .22; if (!b && !A) v -= calm ? (d > 5 ? (d - 5) * .22 : 0) : d * .4; for (const x of bodies) { const dd = D(S, i, x.i); if (dd <= 1) v += 1.7 - x.t * .25; } if (g.nv < 26 && eng && d > 2) v += 1; }
-      if (A) { v -= D(S, i, A.i) * A.w; if (A.must && b) v -= 1; } if (S.goal.k === 'hold' && g.s === 0) { const wr = S.H - 5; v -= Math.max(0, wr - c.r) * 1.2 + Math.abs(c.r - wr) * .2; if (S.gaps && S.gaps.includes(i)) v += .7; }
+        v += Math.min(2, friends.filter(o => D(S, o.i, i) === 1).length) * .35 + c.cover * .22; if (!b && !A) v -= calm ? (d > 5 ? (d - 5) * .22 : 0) : Math.min(30, walk[i]) * .4; for (const x of bodies) { const dd = D(S, i, x.i); if (dd <= 1) v += 1.7 - x.t * .25; } if (g.nv < 26 && eng && d > 2) v += 1; }
+      if (A) { v -= Math.min(toAim[i], 30) * A.w; if (A.must && b) v -= 1; } if (S.goal.k === 'hold' && g.s === 0) { const wr = S.H - 5; v -= Math.max(0, wr - c.r) * 1.2 + Math.abs(c.r - wr) * .2; if (S.gaps && S.gaps.includes(i)) v += .7; }
       if (g.s === 1 && g.s && S.cart && !S.cart.lost && !S.cart.out) { const dc = D(S, i, S.cart.i); if (dc === 1) v += .8; else v -= dc * .12; }
       for (const o of S.groups) if (o.s === 0 && o.carry && g.s === 1) v -= D(S, i, o.i) * .3; v -= r.c * .02; if (i === cur) v += .15; if (v > bv + 1e-9) { bv = v; best = i; } }
     S.moving = null; return best; }
@@ -73,7 +75,7 @@
   function plan(S) { if (S.end) return null; if (S.phase === 'deploy') return E.deployTok(E.suggest(S)); const L = S.groups.filter(g => g.s === 0 && steady(g)); const near = g => nearestFoe(S, g, g.i) - (has(g, 'archer').length * 2 > g.men.length ? 5 : 0); L.sort((a, b) => near(a) - near(b)); for (const g of L) { const a = next(S, g); if (a) return E.tok(g, a.k, a.t); } return 'e'; }
   function finishFight(S) { let n = 0; while (!S.end && n++ < 900) { const t = plan(S); if (t === 'e') { E.endTurn(S); continue; } const g = S.groups[E.A62.indexOf(t[1])], a = next(S, g); if (!a || !act(S, g, a.k, a.t)) { g.ap = 0; g.mvd = true; } else E.checkEnd(S); } }
   /* everyone still standing makes for our edge; it can take a few turns, and the enemy does not wait */
-  function retreat(S) { for (let n = 0; n < 9 && !S.end; n++) { for (const g of S.groups.filter(x => x.s === 0 && steady(x))) { if (S.edge.includes(g.i)) { act(S, g, 'leave'); continue; } if (g.mvd) continue; const R = reach(S, g); let b = g.i, bv = 1e9; for (const k in R) { const i = +k; if (i !== g.i && !canStop(S, g, i)) continue; const v = Math.min(...S.edge.map(e => D(S, i, e))) * 10 + R[k].blows * 5; if (v < bv) { bv = v; b = i; } } if (b !== g.i) act(S, g, 'move', b); if (steady(g) && S.edge.includes(g.i) && g.ap > 0) act(S, g, 'leave'); else if (steady(g) && g.ap > 0) act(S, g, 'brace'); } E.checkEnd(S); if (!S.end) E.endTurn(S); } if (!S.end && !S.groups.some(g => g.s === 0 && steady(g))) E.checkEnd(S); }
+  function retreat(S) { for (let n = 0; n < 9 && !S.end; n++) { for (const g of S.groups.filter(x => x.s === 0 && steady(x))) { if (S.edge.includes(g.i)) { act(S, g, 'leave'); continue; } if (g.mvd) continue; const R = reach(S, g), home = field(S, g, S.edge); let b = g.i, bv = 1e9; for (const k in R) { const i = +k; if (i !== g.i && !canStop(S, g, i)) continue; const v = home[i] * 10 + R[k].blows * 5; if (v < bv) { bv = v; b = i; } } if (b !== g.i) act(S, g, 'move', b); if (steady(g) && S.edge.includes(g.i) && g.ap > 0) act(S, g, 'leave'); else if (steady(g) && g.ap > 0) act(S, g, 'brace'); } E.checkEnd(S); if (!S.end) E.endTurn(S); } if (!S.end && !S.groups.some(g => g.s === 0 && steady(g))) E.checkEnd(S); }
 
   const API = { foeTurn, intents, plan, next, finishFight, retreat, danger, blow };
   if (root) root.HexAI = API; if (typeof module !== 'undefined') module.exports = API;

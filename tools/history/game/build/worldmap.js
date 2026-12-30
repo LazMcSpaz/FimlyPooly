@@ -351,6 +351,7 @@
         boxes.push({ b: blit(FOE, fx2, fy2), n: h.name, rank: -1 }); pts.push({ n: h.name, x: fx2, y: fy2, foe: 1 }); ctx.globalAlpha = 1; }
       // the player
       if (st.here) { const [hx, hy] = toS(st.here), own = boxes.find(o => o.n === st.here.name && o.rank < 5), hr = Math.max(15, own ? Math.hypot(own.b[2], own.b[3]) / 2 - 1 : 0); ctx.lineWidth = 6; ctx.strokeStyle = K; ctx.beginPath(); ctx.arc(hx, hy, hr, 0, 7); ctx.stroke(); ctx.lineWidth = 3.2; ctx.strokeStyle = Au[2]; ctx.beginPath(); ctx.arc(hx, hy, hr, 0, 7); ctx.stroke();
+        if (st.here.colour) { const fx = Math.round(hx + hr * 0.72 + 9), fy = Math.round(hy + hr * 0.72 - 22); ctx.fillStyle = K; ctx.fillRect(fx - 1, fy - 1, 17, 11); ctx.fillRect(fx - 1, fy - 1, 4, 24); ctx.fillStyle = st.here.colour; ctx.fillRect(fx + 1, fy + 1, 13, 7); } /* the company's colour on a pennant */
         const b = blit(HERO, hx + hr * 0.72, hy + hr * 0.72); boxes.push({ b: [hx - hr - 3, hy - hr - 3, hr * 2 + 6, hr * 2 + 6], n: st.here.name || '\u0000here', rank: -1 }, { b, n: st.here.name || '\u0000here', rank: -1 }); }
       // labels: priority order, never overlapping each other or the icons; villages give way first
       labels = []; const placed = [], hit = (a, b) => a[0] < b[0] + b[2] && a[0] + a[2] > b[0] && a[1] < b[1] + b[3] && a[1] + a[3] > b[1];

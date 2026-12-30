@@ -126,11 +126,11 @@ function grid(map){
   var ks=Object.keys(map.cells),r0=1e9,r1=-1e9,c0=1e9,c1=-1e9,L=[];
   ks.forEach(function(k){var a=k.split(','),q=+a[0],r=+a[1],c=q+(r>>1),e=map.cells[k];L.push([q,r,e]);r0=Math.min(r0,r);r1=Math.max(r1,r);c0=Math.min(c0,c);c1=Math.max(c1,c);});
   var PAD=4,NC=c1-c0+1+PAD*2,NR=r1-r0+1+PAD*2,n=NC*NR;
-  var G={r0:r0-PAD,c0:c0-PAD,NC:NC,NR:NR,n:n,t:new Int8Array(n).fill(-1),h:new Uint8Array(n),fl:new Int8Array(n).fill(-1),und:new Int8Array(n*6),real:new Uint8Array(n),q:new Int16Array(n),r:new Int16Array(n)};
+  var G={r0:r0-PAD,c0:c0-PAD,NC:NC,NR:NR,n:n,t:new Int8Array(n).fill(-1),h:new Uint8Array(n),fl:new Int8Array(n).fill(-1),und:new Int8Array(n*6),real:new Uint8Array(n),ramp:new Uint8Array(n),q:new Int16Array(n),r:new Int16Array(n)};
   G.at=function(q,r){var y=r-G.r0,x=q+(r>>1)-G.c0;return(y<0||x<0||y>=NR||x>=NC)?-1:y*NC+x;};
   var y,x,i,d;for(y=0;y<NR;y++)for(x=0;x<NC;x++){i=y*NC+x;G.r[i]=y+G.r0;G.q[i]=x+G.c0-((y+G.r0)>>1);}
   G.nb=new Int32Array(n*6);for(i=0;i<n;i++)for(d=0;d<6;d++)G.nb[i*6+d]=G.at(G.q[i]+DIR[d][0],G.r[i]+DIR[d][1]);
-  L.forEach(function(l){var i=G.at(l[0],l[1]),t=IDX[l[2].t];if(t===undefined)t=0;G.t[i]=t;G.h[i]=l[2].h||0;G.real[i]=1;});
+  L.forEach(function(l){var i=G.at(l[0],l[1]),t=IDX[l[2].t];if(t===undefined)t=0;G.t[i]=t;G.h[i]=l[2].h||0;G.ramp[i]=l[2].ramp?1:0;G.real[i]=1;});
   function kind(t){return t===DEEP||t===SHAL?1:t===CHAS?2:t===ROAD?3:t===PLANK?4:0;}
   G.kind=kind;
   // what a deck stands over
@@ -165,9 +165,12 @@ function grid(map){
   return G;
 }
 /* ---------------- ribbons and basins: half-size field, positive inside ---------------- */
-function field(G,F,has,rad,join){
+function field(G,F,has,rad,join,ease){
   var W=F.W,H=F.H,a=new Float32Array(W*H).fill(-99),i,d;
-  function ctr(i){return [HW*(G.q[i]+G.r[i]/2),ROW*G.r[i]];}
+  function mid(i){return [HW*(G.q[i]+G.r[i]/2),ROW*G.r[i]];}
+  // ease zigzags: a hex with just two neighbours in the ribbon leans toward the line between them
+  function ctr(i){var c=mid(i);if(!ease)return c;var L=[];for(var d=0;d<6;d++){var j=G.nb[i*6+d];if(j>=0&&(has(j)||join&&join(i,j)))L.push(d);}
+    if(L.length!==2||L[1]-L[0]===1||L[1]-L[0]===5)return c;var a=mid(G.nb[i*6+L[0]]),b=mid(G.nb[i*6+L[1]]);return [c[0]+((a[0]+b[0])/2-c[0])*ease,c[1]+((a[1]+b[1])/2-c[1])*ease];}
   function caps(p,q,ra,rb){
     var R=Math.max(ra,rb)+12,x0=Math.max(0,Math.floor((Math.min(p[0],q[0])-R-F.ox)/2)),x1=Math.min(W-1,Math.ceil((Math.max(p[0],q[0])+R-F.ox)/2)),
       y0=Math.max(0,Math.floor(((Math.min(p[1],q[1])-R)*SE-F.oy)/2)),y1=Math.min(H-1,Math.ceil(((Math.max(p[1],q[1])+R)*SE-F.oy)/2));
@@ -205,7 +208,7 @@ function paint(map,opt){
   var flat=new Uint32Array(W*H),cell=new Int16Array(W*H),typ=new Uint8Array(W*H),anim=[];
   var isW=function(i){return G.fl[i]===DEEP||G.fl[i]===SHAL;},isC=function(i){return G.fl[i]===CHAS;},isR=function(i){return G.t[i]===ROAD;};
   var JR={};[PLANK,IDX.stonefloor,IDX.dirt,IDX.gravel].forEach(function(t){JR[t]=1;});
-  var fw=field(G,F,isW,function(i){return G.fl[i]===DEEP?36:29;}),fc=field(G,F,isC,function(){return 37;}),fr=field(G,F,isR,function(){return 17;},function(i,j){return JR[G.t[j]];});
+  var fw=field(G,F,isW,function(i){return G.fl[i]===DEEP?36:29;},null,.3),fc=field(G,F,isC,function(){return 37;}),fr=field(G,F,isR,function(){return 17;},function(i,j){return JR[G.t[j]];},.5);
   var deep=fw?soft(G,F,function(i){return G.fl[i]===DEEP?1:G.fl[i]===SHAL?0:-1;},34):null;
   var anyFluid=fw||fc;
   var sx=(seed*131)&M,sy=(seed*197)&M,tp=KEYS.map(function(k){var p=P[k];return p?{r:RP[p.r],r2:p.r2?RP[p.r2]:null,th:p.r2?(p.th-.5)*5.2:0,a:p.a*.2,b:p.b*.42,m:p.m*.3,c:p.c*.55,vs:p.vs?1/p.vs:0,vt:p.vt||0,sm:p.sm||0,sd:p.sd||0,off:.5+(p.off||0),hi:p.hi}:null;});
@@ -276,10 +279,20 @@ function paint(map,opt){
   // lift per pixel; roads and worn ground climb as ramps
   var out,LV=null;
   if(mh){
-    LV=new Uint8Array(W*H);var ramp=null;
-    if(fr){for(i=0;i<G.n&&!ramp;i++)if(isR(i))for(d=0;d<6;d++){k=G.nb[i*6+d];if(k>=0&&isR(k)&&lift[k]!==lift[i])ramp=1;}
-      if(ramp)ramp=soft(G,F,function(i){return isR(i)?lift[i]:-1;},26);}
-    for(y=0;y<H;y++)for(x=0,o=y*W;x<W;x++){var lv=lift[cell[o+x]];if(typ[o+x]===ROAD){if(ramp)lv=ramp(x,y)+.5|0;}else if(lv&&(typ[o+x]===SHAL||typ[o+x]===CHAS)&&G.fl[cell[o+x]]<0)lv=low(cell[o+x]);LV[o+x]=lv;}
+    LV=new Uint8Array(W*H);var ramp=fr?soft(G,F,function(i){return isR(i)?lift[i]:-1;},26):null;
+    // slopes: for every hex, which of its six edges run smoothly into a neighbour of another level (road to road, or either is a ramp)
+    var SL=new Int8Array(G.n*6),hasS=new Uint8Array(G.n),j;
+    for(i=0;i<G.n;i++)for(d=0;d<6;d++){j=G.nb[i*6+d];if(j<0||G.h[i]===G.h[j]||!(G.ramp[i]||G.ramp[j]||isR(i)&&isR(j))||G.fl[i]>=0||G.fl[j]>=0||TYPES[KEYS[G.t[i]]].rise||TYPES[KEYS[G.t[j]]].rise)continue;SL[i*6+d]=lift[j]-lift[i];hasS[i]=1;}
+    for(y=0;y<H;y++){var wyy=(y+oy)/SE,tyy=((Math.floor(wyy)+sy)&M)*N;for(x=0,o=y*W;x<W;x++){var ce=cell[o+x],lv=lift[ce],tt=typ[o+x];
+      if(tt===ROAD){lv=ramp(x,y)+.5|0;if(hasS[ce])grade(o+x,ce,x,y,lv,0);}
+      else if((tt===SHAL||tt===CHAS)){if(lv&&G.fl[ce]<0)lv=low(ce);}
+      else if(hasS[ce]){var K1=tyy+((x+ox+sx)&M),lx_=x+ox+wxT[K1]-HW*(G.q[ce]+G.r[ce]/2),ly_=wyy+wyT[K1]-ROW*G.r[ce],sw=0,sd=0,mx=0,wd=0;
+        for(d=0;d<6;d++){var dl=SL[ce*6+d];if(!dl)continue;var ux=CORN[d][0],uy=CORN[d][1],UL=ux*ux+uy*uy,p1=(lx_*ux+ly_*uy)/UL,q1=(ly_*ux-lx_*uy)/Math.sqrt(UL),w1=(p1-.1)*2.5;if(w1<=0)continue;if(w1>1)w1=1;w1=w1*w1*(3-2*w1);
+          // the cut narrows to the shared edge, unless the next edge round is a slope as well
+          var nb_=SL[ce*6+(q1>0?(d+1)%6:(d+5)%6)];if(!nb_){var f1=(25-Math.abs(q1))/7;if(f1<=0)continue;if(f1<1)w1*=f1;}
+          sw+=w1;sd+=w1*dl;if(w1>mx)mx=w1;if(Math.abs(q1)<15)wd=Math.max(wd,Math.min(1,(p1-.04)*7)*(1-Math.abs(q1)/15));}
+        if(sw>0){lv=lv+sd/sw*mx*.5+.5|0;grade(o+x,ce,x,y,lv,wd);}}
+      LV[o+x]=lv;}}
     sides();
     out=raise();
   }else out=flat.subarray(0,W*OH);
@@ -289,6 +302,10 @@ function paint(map,opt){
   img.anim=an;return img;
 
   /* ---- raised ground ---- */
+  // a slope is trodden down its middle and has faint steps across it, so it reads as the way up
+  function grade(i,ce,x,y,lv,wd){var t=typ[i],c=flat[i],m=lv%12;
+    if(wd>0&&t!==IDX.rock&&t!==IDX.scree&&t!==IDX.stonefloor&&t!==IDX.cavefloor&&t!==IDX.sand&&t!==IDX.gravel&&t!==IDX.dirt){var K=((Math.floor((y+oy)/SE)+sy)&M)*N+((x+ox+sx)&M),n=wd*1.9+med[K]*.12+fine[K]*.1;if(n>.5){var z=(.5+tone[K]*.1+fine[K]*.1)*5+BAY[(y&3)*4+(x&3)]|0;c=mix(c,(t===SNOW?RP.gravel:RP.dirt)[z<0?0:z>5?5:z],n>.8?.85:.62);}else if(n>.36)c=mul(c,.74);}
+    if(m===3||m===7||m===10)c=mul(c,wd>.3?.74:.88);else if(m===4||m===8)c=mul(c,wd>.3?1.18:1.08);flat[i]=c;}
   function low(i){var m=lift[i],d,j;for(d=0;d<6;d++){j=G.nb[i*6+d];if(j>=0&&G.fl[j]>=0&&lift[j]<m)m=lift[j];}return m;}
   function style(o){var t=typ[o],c=G.t[cell[o]];return c===IDX.cliff?'rock':c===IDX.cavewall?'cave':t===SHAL&&G.fl[cell[o]]>=0?'fall':t===SHAL||t===CHAS?'rock':P[KEYS[t]].face;}
   // left and right flanks of a raised block slope in over a few pixels, so they show a face too
@@ -304,20 +321,26 @@ function paint(map,opt){
           var z=v*5+BAY[(y&3)*4+(X&3)]|0;flat[i]=(st==='earth'||st==='turf'&&hi-lo<16?RP.earth:RP.wall)[z<0?0:z>5?5:z];}}}
   }
   function raise(){
-    var O=new Uint32Array(W*OH),x,y,o;
+    var O=new Uint32Array(W*OH),E=new Uint8Array(W*OH),x,y,o;
     // cast shade (light comes from the near left, so shade falls to the far right) and rims, on the flat sheet
     for(y=0;y<H;y++)for(x=0,o=y*W;x<W;x++){var l=LV[o+x],i=o+x;
       var a=x>6&&y<H-4?LV[i+3*W-6]:0,b=x>13&&y<H-7?LV[i+6*W-13]:0,c=x>21&&y<H-10?LV[i+9*W-21]:0;
       if(a-l>5||b-l>13||c-l>22)flat[i]=mul(flat[i],.62);
       else{var u=y>2?LV[i-3*W]:l;if(u-l>5)flat[i]=mul(flat[i],y>1&&LV[i-W]-l>5?.5:.7);}
-      if(l){var le=x?LV[i-1]:l,ri=x<W-1?LV[i+1]:l,up=y?LV[i-W]:l;
+      if(l){if(l<25&&typ[i]!==ROAD)flat[i]=mul(flat[i],l>20?1.13:l>6?1.07:1.03);var le=x?LV[i-1]:l,ri=x<W-1?LV[i+1]:l,up=y?LV[i-W]:l;
         if(l-le>5)flat[i]=mul(flat[i],1.3);else if(l-ri>5)flat[i]=mul(flat[i],.6);else if(l-up>5)flat[i]=mul(flat[i],.7);
         else if(x>1&&l-LV[i-2]>5)flat[i]=mul(flat[i],1.12);}
       var rt=x<W-1?LV[i+1]:l,r2=x<W-2?LV[i+2]:l,lf=x?LV[i-1]:l,l2=x>1?LV[i-2]:l;if(rt-l>5)flat[i]=RP.earth[0];else if(r2-l>5)flat[i]=mul(flat[i],.7);if(lf-l>5||l2-l>5)flat[i]=mul(flat[i],.6);}
     for(x=0;x<W;x++){for(y=0;y<H;y++){o=y*W+x;l=LV[o];var ty=y-l,nl=y<H-1?LV[o+W]:l,drop=l-nl;
-        if(ty>=0&&ty<OH)O[ty*W+x]=flat[o];
-        if(drop>0){if(drop<4){for(var q=1;q<=drop;q++)if(ty+q>=0&&ty+q<OH)O[(ty+q)*W+x]=flat[o];}
-          else face(O,x,y,ty,drop,o);}}}
+        if(ty>=0&&ty<OH){O[ty*W+x]=flat[o];E[ty*W+x]=l;}
+        if(drop>0){if(drop<4){for(var q=1;q<=drop;q++)if(ty+q>=0&&ty+q<OH){O[(ty+q)*W+x]=flat[o];E[(ty+q)*W+x]=l;}}
+          else{face(O,x,y,ty,drop,o);for(q=1;q<=drop;q++)if(ty+q>=0&&ty+q<OH)E[(ty+q)*W+x]=l;}}}}
+    // rims, judged on the finished picture: a bright lip on every raised edge, a dark line and shade on the low ground against it
+    var k,j,e,f,I;
+    for(x=0;x<W;x++)for(y=1;y<OH;y++){I=y*W+x;e=E[I];f=E[I-W];if(e-f>5){O[I]=mul(O[I],1.34);if(y+1<OH)O[I+W]=mul(O[I+W],1.18);for(k=1;k<8&&y-k>=0&&E[I-k*W]===f;k++)O[I-k*W]=mul(O[I-k*W],k<3?.36:.5+k*.05);}
+      else if(f-e>5)for(k=0;k<5&&y+k<OH&&E[I+k*W]===e;k++)O[I+k*W]=mul(O[I+k*W],k<1?.45:.56+k*.09);}
+    for(y=0;y<OH;y++)for(x=1;x<W;x++){I=y*W+x;e=E[I];f=E[I-1];if(e-f>5){O[I-1]=mul(O[I-1],.42);if(x>1)O[I-2]=mul(O[I-2],.62);if(x>2)O[I-3]=mul(O[I-3],.8);}
+      else if(f-e>5){O[I]=mul(O[I],.36);for(k=1;k<6&&x+k<W&&E[I+k]===e;k++)O[I+k]=mul(O[I+k],k<2?.5:.55+k*.07);}}
     return O;
   }
   function face(O,x,y,ty,drop,o){
