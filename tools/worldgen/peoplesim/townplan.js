@@ -67,6 +67,8 @@ function result(P) {
     inner: inner && { made: inner.made, ring: inner.ring, runs: inner.runs, gates: inner.gates, guards: inner.guards },
     wall: P.wall,
     wallRuns: P.wallRuns,
+    stakes: P.stakes, /* the wall carried on over the water, and the gates boats use */
+    waterGates: P.waterGates,
     gates: P.inner ? [] : P.gates, /* only a town with an outer wall has these; the inner wall lists its own */
     posterns: P.posterns,
     towers: P.inner ? [] : P.towers,

@@ -151,7 +151,7 @@ function scars(P) {
 }
 
 /* boats' ends: boards run out to where a hull floats */
-function piers({ T, R, streets, shallow, buildings }) {
+function piers({ T, R, streets, shallow, buildings, outside, stakes }) {
   const piers = [];
   const free = (a, b) => {
     for (let k = 1; k <= 12; k++) {
@@ -167,7 +167,8 @@ function piers({ T, R, streets, shallow, buildings }) {
       if (best) {
         const l = 20 + R() * 16;
         /* straight out if it can, else a little to one side; never through a house */
-        const e = [0, 0.4, -0.4, 0.8, -0.8].map(t => [best[0] + Math.cos(a + t) * l, best[1] + Math.sin(a + t) * l]).find(q => shallow(q) && free(best, q));
+        const good = q => shallow(q) && free(best, q) && !(stakes.length && outside([q[0] * 1.05, q[1] * 1.05])); /* piers stay inside the stakes */
+        const e = [0, 0.4, -0.4, 0.8, -0.8].map(t => [best[0] + Math.cos(a + t) * l, best[1] + Math.sin(a + t) * l]).find(good);
         if (e) piers.push([best, e]);
       }
     }

@@ -1,6 +1,6 @@
 /* plan_walls.js: two rules of Laz's about walls (Dec 2026), used by townplan.js.
    1. A town with no outer wall still has a smaller one round its most important buildings, if only a palisade.
-   2. Horaro docks run outside the walls: where a town wall ends at the shore, a boardwalk leads round its end. A wall never seals a stilt town.
+   2. No Horaro dock leads past a wall: plan_gates.js closes the ring over the water with stakes (see seaStakes there).
    Reads: the plan so far. Writes: nothing; it gives back what to add. Dice: none. May use: nothing else. */
 const STONE_FROM = 4000; /* people: a town this large builds its inner wall in stone, a smaller one in stakes */
 const MARGIN = 6;        /* metres between a wall and the buildings it guards */
@@ -46,21 +46,4 @@ function innerWall(c) {
   return { made, ring, runs: runs.filter(r => r.length > 1), gates, guards: core.map(b => b.name || b.kind), hits: s => crosses(s, ring) };
 }
 
-/* boardwalks round the ends of a town wall. c = { wall (closed ring), seaD, streets, heart } */
-function dockways(c) {
-  const out = [], n = c.wall.length;
-  for (let i = 0; i < n; i++) {
-    const a = c.wall[i], b = c.wall[(i + 1) % n], da = c.seaD(...a), db = c.seaD(...b); if (da > 0 === db > 0 || !c.stands[da > 0 ? (i + 1) % n : i]) continue;
-    const t = da / (da - db), end = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t], l = Math.hypot(...end) || 1, o = [end[0] / l, end[1] / l];
-    const land = da > 0 ? [b[0] - a[0], b[1] - a[1]] : [a[0] - b[0], a[1] - b[1]], m = Math.hypot(...land) || 1, w = [-land[0] / m, -land[1] / m]; /* w: along the wall, out to sea */
-    const at = (u, v) => [end[0] + o[0] * u + w[0] * v, end[1] + o[1] * u + w[1] * v];
-    /* start on dry ground outside the wall, swing out past its end, and join the nearest boardwalk inside */
-    let v0 = 0; while (v0 > -60 && c.seaD(...at(16, v0)) > -4) v0 -= 2; if (v0 <= -60) continue;
-    const bend = at(3, 13); let best = null;
-    for (const q of c.streets) for (const p of q.line) if (c.seaD(...p) > 0 && Math.hypot(...p) < l + 2 && (!best || dist(p, bend) < dist(best, bend))) best = p;
-    if (!best || dist(best, bend) > 90) continue;
-    out.push({ kind: 'dockway', w: 1.5, line: [at(16, v0), at(15, (v0 + 13) / 2), at(11, 12), bend, best], round: end });
-  }
-  return out;
-}
-module.exports = { innerWall, dockways };
+module.exports = { innerWall };
