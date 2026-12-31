@@ -312,11 +312,12 @@
       st.roads.forEach((r, ri) => { let prev = -1; for (const [x, y] of r) { const i = add(x, y, ri); if (prev >= 0) edge(prev, i); prev = i; } });
       for (let i = 0; i < nodes.length; i++) for (let j = i + 1; j < nodes.length; j++) if (rid[i] !== rid[j] && Math.hypot(nodes[i][0] - nodes[j][0], nodes[i][1] - nodes[j][1]) < 1.6) edge(i, j);
       graph = { nodes, adj }; }
-    function route(a, b) { const straight = [[a.x, a.y], [b.x, b.y]]; if (b.path && b.path.length > 1) { let k = 0, kd = 1e9; b.path.forEach(([x, y], i) => { const d = Math.hypot(x - a.x, y - a.y); if (d < kd) { kd = d; k = i; } }); return [[a.x, a.y], ...b.path.slice(k + 1)]; }   /* the game's own path: what you see is where the company goes */ if (!graph) return straight; const near = q => { let bi = -1, bd = 1e9; graph.nodes.forEach(([x, y], i) => { const d = Math.hypot(x - q.x, y - q.y); if (d < bd) { bd = d; bi = i; } }); return [bi, bd]; };
+    function route(a, b) { const straight = [[a.x, a.y], [b.x, b.y]]; if (b.path && b.path.length > 1) { if (a.u != null) return [[a.x, a.y], ...b.path.slice(Math.floor(a.u + 1e-6) + 1)]; let k = 0, kd = 1e9; for (let i = 0; i < b.path.length - 1; i++) { const [px, py] = b.path[i], [qx, qy] = b.path[i + 1], vx = qx - px, vy = qy - py, t = Math.max(0, Math.min(1, ((a.x - px) * vx + (a.y - py) * vy) / (vx * vx + vy * vy || 1))), d = Math.hypot(px + vx * t - a.x, py + vy * t - a.y); if (d < kd) { kd = d; k = i; } } return [[a.x, a.y], ...b.path.slice(k + 1)]; }   /* the game's own path: what you see is where the company goes */ if (!graph) return straight; const near = q => { let bi = -1, bd = 1e9; graph.nodes.forEach(([x, y], i) => { const d = Math.hypot(x - q.x, y - q.y); if (d < bd) { bd = d; bi = i; } }); return [bi, bd]; };
       const [s, ds] = near(a), [t, dt] = near(b); if (s < 0 || ds > 3 || dt > 3) return straight; const N = graph.nodes.length, D = new Float64Array(N).fill(Infinity), prev = new Int32Array(N).fill(-1), seen = new Uint8Array(N); D[s] = 0;
       for (;;) { let u = -1, bd = Infinity; for (let i = 0; i < N; i++) if (!seen[i] && D[i] < bd) { bd = D[i]; u = i; } if (u < 0 || u === t) break; seen[u] = 1; for (const [v, w] of graph.adj[u]) if (D[u] + w < D[v]) { D[v] = D[u] + w; prev[v] = u; } }
       if (!isFinite(D[t]) || D[t] > 3 * Math.hypot(a.x - b.x, a.y - b.y) + 4) return straight; const path = []; for (let u = t; u >= 0; u = prev[u]) path.push(graph.nodes[u]); path.reverse(); return [[a.x, a.y], ...path, [b.x, b.y]]; }
 
+    const labSide = {};
     function draw() {
       if (!cw || !ch) return; ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = Wt[0]; ctx.fillRect(0, 0, canvas.width, canvas.height); if (!terr) return;
       const s = view.z * dpr / CW, ox = Math.round(canvas.width / 2 - view.x * s), oy = Math.round(canvas.height / 2 - view.y * s);
@@ -333,7 +334,7 @@
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       const boxes = []; // things labels must not cover
       // planned route
-      if (st.here && st.dest) { const pts = route(st.here, st.dest).map(([x, y]) => toS({ x, y })); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      if (st.here && st.dest) { const pts = route(st.here, st.dest).map(([x, y]) => toS({ x, y })).reverse(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
         for (const [w, col, dash] of [[6, 'rgba(20,18,27,.7)', [0.1, 9]], [3.2, Au[2], [0.1, 9]]]) { ctx.setLineDash(dash); ctx.lineWidth = w; ctx.strokeStyle = col; ctx.beginPath(); pts.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.stroke(); }
         ctx.setLineDash([]); const [dx, dy] = toS(st.dest); ctx.lineWidth = 2.5; ctx.strokeStyle = K; ctx.beginPath(); ctx.arc(dx, dy, 11, 0, 7); ctx.stroke(); ctx.lineWidth = 1.5; ctx.strokeStyle = Au[2]; ctx.setLineDash([3, 3]); ctx.beginPath(); ctx.arc(dx, dy, 11, 0, 7); ctx.stroke(); ctx.setLineDash([]); }
       // sites
@@ -351,6 +352,7 @@
         boxes.push({ b: blit(FOE, fx2, fy2), n: h.name, rank: -1 }); pts.push({ n: h.name, x: fx2, y: fy2, foe: 1 }); ctx.globalAlpha = 1; }
       // the player
       if (st.here) { const [hx, hy] = toS(st.here), own = boxes.find(o => o.n === st.here.name && o.rank < 5), hr = Math.max(15, own ? Math.hypot(own.b[2], own.b[3]) / 2 - 1 : 0); ctx.lineWidth = 6; ctx.strokeStyle = K; ctx.beginPath(); ctx.arc(hx, hy, hr, 0, 7); ctx.stroke(); ctx.lineWidth = 3.2; ctx.strokeStyle = Au[2]; ctx.beginPath(); ctx.arc(hx, hy, hr, 0, 7); ctx.stroke();
+        if (st.here.colour) { const fx = Math.round(hx + hr * 0.72 + 9), fy = Math.round(hy + hr * 0.72 - 22); ctx.fillStyle = K; ctx.fillRect(fx - 1, fy - 1, 17, 11); ctx.fillRect(fx - 1, fy - 1, 4, 24); ctx.fillStyle = st.here.colour; ctx.fillRect(fx + 1, fy + 1, 13, 7); } /* the company's colour on a pennant */
         const b = blit(HERO, hx + hr * 0.72, hy + hr * 0.72); boxes.push({ b: [hx - hr - 3, hy - hr - 3, hr * 2 + 6, hr * 2 + 6], n: st.here.name || '\u0000here', rank: -1 }, { b, n: st.here.name || '\u0000here', rank: -1 }); }
       // labels: priority order, never overlapping each other or the icons; villages give way first
       labels = []; const placed = [], hit = (a, b) => a[0] < b[0] + b[2] && a[0] + a[2] > b[0] && a[1] < b[1] + b[3] && a[1] + a[3] > b[1];
@@ -366,8 +368,8 @@
         const rank = l.kind === 'site' ? 5 : order[l.q.tier], mine = boxes.filter(o => o.n === l.n), occupied = occ.filter(o => o.n !== l.n && (o.rank <= rank || (o.rank === 5 && view.z >= 10))).map(o => o.b);
         let bx0 = sx - 6, bx1 = sx + 6, by0 = sy - 6, by1 = sy + 6; for (const o of mine) { bx0 = Math.min(bx0, o.b[0]); bx1 = Math.max(bx1, o.b[0] + o.b[2]); by0 = Math.min(by0, o.b[1]); by1 = Math.max(by1, o.b[1] + o.b[3]); }
         const cand = [[bx1 + 2, sy - th / 2], [bx0 - 2 - tw, sy - th / 2], [sx - tw / 2, by1], [sx - tw / 2, by0 - th - 2]];
-        for (const [lx, ly] of cand) { const box = [lx - pad, ly - pad, tw + pad * 2, th + pad * 2]; if (box[0] < 2 || box[1] < 2 || box[0] + box[2] > cw - 2 || box[1] + box[3] > ch - 2) continue;
-          if (placed.some(b => hit(box, b)) || occupied.some(b => hit(box, b))) continue; placed.push(box); labels.push({ n: l.n, box, lx, ly, font: ctx.font, it: l.it, here: l.n === atName }); break; } }
+        const was = labSide[l.n]; if (was) cand.unshift(cand[was]); for (const [lx, ly] of cand) { const box = [lx - pad, ly - pad, tw + pad * 2, th + pad * 2]; if (box[0] < 2 || box[1] < 2 || box[0] + box[2] > cw - 2 || box[1] + box[3] > ch - 2) continue;
+          if (placed.some(b => hit(box, b)) || occupied.some(b => hit(box, b))) continue; labSide[l.n] = was && cand[0][0] === lx && cand[0][1] === ly ? was : cand.findIndex(c => c[0] === lx && c[1] === ly) - (was ? 1 : 0); placed.push(box); labels.push({ n: l.n, box, lx, ly, font: ctx.font, it: l.it, here: l.n === atName }); break; } }
       ctx.textBaseline = 'top'; ctx.lineJoin = 'round';
       for (const l of labels) { ctx.font = l.font; ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(20,18,27,.92)'; ctx.strokeText(l.n, l.lx, l.ly + 1); ctx.fillStyle = l.here ? Au[2] : l.it ? B[1] : B[2]; ctx.fillText(l.n, l.lx, l.ly + 1); }
       wm._pts = pts;
@@ -416,6 +418,10 @@
 
     wm.set = o => { Object.assign(st, o || {}); rebake(); if (!started && terr && cw) { started = true; const q = st.here || { x: (terr.x0 + terr.PW / CW / 2) * terr.cell, y: (terr.y0 + terr.PH / CW / 2) * terr.cell }; const [X, Y] = mp(q); view = { x: X, y: Y, z: snapZ(Math.min(zMax(), Math.max(zMin(), 16))) }; clampV(); } draw(); };
     wm.centerOn = (x, y, zoom) => { if (!terr) return; const [X, Y] = terr.toPx(x, y), z = snapZ(Math.max(zMin(), Math.min(zMax(), zoom || view.z))); if (!started) { started = true; view = { x: X, y: Y, z }; clampV(); draw(); } else animateTo(X, Y, z, 260); };
+    // the march: put the map under the marker with no easing of its own (the caller moves it smoothly), one drawing a frame
+    let fol = { t: 0, dx: 0, dy: 0, places: null };
+    wm.follow = (o, x, y) => { Object.assign(st, o || {}); if (st.places !== fol.places) { fol.places = st.places; rebake(); } if (!terr || !started) { wm.set(null); return; }
+      if (!ptrs.size) { cancelAnimationFrame(anim); const [X, Y] = terr.toPx(x, y), now = performance.now(), dt = now - fol.t; if (dt > 600) { fol.dx = view.x - X; fol.dy = view.y - Y; } else { const k = Math.exp(-Math.min(50, dt) / 150); fol.dx *= k; fol.dy *= k; } fol.t = now; view.x = X + fol.dx; view.y = Y + fol.dy; clampV(); } draw(); };
     wm.zoomBy = f => zoomAt(f, cw / 2, ch / 2, true);
     wm.resize = () => { resize(); };
     wm.draw = () => draw();
