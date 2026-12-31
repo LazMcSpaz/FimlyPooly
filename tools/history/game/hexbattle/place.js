@@ -16,7 +16,7 @@
     const keep0 = (W.keeps || []).find(k => (c.keep != null && k.id === c.keep) || near(k, 2)) || null, vil0 = (W.villages || []).filter(v => near(v, 2)).sort((a, b) => D(a, G.pos) - D(b, G.pos))[0] || null;
     const camp0 = G.camp && (c.campDef || near(G.camp, 2)) ? G.camp : null, gang = c.menace || (c.kind === 'bounty' ? c.target : null), men = gang ? (W.menaces || []).find(m => m.id === gang) : null;
     /* what the fight itself is about comes first; a road fight beside a town is still a road fight */
-    const wild = c.road || (B && (B.ctx === 'ambush' || B.ctx === 'beast')); let key = null, at = G.pos;
+    const wild = c.road || (B && (B.ctx === 'ambush' || B.ctx === 'beast' || B.ctx === 'delve')); let key = null, at = G.pos;
     if (camp0 && !c.road) { key = 'camp'; at = camp0; } else if (site0) { key = 'site:' + site0.id; at = site0; } else if (men) { key = 'hideout:' + men.id; } else if (!wild && town0) { key = 'town:' + town0.name; at = town0.p; } else if (!wild && keep0) { key = 'keep:' + keep0.id; at = keep0; } else if (!wild && vil0) { key = 'village:' + vil0.id; at = vil0; }
     const x0 = Math.round(at.x / env.cell), y0 = Math.round(at.y / env.cell), L = (x, y) => (env.rows[y] || '')[x] || 'w'; if (!key) key = `wild:${x0},${y0}`;
     const find = (R, ok) => { let b = null; for (let dy = -R; dy <= R; dy++) for (let dx = -R; dx <= R; dx++) { const d = Math.hypot(dx, dy); if (d > R + .3 || !ok(x0 + dx, y0 + dy)) continue; if (!b || d < b.d) b = { d, dir: d ? dirOf(dx, dy) : null }; } return b; };

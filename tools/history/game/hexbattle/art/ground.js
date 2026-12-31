@@ -304,7 +304,7 @@ function paint(map,opt){
   /* ---- raised ground ---- */
   // a slope is trodden down its middle and has faint steps across it, so it reads as the way up
   function grade(i,ce,x,y,lv,wd){var t=typ[i],c=flat[i],m=lv%12;
-    if(wd>0&&t!==IDX.rock&&t!==IDX.scree&&t!==IDX.stonefloor&&t!==IDX.cavefloor&&t!==IDX.sand&&t!==IDX.gravel&&t!==IDX.dirt){var K=((Math.floor((y+oy)/SE)+sy)&M)*N+((x+ox+sx)&M),n=wd*1.9+med[K]*.12+fine[K]*.1;if(n>.5){var z=(.5+tone[K]*.1+fine[K]*.1)*5+BAY[(y&3)*4+(x&3)]|0;c=mix(c,(t===SNOW?RP.gravel:RP.dirt)[z<0?0:z>5?5:z],n>.8?.85:.62);}else if(n>.36)c=mul(c,.74);}
+    if(wd>0&&t!==IDX.stonefloor&&t!==IDX.cavefloor&&t!==IDX.sand&&t!==IDX.gravel&&t!==IDX.dirt){var K=((Math.floor((y+oy)/SE)+sy)&M)*N+((x+ox+sx)&M),n=wd*1.9+med[K]*.12+fine[K]*.1;if(n>.5){var z=(.5+tone[K]*.1+fine[K]*.1)*5+BAY[(y&3)*4+(x&3)]|0;c=mix(c,(t===SNOW?RP.gravel:RP.dirt)[z<0?0:z>5?5:z],n>.8?.85:.62);}else if(n>.36)c=mul(c,.74);}
     if(m===3||m===7||m===10)c=mul(c,wd>.3?.74:.88);else if(m===4||m===8)c=mul(c,wd>.3?1.18:1.08);flat[i]=c;}
   function low(i){var m=lift[i],d,j;for(d=0;d<6;d++){j=G.nb[i*6+d];if(j>=0&&G.fl[j]>=0&&lift[j]<m)m=lift[j];}return m;}
   function style(o){var t=typ[o],c=G.t[cell[o]];return c===IDX.cliff?'rock':c===IDX.cavewall?'cave':t===SHAL&&G.fl[cell[o]]>=0?'fall':t===SHAL||t===CHAS?'rock':P[KEYS[t]].face;}

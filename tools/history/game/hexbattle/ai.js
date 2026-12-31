@@ -43,7 +43,7 @@
     const walk = field(S, g, foes.map(e => e.i)), toAim = A ? field(S, g, [A.i]) : null, brutes = has(g, 'brute').length; const edge = i => G[i].h > 0 && nbs(S, i).some(k => ridge(S, i, k) && height(G[k]) < height(G[i])), gate = i => G[i].h > 0 && nbs(S, i).some(k => G[k].h < G[i].h && !G[k].full && !ridge(S, i, k));   /* a ridge edge to shoot from, a slope top to hold */
     const calm = g.s === 0 && !A && !away && S.turn < 5; const range = P.range;
     for (const k in R) { const i = +k; if (i !== cur && !canStop(S, g, i)) continue; const r = R[k], c = G[i]; let v = 0; const b = blow(S, g, i, W), d = nearestFoe(S, g, i);
-      if (b) v += Math.max(-.2, b.v) * 1.5; v -= r.blows * (g.s ? .8 : 1.3) * Math.min(3, g.men.length * .4); v += height(c) * .25; if (S.fires[i]) v -= 4; if (c.water) v -= .4; if (bow && edge(i)) v += .5; if (!bow && mood !== 'rush' && gate(i)) v += .35;
+      if (b) v += Math.max(-.2, b.v) * 1.5; v -= r.blows * (g.s ? .8 : 1.3) * Math.min(3, g.men.length * .4); v += (bow ? Math.min(3, height(c)) : Math.min(1, height(c))) * .25; if (S.fires[i]) v -= 4; if (c.water) v -= .4; if (bow && edge(i)) v += .5; if (!bow && mood !== 'rush' && gate(i)) v += .35;
       if (brutes && !g.acts.shove) { const was = g.i; g.i = i; for (const B of foes) if (!B.big && touch(S, i, B.i)) { const T = shoveTo(S, g, B).k; if (T === 'drop' || T === 'pit' || T === 'fire' || T === 'water') { v += .9 * shoveOdds(S, g, B); break; } } g.i = was; }
       const dn = danger(S, g, i); v -= dn * W.danger * (b ? .6 : g.s ? .5 : 1);
       if (bow) { if (d === 1) v -= 2.2; else if (d <= range) v += .6; else v -= (d - range) * (g.s === 0 && calm ? .2 : .5); if (friends.some(o => D(S, o.i, i) <= 1)) v += .3; v += cover(S, i, cur) * .15; }
@@ -52,7 +52,7 @@
       else if (mood === 'circle') { if (b) { v += b.f.flank ? 1.2 : 0; const pals = friends.filter(o => D(S, o.i, S.groups[b.t].i) <= 4).length; if (!pals && friends.length && S.turn < 6) v -= 1.6; } else { v -= Math.abs(d - (S.turn > 5 ? 1 : 3)) * .5; const side = foes[0] ? Math.abs(c.c - G[foes[0].i].c) : 0; v += Math.min(3, side) * .15; } }
       else { /* the sergeant: keep the line together, let them come onto braced men, take a good blow when it is there */
         v += Math.min(2, friends.filter(o => D(S, o.i, i) === 1).length) * .35 + c.cover * .22; if (!b && !A) v -= calm ? (d > 5 ? (d - 5) * .22 : 0) : Math.min(30, walk[i]) * .4; for (const x of bodies) { const dd = D(S, i, x.i); if (dd <= 1) v += 1.7 - x.t * .25; } if (g.nv < 26 && eng && d > 2) v += 1; }
-      if (A) { v -= Math.min(toAim[i], 30) * A.w; if (A.must && b) v -= 1; } if (S.goal.k === 'hold' && g.s === 0) { const wr = S.H - 5; v -= Math.max(0, wr - c.r) * 1.2 + Math.abs(c.r - wr) * .2; if (S.gaps && S.gaps.includes(i)) v += .7; }
+      if (A) { v -= Math.min(toAim[i], 30) * A.w * (1 + Math.max(0, S.turn - 2) * .3);   /* the longer it takes, the less he waits on a safe wall */ if (A.must && b) v -= 1; } if (S.goal.k === 'hold' && g.s === 0) { const wr = S.H - 5; v -= Math.max(0, wr - c.r) * 1.2 + Math.abs(c.r - wr) * .2; if (S.gaps && S.gaps.includes(i)) v += .7; }
       if (g.s === 1 && g.s && S.cart && !S.cart.lost && !S.cart.out) { const dc = D(S, i, S.cart.i); if (dc === 1) v += .8; else v -= dc * .12; }
       for (const o of S.groups) if (o.s === 0 && o.carry && g.s === 1) v -= D(S, i, o.i) * .3; v -= r.c * .02; if (i === cur) v += .15; if (v > bv + 1e-9) { bv = v; best = i; } }
     S.moving = null; return best; }
