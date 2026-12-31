@@ -21,7 +21,8 @@
      plots       fronts places a house could face a street; edgeOf(front); shape(...); fits(shape, by) takes the ground; middleOf(shape)
      buildings   buildings; rank the next one to give; homes how many; unplaced no room for them; hideouts syndicates; onSquare in the market
      wall        wall its line; outside(p); noLanding(p) too near a shore outside the wall for a dock; riverGap(p) metres to the water; gates; posterns; towers; inner the smaller wall
-     last        fields; scars; patched the stretch of wall mended after a siege; piers */
+     last        fields; scars; patched the stretch of wall mended after a siege; piers;
+                 rocks the low stone platforms beside halls over the water */
 const { dist } = require('./plan_tools.js');
 const { ground } = require('./plan_ground.js');
 const { walker } = require('./plan_walk.js');
@@ -32,6 +33,7 @@ const { places } = require('./plan_places.js');
 const { homes } = require('./plan_homes.js');
 const { wallAndGates } = require('./plan_gates.js');
 const { fieldsAndScars } = require('./plan_fields.js');
+const { rocks } = require('./plan_rocks.js');
 const ONE_BRIDGE = 16; /* metres: two crossings nearer than this share a bridge */
 
 const STILTS = { from: 0.08, most: 0.85 }; /* the Horaro share of a coastal town that builds stilts, and the most of a town that can stand on them */
@@ -49,6 +51,7 @@ function plan(town) {
   homes(P);
   wallAndGates(P);
   fieldsAndScars(P);
+  rocks(P);
   return result(P);
 }
 
@@ -73,6 +76,7 @@ function result(P) {
     patched: P.patched,
     scars: P.scars,
     piers: P.piers,
+    rocks: P.rocks, /* low shelves of grown stone against the public buildings of a stilt town */
     stilts: !!T.stilts,
     sea: T.sea ?? null,
     seaD: P.seaD,
