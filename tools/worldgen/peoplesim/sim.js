@@ -1185,6 +1185,7 @@ if (BROAD) { /* end state for the game export */
       changedFac: W.cata.changedFac || null, changed: W.cata.changed || null, beastAt: W.cata.beastAt || null, cause: W.cata.cause } : null,
     landmarks: (W.landmarks || []).map(l => ({ id: l.id, kind: l.kind, place: l.place, name: l.name, grand: !!l.grand, natural: !!l.natural, strange: !!l.strange, text: l.text || null,
       built: l.built, by: l.by, invest: Math.round(l.invest || 0), state: l.state, history: l.history })),
+    keepers: W.keepers || [],
     realms: (W.realms || []).map(r => ({ name: r.name, form: r.form, title: r.title, how: r.how, overlord: r.overlord, capital: r.capital, y: r.y, founder: r.founder, rival: r.rival,
       ended: r.ended || null, blows: r.blows, struckBy: r.struckBy || null, restored: !!r.restored, from: r.from || null })),
     works: (W.works || []).map(w => ({ id: w.id, y: w.y, kind: w.kind, crude: !!w.crude, by: w.by || null, builderId: w.builderId || null, builder: w.builder || w.group || null,

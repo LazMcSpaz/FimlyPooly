@@ -31,7 +31,6 @@
   "peoplesim/goals_wealth.js has 73 case(s) of long-line (over 200 characters). Break the line up.",
   "peoplesim/goals_world.js has 2 case(s) of raw-marriage (standard 2: ask helpers whether someone is married (a dead spouse still sits in p.spouse)).",
   "peoplesim/knobs.js has 1 case(s) of long-line (over 200 characters). Break the line up.",
-  "peoplesim/ledger.js has 1 case(s) of long-line (over 200 characters). Break the line up.",
   "peoplesim/lives_data.js has 2 case(s) of raw-leader (standard 2: use leaderOf(), which checks the leader is alive).",
   "peoplesim/lives_data.js is too long (limit 400). Split it along one clear responsibility.",
   "peoplesim/sim.js has 1 case(s) of raw-marriage (standard 2: ask helpers whether someone is married (a dead spouse still sits in p.spouse)).",

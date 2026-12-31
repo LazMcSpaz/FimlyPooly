@@ -230,7 +230,9 @@ html,body{touch-action:manipulation}  /* no page zoom from a double tap; pinches
 <script src="sim.bundle.js"></script>
 <script src="worldmap.js"></script>
 <script src="battle/pieces.js"></script>
+<script src="battle/pieces_town.js"></script>
 <script src="battle/maps.js"></script>
+<script src="battle/floor.js"></script>
 <script src="battle/engine.js"></script>
 <script src="battle/place.js"></script>
 <script src="battle/bodies.js"></script>
@@ -1391,9 +1393,17 @@ function ticker(now) { if (!tq.length) return; const cur = ticker.cur, hold = (c
 const HEXPACKS = window.BKPacks || [];
 function hexSave() { const v = g.view(); store.set({ opts: saveMeta, actions: g.G.actions, title: `${v.company} — ${v.cap ? v.cap.name : ''}`, when: v.when }); }
 let hexBid = null;
+/* a fight in an open town happens in one corner of the town as the generator laid it out. A second thread does the planning (battle/townwork.js);
+   the board is then kept in the save like any other, so nothing in the rules depends on it. Any trouble, or no fitting corner: the old kind of map */
+const Quarter = window.TownQuarter = { w: null, n: 0, wait: {}, sent: {},
+  start() { if (this.w) return; this.w = new Worker('battle/townwork.js'); this.w.onmessage = e => { const f = this.wait[e.data.id]; delete this.wait[e.data.id]; if (f) f(e.data.map); }; this.w.onerror = () => { for (const k in this.wait) this.wait[k](null); this.wait = {}; }; },
+  async ask(name, o) { for (const n of ['townplan', 'townrec']) if (!(n === 'townplan' ? window.TownPlan : window.TownRec)) await new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'battle/' + n + '.js'; s.onload = ok; s.onerror = no; document.head.appendChild(s); });
+    this.start(); const W = g.W, key = saveMeta.seed + '|' + name + '|' + Math.floor(W.year); let rec = null; if (!this.sent[key]) { const v = g.view(); rec = TownRec.townRecord(W, name, { rows: ISLAND_LAND.rows, roads: v.roads, tracks: v.tracks }); if (!rec) return null; this.sent[key] = 1; }
+    const id = ++this.n; return new Promise(ok => { this.wait[id] = ok; this.w.postMessage({ id, key, rec, o }); setTimeout(() => { if (this.wait[id]) { delete this.wait[id]; ok(null); } }, 25000); }); },
+  async of(cfg) { const t = cfg.place && cfg.place.town, o = HexEngine.mapCard(cfg); if (!t || t.razed || t.swallowed || !window.Worker || HexMaps.placeFor(o) !== 'village') return null; const m = document.querySelector('#hxm'); if (m) m.textContent = 'Into the streets of ' + t.name; return this.ask(t.name, o); } };
 function hexShow(v) { const B = g.G.battle; if (!B || !B.H || (HexScreen.isOpen() && hexBid === B.n)) return; hexBid = B.n;
   const face1 = (m, px) => { if (m.cap) return face(v.cap, px, { fac: '__company' }); const w = g.G.men.find(x => String(x.id) === String(m.id)); return face(w || m, px, { armour: true, fac: '__company' }); };
-  HexScreen.open({ cfg: B.H.cfg, log: B.H.log, art: { base: 'battle/', packs: HEXPACKS }, calm: !FX.on, face: face1, colors: { player: v.colour || COCOL0, enemy: B.H.cfg.foe.fac ? facColor(B.H.cfg.foe.fac) : '#ac402e' }, sergeant: true, onOrder: (t, S) => { const H = g.G.battle && g.G.battle.H; g.act('hx', H && !H.log ? 'M' + HexEngine.packMap(S.map) + ';' + (S.escort ? 'C;' : '') + t : t); hexSave(); }, onDone: () => { hexBid = null; fade(() => act('hxend')); } })
+  HexScreen.open({ cfg: B.H.cfg, log: B.H.log, art: { base: 'battle/', packs: HEXPACKS }, calm: !FX.on, face: face1, colors: { player: v.colour || COCOL0, enemy: B.H.cfg.foe.fac ? facColor(B.H.cfg.foe.fac) : '#ac402e' }, sergeant: true, quarter: c => Quarter.of(c), onOrder: (t, S) => { const H = g.G.battle && g.G.battle.H; g.act('hx', H && !H.log ? 'M' + HexEngine.packMap(S.map) + ';' + (S.escort ? 'C;' : '') + t : t); hexSave(); }, onDone: () => { hexBid = null; fade(() => act('hxend')); } })
     .catch(e => { console.error(e); hexBid = null; HexScreen.close(); const m = $('#modal'); m.style.display = 'block'; $('#sheet').innerHTML = `<h2>The battlefield did not load</h2><p>The pictures for it could not be fetched. Check your connection and try again, or let the sergeant fight this one.</p><button class="go" data-hexr="1" style="width:100%;margin:4px 0">Try again</button><button data-hexz="1" style="width:100%">Let the sergeant fight it</button>`; }); }
 document.addEventListener('click', e => { const t = e.target.closest('[data-hexr],[data-hexz]'); if (!t || !g) return; if (t.dataset.hexz) { g.act('hx', 'z'); act('hxend'); } else render(); });
 

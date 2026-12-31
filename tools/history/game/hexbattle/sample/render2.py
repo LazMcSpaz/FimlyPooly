@@ -40,7 +40,7 @@ A3=lambda a:np.array(a,np.float32)
 def planks(u,v,col,wd=9.,seed=0):
     i=np.floor((u+4000)/wd).astype(int);r=np.abs(np.sin(i*91.7+seed));c=col*(.88+.16*r)[...,None]*(.94+.12*noise(v*.2,u,u*0,3))[...,None];f=((u+4000)%wd);c[f<1.1]*=.7;e=((v+4000+i*37)%118)<1.2;c[e]*=.75;return c
 z0=wx*0
-yard=planks(wy,wx,A3((118,108,92)),10.)
+yard=planks(wy,wx,A3((150,136,112)),10.)
 t,d=cells(wx.ravel()*.9,wy.ravel(),np.zeros(wx.size,np.float32),34,3);t=t.reshape(wx.shape);d=d.reshape(wx.shape)
 stone=A3((124,126,128))*(.86+.2*t)[...,None]*(.88+.24*noise(wx,wy,z0,9))[...,None];stone[d<1.7]*=.66;mo=noise(wx,wy,z0+9,26)>.66;stone[mo]=stone[mo]*.55+A3((92,104,62))*.45
 top=np.where(rock[...,None],stone,yard)
@@ -96,13 +96,12 @@ for kind,n in sorted(curves,key=lambda c:-hw[c[0]]):
         X=XX[y0:y1,x0:x1]-a[0];Y=(YY[y0:y1,x0:x1]-a[1])/.64
         if not X.size: continue
         t_=np.clip((X*dx+Y*dy)/L/L,0,1);q=hw.get(kind,17)-np.hypot(X-t_*dx,Y-t_*dy);w_=way[y0:y1,x0:x1];m=q>w_;w_[m]=q[m];UX[y0:y1,x0:x1][m]=dx/L;UY[y0:y1,x0:x1][m]=dy/L
-on=(way>0)&floor&~rock
-u=wx*UX+wy*UY;v=-wx*UY+wy*UX;pale=planks(u,v,A3((196,172,124)),8.,3)
-edge=on&(way<4);pale[edge]=A3((122,86,50))*(.9+.2*noise(wx,wy,z0,4))[...,None][edge]
-top=np.where(on[...,None],pale,top)
-sq=sm(fill([k for k,wy_,f,_,x in M['ways'] if wy_==4 and x]),9)&floor&~rock
-if sq.any(): c=planks(wy,wx,A3((186,162,118)),11.,5);top[sq]=c[sq]
-if rampm.any(): c=planks(ru,rv,A3((196,172,124)),8.,1);c[np.abs(rv)>26]=A3((122,86,50));top[rampm]=c[rampm]
+# wear: the same boards, trodden darker down the middle of a way and fading out with no edge (Laz)
+ww=np.clip((way-0)/20,0,1);ww=gaussian_filter(np.where(way>0,.35+.65*ww,0).astype(np.float32),(6,9.5));sq=sm(fill([k for k,wy_,f,_,x in M['ways'] if wy_==4 and x]),9)
+sw=gaussian_filter(sq.astype(np.float32),(13,20))*(.5+.5*noise(wx,wy,z0+3,70));wear=np.clip(np.maximum(ww*1.15,sw*.8)*(.72+.56*noise(wx*.5,wy,z0+5,13)),0,1)
+wear=wear*(.82+.3*noise(wx*.12,wy,z0+7,5))
+top=top*(1-np.where(rock,.2,.42)*wear)[...,None];top=top*(1-wear[...,None]*.12)+A3((84,60,38))*wear[...,None]*.12
+if rampm.any(): c=planks(ru,rv,A3((128,112,88)),8.,1);c[np.abs(rv)>27]*=.7;top[rampm]=c[rampm]
 rim=floor&(cv2.erode(floor.astype(np.uint8),np.ones((3,5),np.uint8))==0);top[rim&~rock]*=.72;top[rim&rock]*=1.12
 join=rock&(cv2.erode(rock.astype(np.uint8),np.ones((3,5),np.uint8))==0)&~rim;top[join]=A3((98,84,64))
 # ---- ground: calmer, paler ways on land; the sea darker, so the floor stands out
@@ -145,7 +144,17 @@ for p in M['pieces']:
     for l in a['layers']:D.append((y+l['sy'],c(l),(round(x+l['ox']),round(y+l['oy']-up)),big))
 # contact shade: a soft dark skirt round every building, so it never melts into the ground
 ct=np.zeros((H,W),np.float32)
-D=[d for d in D if P-4<d[2][0]+d[1].width/2<P+w+4]
+from scipy.ndimage import label
+def trim(d):
+    """loose things (jars, racks) that fall wholly off the map go"""
+    sy,i,(x,y),b=d
+    if P<=x and x+i.width<=P+w: return d
+    a=np.array(i);L,n=label(a[...,3]>0,np.ones((3,3)))
+    for k in range(1,n+1):
+        c=np.nonzero((L==k).any(0))[0]
+        if x+c.max()<P+3 or x+c.min()>P+w-3: a[L==k]=0
+    return sy,Image.fromarray(a,'RGBA'),(x,y),b
+D=[trim(d) for d in D]
 for sy,i,(x,y),b in D:
     if not b: continue
     a=np.array(i)[...,3]>0;hh=a.shape[0];lo=np.where(a.any(0),hh-1-a[::-1].argmax(0),-1)

@@ -1,0 +1,30 @@
+"""python3 hexbattle/make_town_pieces.py [art folder]   copies the town art into hexbattle/art/town and writes pieces_town.js: what each piece blocks.
+The 'set_' packs are pictures only; their hexes come from the old pack with the same id, laid flat (one floor, see townmap.js)."""
+import json,os,shutil,sys
+H=os.path.dirname(os.path.abspath(__file__));A=sys.argv[1] if len(sys.argv)>1 else '/home/claude/battlekit/out';T=H+'/art_town';os.makedirs(T,exist_ok=True)
+old={};L=[];cat={(p['id'],p['yaw']) for n in['buildings_horaro','buildings_roduro','buildings_common','buildings_qotiro'] for p in json.load(open(f'{H}/art/{n}.json'))['pieces']}
+for n in['buildings_horaro','buildings_horaro_big','buildings_roduro','buildings_roduro_big']:
+    for p in json.load(open(f'{A}/{n}.json'))['pieces']: old[p['id'],p['yaw']]=p
+packs=['buildings_horaro_set','buildings_roduro_set','buildings_roduro_big','buildings_homes','buildings_guilds','buildings_library'];of={}
+J=json.load(open(f'{A}/buildings_landmarks.json'))
+for n in packs[:5]:
+    shutil.copy(f'{A}/{n}.png',T);shutil.copy(f'{A}/{n}.json',T)
+from PIL import Image    # of the landmarks only the library is used: cut it out
+lib=[p for p in J['pieces'] if p['id']=='library'];im=Image.open(f'{A}/buildings_landmarks.png');R=[l for p in lib for l in p['layers']+[p['shadow']] if l];W=1024;x=y=h=0
+R.sort(key=lambda l:-l['h']);pos=[]
+for l in R:
+    if x+l['w']+1>W: x=0;y+=h+1;h=0
+    pos.append((l['x'],l['y'],x,y));l['x'],l['y']=x,y;x+=l['w']+1;h=max(h,l['h'])
+import numpy as np
+a=np.array(im);tr=im.info.get('transparency');o=np.full((y+h,W),255,np.uint8)
+for l,(sx,sy,dx,dy) in zip(R,pos): o[dy:dy+l['h'],dx:dx+l['w']]=a[sy:sy+l['h'],sx:sx+l['w']]
+q=Image.fromarray(o,'P');q.putpalette(im.getpalette());q.save(T+'/buildings_library.png',transparency=tr,optimize=True);json.dump(dict(image='buildings_library.png',pieces=lib),open(T+'/buildings_library.json','w'),separators=(',',':'))
+for n in packs:
+    for p in json.load(open(f'{T}/{n}.json'))['pieces']:
+        b=old.get((p['id'].replace('set_',''),p['yaw']),p);S=p['id'].startswith('set_')
+        hx=[{k:v for k,v in dict(q=h['q'],r=h['r'],fill=h['fill'],frac=h.get('frac'),spots=h.get('spots') if h['fill']=='part' else None,rock=1 if S and h.get('lift')==14 else None).items() if v is not None} for h in b['hexes']]
+        L.append(dict(id=p['id'],yaw=p['yaw'],name=p.get('name'),culture=p.get('culture'),pack=n,tags=[t for t in p['tags'] if t not in('water','deck','bridge','rock_landing')],hexes=hx))
+for p in json.load(open(f'{A}/props.json'))['pieces']:    # a moored boat: the same picture, but no place to stand
+    if p['id']=='boat': L.append(dict(id='boat_afloat',yaw=p['yaw'],name='Moored boat',culture='generic',tags=['prop','seethrough','boat','water'],hexes=[dict(q=0,r=0,fill='full',frac=.9)]))
+open(H+'/pieces_town.js','w').write('/* made by make_town_pieces.py - do not edit */\n(function (root) { const L = '+json.dumps(L,separators=(',',':'))+';\nif (root) root.BKTownPieces = L; if (typeof module !== "undefined") module.exports = L; })(typeof window !== "undefined" ? window : null);\n')
+print(len(L),'pieces',os.path.getsize(H+'/pieces_town.js')//1024,'KB; art',sum(os.path.getsize(T+'/'+f) for f in os.listdir(T))//1024,'KB')
