@@ -68,7 +68,15 @@ button{overflow-wrap:break-word}
 .fallen{text-align:center;padding:4px 0}.fallen .face{margin:6px auto;filter:grayscale(.55) brightness(.9);border-color:#2a1a0c}.fallen h2{margin:4px 0 0}.fallen .tag{display:inline-block;margin:4px 0;padding:2px 10px;background:#3a2414;color:#f3e3c0;font-family:'Jersey 10';font-size:20px;letter-spacing:1px}
 .crest{position:relative;display:inline-block;flex:none;vertical-align:middle}.crest .rel{position:absolute;right:-3px;bottom:-2px;width:9px;height:9px;border:2px solid #1a0f07}.rel-friend{background:#3f9a3a}.rel-friendly{background:#9ac04a}.rel-neutral{background:#7d6d55}.rel-wary{background:#d08a3a}.rel-enemy{background:#c0281c}.facline{display:flex;flex-direction:column;gap:4px;margin:6px 0}.facline span{display:flex;align-items:center;gap:6px}
 .bart{display:block;width:100%;image-rendering:pixelated;border:3px solid #1a0f07;margin:6px 0 2px}.bcall{min-height:1.3em;margin:0 0 4px;text-align:center;color:#7a1f12;font-weight:700;font-size:15px}.bfield{display:block;width:100%;image-rendering:pixelated;border:3px solid #1a0f07;margin:6px 0;background:#4e5e34}.twist{margin:6px 0;padding:6px 8px;background:#5a1a12;color:#ffd9c8;border:3px solid #1a0f07;font-weight:bold}#fade{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;z-index:60}
-#whobox{display:none;position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.55);padding:40px 12px}#whobox .pn{max-width:520px;margin:0 auto}.ent{color:#8b3a0e;text-decoration:underline dotted;text-underline-offset:2px;cursor:pointer}
+#whobox{display:none;position:fixed;inset:0;z-index:60;background:rgba(10,8,6,.86);overflow:auto;padding:max(10px,env(safe-area-inset-top)) 8px 24px}.whoin{max-width:520px;margin:0 auto}.whoin>button{margin:0 0 8px;min-height:44px}.ent{color:#8b3a0e;text-decoration:underline dotted;text-underline-offset:2px;cursor:pointer}
+.whohead{display:flex;gap:12px;align-items:center}.whohead h2{font-size:25px;margin:0}.whohead p{margin:3px 0 0;font-size:16.5px;line-height:1.25}
+.stand{margin:12px 0;padding:9px 12px;border-left:10px solid #8a6a3e;background:rgba(90,64,36,.1)}.stand b{display:block;font:400 28px/1 "Jersey 10","DotGothic16"}.stand span:not(.ent){display:block;font-size:16px;line-height:1.3;margin-top:5px}.stand.f{border-color:#22561a;background:rgba(34,86,26,.12)}.stand.f b{color:#22561a}.stand.w{border-color:#8a4a08}.stand.w b{color:#7a3d04}.stand.e{border-color:#8e1b12;background:rgba(142,27,18,.1)}.stand.e b{color:#8e1b12}
+.facts{display:grid;grid-template-columns:24px 1fr;gap:8px;align-items:start;margin:12px 0}.facts b{font:400 20px/1.1 "Jersey 10","DotGothic16"}.facts div>span:not(.ent){display:block;font-size:15px;line-height:1.25;color:#5a4024}
+.fold{border:6px solid transparent;border-image:var(--thin) 3 fill/6px stretch;margin:6px 0 0;padding:0 6px}.fold summary{display:flex;align-items:center;gap:8px;min-height:44px;cursor:pointer;list-style:none}.fold summary::-webkit-details-marker{display:none}.fold summary div{flex:1}.fold summary b{display:block;font:400 21px/1.05 "Jersey 10","DotGothic16"}.fold summary span{display:block;font-size:14.5px;line-height:1.2;color:#5a4024}.fold summary:after{content:"+";font:400 26px/1 "Jersey 10";color:#6a3f04;width:18px;text-align:center}.fold[open] summary:after{content:"−"}.fold .open{border-top:2px solid #b89a68;padding:4px 0 6px}.fold .open p{font-size:15.5px;line-height:1.35;margin:6px 0}.fold .when{display:block;color:#5a4024;font-size:14px}
+.tagx{display:inline-block;font:400 17px/1 "Jersey 10","DotGothic16";padding:4px 8px;color:#fff6dc;background:#5a4024;border:2px solid #1a0f08}.tagx.now{background:#22561a}.tagx.soon{background:#6a3f04}
+.scard{display:block;width:100%;text-align:left;color:var(--ink);text-shadow:none;border:6px solid transparent;border-image:var(--thin) 3 fill/6px stretch;padding:8px;margin:0 0 6px;background:none}.scard .top{display:flex;gap:10px;align-items:center}.scard .do{font:400 25px/1.05 "Jersey 10","DotGothic16";margin:5px 0 2px}.scard .ln{font:400 16px/1.3 "DotGothic16";margin-top:4px}.scard .nm{font:400 15px/1.25 "DotGothic16";color:#5a4024;margin-top:2px}
+.nm3{color:#5a4024;font-size:15px;margin:0}.big3{font:400 29px/1.05 "Jersey 10","DotGothic16";margin:4px 0 6px}.pchips{display:flex;gap:6px 16px;flex-wrap:wrap;margin:6px 0}.pchips div{display:flex;gap:6px;align-items:center;font:400 20px/1.1 "Jersey 10","DotGothic16"}.p3,.wordp{font-size:16.5px;line-height:1.4;margin:8px 0}.btns button{width:100%;min-height:48px}
+.sec{margin:14px 0 4px;border-top:2px solid #b89a68;padding-top:10px}.sec h3{margin:0 0 4px;font-size:22px}.hang{display:grid;grid-template-columns:22px 1fr;gap:5px 6px;font-size:15.5px;line-height:1.3}.hang i{font:400 22px/1 "Jersey 10"}
 </style>
 
 <style>
@@ -246,17 +254,6 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 let LXsrc = null, LXre = null;
 const lx = s => { s = String(s ?? ''); const src = g && g.entRe ? g.entRe() : null; if (!src) return esc(s); if (src !== LXsrc) { LXsrc = src; LXre = new RegExp(src, 'gu'); }
   let out = '', last = 0; LXre.lastIndex = 0; for (const m of s.matchAll(LXre)) { out += esc(s.slice(last, m.index)) + `<span class="ent" data-ent="${esc(m[1])}">${esc(m[1])}</span>`; last = m.index + m[1].length; } return out + esc(s.slice(last)); };
-function whoCard(name) { const c = g && canonDeep(g.who(name)); if (!c) return; let box = document.getElementById('whobox');
-  if (!box) { box = document.createElement('div'); box.id = 'whobox'; document.body.appendChild(box); }
-  const sec = (t, h) => h ? `<div class="dim small" style="margin-top:8px">${t}</div>${h}` : '';
-  box.innerHTML = `<div class="pn" style="max-height:80vh;overflow:auto"><div class="row"><h3 style="margin:0">${esc(cap1(c.name))}</h3><button class="small" data-whoclose="1">Close</button></div>
-    ${c.lines.map(l => `<p style="margin:4px 0">${lx(l)}</p>`).join('')}
-    ${sec('Your company and them', `${c.feel ? `<p style="margin:4px 0"><b>${lx(c.feel)}</b></p>` : ''}${c.why.map(l => `<p style="margin:2px 0">${lx(l)}</p>`).join('')}<p class="dim small" style="margin:2px 0">${esc(cap1(c.dealt))}.</p>`)}
-    ${sec('Latest dealings', c.deals.map(d => `<p style="margin:3px 0" class="${d.kind === 'bad' ? 'bad' : ''}"><span class="dim small">${esc(d.when)}:</span> ${lx(d.text)}</p>`).join(''))}
-    ${sec('Known for', (c.known || []).map(l => `<p style="margin:3px 0">${lx(l)}</p>`).join(''))}</div>`;
-  box.style.display = 'block'; }
-document.addEventListener('click', e => { const t = e.target.closest('.ent'); if (t) { e.preventDefault(); e.stopPropagation(); whoCard(t.dataset.ent); return; }
-  if (e.target.closest('[data-whoclose]') || e.target.id === 'whobox') { document.getElementById('whobox').style.display = 'none'; } }, true);
 const money = window.sellMoney;
 const KEY = 'sellswords-gahturiyu-v4';
 const store = { get() { try { return JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { return null; } }, set(v) { try { localStorage.setItem(KEY, JSON.stringify(v)); } catch (e) {} }, clear() { try { localStorage.removeItem(KEY); } catch (e) {} } };
@@ -285,7 +282,7 @@ const canonText = s => { if (typeof s !== 'string' || !/\s/.test(s)) return s; f
   return s.replace(CANON_RE, (w, _, i, all) => { if (/crows/i.test(w) && !/(Grey|Red|Black|Hill|Cut|Ash|Low|Lean|Last|Hollow|Thorn|Night|Marsh|Salt|Smoke|Broken) $/.test(all.slice(Math.max(0, i - 8), i))) return w; const r = CANON_W[w.toLowerCase()]; return w[0] === w[0].toUpperCase() ? r[0].toUpperCase() + r.slice(1) : r; }); };
 const canonDeep = (x, d = 0) => d > 12 || x == null ? x : typeof x === 'string' ? canonText(x) : Array.isArray(x) ? x.map(y => canonDeep(y, d + 1)) : typeof x === 'object' ? Object.fromEntries(Object.entries(x).map(([k, v]) => [k, canonDeep(v, d + 1)])) : x;
 const COCOLS = [["#4276c4", "Tide blue"], ["#b83a34", "Madder red"], ["#dca632", "Saffron"], ["#d2692a", "Ember orange"], ["#2a9c8c", "Kelp green"], ["#1e5c3a", "Pine green"], ["#87489c", "Plum"], ["#c9709a", "Heather pink"], ["#84304e", "Wine"], ["#8abade", "Sky blue"], ["#e2d0a2", "Bone white"], ["#494d70", "Slate"]], COCOL0 = '#4276c4'; /* the sprite kit's own cloth colours (BKUnits.COLORS) */
-let coColour = COCOL0; /* the company's colour, picked at the start, changed on the Company page */
+let CAPV = null; let coColour = COCOL0; /* the company's colour, picked at the start, changed on the Company page */
 const swatches = (cur, attr) => `<div style="display:flex;gap:4px;flex-wrap:wrap">${COCOLS.map(([c, n]) => `<button class="sw" ${attr}="${c}" aria-label="${n}" aria-pressed="${c === cur}" style="border-image:none;border:3px solid ${c === cur ? '#f2d675' : '#1a0f07'};background:${c};min-height:44px;width:44px;padding:0;flex:none;${c === cur ? 'outline:3px solid #1a0f07' : ''}"></button>`).join('')}</div>`;
 // ---- start screen
 const WORLDS = [
@@ -581,7 +578,7 @@ const tile = (icon, title, sub, scr, param, badge, off) => `<button class="tile"
 const TABS = [['map', 'Map', 'map'], ['town', 'Town', 'town'], ['camp', 'Company', 'company'], ['house', 'House', 'house'], ['news', 'News', 'news']];
 $('#tabs').onclick = e => { const b = e.target.closest('[data-t]'); if (!b) return; if (tab === b.dataset.t) stack[tab] = []; tab = b.dataset.t; if (tab === 'news') pg.news = 0; shrink = {}; render(); $('#view').scrollTop = 0; moreHint(); };
 let NOBLES = new Set();
-function render() { window.__unsw = 0; window.__unsh = 0; try { const v0 = g.view(); coColour = v0.colour || (((saveMeta || {}).rv || 0) >= 44 ? COCOL0 : '#8e2b22'); FCOL = v0.fcol || {}; NOBLES = new Set(v0.nobles || []); } catch (e) {}
+function render() { window.__unsw = 0; window.__unsh = 0; try { const v0 = g.view(); coColour = v0.colour || (((saveMeta || {}).rv || 0) >= 44 ? COCOL0 : '#8e2b22'); FCOL = v0.fcol || {}; NOBLES = new Set(v0.nobles || []); CAPV = v0.cap; } catch (e) {}
   const v = g.view();
   $('#whereT').textContent = v.at ? v.at.name : cap1(v.terrain); $('#whenT').textContent = v.when;
   const daily = v.wagesDay + v.upkeepDay; const days = daily ? Math.floor(v.coin / daily) : 999;
@@ -599,7 +596,7 @@ function render() { window.__unsw = 0; window.__unsh = 0; try { const v0 = g.vie
   lastRenderH = $('#view').clientHeight; if (lastRenderH < 260) { setTimeout(reflow, 300); setTimeout(reflow, 1200); }
   moreHint(onMap);
   if (onMap) $('#page').innerHTML = '';
-  modal(v); fixGlyphs($('#app')); fixGlyphs($('#sheet'));
+  modal(v); linkWords($('#page')); linkWords($('#drawer')); linkWords($('#sheet'));
 }
 // a page that still runs past the bottom of the screen says so
 function moreHint(off) { const vw = $('#view'); let h = document.getElementById('moreH');
@@ -785,18 +782,136 @@ SCREENS.ladder = v => { const L = v.ladder; if (!L) return null; const bar = (a,
       ${N.others.length || N.heroes.length || (N.held || []).length || (N.pacts || []).length ? `<h3 style="margin:10px 0 2px">Around the island</h3>${(N.held || []).map(h => `<p class="small" style="margin:2px 0">${lx(h.by)} holds ${lx(h.town)} by fear.</p>`).join('')}${(N.pacts || []).map(pa => `<p class="small" style="margin:2px 0">${lx(pa[0])} and ${lx(pa[1])} have a pact.</p>`).join('')}${N.others.map(o => `<p class="small" style="margin:2px 0">${lx(o.members.join(', '))} stand together against ${lx(o.target)}.</p>`).join('')}${N.heroes.map(h => `<p class="small" style="margin:2px 0">${lx(h.hero)} has sworn to end ${lx(h.foe)}.</p>`).join('')}` : ''}`; })() : ''}
     ${L.perks.length ? `<h3 style="margin:10px 0 2px">Gifts earned</h3>${L.perks.map(t => `<p class="small" style="margin:2px 0">${esc(t)}</p>`).join('')}` : ''}${(v.folk26 || []).length ? `<h3 style="margin:10px 0 2px">People who know you</h3>${v.folk26.map(p => `<p class="small" style="margin:2px 0"><b>${esc(p.name)}</b> of ${esc(p.place || 'nowhere')}: <span class="${p.w > 0 ? 'good' : 'bad'}">${esc(p.word)}</span>${p.loan ? ` · owes you ${money(p.loan)}` : ''}</p>`).join('')}` : ''}</div>` }; };
 // rules 20: stories that run across several jobs
+// Words of the island (Laz, Dec 2026): a tap on one says what it is. From the project's creature, craft and people notes.
+// [name, what kind of thing, what it is, other spellings]. Nothing here may give away hidden lore.
+const WORDS = [
+  ['Skreel', 'Sea flyer', 'A loud flyer that nests on sea cliffs and steals fish off the decks. The Horaro climb down on ropes for its eggs, and some households keep a tame one.'],
+  ['Tufter', 'Kept animal', 'A waist-high upland grazer. Long mossy fronds hang from its back, and each spring it sheds them as tuft-wool.'],
+  ['Tuft-wool', 'Trade good', 'The soft fibre a tufter sheds each spring. It is spun into cloth, and carts of it are worth robbing.'],
+  ['Mossback', 'Kept animal', 'A heavy, slow grazer with a small low head, and living moss on its back. Kept for milk, cheese and hide.'],
+  ['Swillback', 'Kept animal', 'A fat, slow pen animal that eats scraps, roots and anything else. Kept for meat.'],
+  ['Plodder', 'Kept animal', 'A big wrinkled beast with a flat, low head and wide feet. It pulls wagons and carries packs.'],
+  ['Lope', 'Riding animal', 'A tall, lean, six-legged runner with a natural hollow for a saddle. Fast, easily scared, and dear to feed.'],
+  ['Grumbler', 'House guard', 'A knee-high armoured lump with a wide mouth. It growls at strangers and will not stop, so every house wants one.'],
+  ['Slinkit', 'Small hunter', 'A long, thin, six-legged animal that hunts pests in cellars and ships.'],
+  ['Duskwing', 'Night flyer', 'A leathery flyer that sleeps in caves by the hundred and leaves in clouds at dusk. Harmless.'],
+  ['Wallowback', 'Wild animal', 'A thick-hided herd animal of bogs and coasts. It ignores people, and charges when cornered.'],
+  ['Brushleaper', 'Wild animal', 'A quick, shy animal of open country and forest edges. The everyday catch of any hunter.'],
+  ['Ridgehound', 'Dangerous beast', 'A pack hunter that runs prey down at dusk and follows herds and caravans. It goes for the weak and the alone.'],
+  ['Mirejaw', 'Dangerous beast', 'A big ambusher that lies under the water of a bog and grabs whatever comes to drink.'],
+  ['Cragmaw', 'Dangerous beast', 'A huge, rare mountain beast that attacks anything on its ground.'],
+  ['Thornstalker', 'Dangerous beast', 'A long, bark-striped climber that drops on travellers from the branches.'],
+  ['Silk Mother', 'Dangerous beast', 'The guardian of a silkcrawler colony on the hill cliffs. She attacks anyone who comes for the silk.', 'Silk Mothers'],
+  ['Reefclaw', 'Dangerous beast', 'A big armoured ambusher of rock pools and reefs. Horaro divers watch for it every day.'],
+  ['Deepcoil', 'Dangerous beast', 'A great beast of the deep water, feared by divers at the pearl beds.'],
+  ['Hillback', 'Wild animal', 'A huge, slow grazer of the high country, seen once a season. To kill one is a scandal.'],
+  ['Thornhusk', 'Dangerous beast', 'A dead animal hollowed out by briar, which now walks it about. Found where the Overgrowth is.'],
+  ['Seedcaller', 'Dangerous beast', 'A tall thing of the Overgrowth that sings, and its song draws living people in.'],
+  ['Hardgrain', 'Crop', 'The island\'s bread grain.'],
+  ['Stonebean', 'Crop', 'A hard bean that keeps all winter.'],
+  ['Bluestem', 'Crop', 'A plant grown for its fibre, which is woven into cloth.'],
+  ['Brinekale', 'Crop', 'A leafy crop that does not mind salt, grown near the sea.'],
+  ['Forgeiron', 'Metal', 'The tough iron of Qotiro forges. Heavy, and the best there is against armour.'],
+  ['Ringstone', 'Grown stone', 'The dark, banded stone the Roduro grow for homes, walls and heavy shields.'],
+  ['Edgeglass', 'Grown stone', 'A smoky glass the Roduro grow for blades. Sharper than metal, but it can never be mended.'],
+  ['Nacre', 'Shell', 'Hard, light shell from the sea bed. The Horaro make armour scales from it.'],
+  ['Roduro', 'A people', 'The stone-folk. They grow their houses out of living stone, bury their dead beneath them, and live to about 150. Their oldest families rule.'],
+  ['Horaro', 'A people', 'The sea-folk. They live on stilts over the shallows and share their boats, nets and catch. They call a family a Line.'],
+  ['Qotiro', 'A people', 'The fire-folk, who came from over the sea. Quick, proud and drilled for war; they settle quarrels with duels. They live to about 60.'],
+  ['Ṭaḍoro', 'A people', 'The youngest people: wanderers, scholars and record-keepers. The others trust them to judge quarrels and to run the island\'s money.', 'Tadoro'],
+  ['Stone Tender', 'A calling', 'Someone who grows stone. A Roduro house takes a tender years to raise, and it stops growing when nobody tends it.'],
+  ['Stone-raising', 'A custom', 'The day a Roduro town gathers to start or finish a grown-stone building.'],
+  ['Reeve', 'An office', 'The lord\'s officer in the villages. The reeve counts the harvest and collects the tithe.'],
+  ['Tithe', 'A tax', 'The share of its harvest that a village owes to the lord who holds it.'],
+  ['Arbiter', 'An office', 'A judge both sides agree on, often a Ṭaḍoro. An arbiter has no soldiers: a ruling holds only if people honour it.'],
+  ['Liege', 'An office', 'The lord or house you have sworn to serve. A liege gives land and protection, and expects you to answer when called.'],
+  ['Morning boats', 'A custom', 'The Horaro bring fresh fish to a town at dawn. When a quarrel turns bad, the boats stop coming.'],
+  ['Galley-masters', 'Slavers', 'Ship captains who buy prisoners to row for them.', 'galley-master|galleys'],
+  ['Syndicate', 'Criminals', 'An organised gang with halls in several towns. Smuggling, stolen goods, bought debts and forged papers.'],
+  ['Bits', 'Money', 'Small change. Ten bits make a coin.', '=bits'],
+  ['Overgrowth', 'A danger', 'A wild green that spreads over fields, roads and whole towns, and does not stop by itself. Nobody agrees on what is behind it.'],
+  ['Wild magic', 'A danger', 'Magic that nobody is holding. It warps the animals, people and ground near it.'],
+  ['Wild Lands', 'A danger', 'The country that wild magic has taken. Things there do not keep their shape.', '=Wild Lands'],
+  ['Riftlands', 'A danger', 'The country round the Rift, where raiders and worse come out of the dark.', '=Riftlands'],
+  ['Dead Lands', 'A danger', 'Country where the dead have got up and walk.', '=Dead Lands'],
+  ['Iron March', 'A danger', 'Country held by the old war engines that woke and began to walk.', '=Iron March'],
+  ['Blightlands', 'A danger', 'Country where the ground has sickened and little grows.', '=Blightlands'],
+];
+const WORDBY = new Map(), WORDRE = (() => { const alts = []; const x = s => s;
+  for (const w of WORDS) for (let a of [w[0], ...(w[3] ? w[3].split('|') : [])]) { const exact = a[0] === '='; if (exact) a = a.slice(1); if (exact || !w[3] || !w[3].startsWith('=')) { WORDBY.set(a.toLowerCase(), w); alts.push([a, exact]); } }
+  alts.sort((p, q) => q[0].length - p[0].length); const any = c => /[a-z]/i.test(c) ? `[${c.toLowerCase()}${c.toUpperCase()}]` : c;   /* only the first letter may change case */
+  return new RegExp(`(?<![\\p{L}ʻ'’-])(?:${alts.map(([a, ex]) => ex ? `(?:${x(a)})` : any(a[0]) + x(a.slice(1)) + '(?:s(?![\\p{L}]))?').join('|')})(?![\\p{L}ʻ-])(?! (?:Line|House|Kin|Gully|Company|Choir|Order)\\b)`, 'gu'); })();
+const wordOf = t => { t = t.toLowerCase(); return WORDBY.get(t) || WORDBY.get(t.replace(/s$/, '')) || null; };
+// marks the first use of each word on a screen; headings, buttons and names already linked are left alone
+function linkWords(root) { if (!root || root.hidden) return; const seen = new Set(), hits = [], w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT); let n;
+  for (const e of root.querySelectorAll('.word')) seen.add(e.dataset.word);
+  while ((n = w.nextNode())) if (n.nodeValue.length > 3 && !n.parentElement.closest('button,a,h1,h2,h3,.ent,select,input,textarea,script,style,.nolink')) hits.push(n);
+  for (const t of hits) { const s = t.nodeValue; let last = 0, f = null; WORDRE.lastIndex = 0;
+    for (const m of s.matchAll(WORDRE)) { const d = wordOf(m[0]); if (!d || seen.has(d[0]) || (d[0] === 'Bits' && !/\d $/.test(s.slice(0, m.index)))) continue; seen.add(d[0]); f = f || document.createDocumentFragment(); f.append(s.slice(last, m.index));
+      const e = document.createElement('span'); e.className = 'ent word'; e.dataset.word = d[0]; e.textContent = m[0]; f.append(e); last = m.index + m[0].length; }
+    if (f) { f.append(s.slice(last)); t.parentNode.replaceChild(f, t); } } }
+// Who's-who cards and story pages (Laz, Dec 2026: what matters first, one button, the rest behind a tap).
+const REL_BIG = { friend: ['Friend', 'f'], friendly: ['Friendly', 'f'], neutral: ['Neither friend nor enemy', 'n'], wary: ['Wary of you', 'w'], enemy: ['Enemy', 'e'] };
+const factRow = (i, b, s) => `${ic(i, 24)}<div><b>${b}</b>${s ? `<span>${s}</span>` : ''}</div>`;
+const facts = a => { a = a.filter(Boolean); return a.length ? `<div class="facts">${a.join('')}</div>` : ''; };
+const fold = (t, s, body) => body ? `<details class="fold"><summary><div><b>${t}</b>${s ? `<span>${s}</span>` : ''}</div></summary><div class="open">${body}</div></details>` : '';
+const away = (days, at) => at ? 'You are there now' : days == null ? '' : days < 1 ? 'Less than a day away' : `About ${dd(Math.round(days))} away`;
+const firstBits = (s, n) => (String(s || '').match(/[^.!?]+[.!?]+["”]?\s*/g) || [String(s || '')]).slice(0, n).join('').trim();
+const CARDS = [];   /* the cards opened one from another, so Back leads to the one before */
+
+function relWhy(c) { const j = c.jobs, good = [...c.deals].reverse().find(d => d.kind === 'good'), bad = [...c.deals].reverse().find(d => d.kind === 'bad');
+  const jobs = j ? `${j.n} job${j.n === 1 ? '' : 's'} for ${c.kind === 'person' ? 'their house' : 'them'}, ${j.paid >= j.promised - 1 ? 'always paid in full' : `and ${money(j.promised - j.paid)} of the pay never came`}.` : '';
+  if (['wary', 'enemy'].includes(c.rel) && bad) return lx(bad.text);
+  return jobs || (good ? lx(good.text) : bad ? lx(bad.text) : c.deals.length ? 'Your paths have crossed, no more.' : 'You have had no dealings with them.'); }
+const tellStory = x => x.state !== 'live' ? '' : x.job ? x.job.title : x.held ? 'Finish the contract you hold' : x.meet ? (x.meet.line ? cap1(x.now) : `Talk to ${x.meet.who.split(' of ')[0]}`) : x.letter ? 'Answer a letter' : 'Nothing to do yet';
+
+function personCard(c) { const his = c.view.sex === 'F' ? 'her' : 'him'; const S = (g.view().stories || []).filter(x => c.stories.includes(x.id));
+  const R0 = c.died ? [`Died in ${c.died}`, 'n'] : c.outlaw ? ['An outlaw', 'e'] : c.rel ? REL_BIG[c.rel] : null;
+  const canGo = S.length && $('#modal').style.display !== 'block' && !FX.busy && g.view().state === 'camp';
+  return `<div class="pn"><div class="whohead">${face(c.view, 84)}<div><h2>${esc(cap1(c.name))}</h2><p>${lx(c.role)}</p><p class="dim small">${esc(c.people)}${c.died ? '' : `, ${c.age}`}</p></div></div>
+    ${R0 ? `<div class="stand ${R0[1]}"><b>${R0[0]}</b><span>${relWhy(c)}</span></div>` : ''}
+    ${facts([...S.slice(0, 2).map(x => factRow('chronicle', 'In a story with you', esc(x.title))), c.place && factRow('map', `Last heard of in ${lx(c.place)}`, away(c.days, c.at))])}
+    ${canGo ? `<button class="go" style="width:100%" data-whostory="${S[0].id}">Open the story</button>` : ''}
+    ${fold(`Your history with ${his}`, `${c.deals.length} thing${c.deals.length === 1 ? '' : 's'} between you`, c.deals.map(dealP).join(''))}
+    ${fold(`More about ${his}`, [c.traits.length && 'nature', c.fam.length && 'family', c.known && c.known.length && 'known for'].filter(Boolean).join(', '), [c.traits.length && `<p>${esc(cap1(c.traits.join(', ')))}.</p>`, ...c.fam.map(l => `<p>${lx(l)}</p>`), ...(c.known || []).map(l => `<p>${lx(l)}</p>`)].filter(Boolean).join(''))}</div>`; }
+const dealP = d => `<p class="${d.kind === 'bad' ? 'bad' : ''}"><span class="when">${esc(d.when)}</span>${lx(d.text)}</p>`;
+function otherCard(c) { const R0 = c.rel && REL_BIG[c.rel]; const S = (g.view().stories || []).filter(x => c.stories.includes(x.id));
+  return `<div class="pn"><div class="whohead">${c.fac && c.kind !== 'guild' ? crest(c.fac, 48) : ''}<div><h2>${esc(cap1(c.name))}</h2>${c.lines.slice(0, 1).map(l => `<p>${lx(l)}</p>`).join('')}</div></div>
+    ${R0 ? `<div class="stand ${R0[1]}"><b>${R0[0]}</b><span>${c.kind === 'place' ? `${lx(cap1(c.fac))}. ` : ''}${relWhy(c)}</span></div>` : ''}
+    ${c.lines.slice(1).map(l => `<p>${lx(l)}</p>`).join('')}${c.why.filter(l => !/^\d+ jobs? for them/.test(l)).map(l => `<p>${lx(l)}</p>`).join('')}
+    ${facts([...S.slice(0, 2).map(x => factRow('chronicle', 'In a story with you', esc(x.title))), c.kind === 'place' && factRow('map', away(c.days, c.at) || 'Somewhere on the island')])}
+    ${fold('Your history', `${c.deals.length} thing${c.deals.length === 1 ? '' : 's'} in your news`, c.deals.map(dealP).join(''))}</div>`; }
+const wordCard = w => `<div class="pn nolink"><h2>${esc(w[0])}</h2><p class="dim small" style="margin:2px 0 8px">${esc(w[1])}</p><p class="wordp">${esc(w[2])}</p></div>`;
+
+function showCard() { let box = document.getElementById('whobox'); const top = CARDS[CARDS.length - 1]; if (!box) { box = document.createElement('div'); box.id = 'whobox'; document.body.appendChild(box); }
+  if (!top) { box.style.display = 'none'; return; }
+  let h; if (top.word) h = wordCard(WORDBY.get(top.word.toLowerCase())); else { const c = canonDeep(g.who(top.name)); h = c.kind === 'person' ? personCard(c) : otherCard(c); }
+  box.innerHTML = `<div class="whoin"><button data-whoclose="1">${ic('back', 24)}<span>${CARDS.length > 1 ? 'Back' : 'Close'}</span></button>${h}</div>`; box.style.display = 'block'; box.scrollTop = 0; linkWords(box); }
+function whoCard(name) { if (!g || !g.who(name)) return; if (!CARDS.length || CARDS[CARDS.length - 1].name !== name) CARDS.push({ name }); showCard(); }
+document.addEventListener('click', e => { const t = e.target.closest('.ent'); if (t) { e.preventDefault(); e.stopPropagation(); if (t.dataset.word) { CARDS.push({ word: t.dataset.word }); showCard(); } else whoCard(t.dataset.ent); return; }
+  if (e.target.closest('[data-whoclose]')) { CARDS.pop(); showCard(); return; } if (e.target.id === 'whobox') { CARDS.length = 0; showCard(); return; }
+  const s = e.target.closest('[data-whostory]'); if (s) { e.stopPropagation(); CARDS.length = 0; showCard(); tab = 'house'; stack.house = [['stories', ''], ['story', s.dataset.whostory]]; render(); $('#view').scrollTop = 0; } }, true);
+
+// ---- stories
+const jobAway = I => { if (!I || I.x == null) return null; try { const p = g.plan(I.x, I.y); return p && !p.none && !p.water ? p.days || 0 : null; } catch (e) { return null; } };
 SCREENS.stories = v => { const L = v.stories || []; if (!L.length) return null; const live = L.filter(x => x.state === 'live'), past = L.filter(x => x.state !== 'live');
-  return { title: 'Stories', body: `<div class="pn">${live.length ? live.map(x => `<div class="li" ${goBtn("story", x.id)} style="cursor:pointer"><div class="t" style="white-space:normal"><b>${esc(x.title)}</b><span style="white-space:normal">Chapter ${x.step}: ${esc(x.now || '')}${x.left != null && x.kind !== 'wait' ? ` · ${x.left} days left` : ''}</span></div></div>`).join('') : '<p class="dim">No story is under way. Stories come once you have worked for two of the people in them.</p>'}
-    ${past.length ? `<h3 style="margin:10px 0 2px">Finished</h3>${past.map(x => `<div class="li" ${goBtn("story", x.id)} style="cursor:pointer"><div class="t" style="white-space:normal"><b>${esc(x.title)}</b><span class="${x.state === 'done' ? 'good' : 'bad'}">${x.state === 'done' ? 'seen through' : 'not seen through'}</span></div></div>`).join('')}` : ''}</div>` }; };
-SCREENS.story = (v, id) => { const x = (v.stories || []).find(q => String(q.id) === String(id)); if (!x) return null;
-  const now = x.state !== 'live' ? '' : x.job ? `<h3 style="margin:8px 0 2px">Chapter ${x.step}: ${esc(x.now)}</h3><p>${lx(x.job.desc)}</p><div class="meta"><span class="risk r-${x.job.risk}">${esc(x.job.risk)}</span>${x.job.pay ? `<span>${money(x.job.pay)}</span>` : ''}<span>about ${dd(x.job.days)} away</span><span>${x.left} days to start it</span></div><button class="go" style="width:100%" data-take="${x.job.id}" ${v.job ? 'disabled' : ''}>${v.job ? 'You hold a contract already' : 'Take it'}</button>`
-    : x.held ? `<h3 style="margin:8px 0 2px">Chapter ${x.step}: ${esc(x.now)}</h3><p class="dim">This is the contract you hold now.</p>`
-    : x.meet ? `<h3 style="margin:8px 0 2px">Chapter ${x.step}: ${esc(x.now)}</h3><p>${x.meet.line ? esc(x.meet.line) : `${esc(x.meet.who)} wants to speak with you${x.meet.place ? ` in ${lx(x.meet.place)}` : ''}.`} ${x.left} day${x.left === 1 ? '' : 's'} left.</p><button class="go" style="width:100%" data-smeet="${x.id}" ${x.meet.here ? '' : 'disabled'}>${x.meet.here ? (x.meet.line ? 'See to it' : 'Go and talk') : `Go to ${esc(x.meet.place)} first`}</button>`
-    : x.letter ? `<h3 style="margin:8px 0 2px">Chapter ${x.step}: ${esc(x.now)}</h3><p class="dim">A letter waits for your answer under Letters.</p>`
-    : x.kind === 'wait' ? `<h3 style="margin:8px 0 2px">Chapter ${x.step}: ${esc(x.now)}</h3><p class="dim">Waiting to see what comes next. The world moves while you wait.</p>` : '';
-  return { title: 'Story', body: `<div class="pn"><h2 style="margin:0 0 4px">${esc(x.title)}</h2>${now}
-    ${x.known.length ? `<h3 style="margin:10px 0 2px">What you know</h3><div class="log">${x.known.map(k => `<p>${lx(k)}</p>`).join('')}</div>` : ''}
-    <h3 style="margin:10px 0 2px">So far</h3><div class="log">${x.log.map(k => `<p><span class="dim small">${esc(k.when)}</span><br>${lx(k.text)}</p>`).join('')}</div></div>` }; };
+  const rank = x => x.meet && x.meet.here || x.letter ? 0 : x.held ? 1 : x.job || x.meet ? 2 : 3;
+  const card = x => { const I = g.storyInfo(x.id), who = I && (I.cast.find(c => x.meet && c.name === x.meet.who) || I.cast.find(c => c.role === 'Hired you') || I.cast[0]), k = rank(x), wait = k === 3, d = x.job ? jobAway(I) : null;
+    const line = wait ? 'You will hear when there is more.' : [x.meet ? (x.meet.here ? 'Here with you.' : `In ${esc(x.meet.place)}.`) : x.letter ? 'Waiting under Letters.' : d != null ? (d < 1 ? 'Close by.' : `${cap1(dd(d))}' march.`.replace("day' ", "day's ")) : '', x.left != null && !x.held ? `${dd(x.left)} left.` : ''].filter(Boolean).join(' ');
+    return `<button class="scard" ${goBtn('story', x.id)}><div class="top">${who ? face(who.view, 56) : ic('chronicle', 32)}<div><span class="tagx ${k === 0 ? 'now' : wait ? 'wait' : 'soon'}">${k === 0 ? 'Now' : x.held ? 'Your contract' : x.job ? 'Job to take' : wait ? 'Waiting' : 'Someone to see'}</span><div class="do">${esc(tellStory(x))}</div></div></div><div class="ln">${line}</div><div class="nm">${esc(x.title)}</div></button>`; };
+  return { title: 'Stories', body: `<div class="pn">${live.length ? live.sort((a, b) => rank(a) - rank(b)).map(card).join('') : '<p class="dim">No story is under way. Stories come once you have worked for two of the people in them.</p>'}
+    ${fold('Finished', `${past.length} stor${past.length === 1 ? 'y' : 'ies'}`, past.map(x => `<div class="li" ${goBtn('story', x.id)} style="cursor:pointer"><div class="t" style="white-space:normal"><b>${esc(x.title)}</b><span class="${x.state === 'done' ? 'good' : 'bad'}">${x.state === 'done' ? 'seen through' : 'not seen through'}</span></div></div>`).join(''))}</div>` }; };
+SCREENS.story = (v, id) => { const x = (v.stories || []).find(q => String(q.id) === String(id)); if (!x) return null; const I = canonDeep(g.storyInfo(x.id)), live = x.state === 'live';
+  const chip = (i, t) => `<div>${ic(i, 24)}<span>${t}</span></div>`, d = x.job ? jobAway(I) : null, mc = x.meet && I.cast.find(c => c.name === x.meet.who), said = [...x.log].reverse().find(k => /^You chose/.test(k.text)), left = live && x.left != null && !x.held && (x.job || x.meet) ? chip('rest', `${dd(x.left)} left`) : '';
+  const chips = x.job ? left + (d != null ? chip('map', d < 1 ? 'close by' : `${dd(d)} away`) : '') + (x.job.pay ? chip('coin', money(x.job.pay)) : '') + chip('sword', `${cap1(esc(x.job.risk))} fight`) : left + (x.meet ? chip('map', x.meet.here ? 'here with you' : `in ${esc(x.meet.place)}`) : '');
+  const why = !live ? (x.state === 'done' ? 'You saw this one through.' : 'This one ended without you.') : x.job ? firstBits(x.job.desc, 2) : x.held ? 'You have taken this work. The map shows the way.' : x.meet ? (x.meet.line || `${x.meet.who} wants to speak with you.`) : x.letter ? 'A letter waits for your answer.' : 'Carry on with other work. You will hear of it wherever you are.';
+  const btn = !live ? '' : x.job ? `<button class="go" data-take="${x.job.id}" ${v.job ? 'disabled' : ''}>${v.job ? 'You hold a contract already' : 'Take the job'}</button>` : x.meet ? `<button class="go" data-smeet="${x.id}" ${x.meet.here ? '' : 'disabled'}>${x.meet.here ? (x.meet.line ? 'See to it' : 'Go and talk') : `Go to ${esc(x.meet.place)} first`}</button>` : x.letter ? `<button class="go" ${goBtn('letters', '')}>Open your letters</button>` : '';
+  const hang = x.job && (I.emp || I.against) ? `<div class="sec"><h3>What it changes</h3><div class="hang">${I.emp ? `<i class="good">+</i><div>Do it: ${lx(I.emp)} will trust you more.</div>` : ''}${I.against ? `<i class="bad">−</i><div>Do it: ${lx(I.against)} will hold it against you.</div>` : ''}<i class="bad">−</i><div>Let it pass: the story goes on without you.</div></div></div>` : '';
+  const who = c => `<button class="li" data-whoname="${esc(c.name)}" style="width:100%;text-align:left">${face(c.view, 40)}<div class="t" style="white-space:normal"><b>${esc(c.name)}</b><span style="white-space:normal">${c.died ? `Died in ${c.died}.` : [c.role && `${c.role}.`, c.rules ? `Rules ${esc(c.rules)}.` : '', c.place ? `${esc(c.place)}${c.days >= 1 ? `, about ${dd(c.days)} away` : ''}.` : ''].filter(Boolean).join(' ')}</span></div><span class="chev">›</span></button>`;
+  return { title: 'Story', body: `<div class="pn">${live ? `<p class="nm3">${esc(x.title)}</p><div class="big3">${esc(tellStory(x))}</div>` : `<div class="big3">${esc(x.title)}</div>`}${chips && live ? `<div class="pchips">${chips}</div>` : ''}<p class="p3">${lx(why)}${x.job && said ? ` ${lx(said.text)}` : ''}</p>${btn ? `<div class="btns">${btn}</div>` : ''}${hang}<div style="height:8px"></div>
+    ${fold('Who is in it', I.cast.map(c => esc(c.name.split(' ')[0])).join(', '), I.cast.map(who).join(''))}${fold('What you know', `${x.known.length} thing${x.known.length === 1 ? '' : 's'} learned`, x.known.map(k => `<p>${lx(k)}</p>`).join(''))}${fold('The story so far', x.log.length ? `from ${esc(x.log[0].when.replace(/, \d+:\d+$/, ''))}` : '', x.log.map(k => `<p><span class="when">${esc(k.when)}</span>${lx(k.text)}</p>`).join(''))}</div>` }; };
+document.addEventListener('click', e => { const t = e.target.closest('[data-whoname]'); if (t) { e.stopPropagation(); whoCard(t.dataset.whoname); } }, true);
+
 SCREENS.capkit = v => { const c = v.kit && v.kit.cap; if (!c) return null; const K = v.kit, g = c.gear;
   const slot = (sl, label, name) => `<button class="li" style="width:100%;text-align:left" ${goBtn('slot', 'cap:' + sl)}><div class="t" style="white-space:normal"><b>${label}</b><span style="white-space:normal">${esc(cap1(name))}</span></div><div class="v"><span class="dim">change ›</span></div></button>`;
   return { title: `${esc(c.name)}'s kit`, body: `<div class="pn"><h3 style="margin:2px 0 2px">Kit</h3>${slot('w', 'Weapon', K.WPN[g.w])}${slot('a', 'Armour', K.ARM[g.a])}${slot('k', 'Equipment', g.k ? K.KITS[g.k].name + ' (' + K.KITS[g.k].what + ')' : 'nothing')}</div>` }; };
@@ -985,7 +1100,10 @@ function face(p, px, opt) { px = px || 56; opt = opt || {}; if (CAPFACE && p && 
   if (nk) { const hn = hashId(String(p.id) + '|' + ((typeof g !== 'undefined' && g && g.G && g.G.seed) || '')), fem = /^f/i.test(p.sex || ''), n = fem ? 4 + hn % 4 : pre === 'T' ? hn % 3 : hn % 4, x = (n % PORT.cols) * px, y = (nk[0] + Math.floor(n / PORT.cols)) * px; return `<i class="face" style="width:${px}px;height:${px}px;background-color:${facColor((p && p.fac) || opt.fac)};background-size:${PORT.cols * px}px ${PORT.rows * px}px;background-position:-${x}px -${y}px" aria-hidden="true"></i>`; }
   const grp = key && PORT.groups[key]; const gs = (typeof g !== 'undefined' && g && g.G && g.G.seed) || ''; const box = `width:${px}px;height:${px}px`;
   if (!grp) return `<i class="face sil" style="${box}" aria-hidden="true">${ic('captain', Math.round(px * .6))}</i>`;
-  const n = hashId(String(p.id || p.name) + '|' + gs) % grp[1]; const x = (n % PORT.cols) * px, y = (grp[0] + Math.floor(n / PORT.cols)) * px;
+  let n = hashId(String(p.id || p.name) + '|' + gs) % grp[1];
+  if ((opt.fac === '__company' || p.fac === '__company') && g && g.G && p.id !== g.G.founder && grp[1] > 1) { const c = CAPV, k0 = key.replace(/a$/, ''); /* nobody in the company wears the captain's own face */
+    const cn = CAPFACE ? (CAPFACE.key === k0 ? CAPFACE.n : -1) : c && capFaceKey(c.people, c.sex) === k0 ? hashId(String(c.id) + '|' + gs) % grp[1] : -1; if (n === cn) n = (n + 1) % grp[1]; }
+  const x = (n % PORT.cols) * px, y = (grp[0] + Math.floor(n / PORT.cols)) * px;
   return `<i class="face" style="${box};background-color:${facColor((p && p.fac) || opt.fac)};background-size:${PORT.cols * px}px ${PORT.rows * px}px;background-position:-${x}px -${y}px" aria-hidden="true"></i>`; }
 function person(p, extra) { if (!p) return ''; return `<div class="li" style="gap:8px">${face(p, 48)}<div class="t" style="white-space:normal"><b>${p.fac && p.fac !== '__company' ? crest(p.fac, 14) + ' ' : ''}${esc(p.name)}${p.role ? ` <span class="dim small">${esc(p.role)}</span>` : ''}</b><span style="white-space:normal">${esc(p.people)}, ${p.age} · ${esc(p.traits.join(', ') || 'hard to read')} · <span class="${p.opinion >= 3 ? 'good' : p.opinion <= -2 ? 'bad' : ''}">${esc(p.feeling)}</span></span></div><div class="v">${extra || ''}</div></div>`; }
 SCREENS.letters = v => ({ title: 'Letters', body: `<div class="pn">${v.letters.length ? v.letters.map(L => row('letter', esc(L.title), `came ${esc(L.came)}${L.who ? ' · ' + esc(L.who.name) : ''}`, null, 'letter', L.id)).join('') : '<p class="empty">No letters wait for an answer.</p>'}${v.letters.length ? `<p class="dim small">Answer before the season turns (${v.seasonLeft} days).</p>` : ''}</div>` });
