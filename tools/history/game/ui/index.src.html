@@ -207,7 +207,7 @@ details summary{cursor:pointer}
 #fx{display:none;position:fixed;inset:0;z-index:30;background:rgba(10,8,6,.55);align-items:center;justify-content:center;padding:12px}
 #fx.march{background:none;align-items:flex-end;padding-bottom:calc(84px + env(safe-area-inset-bottom));pointer-events:none}#fx.march .pn{pointer-events:auto}
 html,body{touch-action:manipulation}  /* no page zoom from a double tap; pinches during a march reach the map, not the page */
-#mapwrap{transition:filter .25s}#mapwrap.dusk{filter:brightness(.45) saturate(.6)} /* rules 37: night in camp on the march */
+#mapwrap::after{content:'';position:absolute;inset:0;background:#0b1030;opacity:0;transition:opacity .9s ease-in-out;pointer-events:none}#mapwrap.dusk::after{opacity:.55}#mapwrap .zoom,#mapwrap .mapnote{z-index:1} /* night on the march: a dark sheet fades over the moving map */
 #fx .pn{width:100%;max-width:420px;text-align:center}
 #fx canvas{width:100%;max-width:384px;aspect-ratio:160/96;image-rendering:pixelated;border:4px solid var(--K);background:#141a22;display:block;margin:4px auto}
 #fx .cap{font-family:"Jersey 10",sans-serif;font-size:24px}
@@ -365,7 +365,8 @@ function boot(o, actions) {
   };
   setTimeout(step, 30);
 }
-function act(t, a) { if (FX.busy) return; sel = null; const v0 = g.view(); g.act(t, a); const v = g.view(); store.set({ opts: saveMeta, actions: g.G.actions, title: `${v.company} — ${v.cap ? v.cap.name : ''}`, when: v.when });
+function act(t, a) { if (FX.busy) return; sel = null; const v0 = g.view(); if (t === 'march' && v0.m43 && a.length < 4) a = [a[0], a[1], a[2] ?? null, 1];  /* keep the route for the whole march */
+  g.act(t, a); const v = g.view(); store.set({ opts: saveMeta, actions: g.G.actions, title: `${v.company} — ${v.cap ? v.cap.name : ''}`, when: v.when });
   const done = () => { if (FX.cont43 && !FX.halt && FX.on) { if (!FX.pend) { FX.pend = true; setTimeout(() => { FX.pend = false; if (FX.halt) { FX.halt = false; FX.cont43 = false; $('#fx').style.display = 'none'; $('#fx').className = ''; act('halt'); } else act('march', [v.cont.x, v.cont.y, v.cont.name]); }, 0); } return; }  /* on the road: no camp screen between stretches */
     if (FX.cont43) { FX.cont43 = false; $('#fx').style.display = 'none'; $('#fx').className = ''; } $('#mapwrap').classList.remove('dusk');
     render(); if (t === 'march' && wm) wm.centerOn(v.pos.x, v.pos.y);
@@ -384,12 +385,30 @@ function animKind(t, a, v0, v) { const tl = v.tl || []; if (tl.length < 2) retur
   if (t === 'rest') return a === 'heal' ? 'mend' : 'camp';
   if (t === 'labour') return 'town'; if (t === 'drill') return 'drill'; if (t === 'explore' || t === 'scoutparty') return 'scout';
   if (days >= 3) return 'wait'; return seasons ? 'season' : null; }
+// The marker's place on the route. The path is rounded off a little, and the line and the marker both use the same rounded path.
+const WALK = { path: null, src: null, u: 0, end: 0, last: 0 };
+function roundPath(p) { let q = p; for (let n = 0; n < 2; n++) q = q.map((c, i) => i && i < q.length - 1 ? [(q[i - 1][0] + 2 * c[0] + q[i + 1][0]) / 4, (q[i - 1][1] + 2 * c[1] + q[i + 1][1]) / 4] : c); return q; }
+async function walkRoute(seg, v0, v) { /* one steady walk along a kept route: no stops between hours, stretches or days */
+  const MS_H = 230, P0 = v.lastTrip.path, key = P0.length + '|' + P0[0] + '|' + P0[P0.length - 1], start = performance.now();
+  const same = WALK.src === key && start - WALK.end < 600; if (!same) { const u0 = seg.find(f => f.u).u[0]; Object.assign(WALK, { src: key, path: roundPath(P0), u: u0, end: start, last: start }); }
+  const P = WALK.path, at = u => { const i = Math.max(0, Math.min(P.length - 2, Math.floor(u))), k = Math.max(0, Math.min(1, u - i)); return { x: P[i][0] + (P[i + 1][0] - P[i][0]) * k, y: P[i][1] + (P[i + 1][1] - P[i][1]) * k }; };
+  const base = mapState(v), D = P[P.length - 1], dest = { x: D[0], y: D[1], name: (v.dest && v.dest.name) || (v.at && v.at.name) || null, path: P };
+  const hours = []; let T = 0, hn0 = (v0 && v0.hunters) || []; for (const f of seg.slice(1)) { if (!f.u) { hours.push({ f, t0: T, t1: T }); continue; } const ms = Math.max(20, f.h * (f.nt ? MS_H * .6 : MS_H)); hours.push({ f, t0: T, t1: T + ms, hn0 }); T += ms; if (f.hn) hn0 = f.hn; }
+  const t0 = WALK.end, stop = !FX.cont43, goal = hours.filter(h => h.f.u).pop().f.u[1]; let hi = 0, shown = null;  /* start from the moment the last stretch ended, so working out the next one costs no time on screen */
+  while (true) { const now = performance.now(), t = now - t0; while (hi < hours.length - 1 && t >= hours[hi].t1) hi++; const h = hours[hi], f = h.f, k = h.t1 > h.t0 ? Math.max(0, Math.min(1, (t - h.t0) / (h.t1 - h.t0))) : 1;
+    const want = f.u ? f.u[0] + (f.u[1] - f.u[0]) * k : WALK.u, dt = Math.min(50, Math.max(0, now - WALK.last)); WALK.last = now; WALK.u = Math.min(P.length - 1, WALK.u + (want - WALK.u) * (1 - Math.exp(-dt / 160)));
+    const here = at(WALK.u), hn = f.hn ? f.hn.map(q => { const p = (h.hn0 || []).find(z => z.id === q.id); return p ? { ...q, x: p.x + (q.x - p.x) * k, y: p.y + (q.y - p.y) * k } : q; }) : base.hunters;
+    wm.follow(Object.assign({}, base, { here: { ...base.here, ...here, u: WALK.u, name: null }, dest, hunters: hn }), here.x, here.y);
+    if (shown !== f) { shown = f; $('#mapwrap').classList.toggle('dusk', !!f.nt); fxTop(f); $('#fxDay').textContent = cap1(f.when || ''); $('#fxCoin').innerHTML = `${ic('coin', 24)} ${fmt(f.coin)}`; }
+    if (t >= T && (!stop || goal - WALK.u < .03 || t > T + 900)) break; await new Promise(r => requestAnimationFrame(r)); }
+  WALK.end = t0 + T; if (stop) { WALK.src = null; $('#mapwrap').classList.remove('dusk'); } }
 async function walkHours(seg, v0, v) { /* rules 37: the marker walks every step of the road at a steady pace; nights pass quickly */
   const MS_H = 230, MS_NIGHT = 420; const fx = $('#fx'); fx.style.display = 'flex';
   tab = 'map'; $('#mapwrap').style.display = ''; $('#page').style.display = 'none'; $('#modal').style.display = 'none';
   $('#whereT').textContent = 'On the road'; $('#drawer').style.display = 'none'; $('#tabs').innerHTML = TABS.map(([k, t, i]) => `<button class="${k === 'map' ? 'on' : ''}">${ic(i, 32)}<span class="lbl">${t}</span></button>`).join('');
   const m43 = !!v.m43; fx.className = 'march'; fx.innerHTML = `<div class="pn" style="padding:4px 10px"><div class="row"><span class="cap" id="fxCap">${FX.halt ? 'Stopping…' : 'On the march'}</span>${m43 ? '' : '<button class="small" id="fxHalt" style="flex:none">Halt at dusk</button>'}</div><div class="tick"><span id="fxDay"></span><span id="fxCoin"></span></div><div class="hint">${m43 ? 'tap the map to stop' : 'tap the map to skip'}</div></div>`;
   const hb = $('#fxHalt'); if (hb) hb.onclick = e => { e.stopPropagation(); FX.halt = !FX.halt; hb.textContent = FX.halt ? 'Halting at dusk' : 'Halt at dusk'; hb.classList.toggle('go', FX.halt); };
+  if (m43 && v.lastTrip && v.lastTrip.path && seg.some(f => f.u)) return walkRoute(seg, v0, v);
   const base = mapState(v); const dest = v.dest || base.dest || null; let here = { x: seg[0].x, y: seg[0].y }; let hn0 = (v0 && v0.hunters) || [];
   for (let i = 1; i < seg.length; i++) { const f = seg[i];
     if ((!f.pts || f.pts.length < 2) && f.h > 0) { /* rough going: an hour that doesn't reach the next square */ fxTop(f); $('#fxDay').textContent = cap1(f.when || ''); await sleep(f.h * MS_H); continue; }

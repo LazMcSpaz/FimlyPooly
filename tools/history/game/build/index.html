@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Sellswords of Gahturiyu</title>
 <meta name="claude:search" content="A pixel-art fantasy strategy game for phones: lead a company of sellswords across an island map, take contracts drawn from a living history, fight battles in rounds, and rise to a house with land and heirs. Town buildings, company roster, house and realm screens.">
 <style>
@@ -118,6 +118,7 @@ button{overflow-wrap:break-word}
     <div class="field"><label>Your captain's people</label><div class="chips" id="peoples"></div></div>
     <div class="field"><label for="cname">Captain's name <span class="dim small">(blank for one of your people's names)</span></label><input id="cname" maxlength="24" autocomplete="off"></div>
     <div class="field"><label for="coname">Company</label><input id="coname" maxlength="32" value="the Red Lantern Company" autocomplete="off"></div>
+    <div class="field"><label>Company colour</label><div id="cocol"></div></div>
     <div class="field"><label>Your captain's skills <span class="dim small" id="skleft"></span></label><div id="capsk"></div></div>
     <div class="field"><label>Captain</label><div class="chips" id="sexes"></div></div>
     <div class="field"><label>Captain's face <span class="dim small">(tap one, or leave it to chance)</span></label><div id="capfaces" style="display:flex;flex-wrap:wrap;gap:4px"></div></div>
@@ -204,7 +205,9 @@ details summary{cursor:pointer}
 </style>
 <style>
 #fx{display:none;position:fixed;inset:0;z-index:30;background:rgba(10,8,6,.55);align-items:center;justify-content:center;padding:12px}
-#fx.march{background:none;align-items:flex-end;padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+#fx.march{background:none;align-items:flex-end;padding-bottom:calc(84px + env(safe-area-inset-bottom));pointer-events:none}#fx.march .pn{pointer-events:auto}
+html,body{touch-action:manipulation}  /* no page zoom from a double tap; pinches during a march reach the map, not the page */
+#mapwrap::after{content:'';position:absolute;inset:0;background:#0b1030;opacity:0;transition:opacity .9s ease-in-out;pointer-events:none}#mapwrap.dusk::after{opacity:.55}#mapwrap .zoom,#mapwrap .mapnote{z-index:1} /* night on the march: a dark sheet fades over the moving map */
 #fx .pn{width:100%;max-width:420px;text-align:center}
 #fx canvas{width:100%;max-width:384px;aspect-ratio:160/96;image-rendering:pixelated;border:4px solid var(--K);background:#141a22;display:block;margin:4px auto}
 #fx .cap{font-family:"Jersey 10",sans-serif;font-size:24px}
@@ -218,6 +221,12 @@ details summary{cursor:pointer}
 
 <script src="sim.bundle.js"></script>
 <script src="worldmap.js"></script>
+<script src="battle/pieces.js"></script>
+<script src="battle/maps.js"></script>
+<script src="battle/engine.js"></script>
+<script src="battle/place.js"></script>
+<script src="battle/ai.js"></script>
+<script src="battle/screen.js"></script>
 <script src="game.js"></script>
 <script>
 {
@@ -252,24 +261,40 @@ const PEOPLES = [
 let heartOpen = false; let mournSel = {}; let resPg = { bid: null, i: 0 }; let fallenAck = { bid: null, i: 0 }, seenNotice = 0, opts = { people: 'Roduro', sex: 'M' }, A = null, g = null, tab = 'map', saved = null, saveMeta = null, wm = null, sel = null;
 const stack = { map: [], town: [], camp: [], house: [], news: [] }, pg = {};
 
+// ---- island canon at display time (Laz, Dec 2026: no real-world animals or crops). The game's own strings stay as they are,
+// because story and battle dice hash some of them and old saves must replay the same; only what reaches the screen changes.
+const CANON_SPECIAL = [['cattle thieves', 'mossback thieves'], ['Cattle thieves', 'Mossback thieves'], ['A dog barks', 'A grumbler growls'], ['a side of bacon', 'a side of smoked swillback'],
+  ['boar spear', 'hunting spear'], ['a great boar', 'a great wallowback'], ['horseshoe', 'lucky nail'], ["hawk's eye", "skreel's eye"], ["hare's foot", "brushleaper's foot"], ['honey-tongue', 'sweet-tongue'],
+  ['and then flies, which nobody knew it could do', 'and then flies, which nobody had warned them it still could'], ['salt pork', 'salt swillback'], ['seed-corn', 'seed-grain'], ['seed corn', 'seed grain'],
+  ['a hill barley', 'a hill hardgrain'], ['a salt-loving rye', 'a salt-loving brinekale'], ['a late bean', 'a late stonebean'], ['a hardy oat', 'a hardy bluestem'], ['Crow-Feather', 'Skreel-Feather'], ['Quarry Wolf', 'Quarry Maw'], ['It is meant to be a hound.', 'It is meant to be a ridgehound.']];
+const CANON_W = { wolf: 'ridgehound', wolves: 'ridgehounds', horse: 'lope', horses: 'lopes', pony: 'lope', ponies: 'lopes', mule: 'plodder', mules: 'plodders', oxen: 'plodders', sheep: 'tufters', wool: 'tuft-wool',
+  cattle: 'mossbacks', cow: 'mossback', cows: 'mossbacks', pig: 'swillback', pigs: 'swillbacks', pork: 'swillback', goose: 'skreel', geese: 'skreels', goat: 'tufter', goats: 'tufters', owl: 'duskwing',
+  fox: 'slinkit', dog: 'grumbler', dogs: 'grumblers', beans: 'stonebeans', corn: 'grain', wheat: 'hardgrain', barley: 'hardgrain', rye: 'hardgrain', oats: 'hardgrain', crows: 'rags', ox: 'plodder', mare: 'lope', cabbage: 'brinekale' };
+const CANON_RE = new RegExp('\\b(' + Object.keys(CANON_W).sort((a, b) => b.length - a.length).join('|') + ')\\b', 'gi');
+const canonText = s => { if (typeof s !== 'string' || !/\s/.test(s)) return s; for (const [a, b] of CANON_SPECIAL) if (s.includes(a)) s = s.split(a).join(b);
+  return s.replace(CANON_RE, (w, _, i, all) => { if (/crows/i.test(w) && !/(Grey|Red|Black|Hill|Cut|Ash|Low|Lean|Last|Hollow|Thorn|Night|Marsh|Salt|Smoke|Broken) $/.test(all.slice(Math.max(0, i - 8), i))) return w; const r = CANON_W[w.toLowerCase()]; return w[0] === w[0].toUpperCase() ? r[0].toUpperCase() + r.slice(1) : r; }); };
+const canonDeep = (x, d = 0) => d > 12 || x == null ? x : typeof x === 'string' ? canonText(x) : Array.isArray(x) ? x.map(y => canonDeep(y, d + 1)) : typeof x === 'object' ? Object.fromEntries(Object.entries(x).map(([k, v]) => [k, canonDeep(v, d + 1)])) : x;
+const COCOLS = [["#4276c4", "Tide blue"], ["#b83a34", "Madder red"], ["#dca632", "Saffron"], ["#d2692a", "Ember orange"], ["#2a9c8c", "Kelp green"], ["#1e5c3a", "Pine green"], ["#87489c", "Plum"], ["#c9709a", "Heather pink"], ["#84304e", "Wine"], ["#8abade", "Sky blue"], ["#e2d0a2", "Bone white"], ["#494d70", "Slate"]], COCOL0 = '#4276c4'; /* the sprite kit's own cloth colours (BKUnits.COLORS) */
+let coColour = COCOL0; /* the company's colour, picked at the start, changed on the Company page */
+const swatches = (cur, attr) => `<div style="display:flex;gap:4px;flex-wrap:wrap">${COCOLS.map(([c, n]) => `<button class="sw" ${attr}="${c}" aria-label="${n}" aria-pressed="${c === cur}" style="border-image:none;border:3px solid ${c === cur ? '#f2d675' : '#1a0f07'};background:${c};min-height:44px;width:44px;padding:0;flex:none;${c === cur ? 'outline:3px solid #1a0f07' : ''}"></button>`).join('')}</div>`;
 // ---- start screen
 const WORLDS = [
-  { id: 'oldmountain', seed: 4, theme: 'standard', name: 'Under the Old Mountain', tag: 'A settled island',
-    d: 'The Realm of Ashfield fell thirty years ago, and now the Elders of Longcombe hold more towns than anyone. The Overgrowth has already swallowed two farming towns, and near Flintcairn a beast as big as a hill, the Old Mountain, sleeps. Two syndicates work the back streets. A good island to start on.' },
+  { id: 'oldmountain', seed: 4, theme: 'standard', name: 'The Settled Coast', tag: 'A settled island',
+    d: 'No realm has ever ruled this island, but the Hearths of Beanacre come close with ten towns; the Boat-Folk of Pelone and the Boat-Folk of Holohi hold four each. Hunters killed the Grey Widow, the Bell-Breaker and the Rot Hound, the last of them in 383. One syndicate, the Quiet Keel, works the back streets. A good island to start on.' },
   { id: 'oathlands', seed: 8, theme: 'standard', name: 'The Oath-Lands', tag: 'A settled island',
-    d: 'The Oath-Lands fell apart forty years ago, but the Elders of Oldcrossing still hold seven towns, the most on the island. Out in the Wild Lands magic runs loose, and the Quiet Order beg the lords for help holding it back. Great serpents, the Deepcoil and the Mother of Coils, lair in the deep places.' },
-  { id: 'twocrowns', seed: 24, theme: 'standard', name: 'The Broken Crowns', tag: 'A settled island',
-    d: 'Two realms once shared this island, the Elderdom of Greenfield and the Shield of Sheafham. Both have fallen, and the Houses of Greenfield now hold six towns. The house of Sheafham has split in two, and both halves claim the town. Outlaws like Kaʻe the Knife raid the farms, and the Pale Queen, a beast out of legend, lairs at Coldseam.' },
-  { id: 'silence', seed: 44, theme: 'standard', name: 'The Silent Years', tag: 'Magic is gone',
-    d: 'Eighty years ago a mage at Menehi tried to take magic away from their rivals and took it from everyone. Wards failed and old guardians stopped where they stood. The Houses of Ryestead are strongest now, and old murders are still coming to light.' },
-  { id: 'syndicates', seed: 18, theme: 'syndicate', env: { KNOBS: '{"crime":4,"secrecy":2.5,"ambition":1.8}' }, name: 'The Three Syndicates', tag: 'Crime runs the towns',
-    d: 'The houses still fly their banners, but three syndicates run the island underneath them. The Road Kin sell protection on the roads, the Second Book buys debts and collects them by any means, and the Cellar fences half of what is stolen. Expect smuggling, break-ins and knives in the back streets, and plenty of work for a company that asks no questions.' },
+    d: 'The Sworn Hearths of Eldercombe ruled here from 110, the oldest realm on the island, until 375, when the Houses of Ashmead and the Elders of Sheafstead stopped kneeling. Now the Elders of Sheafstead hold six towns and the Hearths of Eldercombe four. Two syndicates, the Cellar and the Road Kin, run the back streets.' },
+  { id: 'twocrowns', seed: 24, theme: 'standard', name: 'The Two Crowns', tag: 'A settled island',
+    d: 'Two crowns rose here in 255 and both fell: the Sworn League of Aldercombe in 332, when Highshiel went its own way, and the Shield of Longmead in 365, when Ashdale did. Now the Lines of Wenena hold five towns, and the Elders of Beanham and the Boat-Folk of Mewelo four each. Hunters killed the Stone Bull, the Grey Widow and Reedmother, but the Old Mountain still walks near Luhilo. Three syndicates, the Grey Hand, the Black Ledger and the Ash Road, split the back streets.' },
+  { id: 'silence', seed: 44, theme: 'standard', name: 'The Silent Years', tag: 'After the Silence',
+    d: 'In 320 Huliqiʻi of the Spray Line worked a rite at Wahina and took magic from everyone, and it has not come back. The Boat-Folk of Wahina hold seven towns and the Elders of Alderfield five. The Old Mountain walks near Rustseam, and the Black Ledger and the Road Kin work the back streets.' },
+  { id: 'syndicates', seed: 18, theme: 'syndicate', env: { KNOBS: '{"crime":4,"secrecy":2.5,"ambition":1.8}' }, name: 'The Grey Hand', tag: 'Crime runs the towns',
+    d: 'No crown rules here. The Boat-Folk of Lanena hold five towns, the most on the island, and the Elders of Hardham three; Copperpit and Beanham are lost to the wild. One syndicate, the Grey Hand, has grown fat in the gaps. Expect smuggling, break-ins and knives in the dark, and plenty of work for a company that asks no questions.' },
   { id: 'lawless', seed: 27, theme: 'outlaws', env: { KNOBS: '{"villains":3,"crime":3,"ambition":1.8,"infighting":1.6,"peace":0.6}' }, name: 'The Lawless Roads', tag: 'Outlaws and villains',
-    d: 'Outlaw chiefs, cult leaders and slavers have more power here than most lords. The roads are dangerous, the houses fight each other instead of the bandits, and the Thorn Wyrm lairs at Wheatstead. There is a price on many of their heads, if you can survive collecting it.' },
-  { id: 'greentide', seed: 49, theme: 'overgrown', env: { KNOBS: '{"overgrowth":4,"defence":0.05,"beasts":1.8,"war":1.4,"harvests":1.4}' }, name: 'The Green Tide', tag: 'The Overgrowth has won',
-    d: 'The Overgrowth, a living forest that creeps over roads, fields and towns, has swallowed half the island. The last towns are crowded with people who lost everything, and the houses fight over what is left. Every town at the forest\'s edge needs swords on its walls.' },
+    d: 'No house rules much here. The Elders of Aldermead hold six towns, and the Cold-Spring Kin, the Houses of Sheafstead and the Elders of Ashfield three each. Bandit bands and smuggling crews run the roads and coves, and three syndicates, the Ash Road, the Night Boats and the Blind Seal, buy what they take. There is a price on many heads, if you can survive collecting it.' },
+  { id: 'greentide', seed: 49, theme: 'overgrown', env: { KNOBS: '{"overgrowth":4,"defence":0.05,"beasts":1.8,"war":1.4,"harvests":1.4}' }, env35: { CALAMITY: 'overgrowth' }, name: 'The Green Tide', tag: 'The Overgrowth has won',
+    d: 'The Overgrowth, a living forest that creeps over roads, fields and towns, has swallowed sixteen of the island\'s twenty-six towns. No house holds more than two towns now, and the last of them are crowded with people who lost everything. The Mother of Coils still lurks in the green ruin of Netmouth. Every town at the forest\'s edge needs swords on its walls.' },
   { id: 'deadlands', seed: 38, theme: 'cataclysm', env: { CATACLYSM: 'risen', CATA_Y: '330', KNOBS: '{"sickness":1.4}' }, name: 'The Dead Lands', tag: 'After a cataclysm',
-    d: 'In 333 Rugeḍura the Hill King worked a great rite of the dead at Redpit, to raise a host that would never tire. The dead rose, and they are still rising. Redpit and Ryestead are lost, the Ash-Burners fight to hold the edge, and a cult called the Pale Congregation welcomes the dead.' },
+    d: 'In 340 the dead rose at Wanelo and kept rising. Wanelo and Hohina were lost, and Ṭequ the Unburied led the dead until hunters put him down at Eldervale in 363. The Rising was sealed in 374, but the Ash-Burners still hold the edge, and a cult called the Pale Congregation welcomes the dead.' },
 ];
 const worldOf = o => WORLDS.find(w => w.id === o.world) || null;
 const CAPSK = [['command', 'Command', 'leading the line in battle'], ['nerve', 'Nerve', 'holding firm when it goes badly'], ['scouting', 'Scouting', 'spotting ambushes, finding places'], ['cunning', 'Cunning', 'tricks, deals and break-ins'], ['speech', 'Speech', 'talking people round'], ['lore', 'Lore', 'old places, relics and magic'], ['fieldcraft', 'Fieldcraft', 'living and fighting in the wild'], ['stewardship', 'Stewardship', 'running lands and money']];
@@ -299,11 +324,13 @@ function faceAt(key, n, px) { const grp = PORT.groups[key]; const x = (n % PORT.
 chips();
 $('#peoples').onclick = e => { const b = e.target.closest('[data-p]'); if (b) { opts.people = b.dataset.p; opts.face = null; chips(); } };
 $('#sexes').onclick = e => { const b = e.target.closest('[data-s]'); if (b) { opts.sex = b.dataset.s; opts.face = null; chips(); } };
+const paintCol = () => { $('#cocol').innerHTML = swatches(opts.colour || COCOL0, 'data-cc'); }; paintCol();
+$('#cocol').onclick = e => { const b = e.target.closest('[data-cc]'); if (b) { opts.colour = b.dataset.cc; paintCol(); } };
 $('#capfaces').onclick = e => { const b = e.target.closest('[data-cf]'); if (b) { opts.face = +b.dataset.cf; chips(); } };
 saved = store.get();
 if (saved && saved.opts) { $('#cont').innerHTML = `<div class="pn"><div class="row"><div><b>${esc(saved.title || 'Your company')}</b><div class="dim small">${esc(saved.when || '')} · saved on this device</div></div><button class="go" id="resume">Continue</button></div></div>`; $('#begin').textContent = 'Raise a new company (replaces the saved one)'; }
 $('#cont').onclick = e => { if (e.target.id === 'resume') boot(saved.opts, saved.actions || []); };
-$('#begin').onclick = () => { const w = WORLDS.find(x => x.id === opts.world); boot({ seed: w.seed, world: w.id, rv: 31, capPick: { ...opts.capPick }, people: opts.people, sex: opts.sex, face: opts.face, name: $('#cname').value.trim() || undefined, company: normCo($('#coname').value) }, []); };
+$('#begin').onclick = () => { const w = WORLDS.find(x => x.id === opts.world); boot({ seed: w.seed, world: w.id, rv: 44, colour: opts.colour || COCOL0, capPick: { ...opts.capPick }, people: opts.people, sex: opts.sex, face: opts.face, name: $('#cname').value.trim() || undefined, company: normCo($('#coname').value) }, []); };
 function normCo(s) { s = (s || '').trim() || 'the Red Lantern Company'; if (!/^the /i.test(s)) s = 'the ' + s; return s.replace(/^The /, 'the '); }
 
 // ---- boot: run the island's first hundred years, then replay any saved choices
@@ -311,48 +338,104 @@ function boot(o, actions) {
   CAPFACE = o.face != null ? { key: capFaceKey(o.people, o.sex), n: +o.face } : null;
   $('#start').style.display = 'none'; $('#load').style.display = 'block';
   // rules 24: new games run on the fuller-worlds generator, loaded on demand; older saves keep the world they began in
-  if ((o.rv || 0) >= 24 && !window.bootSim2) { const fail = () => { $('#loadT').innerHTML = 'Could not fetch the island. Check your connection, then <a href="#" onclick="location.reload();return false">try again</a>.'; };
+  if ((o.rv || 0) >= 36 && !window.bootSim7) { const fail = () => { $('#loadT').innerHTML = 'Could not fetch the island. Check your connection, then <a href="#" onclick="location.reload();return false">try again</a>.'; };
+    if (window.__sim7Tried) return fail(); window.__sim7Tried = 1; $('#loadT').textContent = 'Fetching the island…'; const sc = document.createElement('script'); sc.src = 'sim7.bundle.js'; sc.onload = () => boot(o, actions); sc.onerror = fail; document.head.appendChild(sc); return; }
+  if ((o.rv || 0) >= 35 && (o.rv || 0) < 36 && !window.bootSim6) { const fail = () => { $('#loadT').innerHTML = 'Could not fetch the island. Check your connection, then <a href="#" onclick="location.reload();return false">try again</a>.'; };
+    if (window.__sim6Tried) return fail(); window.__sim6Tried = 1; $('#loadT').textContent = 'Fetching the island…'; const sc = document.createElement('script'); sc.src = 'sim6.bundle.js'; sc.onload = () => boot(o, actions); sc.onerror = fail; document.head.appendChild(sc); return; }
+  if ((o.rv || 0) >= 34 && (o.rv || 0) < 35 && !window.bootSim5) { const fail = () => { $('#loadT').innerHTML = 'Could not fetch the island. Check your connection, then <a href="#" onclick="location.reload();return false">try again</a>.'; };
+    if (window.__sim5Tried) return fail(); window.__sim5Tried = 1; $('#loadT').textContent = 'Fetching the island…'; const sc = document.createElement('script'); sc.src = 'sim5.bundle.js'; sc.onload = () => boot(o, actions); sc.onerror = fail; document.head.appendChild(sc); return; }
+  if ((o.rv || 0) >= 33 && (o.rv || 0) < 34 && !window.bootSim4) { const fail = () => { $('#loadT').innerHTML = 'Could not fetch the island. Check your connection, then <a href="#" onclick="location.reload();return false">try again</a>.'; };
+    if (window.__sim4Tried) return fail(); window.__sim4Tried = 1; $('#loadT').textContent = 'Fetching the island…'; const sc = document.createElement('script'); sc.src = 'sim4.bundle.js'; sc.onload = () => boot(o, actions); sc.onerror = fail; document.head.appendChild(sc); return; }
+  if ((o.rv || 0) >= 32 && (o.rv || 0) < 33 && !window.bootSim3) { const fail = () => { $('#loadT').innerHTML = 'Could not fetch the island. Check your connection, then <a href="#" onclick="location.reload();return false">try again</a>.'; };
+    if (window.__sim3Tried) return fail(); window.__sim3Tried = 1; $('#loadT').textContent = 'Fetching the island…'; const sc = document.createElement('script'); sc.src = 'sim3.bundle.js'; sc.onload = () => boot(o, actions); sc.onerror = fail; document.head.appendChild(sc); return; }
+  if ((o.rv || 0) >= 24 && (o.rv || 0) < 32 && !window.bootSim2) { const fail = () => { $('#loadT').innerHTML = 'Could not fetch the island. Check your connection, then <a href="#" onclick="location.reload();return false">try again</a>.'; };
     if (window.__sim2Tried) return fail(); window.__sim2Tried = 1; $('#loadT').textContent = 'Fetching the island…'; const sc = document.createElement('script'); sc.src = 'sim2.bundle.js'; sc.onload = () => boot(o, actions); sc.onerror = fail; document.head.appendChild(sc); return; }
   $('#loadT').textContent = 'Writing the island\'s last hundred years…';
-  const wo = worldOf(o); A = ((o.rv || 0) >= 24 ? window.bootSim2 : window.bootSim)(o.seed, wo && wo.env); const W = A.W; const total = 400 - W.year;
+  const wo = worldOf(o); A = ((o.rv || 0) >= 36 ? window.bootSim7 : (o.rv || 0) >= 35 ? window.bootSim6 : (o.rv || 0) >= 34 ? window.bootSim5 : (o.rv || 0) >= 33 ? window.bootSim4 : (o.rv || 0) >= 32 ? window.bootSim3 : (o.rv || 0) >= 24 ? window.bootSim2 : window.bootSim)(o.seed, wo && ((o.rv || 0) >= 35 && wo.env35 ? Object.assign({}, wo.env, wo.env35) : wo.env)); /* rules 36: the cleaned-up generator (sim7). rules 35: roots 1-12 generator (sim6); env35 reaches sim6 and later */ /* rules 32: the Dec 18 generator (sim3) */ const W = A.W; const total = 400 - W.year;
   const step = () => {
     const t0 = performance.now(); while (W.year < 400 && performance.now() - t0 < 40) A.tick();
     $('#loadBar').style.width = Math.round(100 * (1 - (400 - W.year) / total)) + '%'; $('#loadY').textContent = 'Year ' + W.year;
     if (W.year < 400) return setTimeout(step, 0);
-    g = window.SellswordGame(A, { ...o, theme: wo ? wo.theme : 'standard', render: A.line, land: window.ISLAND_LAND });
+    g = window.SellswordGame(A, { ...o, theme: wo ? wo.theme : 'standard', render: A.line, land: window.ISLAND_LAND }); window.__ssg = g; /* for browser tests */
+    { const v0 = g.view.bind(g), p0 = g.plan && g.plan.bind(g); g.view = (...a) => canonDeep(v0(...a)); if (p0) g.plan = (...a) => canonDeep(p0(...a)); }
     if (actions.length) { $('#loadT').textContent = 'Retracing your company’s steps…'; for (const [t, a] of actions) g.act(t, a); }
     saveMeta = o; { const nv = g.view().notice; seenNotice = nv ? nv.id : 0; } $('#load').style.display = 'none'; $('#app').style.display = 'flex';
     wm = WorldMap.create($('#map')); wm.onTap = onMapTap; render(); setTimeout(() => { const v = g.view(); wm.resize(); wm.centerOn(v.pos.x, v.pos.y, 10); }, 60);
   };
   setTimeout(step, 30);
 }
-function act(t, a) { if (FX.busy) return; sel = null; const v0 = g.view(); g.act(t, a); const v = g.view(); store.set({ opts: saveMeta, actions: g.G.actions, title: `${v.company} — ${v.cap ? v.cap.name : ''}`, when: v.when });
-  const done = () => { render(); if (t === 'march' && wm) wm.centerOn(v.pos.x, v.pos.y); };
+function act(t, a) { if (FX.busy) return; sel = null; const v0 = g.view(); if (t === 'march' && v0.m43 && a.length < 4) a = [a[0], a[1], a[2] ?? null, 1];  /* keep the route for the whole march */
+  g.act(t, a); const v = g.view(); store.set({ opts: saveMeta, actions: g.G.actions, title: `${v.company} — ${v.cap ? v.cap.name : ''}`, when: v.when });
+  const done = () => { if (FX.cont43 && !FX.halt && FX.on) { if (!FX.pend) { FX.pend = true; setTimeout(() => { FX.pend = false; if (FX.halt) { FX.halt = false; FX.cont43 = false; $('#fx').style.display = 'none'; $('#fx').className = ''; act('halt'); } else act('march', [v.cont.x, v.cont.y, v.cont.name]); }, 0); } return; }  /* on the road: no camp screen between stretches */
+    if (FX.cont43) { FX.cont43 = false; $('#fx').style.display = 'none'; $('#fx').className = ''; } $('#mapwrap').classList.remove('dusk');
+    render(); if (t === 'march' && wm) wm.centerOn(v.pos.x, v.pos.y);
+    if (v.contNow && v.cont && v.state === 'camp' && !v.event) { const c = v.cont; if (FX.halt) { FX.halt = false; act('halt'); } else if ((FX.on || v.m43) && !FX.pend) { FX.pend = true; setTimeout(() => { FX.pend = false; if (FX.halt) { FX.halt = false; act('halt'); } else act('march', [c.x, c.y, c.name]); }, FX.on ? 60 : 250); } } else FX.halt = false; }; /* rules 43: the march carries on stretch after stretch, even with animations off */ /* with animations off, the Carry on button takes the next day */ /* rules 37: a march goes a day at a time; carry on at dawn unless halted */
+  FX.cont43 = !!(FX.on && v.m43 && v.contNow && v.cont && v.state === 'camp' && !v.event);  /* rules 43: this stretch runs straight into the next */
   const kind = animKind(t, a, v0, v); if (FX.on && kind) playTime(kind, v0, v).catch(() => {}).finally(done); else done(); }
 
 // ---- the passage of time: marching on the map, a day-and-night scene for waiting, a page for each season
+document.addEventListener('gesturestart', e => e.preventDefault()); document.addEventListener('touchmove', e => { if (e.touches.length > 1 && !(e.target && e.target.id === 'map')) e.preventDefault(); }, { passive: false });  /* iPhone: no page pinch-zoom; the map has its own */
 const FX = { on: (() => { try { return localStorage.getItem('ss-anim') !== 'off'; } catch (e) { return true; } })(), busy: false, skip: false };
-function animKind(t, a, v0, v) { const tl = v.tl || []; if (tl.length < 2) return null; const days = tl.reduce((n, f) => n + (f.days || 0), 0); const seasons = tl.some(f => f.season);
-  if (!days && !seasons) return null;
+function animKind(t, a, v0, v) { const tl = v.tl || []; if (tl.length < 2) return null; const days = tl.reduce((n, f) => n + (f.days || 0), 0); const seasons = tl.some(f => f.season); const hrs = tl.reduce((n, f) => n + (f.h || 0), 0);
+  if (!days && !seasons && !hrs) return null;
   const moved = tl.some((f, i) => i && Math.hypot(f.x - tl[i - 1].x, f.y - tl[i - 1].y) > .5);
   if (t === 'march' || (t === 'scene' && v0.scene && v0.scene.kind === 'road') || (moved && t !== 'explore' && t !== 'scoutparty')) return 'march';
   if (t === 'scene' && a === 'scout') return 'scout';
   if (t === 'rest') return a === 'heal' ? 'mend' : 'camp';
   if (t === 'labour') return 'town'; if (t === 'drill') return 'drill'; if (t === 'explore' || t === 'scoutparty') return 'scout';
   if (days >= 3) return 'wait'; return seasons ? 'season' : null; }
+// The marker's place on the route. The path is rounded off a little, and the line and the marker both use the same rounded path.
+const WALK = { path: null, src: null, u: 0, end: 0, last: 0 };
+function roundPath(p) { let q = p; for (let n = 0; n < 2; n++) q = q.map((c, i) => i && i < q.length - 1 ? [(q[i - 1][0] + 2 * c[0] + q[i + 1][0]) / 4, (q[i - 1][1] + 2 * c[1] + q[i + 1][1]) / 4] : c); return q; }
+async function walkRoute(seg, v0, v) { /* one steady walk along a kept route: no stops between hours, stretches or days */
+  const MS_H = 230, P0 = v.lastTrip.path, key = P0.length + '|' + P0[0] + '|' + P0[P0.length - 1], start = performance.now();
+  const same = WALK.src === key && start - WALK.end < 600; if (!same) { const u0 = seg.find(f => f.u).u[0]; Object.assign(WALK, { src: key, path: roundPath(P0), u: u0, end: start, last: start }); }
+  const P = WALK.path, at = u => { const i = Math.max(0, Math.min(P.length - 2, Math.floor(u))), k = Math.max(0, Math.min(1, u - i)); return { x: P[i][0] + (P[i + 1][0] - P[i][0]) * k, y: P[i][1] + (P[i + 1][1] - P[i][1]) * k }; };
+  const base = mapState(v), D = P[P.length - 1], dest = { x: D[0], y: D[1], name: (v.dest && v.dest.name) || (v.at && v.at.name) || null, path: P };
+  const hours = []; let T = 0, hn0 = (v0 && v0.hunters) || []; for (const f of seg.slice(1)) { if (!f.u) { hours.push({ f, t0: T, t1: T }); continue; } const ms = Math.max(20, f.h * (f.nt ? MS_H * .6 : MS_H)); hours.push({ f, t0: T, t1: T + ms, hn0 }); T += ms; if (f.hn) hn0 = f.hn; }
+  const t0 = WALK.end, stop = !FX.cont43, goal = hours.filter(h => h.f.u).pop().f.u[1]; let hi = 0, shown = null;  /* start from the moment the last stretch ended, so working out the next one costs no time on screen */
+  while (true) { const now = performance.now(), t = now - t0; while (hi < hours.length - 1 && t >= hours[hi].t1) hi++; const h = hours[hi], f = h.f, k = h.t1 > h.t0 ? Math.max(0, Math.min(1, (t - h.t0) / (h.t1 - h.t0))) : 1;
+    const want = f.u ? f.u[0] + (f.u[1] - f.u[0]) * k : WALK.u, dt = Math.min(50, Math.max(0, now - WALK.last)); WALK.last = now; WALK.u = Math.min(P.length - 1, WALK.u + (want - WALK.u) * (1 - Math.exp(-dt / 160)));
+    const here = at(WALK.u), hn = f.hn ? f.hn.map(q => { const p = (h.hn0 || []).find(z => z.id === q.id); return p ? { ...q, x: p.x + (q.x - p.x) * k, y: p.y + (q.y - p.y) * k } : q; }) : base.hunters;
+    wm.follow(Object.assign({}, base, { here: { ...base.here, ...here, u: WALK.u, name: null }, dest, hunters: hn }), here.x, here.y);
+    if (shown !== f) { shown = f; $('#mapwrap').classList.toggle('dusk', !!f.nt); fxTop(f); $('#fxDay').textContent = cap1(f.when || ''); $('#fxCoin').innerHTML = `${ic('coin', 24)} ${fmt(f.coin)}`; }
+    if (t >= T && (!stop || goal - WALK.u < .03 || t > T + 900)) break; await new Promise(r => requestAnimationFrame(r)); }
+  WALK.end = t0 + T; if (stop) { WALK.src = null; $('#mapwrap').classList.remove('dusk'); } }
+async function walkHours(seg, v0, v) { /* rules 37: the marker walks every step of the road at a steady pace; nights pass quickly */
+  const MS_H = 230, MS_NIGHT = 420; const fx = $('#fx'); fx.style.display = 'flex';
+  tab = 'map'; $('#mapwrap').style.display = ''; $('#page').style.display = 'none'; $('#modal').style.display = 'none';
+  $('#whereT').textContent = 'On the road'; $('#drawer').style.display = 'none'; $('#tabs').innerHTML = TABS.map(([k, t, i]) => `<button class="${k === 'map' ? 'on' : ''}">${ic(i, 32)}<span class="lbl">${t}</span></button>`).join('');
+  const m43 = !!v.m43; fx.className = 'march'; fx.innerHTML = `<div class="pn" style="padding:4px 10px"><div class="row"><span class="cap" id="fxCap">${FX.halt ? 'Stopping…' : 'On the march'}</span>${m43 ? '' : '<button class="small" id="fxHalt" style="flex:none">Halt at dusk</button>'}</div><div class="tick"><span id="fxDay"></span><span id="fxCoin"></span></div><div class="hint">${m43 ? 'tap the map to stop' : 'tap the map to skip'}</div></div>`;
+  const hb = $('#fxHalt'); if (hb) hb.onclick = e => { e.stopPropagation(); FX.halt = !FX.halt; hb.textContent = FX.halt ? 'Halting at dusk' : 'Halt at dusk'; hb.classList.toggle('go', FX.halt); };
+  if (m43 && v.lastTrip && v.lastTrip.path && seg.some(f => f.u)) return walkRoute(seg, v0, v);
+  const base = mapState(v); const dest = v.dest || base.dest || null; let here = { x: seg[0].x, y: seg[0].y }; let hn0 = (v0 && v0.hunters) || [];
+  for (let i = 1; i < seg.length; i++) { const f = seg[i];
+    if ((!f.pts || f.pts.length < 2) && f.h > 0) { /* rough going: an hour that doesn't reach the next square */ fxTop(f); $('#fxDay').textContent = cap1(f.when || ''); await sleep(f.h * MS_H); continue; }
+    if (!f.pts || f.pts.length < 2) { /* a night in camp, or the day turning */ fxTop(f); $('#fxDay').textContent = cap1(f.when || ''); if (f.night || f.dusk || f.days) { $('#mapwrap').classList.add('dusk'); await sleep(MS_NIGHT); $('#mapwrap').classList.remove('dusk'); } continue; }
+    const P = f.pts, L = [0]; for (let k = 1; k < P.length; k++) L.push(L[k - 1] + Math.hypot(P[k][0] - P[k - 1][0], P[k][1] - P[k - 1][1])); const tot = L[L.length - 1] || 1;
+    $('#mapwrap').classList.toggle('dusk', !!f.nt); const ms = Math.max(60, f.h * (f.nt ? MS_H * .6 : MS_H)), t0 = performance.now();  /* rules 43: night hours go by darker and quicker */
+    while (true) { const k = FX.skip ? 1 : Math.min(1, (performance.now() - t0) / ms); const d = k * tot; let j = 1; while (j < L.length - 1 && L[j] < d) j++;
+      const a = P[j - 1], b = P[j], seglen = (L[j] - L[j - 1]) || 1, fr = Math.min(1, Math.max(0, (d - L[j - 1]) / seglen)); here = { x: a[0] + (b[0] - a[0]) * fr, y: a[1] + (b[1] - a[1]) * fr };
+      const hn = f.hn ? f.hn.map(h => { const p = hn0.find(q => q.id === h.id); return p ? { ...h, x: p.x + (h.x - p.x) * k, y: p.y + (h.y - p.y) * k } : h; }) : base.hunters;
+      wm.set(Object.assign({}, base, { here: { ...here, name: null }, dest, hunters: hn })); wm.centerOn(here.x, here.y); fxTop(f); $('#fxDay').textContent = cap1(f.when || '');
+      $('#fxCoin').innerHTML = `${ic('coin', 24)} ${fmt(f.coin)}`; if (k >= 1) { if (f.hn) hn0 = f.hn; break; } await new Promise(r => requestAnimationFrame(r)); }
+  }
+  if (!FX.cont43) { $('#mapwrap').classList.remove('dusk'); await sleep(200); }
+}
 const sleep = ms => new Promise(res => { const t0 = performance.now(); const tick = () => (FX.skip || performance.now() - t0 >= ms) ? res() : requestAnimationFrame(tick); tick(); });
 function fxTop(f) { if (!f) return; $('#whenT').textContent = f.when; const c = $('#coinV'); if (c) c.textContent = f.coin >= 1e6 ? (f.coin / 1e6).toFixed(1) + 'M' : f.coin >= 1e5 ? Math.floor(f.coin / 1e3) + 'k' : fmt(f.coin); }
 async function playTime(kind, v0, v) {
   FX.busy = true; FX.skip = false; const fx = $('#fx'); const tl = v.tl; $('#modal').style.display = 'none';
-  fx.onclick = () => { FX.skip = true; };
+  fx.onclick = () => { if (v.m43) { FX.halt = true; const c = $('#fxCap'); if (c) c.textContent = 'Stopping…'; } else FX.skip = true; };  /* rules 43: a tap stops the march, never skips */
   try {
     // split the timeline at season turns: play the stretch, show the season page, carry on
     let seg = [tl[0]];
     for (let i = 1; i < tl.length; i++) { const f = tl[i]; if (f.season) { if (seg.length > 1) await playStretch(kind, seg, v0, v); await seasonPage(f); seg = [f]; } else seg.push(f); }
     if (seg.length > 1) await playStretch(kind, seg, v0, v);
-  } finally { fx.style.display = 'none'; fx.className = ''; fx.innerHTML = ''; fx.onclick = null; FX.busy = false; }
+  } finally { if (!(FX.cont43 && !FX.halt)) { fx.style.display = 'none'; fx.className = ''; fx.innerHTML = ''; } fx.onclick = null; FX.busy = false; }
 }
 async function playStretch(kind, seg, v0, v) {
+  if (kind === 'march' && seg.some(f => f.h != null)) return walkHours(seg, v0, v);
   const days = seg.reduce((n, f) => n + (f.days || 0), 0); if (!days || kind === 'season') return;
   const ms = Math.max(1100, Math.min(3600, days * (kind === 'march' ? 320 : 260)));
   const fx = $('#fx'); fx.style.display = 'flex';
@@ -438,11 +521,13 @@ function mapState(v) {
   const FC = window.ISLAND_LAND.cell || .875, NCo = window.ISLAND_LAND.rows[0].length, NRo = window.ISLAND_LAND.rows.length, SEEN = g.G.seen;
   const seenXY = q => { if (!SEEN) return true; const cx = Math.max(0, Math.min(NCo - 1, Math.round(q.x / FC))), cy = Math.max(0, Math.min(NRo - 1, Math.round(q.y / FC))); return !!SEEN[cy * NCo + cx]; };
   const known = v.places.filter(p => p.known || p.ours || (v.at && v.at.name === p.name));
-  return { fog: SEEN ? { ver: v.fogVer, cols: NCo, rows: NRo, cell: FC, data: SEEN } : null, land: window.ISLAND_LAND, roads: v.roads || [], tracks: v.tracks || [], places: known.map(p => ({ name: p.name, x: p.x, y: p.y, tier: p.tier, people: p.people, coast: p.coast })), sites: v.sites.filter(x => x.ours || x.small || x.group || x.band || seenXY(x)), here: { x: v.pos.x, y: v.pos.y, name: v.at ? v.at.name : null }, dest: sel ? { x: sel.x, y: sel.y, name: sel.name, path: sel.plan && sel.plan.path } : (v.dest && v.dest.path ? v.dest : (jobLine(v) || v.dest)), marks, season: v.season };
+  return { fog: SEEN ? { ver: v.fogVer, cols: NCo, rows: NRo, cell: FC, data: SEEN } : null, land: window.ISLAND_LAND, roads: v.roads || [], tracks: v.tracks || [], places: known.map(p => ({ name: p.name, x: p.x, y: p.y, tier: p.tier, people: p.people, coast: p.coast })), sites: v.sites.filter(x => x.ours || x.small || x.group || x.band || seenXY(x)), here: { x: v.pos.x, y: v.pos.y, name: v.at ? v.at.name : null, colour: v.colour || COCOL0 }, hunters: v.hunters || [], dest: sel ? { x: sel.x, y: sel.y, name: sel.name, path: sel.plan && sel.plan.path } : (v.dest && v.dest.path ? v.dest : (jobLine(v) || v.dest)), marks, season: v.season };
 }
 function onMapTap(hit, pt) {
+  let onRoad43 = false; try { const vq = g.view(); onRoad43 = !!(vq.m43 && vq.cont && vq.contNow && vq.state === 'camp'); } catch (e) {} if (onRoad43 && !FX.busy && FX.pend) { FX.halt = true; return; }  /* between two stretches of a march: still marching */
+  if (FX.busy) { let m43 = false; try { m43 = !!g.view().m43; } catch (e) {} if (m43) { FX.halt = true; const c = $('#fxCap'); if (c) c.textContent = 'Stopping…'; } else FX.skip = true; return; }  /* during a march a tap on the map stops the company (rules 43), or skips ahead in older games */
   const v = g.view(); if (v.state !== 'camp') return;
-  let name = hit && (hit.name || (hit.names && hit.names[0])); if (name === '\u0000here') name = null;
+  let name = hit && (hit.name || (hit.names && (hit.names.find(n => v.places.some(p => p.name === n) || v.sites.some(x => x.name === n)) || hit.names[0]))); if (name === '\u0000here') name = null;  /* a town beats a party waiting outside it */
   const place = name && v.places.find(p => p.name === name), site = name && v.sites.find(s => s.name === name);
   const q = place || site || pt; if (!q) return;
   sel = { x: q.x, y: q.y, name: place ? place.name : site ? site.name : null, place, site, plan: g.plan(q.x, q.y) };
@@ -486,7 +571,7 @@ const tile = (icon, title, sub, scr, param, badge, off) => `<button class="tile"
 const TABS = [['map', 'Map', 'map'], ['town', 'Town', 'town'], ['camp', 'Company', 'company'], ['house', 'House', 'house'], ['news', 'News', 'news']];
 $('#tabs').onclick = e => { const b = e.target.closest('[data-t]'); if (!b) return; if (tab === b.dataset.t) stack[tab] = []; tab = b.dataset.t; if (tab === 'news') pg.news = 0; shrink = {}; render(); $('#view').scrollTop = 0; moreHint(); };
 let NOBLES = new Set();
-function render() { try { const v0 = g.view(); FCOL = v0.fcol || {}; NOBLES = new Set(v0.nobles || []); } catch (e) {}
+function render() { window.__unsw = 0; window.__unsh = 0; try { const v0 = g.view(); coColour = v0.colour || (((saveMeta || {}).rv || 0) >= 44 ? COCOL0 : '#8e2b22'); FCOL = v0.fcol || {}; NOBLES = new Set(v0.nobles || []); } catch (e) {}
   const v = g.view();
   $('#whereT').textContent = v.at ? v.at.name : cap1(v.terrain); $('#whenT').textContent = v.when;
   const daily = v.wagesDay + v.upkeepDay; const days = daily ? Math.floor(v.coin / daily) : 999;
@@ -597,7 +682,7 @@ function townHub(v) {
 const SCREENS = {};
 SCREENS.board = v => { if (!v.at) return null;
   const note = v.job ? `<p class="dim small">You hold a contract (${esc(v.job.title)}). Finish it or give it up to take another.</p>` : '';
-  const body = v.board.length ? pager('board', v.board, fit(170, 58), c => row(c.facs && c.facs.emp ? crest(c.facs.emp, 24, c.facs.empRel) : null, esc(c.title) + (c.facs && c.facs.warn.length ? ' <span class="bad">!</span>' : ''), `<span class="risk r-${c.risk}">${c.risk}</span> · ${c.self ? 'your venture' : c.own ? 'your people' : c.guild ? T(c.guild) : c.kind === 'debt' ? 'for ' + esc(c.lender) : T(c.employer)}${c.days && c.kind !== 'garrison' ? ' · ' + dd(c.days) : ''}`, c.self ? '<span class="gold">loot</span>' : c.own ? '<span class="gold">yours</span>' : `<span class="pay ${c.facs && c.facs.can != null ? 'bad' : ''}" style="font-size:20px">${money(c.facs && c.facs.can != null ? c.facs.can : c.pay)}</span>`, 'contract', c.id)) : `<p class="empty">No one here is hiring. Explore, or march somewhere busier.</p>`;
+  const body = v.board.length ? pager('board', v.board, fit(170, 58), c => row(c.facs && c.facs.emp ? crest(c.facs.emp, 24, c.facs.empRel) : null, esc(c.title) + (c.sought ? ' <span class="good small">offered to you</span>' : '') + (c.facs && c.facs.warn.length ? ' <span class="bad">!</span>' : ''), `<span class="risk r-${c.risk}">${c.risk}</span> · ${c.self ? 'your venture' : c.own ? 'your people' : c.guild ? T(c.guild) : c.kind === 'debt' ? 'for ' + esc(c.lender) : T(c.employer)}${c.days && c.kind !== 'garrison' ? ' · ' + dd(c.days) : ''}`, c.self ? '<span class="gold">loot</span>' : c.own ? '<span class="gold">yours</span>' : `<span class="pay ${c.facs && c.facs.can != null ? 'bad' : ''}" style="font-size:20px">${money(c.facs && c.facs.can != null ? c.facs.can : c.pay)}</span>`, 'contract', c.id)) : `<p class="empty">No one here is hiring. Explore, or march somewhere busier.</p>`;
   return { title: 'Notice board', body: `<div class="pn">${note}${body}</div>` }; };
 SCREENS.contract = (v, id) => { const c = v.board.find(x => String(x.id) === String(id)); if (!c) return null;
   return { title: 'Contract', body: `<div class="pn"><div class="row" style="flex-wrap:wrap"><h3>${esc(c.title)}</h3>${c.self ? '<span class="gold small">loot is yours</span>' : c.own ? '<span class="gold small">your land</span>' : `<span class="pay ${c.facs && c.facs.can != null ? 'bad' : ''}">${money(c.facs && c.facs.can != null ? c.facs.can : c.pay)}</span>`}</div>${c.adv || c.floor ? `<p class="small gold" style="margin:2px 0">${c.adv ? `${money(c.adv)} of it paid up front.` : ''}${c.floor ? ' Raised to cover your road there and back.' : ''}</p>` : ''}
@@ -641,6 +726,7 @@ function campHub(v) {
     ${tile('ledger', 'Ledger', `${money(daily)} a day`, 'ledger')}
     ${tile('trove', 'Magic', v.magic.gone ? 'gone since the Silence' : `${v.magic.mages} mage${v.magic.mages === 1 ? '' : 's'}, ${v.magic.charms.length} charm${v.magic.charms.length === 1 ? '' : 's'}`, 'magic')}
     ${v.pris ? tile('recruit', 'Prisoners', v.pris.length ? `${v.pris.reduce((s, p) => s + p.n, 0)} held` : 'none held', 'pris', null, v.pris.length || null) : ''}
+    ${tile('goals', 'Colour', 'what your men wear', 'colour')}
     ${tile('star', 'Your name', v.rep && v.rep.title ? 'known as ' + esc(v.rep.axes.find(x => x.k === v.rep.title).name) : 'not known for anything yet', 'repute')}
   </div>`;
 }
@@ -727,6 +813,7 @@ SCREENS.gear = v => ({ title: 'Quartermaster', body: `<div class="pn">${pager('g
 SCREENS.gearitem = (v, k) => { const x = v.gear.find(g => g.k === k); if (!x) return null;
   return { title: esc(x.name), body: `<div class="pn"><p style="margin:0">${pips(x.lvl, 3)}</p>${x.lvl ? `<p><b>Have:</b> ${esc(x.now)}.</p>` : ''}${x.nextName ? `<p><b>Next:</b> ${esc(x.nextName)}${x.kit ? ` (for ${v.men} swords)` : x.day ? `, then ${money(x.day)} a day` : ''}.</p>` : '<p>The best there is.</p>'}<p class="dim">${esc(x.eff)}</p>
     <div class="btnrow">${x.cost != null ? `<button class="go" data-gear="${x.k}" ${!v.at || v.coin < x.cost ? 'disabled' : ''}>Buy · ${money(x.cost)}</button>` : ''}${!x.kit && x.lvl ? `<button data-ungear="${x.k}">Let go</button>` : ''}</div>${!v.at ? '<p class="dim small">You can only buy in a town.</p>' : ''}</div>` }; };
+SCREENS.colour = v => ({ title: 'Company colour', body: `<div class="pn"><p>Your men, your banner and your mark on the map all wear it. An enemy in the same colour is shown darker.</p>${swatches(v.colour || COCOL0, 'data-cocol')}</div>` });
 SCREENS.captain = v => { if (!v.capSkills) return null; const c = v.cap;
   return { title: 'Captain', body: `<div class="pn"><div class="hubhead">${c ? face(c, 96) : ic('captain', 48)}<div><h3>${esc(c ? c.name : '')}</h3><div class="meta"><span>${c ? esc(c.people) + ', ' + c.age : ''}</span><span>rank ${c ? c.lvl : ''}</span></div></div></div>
     ${v.kit && v.kit.cap ? `${v.kit.cap.wound ? `<p class="small bad" style="margin:6px 0 2px">${v.kit.cap.wound >= 2 ? 'Badly wounded' : 'Wounded'}. Mends with rest, like the men.</p>` : ''}${row('sword', 'Kit', `${esc(cap1(v.kit.WPN[v.kit.cap.gear.w]))} · ${esc(v.kit.ARM[v.kit.cap.gear.a])}`, null, 'capkit', 'cap')}<p class="dim small" style="margin:2px 0 8px">When your captain goes into the line, the captain can be wounded or killed. Better kit makes that less likely.</p>` : ''}<p class="dim small">Your captain's skills decide the checks outside a fight, such as scouting, speech and command. A sword with the right trade adds a little. Skills grow with use.</p>${skillGrid(v.capSkills, v.skillNames)}</div>` }; };
@@ -835,6 +922,8 @@ function houseHub(v) { const c = v.cap;
     ${v.campv ? tile('build', 'Your camp', v.campv.camp ? `${esc(v.campv.camp.name)}, a ${esc(v.campv.camp.tier)} of ${v.campv.camp.pop}` : 'pitch one in open country', 'seat') : ''}
     ${v.realm ? tile('realm', 'Realm', v.realm.ours ? T(v.realm.ours.name) : v.realm.sworn ? 'sworn to ' + T(v.realm.sworn) : 'swear or raise', 'realm', '', v.host ? '!' : 0) : ''}
     ${tile('houses', 'Great houses', `${v.powers.length} on the island`, 'houses')}
+    ${v.hoath ? tile('realm', 'Your house', `${T(v.hoath.house)}, ${esc(v.hoath.rankName)}`, 'hoath', '', v.hoath.missed ? '!' : 0) : ''}
+    ${v.oath ? tile('guilds', 'Your oath', `${T(v.oath.guild)}, ${esc(v.oath.rankName)}`, 'oath', '', v.oath.missed ? '!' : 0) : ''}
     ${v.minor.length ? tile('guilds', 'Guilds', `${v.minor.length} and others`, 'guilds') : ''}
     ${v.trove.length ? tile('trove', 'Treasury', `${v.trove.length} thing${v.trove.length > 1 ? 's' : ''} kept`, 'trove') : ''}
     ${tile('houses', 'The book', `${v.codex.houses.length} houses, ${v.codex.people.length} people, ${v.codex.places.length} places`, 'book')}
@@ -849,7 +938,7 @@ function hashId(s) { s = String(s || ''); let h = 2166136261; for (let i = 0; i 
 // clearly different backdrops, none close to your company's crimson or to Horaro sea-green skin
 const FAC_COLS = ['#b8862c', '#3d5ca8', '#3f7a35', '#6c4a9e', '#b45a24', '#2a6d8e', '#8c8a2a', '#a44f72', '#5b3a24', '#7f9ac4', '#c9a45c', '#4b2f63', '#7a7a7a', '#2f4f2f', '#d0794a', '#283a6a'];
 let FCOL = {};
-function facColor(f) { if (!f) return '#2e2622'; if (f === '__company') return '#8e2b22'; const i = FCOL[f]; return FAC_COLS[(i == null ? hashId(f) : i) % FAC_COLS.length]; }
+function facColor(f) { if (!f) return '#2e2622'; if (f === '__company') return coColour; const i = FCOL[f]; return FAC_COLS[(i == null ? hashId(f) : i) % FAC_COLS.length]; }
 // ---- crests: a small pixel shield for each house, drawn once in code and cached.
 // Field colour = the house's portrait backdrop colour; plus one of several field divisions and charges.
 const SHIELD = ['XXXXXXXXXXX','XXXXXXXXXXX','XXXXXXXXXXX','XXXXXXXXXXX','XXXXXXXXXXX','XXXXXXXXXXX','XXXXXXXXXXX','XXXXXXXXXXX','.XXXXXXXXX.','.XXXXXXXXX.','..XXXXXXX..','...XXXXX...','.....X.....'];
@@ -934,6 +1023,18 @@ SCREENS.families = (v, name) => { const pw = v.powers.find(x => x.name === name)
   return { title: 'Families', body: `<div class="pn">${pager('fam:' + name, pw.families, fit(130, 64), fm => `<div class="li"><div class="t" style="white-space:normal"><b>${esc(fm.house)} <span class="dim small">${fm.n}${fm.leads ? ' · lead' : ''}${fm.council ? ` · ${fm.council} on council` : ''}${fm.heir ? ' · heir' : ''}</span></b><span>${fm.head ? esc(fm.head.name) + ' (' + esc(fm.head.traits.join(', ') || 'hard to read') + ')' : ''}${fm.rivals.length ? ` · <span class="bad">at odds with ${esc(fm.rivals.join(', '))}</span>` : ''}</span></div><div class="v ${fm.opinion >= 3 ? 'good' : fm.opinion <= -2 ? 'bad' : ''}"><span class="dim small">on you</span><br>${fm.opinion}</div></div>`)}</div>` }; };
 SCREENS.hnews = (v, name) => { const pw = v.powers.find(x => x.name === name); if (!pw || !pw.news.length) return null;
   return { title: 'Lately', body: `<div class="pn feed">${pager('hn:' + name, pw.news, fit(130, 62), n => `<p>${esc(n)}</p>`)}</div>` }; };
+SCREENS.oath = v => { const O = v.oath; if (!O) return null; const bar = (a, b) => `<div style="height:10px;background:#3a2a18;border:2px solid #1a0f07;margin:4px 0"><div style="height:100%;width:${Math.round(100 * Math.min(1, a / Math.max(1, b)))}%;background:#c9a23a"></div></div>`;
+  return { title: 'Your oath', body: `<div class="pn"><p><b>Sworn to ${T(O.guild)}</b> <span class="dim small">${esc(O.kind)}</span></p><p class="small">${O.head ? `Headed by ${esc(O.head)}. ` : ''}${O.halls.length ? `Halls at ${esc(O.halls.join(', '))}.` : ''}</p>
+    <p class="small" style="margin:8px 0 2px"><b>Rank: ${esc(O.rankName)}</b> (${O.pts} service)</p>${O.next ? `${bar(O.pts, O.next.need)}<p class="small dim">Next: ${esc(O.next.n)} at ${O.next.need}. ${esc(O.next.perk)}</p>` : '<p class="small dim">The highest rank they give.</p>'}
+    ${O.perks.length ? `<p class="small" style="margin:8px 0 2px"><b>What it gives you</b></p>${O.perks.map(x => `<p class="small">• ${esc(x)}</p>`).join('')}` : ''}
+    <p class="small" style="margin:8px 0 2px"><b>What you owe</b></p><p class="small">• At least one job for them each season (done this season: ${O.workDone}${O.missed ? '; <span class="bad">you missed last season</span>' : ''}). Their own jobs count, and so do fights against their rivals.</p><p class="small">• ${O.dues} coins a season in dues.</p><p class="small">• No work for their rivals${O.rivals.length ? `: ${esc(O.rivals.join(', '))}` : ''}. Their jobs no longer reach your board.</p>
+    <p class="small dim" style="margin:8px 0 2px">Each job for them earns 2 service.</p><p class="small dim">Give the oath back and they will never offer it again.</p><button class="small" data-unswear="1" style="margin-top:6px">Give back the oath</button></div>` }; };
+SCREENS.hoath = v => { const O = v.hoath; if (!O) return null; const bar = (a, b) => `<div style="height:10px;background:#3a2a18;border:2px solid #1a0f07;margin:4px 0"><div style="height:100%;width:${Math.round(100 * Math.min(1, a / Math.max(1, b)))}%;background:#c9a23a"></div></div>`;
+  return { title: 'Your house', body: `<div class="pn"><p><b>In the service of ${T(O.house)}</b></p><p class="small">${O.head ? `Headed by ${esc(O.head)}. ` : ''}${O.towns} towns.${O.liege ? ' You hold your land under them.' : ''}</p>
+    <p class="small" style="margin:8px 0 2px"><b>Standing: ${esc(O.rankName)}</b> (${O.pts} service)</p>${O.next ? `${bar(O.pts, O.next.need)}<p class="small dim">Next: ${esc(O.next.n)} at ${O.next.need}. ${esc(O.next.perk)}</p>` : '<p class="small dim">The highest standing they give.</p>'}
+    ${O.perks.length ? `<p class="small" style="margin:8px 0 2px"><b>What it gives you</b></p>${O.perks.map(x => `<p class="small">• ${esc(x)}</p>`).join('')}` : ''}
+    <p class="small" style="margin:8px 0 2px"><b>What you owe</b></p><p class="small">• At least one job for them each season (done this season: ${O.workDone}${O.missed ? '; <span class="bad">you missed last season</span>' : ''}). Their own jobs count, and so do jobs against their enemies.</p><p class="small">• No work against them${O.enemies.length ? `, and none for those they are at war with: ${esc(O.enemies.join(', '))}` : ''}. Such jobs no longer reach your board.</p>
+    <p class="small dim" style="margin:8px 0 2px">Each job for them earns 2 service.</p><p class="small dim">Leave their service and they will never take you back${O.liege ? ', and they will call it betrayal' : ''}.</p><button class="small" data-unswearh="1" style="margin-top:6px">Leave their service</button></div>` }; };
 SCREENS.guilds = v => (v.minor.length ? { title: 'Guilds and others', body: `<div class="pn">${pager('guilds', v.minor, fit(130, 64), m => `<div class="li"><div class="t" style="white-space:normal"><b>${T(m.name)} <span class="dim small">${esc(m.kind)}</span></b><span>${m.head ? esc(m.head.name) + ' · ' : ''}${m.halls.length ? 'halls at ' + esc(m.halls.join(', ')) : ''}${m.rival ? ' · rivals of ' + esc(m.rival) : ''}${m.kind === "mages' circle" ? ' · once they think well of you, mages will join you' : m.kind === 'syndicate' ? ' · once they think well of you, knives will join you' : m.kind === 'sword company' ? ' · veterans may join you' : ''}</span></div><div class="v ${m.opinion >= 2 ? 'good' : m.opinion <= -2 ? 'bad' : ''}"><span class="dim small">on you</span><br>${m.opinion}</div></div>`)}</div>` } : null);
 SCREENS.trove = v => (v.trove.length ? { title: 'Treasury', body: `<div class="pn">${pager('trove', v.trove, fit(130, 64), t => arow('trove', esc(t.name), `about ${money(t.value)}${t.fac ? ' · forebears of ' + esc(t.fac) : ''}`, `<div style="display:flex;flex-direction:column;gap:2px"><button class="small" data-trove="${t.id}|sell">Sell</button>${t.fac ? `<button class="small" data-trove="${t.id}|give">Give</button>` : ''}</div>`))}</div>` } : null);
 SCREENS.book = v => ({ title: 'The book', body: `<div class="pn"><p class="dim small" style="margin:0 0 4px">What the company has learned about the island.</p>
@@ -1296,10 +1397,20 @@ function ticker(now) { if (!tq.length) return; const cur = ticker.cur, hold = (c
     return { cls, s }; }
 })();
 
+// ---- hex battles (rules 44): battle/screen.js draws the fight and plays it; every order goes into the game's own list, so a save can resume half-way
+const HEXPACKS = window.BKPacks || [];
+function hexSave() { const v = g.view(); store.set({ opts: saveMeta, actions: g.G.actions, title: `${v.company} — ${v.cap ? v.cap.name : ''}`, when: v.when }); }
+let hexBid = null;
+function hexShow(v) { const B = g.G.battle; if (!B || !B.H || (HexScreen.isOpen() && hexBid === B.n)) return; hexBid = B.n;
+  const face1 = (m, px) => { if (m.cap) return face(v.cap, px, { fac: '__company' }); const w = g.G.men.find(x => String(x.id) === String(m.id)); return face(w || m, px, { armour: true, fac: '__company' }); };
+  HexScreen.open({ cfg: B.H.cfg, log: B.H.log, art: { base: 'battle/', packs: HEXPACKS }, face: face1, colors: { player: v.colour || COCOL0, enemy: B.H.cfg.foe.fac ? facColor(B.H.cfg.foe.fac) : '#ac402e' }, sergeant: true, onOrder: (t, S) => { const H = g.G.battle && g.G.battle.H; g.act('hx', H && !H.log ? 'M' + HexEngine.packMap(S.map) + ';' + t : t); hexSave(); }, onDone: () => { hexBid = null; fade(() => act('hxend')); } })
+    .catch(e => { console.error(e); hexBid = null; HexScreen.close(); const m = $('#modal'); m.style.display = 'block'; $('#sheet').innerHTML = `<h2>The battlefield did not load</h2><p>The pictures for it could not be fetched. Check your connection and try again, or let the sergeant fight this one.</p><button class="go" data-hexr="1" style="width:100%;margin:4px 0">Try again</button><button data-hexz="1" style="width:100%">Let the sergeant fight it</button>`; }); }
+document.addEventListener('click', e => { const t = e.target.closest('[data-hexr],[data-hexz]'); if (!t || !g) return; if (t.dataset.hexz) { g.act('hx', 'z'); act('hxend'); } else render(); });
+
 function modal(v) {
   const m = $('#modal'), s = $('#sheet');
   if (v.event) { m.style.display = 'block'; s.innerHTML = `<h2>${esc(v.event.title)}</h2><p>${lx(v.event.text)}</p><div class="opts">${v.event.choices.map((c, i) => `<button ${i === 0 ? 'class="go"' : ''} data-ev="${i}">${esc(c.label)}</button>`).join('')}</div>`; return; }
-  if (v.notice && v.notice.id > seenNotice && !['prebattle', 'turning', 'live', 'calls', 'result', 'encounter', 'scene'].includes(v.state)) { m.style.display = 'block'; s.innerHTML = `<h2>${esc(v.notice.title)}</h2><div class="log">${v.notice.lines.map(l => `<p class="${l.kind === 'good' ? 'good' : l.kind === 'bad' ? 'bad' : ''}">${lx(l.text)}</p>`).join('')}</div><button class="go" data-notice="${v.notice.id}" style="width:100%;margin-top:8px">Continue</button>`; return; }
+  if (v.notice && v.notice.id > seenNotice && !['prebattle', 'turning', 'live', 'calls', 'hex', 'result', 'encounter', 'scene'].includes(v.state)) { m.style.display = 'block'; s.innerHTML = `<h2>${esc(v.notice.title)}</h2><div class="log">${v.notice.lines.map(l => `<p class="${l.kind === 'good' ? 'good' : l.kind === 'bad' ? 'bad' : ''}">${lx(l.text)}</p>`).join('')}</div><button class="go" data-notice="${v.notice.id}" style="width:100%;margin-top:8px">Continue</button>`; return; }
   if (heartOpen && v.heart && v.state === 'camp') { const h = v.heart; m.style.display = 'block'; s.innerHTML = `<div class="row" style="justify-content:flex-start;gap:8px">${ic('heart', 32)}<h2 style="margin:0">Heart: ${h.now} (${h.word})</h2></div>
     <p>Heart is how willing the men are to fight for you.</p>
     <div class="log"><p>${h.fight > 0 ? `In a fight the company is <b class="good">${h.fight}% stronger</b> than at a steady heart of ${h.rest}.` : h.fight < 0 ? `In a fight the company is <b class="bad">${-h.fight}% weaker</b> than at a steady heart of ${h.rest}.` : 'In a fight the company is neither stronger nor weaker for it.'}</p><p>The higher it is, the longer the men hold their nerve when a fight goes badly.</p><p>${h.desert ? '<b class="bad">Men are slipping away.</b> That goes on while heart is below 25.' : 'Below 25, men start to slip away.'}</p><p>${h.fading ? `Good heart fades toward ${h.rest} as the days pass.` : `Above ${h.rest}, heart fades as the days pass.`} Wins, feasts and proper funerals lift it. Deaths, defeats and hunger lower it.</p>${h.wage != null ? `<p>${h.wage < 0 ? `The men ask <b class="good">${-h.wage}% less</b> in wages than at a steady heart.` : h.wage > 0 ? `The men ask <b class="bad">${h.wage}% more</b> in wages than at a steady heart.` : 'The men ask the usual wage.'}</p><p>${h.check > 0 ? `When you try something by skill, the men's backing adds up to about <b class="good">${h.check}</b> to your chance in a hundred.` : h.check < 0 ? `When you try something by skill, the men's doubt takes up to about <b class="bad">${-h.check}</b> from your chance in a hundred.` : 'The men neither help nor hinder what you try by skill.'}</p><p>${h.shut ? '<b class="bad">Nobody in a hiring hall will sign on</b> with a company whose heart is below 25.' : h.sign < 0 ? `New men sign on for <b class="good">${-h.sign}% less</b>.` : h.sign > 0 ? `New men want <b class="bad">${h.sign}% more</b> to sign on.` : 'New men sign on for the usual fee. Below 40 they want more, and from 80 they take less.'}</p>` : ''}</div>
@@ -1307,14 +1418,15 @@ function modal(v) {
     <button class="go" data-heartx="1" style="width:100%;margin-top:8px">Close</button>`; return; }
   if (v.state === 'scene' && v.scene) { m.style.display = 'block'; s.innerHTML = sceneSheet(v); return; }
   if (v.state === 'encounter' && v.enc) { m.style.display = 'block'; s.innerHTML = encSheet(v); return; }
+  if (v.state === 'hex') { m.style.display = 'none'; hexShow(v); return; }
   if (v.state === 'calls' && v.battle && v.battle.calls) { m.style.display = 'block'; KV.show(v); return; }
   if (v.state === 'live' && v.battle && v.battle.live) { m.style.display = 'block'; if (!document.getElementById('lfield') || LV.bid !== v.battle.bid) s.innerHTML = liveSheet(v); else { LV.L = v.battle.live; LV.b = v.battle; if (LV.t > LV.L.endT) LV.t = LV.L.endT; LV.ended = LV.ended && LV.t >= LV.L.endT; } liveStartDraw(); return; }
   const b = v.battle;
   if (!b || !['prebattle', 'turning', 'result'].includes(v.state)) { m.style.display = 'none'; return; }
   m.style.display = 'block';
-  const vs = `<div class="vs"><div class="side">${ic('company', 32)}<br>Your side<b>${b.result ? Math.round(b.P0) : b.now}</b>${b.round && !b.result ? `<span class="dim small">from ${Math.round(b.P0)}</span>` : ''}</div><b>vs</b><div class="side">${ic('skull', 32)}<br>${esc(cap1(b.foe))}<b>${Math.round(b.E)}</b><div class="hp"><i style="width:${Math.round(b.enemyLeft * 100)}%"></i></div></div></div>`;
+  const vs = b.hexNext ? `<div class="vs"><div class="side">${ic('company', 32)}<br>You bring<b>${b.hexNext.ours}</b></div><b>vs</b><div class="side">${ic('skull', 32)}<br>${esc(cap1(b.foe))}<b>${b.hexNext.theirs}</b></div></div>` : `<div class="vs"><div class="side">${ic('company', 32)}<br>Your side<b>${b.result ? Math.round(b.P0) : b.now}</b>${b.round && !b.result ? `<span class="dim small">from ${Math.round(b.P0)}</span>` : ''}</div><b>vs</b><div class="side">${ic('skull', 32)}<br>${esc(cap1(b.foe))}<b>${Math.round(b.E)}</b><div class="hp"><i style="width:${Math.round(b.enemyLeft * 100)}%"></i></div></div></div>`;
   const log = b.log.length ? `<div class="log">${b.log.map(l => `<p>${lx(l)}</p>`).join('')}</div>` : '';
-  const head = `<h2>${esc(b.title)}</h2><p class="dim small" style="margin:0">${CTXNAME[b.ctx] || ''} · ${b.callsNext || b.calls || b.callsDone ? 'captain\'s calls' : b.round ? `round ${b.round} of ${b.rounds}` : `up to ${b.rounds} rounds`} · odds <span class="risk r-${b.risk}">${b.risk}</span></p>`;
+  const head = `<h2>${esc(b.title)}</h2><p class="dim small" style="margin:0">${CTXNAME[b.ctx] || ''} · ${b.hexNext || b.hexDone ? 'fought on the map' : b.callsNext || b.calls || b.callsDone ? 'captain\'s calls' : b.round ? `round ${b.round} of ${b.rounds}` : `up to ${b.rounds} rounds`} · odds <span class="risk r-${b.risk}">${b.risk}</span></p>`;
   /* the outcome comes in screens: the enemy, then your men (the fallen first), then pay. Older saves mid-result keep the one screen. */
   const split = v.state === 'result' && b.logAt != null;
   if (split && resPg.bid !== b.bid) resPg = { bid: b.bid, i: 0 };
@@ -1340,11 +1452,11 @@ function modal(v) {
     const scene = bart(b, b.result === 'loss' ? 'defeat' : b.result === 'withdrew' ? 'retreat' : 'victory');
     s.innerHTML = `${scene || '<canvas id="bfield" class="bfield" width="192" height="87"></canvas>'}<p class="bcall" id="bcall"></p><div style="text-align:center">${scene ? '' : ic(b.result === 'loss' ? 'skull' : b.result === 'withdrew' ? 'march' : 'star', 48)}<h2 class="${b.result === 'loss' ? 'bad' : b.result === 'win' || b.result === 'yield' ? 'good' : ''}">${t}</h2><p class="dim">${esc(b.title)}</p></div>${log}${b.callsDone ? '<ul class="kverd" id="kverd"></ul>' : ''}<button class="go" data-done="1" style="width:100%;margin-top:8px">Back to the march</button>`; drawBattle(b); if (b.callsDone) KV.verdicts(b);
   } else {
-    const q = v.state === 'prebattle' ? (b.callsNext ? 'How do you start it? After that the fight runs, and stops when it needs your call.' : 'How do you start it?') : 'What now?';
+    const q = v.state === 'prebattle' ? (b.hexNext ? 'What do you do?' : b.callsNext ? 'How do you start it? After that the fight runs, and stops when it needs your call.' : 'How do you start it?') : 'What now?';
     const so = b.standoff ? `<div class="standoff"><p class="foe">${ic('skull', 24)} ${esc(b.standoff.foe)}</p><p class="ours">${ic('sword', 24)} ${esc(b.standoff.ours)}</p></div>` : '';
     const tw = b.twist && v.state === 'prebattle' ? `<p class="twist">${ic('skull', 20)} ${esc(b.twist)}</p>` : '';
     const opener = v.state === 'prebattle' ? bart(b, b.ctx === 'battle' ? 'start' : 'skirmish') : '';   /* the picture alone opens the fight; the field comes with the fight */
-    s.innerHTML = `${head}${opener || '<canvas id="bfield" class="bfield" width="192" height="87"></canvas>'}<p class="bcall" id="bcall"></p>${tw}${so}${vs}${log}<p style="font-size:18px;margin:8px 0 2px"><b>${q}</b></p><div class="opts">${b.opts.map(o => `<button data-choose="${o.k}"><b>${esc(o.t)}</b><span>${esc(o.d)}</span></button>`).join('')}${b.grps && b.grps.length ? grpBox(b.grps, b.callsNext) : ''}${v.state === 'turning' ? `<button data-choose="pull"><b>Pull back</b><span>Get the company out now; keep what you have.</span></button>` : ''}</div>`; drawBattle(b);
+    s.innerHTML = `${head}${opener || (b.hexNext ? '' : '<canvas id="bfield" class="bfield" width="192" height="87"></canvas>')}<p class="bcall" id="bcall"></p>${tw}${so}${vs}${log}<p style="font-size:18px;margin:8px 0 2px"><b>${q}</b></p><div class="opts">${b.opts.map(o => `<button data-choose="${o.k}"><b>${esc(o.t)}</b><span>${esc(o.d)}</span></button>`).join('')}${b.grps && b.grps.length ? grpBox(b.grps, b.callsNext) : ''}${v.state === 'turning' ? `<button data-choose="pull"><b>Pull back</b><span>Get the company out now; keep what you have.</span></button>` : ''}</div>`; drawBattle(b);
   }
 }
 document.addEventListener('change', e => { const c = e.target.closest('[data-bandman]'); if (!c || !pickBand) return; const id = c.dataset.bandman; pickBand.men = c.checked ? [...new Set([...pickBand.men, id])] : pickBand.men.filter(x => x !== id); render(); });
@@ -1356,6 +1468,7 @@ document.addEventListener('click', e => {
   if (d.sure && !(t._armed && performance.now() - t._armed < 4000)) { t._armed = performance.now(); t._label = t._label || t.innerHTML; t.innerHTML = `<b>Tap again:</b> ${t._label}`; t.classList.add('go'); setTimeout(() => { if (t.isConnected && performance.now() - t._armed >= 3900) { t.innerHTML = t._label; t.classList.remove('go'); t._armed = 0; } }, 4000); return; }
   if (d.ev && g.view().event && g.view().event.kind === 'due') { act('event', 0); tab = 'house'; stack.house = [['letters']]; render(); return; }
   if (d.notice) { seenNotice = +d.notice; render(); return; }
+  if (d.cocol) { act('colour', d.cocol); return; }
   if (d.heartx) { heartOpen = false; render(); return; }
   if (d.entercamp) { tab = 'house'; stack.house = [['seat', '']]; render(); return; }
   if (d.fsel2) { const [grp, k] = d.fsel2.split('|'); feastSel[grp] = k; render(); return; }
@@ -1365,6 +1478,8 @@ document.addEventListener('click', e => {
   if (d.fallen) { const v0 = g.view(), bb = v0.battle, m0 = bb && bb.fallen && bb.fallen[fallenAck.i]; const q = m0 && v0.kit && v0.kit.mourn.find(x => String(x.id) === String(m0.id)); if (q) { const S = mournSel[q.id] || { keep: 'bury', rite: 'road' }; act('mourn', `${q.id}|${S.keep}|${S.rite}`); } fade(() => { fallenAck.i++; render(); }); return; }
   if (d.anim) { FX.on = !FX.on; try { localStorage.setItem('ss-anim', FX.on ? 'on' : 'off'); } catch (e) {} render(); return; }
   if (d.amb) { act('ambition', d.amb); return; }
+  if (d.unswearh) { if (window.__unsh) { window.__unsh = 0; act('unswearh'); } else { window.__unsh = 1; t.textContent = 'Tap again: they will not take you back'; } return; }
+  if (d.unswear) { if (window.__unsw) { window.__unsw = 0; act('unswear'); } else { window.__unsw = 1; t.textContent = 'Tap again: they will not take you back'; } return; }
   if (d.renounce) { if (window.__ren) { window.__ren = 0; act('renounce'); } else { window.__ren = 1; t.textContent = 'Tap again to renounce your oath'; } return; }
   if (d.audience) { sel = null; act('lord', d.audience); return; }
   if (d.here) { const i = d.here.indexOf('~'); sel = null; act(d.here.slice(0, i), d.here.slice(i + 1)); return; }
