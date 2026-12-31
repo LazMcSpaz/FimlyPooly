@@ -237,7 +237,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 let LXsrc = null, LXre = null;
 const lx = s => { s = String(s ?? ''); const src = g && g.entRe ? g.entRe() : null; if (!src) return esc(s); if (src !== LXsrc) { LXsrc = src; LXre = new RegExp(src, 'gu'); }
   let out = '', last = 0; LXre.lastIndex = 0; for (const m of s.matchAll(LXre)) { out += esc(s.slice(last, m.index)) + `<span class="ent" data-ent="${esc(m[1])}">${esc(m[1])}</span>`; last = m.index + m[1].length; } return out + esc(s.slice(last)); };
-function whoCard(name) { const c = g && g.who(name); if (!c) return; let box = document.getElementById('whobox');
+function whoCard(name) { const c = g && canonDeep(g.who(name)); if (!c) return; let box = document.getElementById('whobox');
   if (!box) { box = document.createElement('div'); box.id = 'whobox'; document.body.appendChild(box); }
   const sec = (t, h) => h ? `<div class="dim small" style="margin-top:8px">${t}</div>${h}` : '';
   box.innerHTML = `<div class="pn" style="max-height:80vh;overflow:auto"><div class="row"><h3 style="margin:0">${esc(cap1(c.name))}</h3><button class="small" data-whoclose="1">Close</button></div>
@@ -1464,7 +1464,7 @@ document.addEventListener('change', e => { const c = e.target.closest('[data-ban
 document.addEventListener('click', e => { if (e.target.id === 'bfield' && BV.playing) { BV.skipNow = true; return; } });
 document.addEventListener('click', e => { if (g && e.target.closest('[data-heart]')) { heartOpen = true; render(); } });
 document.addEventListener('click', e => {
-  const t = e.target.closest('button'); if (!t || !g) return; const d = t.dataset;
+  const t = e.target.closest('button,.li[data-go]'); if (!t || !g) return; const d = t.dataset; /* a row that leads somewhere is as good as a button */
   if (d.sure && t._armed && performance.now() - t._armed < 400) return;
   if (d.sure && !(t._armed && performance.now() - t._armed < 4000)) { t._armed = performance.now(); t._label = t._label || t.innerHTML; t.innerHTML = `<b>Tap again:</b> ${t._label}`; t.classList.add('go'); setTimeout(() => { if (t.isConnected && performance.now() - t._armed >= 3900) { t.innerHTML = t._label; t.classList.remove('go'); t._armed = 0; } }, 4000); return; }
   if (d.ev && g.view().event && g.view().event.kind === 'due') { act('event', 0); tab = 'house'; stack.house = [['letters']]; render(); return; }
