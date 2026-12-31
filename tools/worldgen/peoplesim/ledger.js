@@ -135,7 +135,8 @@ function build(W, { P, full, END }) {
   for (const t of Object.values(L)) for (const s of t.structures) if (s.guild && secretGuild.has(s.guild)) s.hidden = true;
   /* the everyday buildings, with everyone who kept them (goals_keepers.js) */
   for (const k of W.keepers || []) { if (!at(k.town)) continue; let s = find(k.town, x => x.kept === k.at || (x.kind === 'market' && k.kind === 'market'));
-    if (!s) s = add(k.town, { kind: k.kind, name: k.at, kept: k.at, built: k.after || k.since < (W.START || 300) ? null : k.since, builtText: 'standing', where: k.kind === 'smithy' ? 'near a gate' : 'in the centre' });
+    if (!s) s = add(k.town, { kind: k.kind, name: k.at, kept: k.at, built: k.after || k.since < (W.START || 300) ? null : k.since,
+      builtText: 'standing', where: k.kind === 'smithy' ? 'near a gate' : 'in the centre' });
     (s.keepers = s.keepers || []).push({ id: k.id, name: k.name, people: k.people, from: k.since, to: k.until }); if (k.until == null) s.keeper = k.id; }
   // a town emptied in the history: what stands is abandoned
   for (const [pn, t] of Object.entries(L)) { const pl = W.places[pn]; if (!pl) continue; if (pl.swallowed) { const sy = pl.swallowedY ?? W.year;

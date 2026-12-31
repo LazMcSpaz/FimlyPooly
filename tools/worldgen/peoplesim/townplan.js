@@ -6,6 +6,7 @@
 //   3 lanes: wherever a spot is far from any path, someone walks one in; blocks come out in every size
 //   4 houses: narrow fronts, shoulder to shoulder along the street, oldest nearest the market; gardens behind; later ones fill the backs
 //   5 the wall last, round what is there; houses strung along the roads stay outside it
+const { innerWall, dockways } = require('./plan_walls.js');
 const TAU = Math.PI * 2,
   hyp = Math.hypot,
   dist = (a, b) => hyp(a[0] - b[0], a[1] - b[1]);
@@ -611,10 +612,10 @@ function plan(T) {
   if (!L.some(x => x.kind === 'inn')) add({ kind: 'inn', name: 'the inn', plain: 1 }, mr(M.length - 2), 18, 20, { form: 'court' });
   if (want > 500) add({ kind: 'inn', name: 'a second inn', plain: 1 }, gateway(1), 15, 17, {});
   for (let k = L.some(x => x.kind === 'smithy') ? 1 : 0; k < Math.max(want > 150 ? 1 : 0, Math.min(3, (T.crafts || {}).smith || 0)); k++)
-    add({ kind: 'smithy', name: k ? 'a second smithy' : 'the smithy', plain: 1 }, gateway(k + 2), 11, 11, {});
+    add({ kind: 'smithy', name: ['the smithy', 'a second smithy', 'a third smithy'][k], plain: 1 }, gateway(k + 2), 11, 11, {});
   const fams = Object.entries(T.families)
     .filter(f => f[0] !== '?')
-    .sort((a, b) => b[1].length - a[1].length);
+    .sort((a, b) => b[1].some(w => /\(lord\)/.test(w)) - a[1].some(w => /\(lord\)/.test(w)) || b[1].length - a[1].length); /* the lord's house first, nearest the heart */
   fams.forEach(([h, who], k) =>
     add(
       { kind: 'family', name: h, who, lord: who.some(w => /\(lord\)/.test(w)) },
@@ -884,6 +885,25 @@ function plan(T) {
         if (out[i].kind === 'home') homes--;
         out.splice(i, 1);
       }
+  /* docks run out past the ends of the wall, so there is always a way round it over the water */
+  if (T.walls && T.stilts)
+    for (const d of dockways({ wall, seaD, streets, heart: c0 })) {
+      d.line = even(soften(even(d.line, 6), 2), 3);
+      streets.push(d);
+      for (let i = out.length - 1; i >= 0; i--)
+        if (out[i].kind === 'home' && d.line.some(p => dist(p, out[i].at) < 6.5)) {
+          out.splice(i, 1);
+          homes--;
+        }
+    }
+  /* no outer wall: a smaller one round what matters most */
+  const inner = T.walls ? null : innerWall({ size: T.size, people: T.people, radius: RAD, heart: c0, market: M, buildings: out, streets, riverGap: clear, even });
+  if (inner)
+    for (let i = out.length - 1; i >= 0; i--)
+      if (out[i].kind === 'home' && inner.hits(out[i].shape)) {
+        out.splice(i, 1);
+        homes--;
+      }
   // ---- fields: the whole open land shared out in furlongs, each a bundle of long strips lying its own way
   const crops = Object.entries(T.crops || {})
       .filter(x => x[1] > 0.02)
@@ -1000,6 +1020,7 @@ function plan(T) {
     river,
     riverWidth: RW,
     walls: T.walls,
+    inner: inner && { made: inner.made, ring: inner.ring, runs: inner.runs, gates: inner.gates, guards: inner.guards },
     wall,
     gates,
     posterns,
