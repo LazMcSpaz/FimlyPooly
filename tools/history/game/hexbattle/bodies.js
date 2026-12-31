@@ -4,7 +4,7 @@
    To add a beast: draw it in units.js, add a row (or a word to a row) here. */
 (function (root) {
   const ROWS = [
-    { re: /thornwyrm/i, id: 'thornwyrm', alt: ['silkmother'], big: 1 },
+    { re: /thorn ?wyrm/i, id: 'thornwyrm', alt: ['silkmother'], big: 1 },
     { re: /carrion ?king/i, id: 'carrionking', alt: ['cragmaw'], big: 1 },
     { re: /pale ?queen/i, id: 'palequeen', alt: ['silkmother'], big: 1 },
     { re: /long ?shadow/i, id: 'longshadow', alt: ['silkmother'], big: 1 },
@@ -17,7 +17,7 @@
     { re: /deepcoil|bell-breaker|mother of coils/i, id: 'deepcoil', alt: ['silkmother'], big: 1 },
     { re: /old mountain|hill that walks/i, id: 'oldmountain', fig: 'hillback', scale: 2, alt: ['cragmaw'], big: 1 },
     { re: /hillback|stone bull|grandmother hill/i, id: 'hillback', alt: ['cragmaw'], big: 1 },
-    { re: /glass weaver/i, id: 'silkmother_glass', alt: ['silkmother'], big: 1 },
+    { re: /glass weaver|warped silk ?mother/i, id: 'silkmother_glass', alt: ['silkmother'], big: 1 },
     { re: /silk mother|grey widow|ninelegs/i, id: 'silkmother', big: 1 },
     { re: /blighted cragmaw|rot hound/i, id: 'cragmaw_blighted', alt: ['cragmaw'], big: 1 },
     { re: /cragmaw|old red|split-jaw/i, id: 'cragmaw', big: 1 },
