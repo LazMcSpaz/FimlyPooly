@@ -42,6 +42,10 @@ function wallLine({ RAD, buildings }) {
       }
   let v = [...rad].map((r, i) => Math.max(r, rad[(i + 1) % K], rad[(i + K - 1) % K], cut * 0.55));
   for (let n = 0; n < 4; n++) v = v.map((r, i) => (v[(i + K - 1) % K] + 2 * r + v[(i + 1) % K]) / 4);
+  /* smoothing pulls the line in at corners: push it back out wherever it would cut a building of note */
+  for (const o of buildings)
+    if (o.kind !== 'home')
+      for (const p of o.shape) for (const k of [-1, 0, 1]) { const i = (Math.floor(bearing(p)) + k + K) % K; v[i] = Math.max(v[i], hyp(...p) + WALL_CLEAR - OUT_BY + 2); }
   return v.map((r, i) => {
     const a = ((i + 0.5) / K) * TAU;
     return [Math.cos(a) * (r + OUT_BY), Math.sin(a) * (r + OUT_BY)];
@@ -158,7 +162,10 @@ function wallTowers({ R, seaD, river, wall, gates, posterns }) {
 function clearWall(P) {
   const { buildings, wall } = P;
   for (let i = buildings.length - 1; i >= 0; i--)
-    if (buildings[i].shape.some(p => Math.abs(hyp(...p) - hyp(...wall[bearing(p) | 0])) < WALL_CLEAR)) drop(P, i);
+    if (buildings[i].shape.some(p => Math.abs(hyp(...p) - hyp(...wall[bearing(p) | 0])) < WALL_CLEAR)) {
+      if (buildings[i].kind !== 'home') P.unplaced.push(buildings[i].name || buildings[i].kind);
+      drop(P, i);
+    }
 }
 
 /* docks run out past the ends of the wall, so there is always a way round it over the water */

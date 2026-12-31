@@ -73,6 +73,7 @@ function places(P) {
       for (const [, f] of F) {
         const e = edgeOf(f);
         if (!e || hyp(...e.at) > RAD * 1.02) continue;
+        if (x.open && P.seaD(...e.at) > -14) continue; /* worked land: never on the boards over the water */
         const y = x.yard || 0,
           big = shape(e.at, e.a, x.w * small + 2 * y, x.d * small + 2 * y, 0);
         if (!fits(big, BUILT)) continue;

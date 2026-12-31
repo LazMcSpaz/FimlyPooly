@@ -109,7 +109,7 @@ function scars(P) {
     if (e.kind === 'farms abandoned' && ago < SHOWS.farms) scars.push(`${e.y}: ${e.what}`);
     if (e.kind === 'siege' && T.walls && ago < SHOWS.siege) scars.push(`${e.y}: ${e.what}`);
   }
-  P.patched = T.walls && T.ledger.events.some(e => e.kind === 'siege') ? [(R() * WALL_POINTS) | 0, 5] : null;
+  P.patched = T.walls && T.ledger.events.some(e => e.kind === 'siege' && YEAR - e.y < SHOWS.siege) ? [(R() * WALL_POINTS) | 0, 5] : null;
 }
 
 /* boats' ends: boards run out to where a hull floats */

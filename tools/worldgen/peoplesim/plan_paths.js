@@ -78,9 +78,8 @@ function ringStreet(P) {
       const a = idx(old[k]),
         b = idx(old[(k + 4) % 40]);
       if (wet[a] || wet[b]) continue;
-      const near = new Uint8Array(N * N);
       lay(
-        walk(a, i => i === b, near),
+        walk(a, i => i === b),
         'way',
       );
     }
@@ -91,6 +90,8 @@ function landmarkGround(P) {
   const { N, RAD, DEEP, listed, at, wet, used, cost, seaD, home } = P;
   const isLamp = x => x.kind === 'memorial' || (x.kind === 'landmark' && /lamp/i.test(x.name)),
     great = listed.find(x => x.kind === 'landmark' && !isLamp(x));
+  /* a lighthouse stands out over the water, by whatever name it goes; in a town with no sea it is a landmark like any other */
+  const atSea = !!great && P.T.sea != null && (great.landmark === 'lighthouse' || /lighthouse/i.test(great.name));
   let greatAt = null;
   const kept = new Uint8Array(N * N);
   if (great) {
@@ -99,14 +100,14 @@ function landmarkGround(P) {
     for (let i = 0; i < N * N; i++) {
       const p = at(i),
         d = dist(p, c);
-      if (d < LANDMARK.least || d > (/lighthouse/.test(great.name) ? RAD : 34 + RAD * 0.32) || wet[i]) continue;
+      if (d < LANDMARK.least || d > (atSea ? RAD : 34 + RAD * 0.32) || wet[i]) continue;
       let clear = LANDMARK.widest /* free ground counts no further than this */;
       for (let dy = -6; dy <= 6; dy++)
         for (let dx = -6; dx <= 6; dx++) {
           const j = i + dy * N + dx;
           if (used[j] || wet[j]) clear = Math.min(clear, hyp(dx, dy) * CELL);
         }
-      const v = /lighthouse/.test(great.name) ? (Math.abs(seaD(...p) - DEEP * 0.8) < 14 ? 60 - Math.abs(d - RAD * 0.6) * 0.2 : -1) : clear - d * 0.08;
+      const v = atSea ? (Math.abs(seaD(...p) - DEEP * 0.8) < 14 ? 60 - Math.abs(d - RAD * 0.6) * 0.2 : -1) : clear - d * 0.08;
       if (v > bv) {
         bv = v;
         greatAt = p;
