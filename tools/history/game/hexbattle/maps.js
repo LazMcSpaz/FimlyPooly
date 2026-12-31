@@ -403,6 +403,6 @@
     let open = 0; for (const g of G) if (seen.has(g.i) && g.cap >= 10) open++; if (open < w * M.h * .25) bad.push('cramped ' + open);
     const used = {}; for (const p of M.pieces) { const P = pieceOf(p); if (!P) { bad.push('unknown piece ' + p.id); continue; } for (const x of P.hexes) { const rr = p.r + x.r, cc = cOf(p.q + x.q, rr), k = key(p.q + x.q, rr); if (cc < 0 || cc >= w || rr < 0 || rr >= M.h) { bad.push('off the board ' + p.id); continue; } if (used[k]) bad.push('overlap ' + p.id + ' ' + used[k]); used[k] = p.id; const t = TYPES[M.cells[k].t]; if (t.solid || t.pit || t.water === 2 && !['water', 'shore', 'bridge'].some(y => P.tags.includes(y))) bad.push(p.id + ' in ' + M.cells[k].t); } } return bad; }
 
-  const API = { wallCaps, buildMap, grid, check, setPieces, pieceOf, pieces: () => CAT, TYPES, DIRS, PLACES, STANDINS, key, qOf, cOf, dist, hash, mul, step, routes, placeFor, readCard, board: Board, finish, check, addTown, siegework: { acrossLine, townWall, wallBase, cover, goods, runsStraight } };
+  const API = { wallCaps, buildMap, grid, check, setPieces, pieceOf, pieces: () => CAT, TYPES, DIRS, PLACES, STANDINS, key, qOf, cOf, dist, hash, mul, step, routes, placeFor, readCard, board: Board, finish, check, addTown, siegework: { acrossLine, townWall, wallBase, cover, goods, runsStraight, wallRun, bitsOf } };
   if (root) root.HexMaps = API; if (typeof module !== 'undefined') module.exports = API;
 })(typeof window !== 'undefined' ? window : globalThis);

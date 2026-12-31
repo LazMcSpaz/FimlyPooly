@@ -11,7 +11,7 @@ K='/home/claude/battlekit/'; sys.path[:0]=[K+'buildings',K+'common',K+'camps',K+
 import numpy as np, cv2, importlib
 from multiprocessing import Pool
 F=np.float32; ZS=(5,8,11,14); G=1.; CL=6       # CL: cracks under 12 units are closed; a man (radius 7) could never enter them
-BUILD=['common','horaro_set','roduro_set','horaro','horaro_big','roduro','roduro_big','homes','guilds','landmarks','qotiro']
+BUILD=['common','horaro_set','roduro_set','horaro','horaro_big','roduro','roduro_big','homes','guilds','landmarks','qotiro','qotiro_homes']
 SOFT={'grass_tall','reeds','ferns','heath','bedrolls','rubble_small'}      # things a man walks through or over
 HALLS={'hor_meeting_hall','hor_weaving_hall','hor_fish_deck','smithy','market_hall'}     # open-sided: nobody walks in under the roof, where the player could not see him
 DOORS={'door':0,'qdoor':0,'squat':0,'squatopen':-.4,'arch':0,'archopen':-.4,'open':.3,'tri':.4,'hole':.5,'cart':.4}
