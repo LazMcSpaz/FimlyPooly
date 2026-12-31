@@ -1,0 +1,60 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>Walking about town</title>
+<style>
+html,body{margin:0;height:100%;background:#181a1e;overflow:hidden;font:15px/1.35 Georgia,serif;color:#efe6d2;-webkit-user-select:none;user-select:none;touch-action:none;overscroll-behavior:none}
+#c{position:fixed;inset:0;width:100%;height:100%;image-rendering:pixelated;touch-action:none}
+.b{position:fixed;background:#221d18e6;border:1px solid #8a744e;border-radius:9px;color:#f3e8cf;font:inherit;padding:10px 13px;min-height:44px;box-sizing:border-box}
+#go{left:12px;top:calc(12px + env(safe-area-inset-top))}#ol{right:12px;top:calc(12px + env(safe-area-inset-top))}#ol.on{background:#7c2f22;border-color:#e08a6a}
+#zo,#zi{right:12px;width:44px;padding:0;font-size:20px}#zi{top:calc(66px + env(safe-area-inset-top))}#zo{top:calc(116px + env(safe-area-inset-top))}
+#door{left:50%;transform:translateX(-50%);bottom:calc(196px + env(safe-area-inset-bottom));display:none;border-color:#e3b45c;white-space:nowrap;max-width:92vw;overflow:hidden;text-overflow:ellipsis}
+#list{position:fixed;left:12px;right:12px;top:calc(66px + env(safe-area-inset-top));max-height:60vh;overflow:auto;background:#1d1915f2;border:1px solid #8a744e;border-radius:10px;display:none;touch-action:pan-y;z-index:3}
+#list button{display:block;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid #3b3226;color:inherit;font:inherit;padding:13px 14px;min-height:46px}
+#st{position:fixed;left:50%;bottom:calc(34px + env(safe-area-inset-bottom));width:132px;height:132px;margin-left:-66px;border-radius:50%;border:2px solid #e8d9b466;background:#0003;pointer-events:none;box-sizing:border-box}#kn{position:absolute;left:39px;top:39px;width:50px;height:50px;border-radius:50%;background:#e8d9b499}
+#say{position:fixed;left:14px;right:14px;top:42%;text-align:center;background:#1d1915ee;border:1px solid #8a744e;border-radius:10px;padding:14px;display:none}#fade{position:fixed;inset:0;background:#0d0e10;opacity:0;pointer-events:none;transition:opacity .18s}#ms{position:fixed;left:12px;bottom:calc(8px + env(safe-area-inset-bottom));font-size:12px;opacity:.7;pointer-events:none}
+</style></head><body><canvas id="c"></canvas><div id="st"><div id="kn"></div></div><button class="b" id="go">Go to…</button><button class="b" id="ol">Show walls</button><button class="b" id="zi" aria-label="Closer">+</button><button class="b" id="zo" aria-label="Further">−</button><button class="b" id="door"></button><div id="say"></div><div id="ms"></div><div id="fade"></div><div id="list"></div>
+<script>/*UNITS*/</script><script>/*FOLK*/</script><script>/*WALK*/</script><script>const DATA=/*DATA*/;const GROUND='/*GROUND*/',ATLAS='/*ATLAS*/';</script>
+<script>
+const $=i=>document.getElementById(i),img=s=>new Promise(r=>{const i=new Image();i.onload=()=>r(i);i.src=s}),cv=$('c'),g=cv.getContext('2d'),SE=.64;
+(async()=>{
+const [ground,atlas]=await Promise.all([img(GROUND),img(ATLAS)]),W=BKWalk.build(DATA),U=BKUnits,V=BKVillagers;
+const ENT=DATA.ent.slice().sort((a,b)=>a[6]-b[6]);let zoom=2,k=2,vw=0,vh=0;
+function size(){const d=window.devicePixelRatio||1;k=Math.max(1,Math.round(zoom*d));vw=Math.ceil(innerWidth*d/k);vh=Math.ceil(innerHeight*d/k);cv.width=vw;cv.height=vh;cv.style.width=vw*k/d+'px';cv.style.height=vh*k/d+'px'}size();addEventListener('resize',size);
+const inn=W.doors.find(d=>d.ok&&/inn/.test(d.name))||W.doors.find(d=>d.ok),st=W.near(inn.x,inn.y+30),P={x:st.x,y:st.y,k:{kind:'captain',race:'Roduro',team:'player',seed:11},n:26};
+const mates=[['guard','Roduro',21],['archer','Horaro',32],['healer','Tadoro',43]].map(([kind,race,seed])=>({x:st.x,y:st.y,k:{kind,race,team:'player',seed},n:26}));
+let sd=5;const rnd=()=>{sd=sd*16807%2147483647;return sd/2147483647};
+const people=V.crowd({Horaro:5,Roduro:2},26,'dock',9).map(o=>{const s=W.near(W.X0+rnd()*(W.X1-W.X0),W.Y0+rnd()*(W.Y1-W.Y0));return{...s,v0:o,n:Math.max(12,V.speed(o,'walk')),speed:24+rnd()*10,off:rnd()*4000}});
+const C=W.crew({player:P,companions:mates,people,seed:4});C.place(P.x,P.y);
+/* ---- thumb: drag anywhere to steer, a short tap walks there */
+let stick={x:0,y:0},drag=null,route=null,walls=false;const kn=$('kn'),home=()=>{stick={x:0,y:0};kn.style.transform='';$('st').style.left='50%';$('st').style.top='';$('st').style.bottom=''};
+cv.addEventListener('pointerdown',e=>{$('list').style.display='none';$('say').style.display='none';if(drag)return;drag={id:e.pointerId,x:e.clientX,y:e.clientY,t:performance.now(),on:false};cv.setPointerCapture(e.pointerId)});
+cv.addEventListener('pointermove',e=>{if(!drag||e.pointerId!==drag.id)return;let dx=e.clientX-drag.x,dy=e.clientY-drag.y;const l=Math.hypot(dx,dy);if(!drag.on&&l<9)return;if(!drag.on){drag.on=true;route=null;const s=$('st').style;s.left=drag.x+'px';s.top=drag.y-66+'px';s.bottom='auto'}const m=Math.min(1,l/52);stick={x:dx/l*m,y:dy/l*m};kn.style.transform=`translate(${stick.x*42}px,${stick.y*42}px)`});
+const up=e=>{if(!drag||e.pointerId!==drag.id)return;if(!drag.on&&e.type==='pointerup'&&performance.now()-drag.t<450){const r=cv.getBoundingClientRect(),bx=(e.clientX-r.left)/r.width*vw+cam.x,by=(e.clientY-r.top)/r.height*vh+cam.y;let y=by/SE;y=(by+W.height(bx,y))/SE;y=(by+W.height(bx,y))/SE;const p=W.path(P,{x:bx,y});if(p){route=p.slice(1);mark={x:p[p.length-1].x,y:p[p.length-1].y,t:1}}}drag=null;home()};cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
+const keys={};addEventListener('keydown',e=>keys[e.key]=1);addEventListener('keyup',e=>delete keys[e.key]);
+/* ---- buttons */
+const nice=d=>d.name&&!/^(hovel|cottage|house|town|great)$/.test(d.name)?d.name:'a house',pubs=W.doors.filter(d=>d.ok&&d.pub),edges=[...new Map(W.exits.filter(e=>e.ok&&e.way>1).map(e=>[e.side,e])).values()],SIDE={N:'north',S:'south',E:'east',W:'west'};
+for(const [t,p] of [...pubs.map(d=>[nice(d)[0].toUpperCase()+nice(d).slice(1),d]),...edges.map(e=>['The street’s '+SIDE[e.side]+' end',e])]){const b=document.createElement('button');b.textContent=t;b.onclick=()=>{$('list').style.display='none';$('fade').style.opacity=1;setTimeout(()=>{route=null;C.place(p.x,p.y);snap=true;$('fade').style.opacity=0},200)};$('list').appendChild(b)}
+$('go').onclick=()=>{const s=$('list').style;s.display=s.display==='block'?'none':'block'};$('ol').onclick=()=>{walls=!walls;$('ol').classList.toggle('on',walls);$('ol').textContent=walls?'Hide walls':'Show walls'};
+$('zi').onclick=()=>{zoom=Math.min(4,zoom+.5);size();snap=true};$('zo').onclick=()=>{zoom=Math.max(1,zoom-.5);size();snap=true};
+let near=null;$('door').onclick=()=>{if(near){$('say').textContent=near.pub?`${nice(near)[0].toUpperCase()+nice(near).slice(1)}: in the game this opens the place’s own screen.`:'Somebody’s home. It stays shut.';$('say').style.display='block';setTimeout(()=>$('say').style.display='none',2600)}};
+/* ---- draw */
+const cam={x:0,y:0};let snap=true,mark=null,last=0,avg=0;
+const line=(q,h)=>{g.beginPath();if(q.length===3)g.ellipse(q[0]-cam.x,q[1]*SE-h-cam.y,q[2],q[2]*SE,0,0,7);else{for(let i=0;i<q.length;i+=2)g.lineTo(q[i]-cam.x,q[i+1]*SE-h-cam.y);g.closePath()}g.stroke()};
+const mid=q=>q.length===3?[q[0],q[1]]:[(Math.min(...q.filter((_,i)=>!(i%2)))+Math.max(...q.filter((_,i)=>!(i%2))))/2,(Math.min(...q.filter((_,i)=>i%2))+Math.max(...q.filter((_,i)=>i%2)))/2],SH=W.solids.map(q=>[q,W.isFloor(...mid(q))?13:0]);
+function man(m,alpha){const x=Math.round(m.x-cam.x),y=Math.round(m.y*SE-W.height(m.x,m.y)-cam.y);if(x<-20||y<-6||x>vw+20||y>vh+34)return;const go=m===P?(m.v||0)>4:(m.v||0)>7,o=m.v0?{...m.v0,anim:go?(m.v0.anim==='carry'?'carry':'walk'):(m.v0.anim==='carry'?'idle':m.v0.anim==='walk'?'idle':m.v0.anim)}:{...m.k,anim:go?'walk':'idle'};o.t=(m.off||0)+(m.ph||0);o.dir=m.dir==null?1:m.dir;o.scale=1;if(alpha)g.globalAlpha=alpha;(m.v0?V:U).draw(g,o,x,y);g.globalAlpha=1}
+function frame(now){const dt=Math.min(.1,(now-last)/1000||0);last=now;const t0=performance.now();let d=stick;const kx=(keys.ArrowRight?1:0)-(keys.ArrowLeft?1:0),ky=(keys.ArrowDown?1:0)-(keys.ArrowUp?1:0);if(kx||ky){d={x:kx,y:ky};route=null}
+/* the picture is squashed up and down, so a push straight up the screen covers the ground at the same speed on screen as one to the side would look */
+let mv={x:d.x,y:d.y/SE};const L=Math.hypot(mv.x,mv.y),D=Math.hypot(d.x,d.y);if(L)mv={x:mv.x/L*D,y:mv.y/L*D};
+if(route&&route.length){let q=route[0];while(route.length&&Math.hypot(q.x-P.x,q.y-P.y)<3){route.shift();q=route[0]}if(q){const l=Math.hypot(q.x-P.x,q.y-P.y);mv={x:(q.x-P.x)/l,y:(q.y-P.y)/l}}else{route=null;mark=null}}
+C.step(dt,mv,68);for(const m of C.all)m.ph=(m.ph||0)+dt*1000*Math.max(.8,Math.min(2.1,(m.v||0)/m.n));
+const lim=(v,a,b)=>a>b?(a+b)/2:Math.max(a,Math.min(b,v)),tx=lim(P.x-vw/2,W.X0-14,W.X1+14-vw),ty=lim(P.y*SE-W.height(P.x,P.y)-vh*.46,W.Y0*SE-100,W.Y1*SE+24-vh),e=snap?1:1-Math.pow(.0009,dt);snap=false;cam.fx=(cam.fx||0)+(tx-(cam.fx||0))*e;cam.fy=(cam.fy||0)+(ty-(cam.fy||0))*e;cam.x=Math.round(cam.fx);cam.y=Math.round(cam.fy);
+g.imageSmoothingEnabled=false;g.fillStyle='#181a1e';g.fillRect(0,0,vw,vh);g.drawImage(ground,DATA.gx-cam.x,DATA.gy-cam.y);
+if(walls){g.lineWidth=1;g.strokeStyle='#4fd8ff';for(const l of W.lines){g.beginPath();const h=W.isFloor((l[0]+l[2])/2,(l[1]+l[3])/2+3)||W.isFloor((l[0]+l[2])/2,(l[1]+l[3])/2-3)?13:0;g.moveTo(l[0]-cam.x,l[1]*SE-h-cam.y);g.lineTo(l[2]-cam.x,l[3]*SE-h-cam.y);g.stroke()}}
+if(mark){g.strokeStyle='#ffe9a8';g.lineWidth=1;const r=5+Math.sin(now/160)*1.5;g.beginPath();g.ellipse(mark.x-cam.x,mark.y*SE-W.height(mark.x,mark.y)-cam.y,r,r*SE,0,0,7);g.stroke()}
+const F=[];for(const m of C.all){const x=m.x-cam.x,y=m.y*SE-cam.y;if(x>-20&&y>-20&&x<vw+20&&y<vh+40)F.push([W.depth(m.x,m.y),m.y,m])}F.sort((a,b)=>a[0]-b[0]||a[1]-b[1]);let i=0,seen=false,hid=false;const px=P.x-cam.x,py=P.y*SE-W.height(P.x,P.y)-cam.y;
+for(const q of ENT){while(i<F.length&&F[i][0]<=q[6]){if(F[i][2]===P)seen=true;man(F[i++][2])}const x=q[4]-cam.x,y=q[5]-cam.y;if(x>vw||y>vh||x+q[2]<0||y+q[3]<0)continue;if(seen&&x<px+6&&x+q[2]>px-6&&y<py-2&&y+q[3]>py-18)hid=true;g.drawImage(atlas,q[0],q[1],q[2],q[3],x,y,q[2],q[3])}while(i<F.length)man(F[i++][2]);
+if(hid)man(P,.34);   /* seen faintly through a roof, so the captain is never lost */
+if(walls){g.lineWidth=1;g.strokeStyle='#ff5a48';for(const [q,h] of SH)line(q,h);g.strokeStyle='#8dff7a';for(const m of C.all){g.beginPath();g.ellipse(m.x-cam.x,m.y*SE-W.height(m.x,m.y)-cam.y,W.R,W.R*SE,0,0,7);g.stroke()}g.fillStyle='#ffe34d';for(const q of W.doors)if(q.ok)g.fillRect(q.x-cam.x-1,q.y*SE-W.height(q.x,q.y)-cam.y-1,3,3)}
+near=W.doorAt(P.x,P.y);const b=$('door');if(near){const s=near.pub?'Enter '+nice(near):'Knock at the door';if(b.textContent!==s)b.textContent=s;b.style.display='block'}else b.style.display='none';
+avg=avg*.95+(performance.now()-t0)*.05;if((now/500|0)!==((now-dt*1000)/500|0))$('ms').textContent=walls?avg.toFixed(1)+' ms a frame':'';requestAnimationFrame(frame)}
+window.T={W,C,P,cam,get view(){return{vw,vh,k}},ms:()=>avg};requestAnimationFrame(frame);
+})();
+</script></body></html>
