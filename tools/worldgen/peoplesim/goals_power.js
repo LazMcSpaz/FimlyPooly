@@ -339,8 +339,11 @@ const rnd = HELP.dice(10037, 1); /* this module's own dice (decision 0003); the 
         } while ((W.keeps || []).some(k => k.name === name) || (W.villages || []).some(v => v.name === name) || W.places[name]);
         /* Dec 2026: never the name of a keep or village */ const edge = EXT.zoneEdge ? EXT.zoneEdge() : [];
         const near = edge.length ? pick(edge) : pick(Object.keys(W.places).filter(n => !W.places[n].swallowed));
-        W.places[name] = { name, land: .6, walls: 0, holder: null, lord: null, food: 3, size: 0, base: a.size || 2000, founded: W.year, x: (W.places[near] || {}).x,
-        y: (W.places[near] || {}).y }; NEIGHBOURS.push([name, near]); W.places[name].land0 = .6; W.places[name].hab = ['forest'];
+        /* its own ground: a free spot near the town they left, from the map (ground.js); worlds without a map keep the old way */
+        const from = W.places[near] || {}, taken = s => Object.values(W.places).some(p => p.x === s.x && p.y === s.y), far = s => Math.hypot(s.x - from.x, s.y - from.y);
+        const spot = Object.values(W.places).flatMap(p => p.room || []).filter(s => !taken(s)).sort((a, b) => far(a) - far(b))[0] || { x: from.x, y: from.y, hab: ['forest'] };
+        W.places[name] = { name, land: .6, walls: 0, holder: null, lord: null, food: 3, size: 0, base: a.size || 2000, founded: W.year, ...spot };
+        NEIGHBOURS.push([name, near]); W.places[name].land0 = .6;
         if (W.zone && W.zone.rate && edge.length) { W.zone.border.add(name); W.zone.creepAt[name] = 2; } W.places[name].holder = a.name; W.places[name].people = a.people;
         W.places[name].size = a.size; a.places.push(name); members(a).forEach(p => p.place = name);
         fact({ verb: 'foundedSettlement', fac: a.name, actor: a.leader, place: name, size: 6, near }); return 'done'; }] });

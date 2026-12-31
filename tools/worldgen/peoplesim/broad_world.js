@@ -2,6 +2,7 @@
 // Groups become factions, towns become places, grudges become starting grievance, and the broad history's stories,
 // customs and open threads are carried onto the front page.
 const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
+const { ground } = require('./ground.js');
 const WM = path.join(__dirname, '..', 'worldmap');
 
 const cap = s => s.replace(/^./, c => c.toUpperCase());
@@ -39,6 +40,10 @@ function build(seed) {
     const home = towns.find(t => t.school && t.neutral) || towns.find(t => t.neutral) || towns.find(t => t.school && !live.some(g => g.seat === t.id));
     if (home) { college = { id: 'college', name: `the College of ${home.name}`, people: 'Tadoro', pop: 2, houses: null }; home.holder = 'college'; home.neutral = false; }
   }
+  /* a town that lives off the sea stands on the shore, not a few miles behind it (Laz: Horaro stilts are up against the coastal town) */
+  const LIE = ground(M), spotsUsed = new Set(towns.map(t => t.x + ',' + t.y));
+  for (const t of towns) if ((['harbour', 'fishing', 'salt'].includes(t.kind) || nearSea(t.x, t.y)) && !LIE.onShore(t.x, t.y)) { const s = LIE.shore(t.x, t.y, spotsUsed);
+    if (s) { t.x = s.x; t.y = s.y; spotsUsed.add(s.x + ',' + s.y); } }
   // neutral market towns go under the protection of the nearest group
   for (const t of towns) if (t.neutral || !t.holder || (!G(t.holder) && t.holder !== 'college') || (G(t.holder) && G(t.holder).gone)) {
     const g = live.slice().sort((a, b) => dist(B.towns[a.seat], t) - dist(B.towns[b.seat], t))[0]; t.holder = g.id; t.market = true;
@@ -47,7 +52,7 @@ function build(seed) {
 
   // ---- places
   const PLACES = towns.map(t => {
-    const g = G(t.holder); const isSeat = g && g.seat === t.id; const b = biome(t.x, t.y); const coast = ['harbour', 'fishing', 'salt'].includes(t.kind) || nearSea(t.x, t.y);
+    const g = G(t.holder); const isSeat = g && g.seat === t.id; const b = biome(t.x, t.y); const coast = LIE.onShore(t.x, t.y);
     const share = g ? Math.max(1, g.pop) * 900 / Math.max(1, towns.filter(x => x.holder === t.holder).length) : 1800;
     return { name: t.name, land: LAND[t.kind] || 1, walls: t.hall ? 2 : isSeat ? 1 : 0, coast, hab: [...new Set([HAB[b] || 'plains', ...(coast ? ['coast'] : [])])],
       size: Math.round(Math.max(1500, Math.min(6000, share * (isSeat ? 1.4 : .8))) / 100) * 100, x: t.x, y: t.y, kind: t.kind };
@@ -66,8 +71,14 @@ function build(seed) {
   const emptyName = (s, pre) => { for (const p of [pre, 'Grey', 'Bare', 'Wind', 'Far', 'Lost']) { const n = p + WORD[s.kind].toLowerCase(); if (!used.has(n)) { used.add(n); return n;
     } } return 'the Empty ' + WORD[s.kind]; };
   let landing = null;
-  if (shoreSite) { landing = emptyName(shoreSite, 'Cold');
+  if (shoreSite) { landing = emptyName(shoreSite, 'Cold'); const s = LIE.onShore(shoreSite.x, shoreSite.y) ? null : LIE.shore(shoreSite.x, shoreSite.y, spotsUsed);
+    if (s) { shoreSite.x = s.x; shoreSite.y = s.y; }
     PLACES.push(fieldsOf({ name: landing, land: .7, walls: 0, empty: true, coast: true, hab: ['coast', HAB[biome(shoreSite.x, shoreSite.y)] || 'plains'], x: shoreSite.x, y: shoreSite.y })); }
+
+  /* what the town planner needs from the map, and where people from each town could found another (goals_power.js, home.found) */
+  const room = []; for (const p of PLACES) { Object.assign(p, LIE.lie(p.x, p.y));
+    p.room = LIE.room(p, S.sites, [...PLACES, ...room]).slice(0, 2).map(s => ({ x: s.x, y: s.y, coast: LIE.onShore(s.x, s.y), hab: [HAB[biome(s.x, s.y)] || 'plains'], kind: s.kind,
+      fields: +fertAt(s.x, s.y).toFixed(3), ...LIE.lie(s.x, s.y) })); room.push(...p.room); }
 
   // ---- travel over the land (2026-12-18, weak spot 1.4): the walking cost of every map cell, by ground. Plains and forest are easy,
   // hills slower, bogs and rocky ground slow, mountains very slow, snow nearly closed; lakes and the sea can't be walked. Rivers
