@@ -21,7 +21,10 @@ function build(W, { P, full, END }) {
     'road shrine': 'by the road out of town', 'merchants\' hall': 'by the market', 'guild hall': 'in the centre', house: 'among the houses', quarter: 'a quarter of the town',
     work: 'under or near the town' };
   const kindOfText = t0 => { const t = Object.keys(W.places).reduce((x, n) => x.split(n).join(''), String(t0));
-    return /granar/.test(t) ? 'granary' : /bridge/.test(t) ? 'bridge' : /harbour/.test(t) ? 'harbour' : /cistern/.test(t) ? 'cisterns' : /walls/.test(t) ? 'walls' : /road shrine/.test(t) ? 'road shrine' : /shrine/.test(t) ? 'shrine' : /school/i.test(t) ? 'school' : /market/.test(t) ? 'market' : /tower/.test(t) ? 'tower' : /road/.test(t) ? 'road' : /hall/i.test(t) ? 'hall' : /mill/.test(t) ? 'mill' : /well/.test(t) ? 'well' : /cistern/.test(t) ? 'cisterns' : /kiln|mill|forge/.test(t) ? 'workshop' : 'building'; };
+    return /granar/.test(t) ? 'granary' : /bridge/.test(t) ? 'bridge' : /harbour/.test(t) ? 'harbour' : /cistern/.test(t) ? 'cisterns' : /walls/.test(t) ? 'walls'
+      : /road shrine/.test(t) ? 'road shrine' : /shrine/.test(t) ? 'shrine' : /school/i.test(t) ? 'school' : /market/.test(t) ? 'market' : /tower/.test(t) ? 'tower'
+      : /road/.test(t) ? 'road' : /hall/i.test(t) ? 'hall' : /mill/.test(t) ? 'mill' : /well/.test(t) ? 'well' : /cistern/.test(t) ? 'cisterns'
+      : /kiln|mill|forge/.test(t) ? 'workshop' : 'building'; };
   const walls = pn => find(pn, s => s.kind === 'walls') || add(pn, { kind: 'walls', name: 'the town walls', built: null, builtText: 'standing before ' + (W.START || 300), where: WHERE.walls });
   const holderAt = (pl, y) => { for (const h of pl.held || []) if (y < h.until) return h.fac; return pl.holder || pl.lastHolder; };
   for (const f of W.facts) {
