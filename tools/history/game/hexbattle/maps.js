@@ -22,7 +22,7 @@
     mud: { move: 2, cover: 0 }, gravel: { move: 1, cover: 0 }, sand: { move: 1, cover: 0 }, rock: { move: 1, cover: 0 }, scree: { move: 2, cover: 0 },
     shallows: { move: 2, cover: 0, water: 1 }, deep: { move: 0, cover: 0, water: 2 }, marsh: { move: 3, cover: 0, water: 1 }, snow: { move: 2, cover: 0 },
     ash: { move: 1, cover: 0 }, overgrowth: { move: 2, cover: 1, burn: 1 }, stonefloor: { move: 1, cover: 0 }, cavefloor: { move: 1, cover: 0 },
-    chasm: { move: 0, cover: 0, pit: 1 }, plank: { move: 1, cover: 0, burn: 1 },
+    chasm: { move: 0, cover: 0, pit: 1 }, plank: { move: 1, cover: 0, burn: 1 }, boards: { move: 1, cover: 0, burn: 1 }, landing: { move: 1, cover: 0 },   /* the one floor of a stilt town: timber and stone, painted by floor.js */
     cliff: { move: 0, cover: 2, solid: 1 }, cavewall: { move: 0, cover: 2, solid: 1 },
   };
   const F = (q, r) => ({ q, r, fill: 'full', frac: .9 }), PT = (q, r, frac) => ({ q, r, fill: 'part', frac: frac || .35, spots: [[-20, 8], [20, 8], [-8, 16], [10, -8]] });
@@ -47,7 +47,9 @@
   let CAT = [], BYKEY = {}, BYID = {}, MEMO = {};
   function setPieces(list) { CAT = STANDINS.concat(list || []); BYKEY = {}; BYID = {}; MEMO = {}; for (const p of CAT) { BYKEY[p.id + '|' + (p.yaw || 0)] = p; (BYID[p.id] = BYID[p.id] || []).push(p); } }
   setPieces((root && root.BKPieces) || (typeof require === 'function' && typeof module !== 'undefined' ? (() => { try { return require('./pieces.js'); } catch (e) { return []; } })() : []));
-  const pieceOf = p => BYKEY[p.id + '|' + (p.yaw || 0)] || null;
+  const TOWN = {}; const addTown = list => { for (const p of list || []) TOWN[p.id + '|' + (p.yaw || 0)] = p; };   /* shapes only the town quarters use: kept out of the catalogue, so every other place still draws the same boards */
+  addTown((root && root.BKTownPieces) || (typeof require === 'function' && typeof module !== 'undefined' ? (() => { try { return require('./pieces_town.js'); } catch (e) { return []; } })() : []));
+  const pieceOf = p => BYKEY[p.id + '|' + (p.yaw || 0)] || TOWN[p.id + '|' + (p.yaw || 0)] || null;
 
   const key = (q, r) => q + ',' + r, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const mul = a => () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
@@ -401,6 +403,6 @@
     let open = 0; for (const g of G) if (seen.has(g.i) && g.cap >= 10) open++; if (open < w * M.h * .25) bad.push('cramped ' + open);
     const used = {}; for (const p of M.pieces) { const P = pieceOf(p); if (!P) { bad.push('unknown piece ' + p.id); continue; } for (const x of P.hexes) { const rr = p.r + x.r, cc = cOf(p.q + x.q, rr), k = key(p.q + x.q, rr); if (cc < 0 || cc >= w || rr < 0 || rr >= M.h) { bad.push('off the board ' + p.id); continue; } if (used[k]) bad.push('overlap ' + p.id + ' ' + used[k]); used[k] = p.id; const t = TYPES[M.cells[k].t]; if (t.solid || t.pit || t.water === 2 && !['water', 'shore', 'bridge'].some(y => P.tags.includes(y))) bad.push(p.id + ' in ' + M.cells[k].t); } } return bad; }
 
-  const API = { wallCaps, buildMap, grid, check, setPieces, pieceOf, pieces: () => CAT, TYPES, DIRS, PLACES, STANDINS, key, qOf, cOf, dist, hash, mul, step, routes, placeFor, readCard };
+  const API = { wallCaps, buildMap, grid, check, setPieces, pieceOf, pieces: () => CAT, TYPES, DIRS, PLACES, STANDINS, key, qOf, cOf, dist, hash, mul, step, routes, placeFor, readCard, board: Board, finish, check, addTown };
   if (root) root.HexMaps = API; if (typeof module !== 'undefined') module.exports = API;
 })(typeof window !== 'undefined' ? window : globalThis);

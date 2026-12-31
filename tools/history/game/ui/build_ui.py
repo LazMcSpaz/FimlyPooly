@@ -17,8 +17,8 @@ open(G+'/build/index_t.html','w').write(s.replace('{ ...o, theme:', '{ ...o, tes
 print(len(s))
 shutil.copy(G+'/game.js', G+'/build/game.js')
 os.makedirs(G+'/build/battle',exist_ok=True)   # hex battles: rules load with the page, pictures with the first fight
-for f in ['maps.js','engine.js','place.js','bodies.js','ai.js','pieces.js','screen.js']: shutil.copy(G+'/hexbattle/'+f, G+'/build/battle/'+f)
-for f in glob.glob(G+'/hexbattle/art/*'): shutil.copy(f, G+'/build/battle/')
+for f in ['maps.js','engine.js','place.js','bodies.js','ai.js','pieces.js','screen.js','pieces_town.js','townplan.js','townmap.js','townrec.js','townwork.js','floor.js']: shutil.copy(G+'/hexbattle/'+f, G+'/build/battle/'+f)
+for f in glob.glob(G+'/hexbattle/art/*')+glob.glob(G+'/hexbattle/art_town/*'): shutil.copy(f, G+'/build/battle/')
 # the page loads build/game.js: keep it the same as the source
 
 # guard: refuse to finish if the page script does not parse (a stray quote once blanked the start screen)
