@@ -17,11 +17,11 @@
   const A62 = '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ';
   /* the numbers of the fight, in one place */
   const P = {
-    hit: .36, shot: .34, back: .7, front: 7, maxGroups: 6, maxMen: 10, bleed: 3, turns: 18,
+    hit: .36, shot: .44, back: .7, front: 7, maxGroups: 6, maxMen: 10, bleed: 3, turns: 18,
     high: 1.15, flank: 1.25, brace: 1.45, guardStance: 1.2, waver: .75, pinAim: .8, night: .7, lead: 1.06, spring: 1.25,
-    cover: [1, 1.14, 1.28], coverShot: [1, 1.35, 1.8], range: 5, farDrop: .06, spellRange: 5,
+    cover: [1, 1.14, 1.28], coverShot: [1, 1.25, 1.55], range: 5, farDrop: .06, spellRange: 5,
     nvHit: 16, nvDown: 34, nvFlank: 5, nvFriend: 9, nvChief: 16, nvRest: 7, wavers: 30, capAura: 5,
-    capDead: .25, block: .22, blockWall: .38, guardTake: .5,
+    capDeadWon: .03, capDeadLost: .08, fireFells: 3, warnTurns: 6, block: .22, blockWall: .38, guardTake: .5,
   };
   /* a soldier's tag in the game -> his type here */
   const TYPE = { brute: 'brute', steady: 'guard', archer: 'archer', scout: 'scout', medic: 'medic', mage: 'mage', knife: 'knife', oath: 'oath' };
@@ -122,6 +122,7 @@
     for (const h of hits) { if (!B.men.length) break; let T = B, L = B.men; if (sh && sh.men.length && how !== 'fire' && rnd(S) < P.guardTake * .6) { const gs = has(sh, 'guard'); if (gs.length) { T = sh; L = gs; } }
       const w = L.map(m => (m.k === 'guard' ? 2.6 : 1) * (m.hp < m.mx && m.hp <= 1 ? .8 : 1) * (m.cap ? .75 : 1) * (m.boss ? .5 : 1)); let x = rnd(S) * w.reduce((s, v) => s + v, 0), k = 0; while (k < L.length - 1 && (x -= w[k]) > 0) k++; const m = L[k];
       if (m.k === 'guard' && how !== 'fire' && rnd(S) < (m.path === 'wall' ? P.blockWall : P.block) + (T.guard ? .12 : 0)) { deed(m, 'block'); E.block.push({ g: T.n, id: m.id }); continue; }
+      if (how === 'fire' && S.fells != null && m.hp - h.d <= 0) { if (S.fells <= 0) { if (m.hp <= 1) continue; h.d = m.hp - 1; } else S.fells--; }   /* one spell can only fell so many */
       nHit++; m.hp -= h.d; if (h.a) { deed(h.a, 'hit'); if (how === 'shot') deed(h.a, 'shot'); if (how === 'back') deed(h.a, 'back'); if (how === 'knife') deed(h.a, 'stab'); if (how === 'flank') deed(h.a, 'flank'); if (how === 'fire') deed(h.a, 'fire'); }
       E.hits.push({ g: T.n, id: m.id, hp: Math.max(0, m.hp), d: h.d, by: h.a ? h.a.id : null }); if (m.hp <= 0) { nDown++; fall(S, T, m, h.a, g, how); } }
     if (nHit) shake(S, B, (nHit * P.nvHit + nDown * P.nvDown) / Math.max(1.6, B.n0 * .55 + .8), how); return E; }
@@ -206,7 +207,7 @@
       for (const b of L) { S.bodies = S.bodies.filter(x => x !== b); S.saved.push(b.m); b.m.safe = true; n--; deed(who, 'save'); ev(S, 'saved', { g: g.n, id: b.m.id, i: b.i }); say(S, b.m.cap ? `${who.name} drags you clear` : `${NAME(who)} saved ${b.m.name}`, { i: b.i, c: 'good' }); }
       if (med.length && n > 0) { const hurt = g.men.concat(...nbs(S, g.i).map(j => { const o = at(S, j); return o && o.s === 0 ? o.men : []; })).filter(m => m.hp < m.mx && !m.w0).slice(0, n); for (const m of hurt) { m.hp++; deed(who, 'heal'); ev(S, 'heal', { g: g.n, id: m.id, hp: m.hp }); } if (med.some(m => m.path === 'steadier')) g.nv = Math.min(g.nvM, g.nv + 15); } return true; }
     if (k === 'fire' || k === 'ward' || k === 'dread') { const o = opt(k); if (!o || (k === 'fire' && !o.cells.includes(t))) return false; spend(g, 'spell'); S.spells--; S.cast++; const cs = casters(S, g), mg = cs[0], pw = cs.reduce((s, m) => s + .7 + .3 * Math.min(3, m.at), 0);
-      if (k === 'fire') { face(S, g, t); ev(S, 'spell', { g: g.n, what: 'fire', i: t }); say(S, NAME(mg) + ' calls down fire', { i: g.i }); const hot = has(g, 'mage').some(m => m.path === 'firehand') ? 1.25 : 1; for (const j of [t, ...nbs(S, t)]) { const o2 = at(S, j), c = j === t; if (o2) { if (o2.hid) reveal(S, o2); const p0 = clamp((c ? .62 : .26) * pw * hot, .1, .9); const L = o2.big ? Array.from({ length: c ? 5 : 2 }, () => 1) : o2.men; const h = L.map(() => rnd(S) < p0 ? { a: mg, d: c && rnd(S) < .4 ? 2 : 1 } : null).filter(Boolean); const e = ev(S, 'hurt', { g: o2.n, why: 'fire' }); e.hits = land(S, g, o2, h, 'fire').hits; if (active(o2)) shake(S, o2, c ? 14 : 5); } if (c || (S.G[j].burn && rnd(S) < .5)) light(S, j, 2); } }
+      if (k === 'fire') { face(S, g, t); ev(S, 'spell', { g: g.n, what: 'fire', i: t }); say(S, NAME(mg) + ' calls down fire', { i: g.i }); const hot = has(g, 'mage').some(m => m.path === 'firehand') ? 1.25 : 1; S.fells = P.fireFells; for (const j of [t, ...nbs(S, t)]) { const o2 = at(S, j), c = j === t; if (o2) { if (o2.hid) reveal(S, o2); const p0 = clamp((c ? .62 : .26) * pw * hot, .1, .9); const L = o2.big ? Array.from({ length: c ? 5 : 2 }, () => 1) : o2.men; const h = L.map(() => rnd(S) < p0 ? { a: mg, d: c && rnd(S) < .4 ? 2 : 1 } : null).filter(Boolean); const e = ev(S, 'hurt', { g: o2.n, why: 'fire' }); e.hits = land(S, g, o2, h, 'fire').hits; if (active(o2)) shake(S, o2, c ? 14 : 5); } if (c || (S.G[j].burn && rnd(S) < .5)) light(S, j, 2); } S.fells = null; }
       if (k === 'ward') { ev(S, 'spell', { g: g.n, what: 'ward', i: g.i }); say(S, NAME(mg) + ' raises a ward', { i: g.i }); const n = has(g, 'mage').some(m => m.path === 'warder') ? 2 : 1; for (const o2 of S.groups) if (o2.s === g.s && active(o2) && D(S, o2.i, g.i) <= 1) o2.ward = n; deed(mg, 'ward'); }
       if (k === 'dread') { ev(S, 'spell', { g: g.n, what: 'dread', i: g.i }); say(S, NAME(mg) + ' speaks a word of dread', { i: g.i }); deed(mg, 'ward'); for (const o2 of S.groups) if (o2.s !== g.s && active(o2) && !o2.hid && D(S, o2.i, g.i) <= 4) shake(S, o2, 22 * Math.min(1.6, pw)); } return true; }
     if (k === 'take') { const o = opt('take'); if (!o) return false; const ob = S.objs.find(x => x.i === t && !x.done); spend(g, 'take'); ob.done = true; ob.by = g.n; ev(S, 'take', { g: g.n, i: t, what: ob.k });
@@ -224,7 +225,7 @@
   const edgeOf = (S, s) => s === 0 ? S.edge : S.topEdge;
   /* a broken group runs for its own edge */
   function runAway(S, g) { const E = edgeOf(S, g.s); if (E.includes(g.i)) { g.out = true; g.fled = true; ev(S, 'leave', { g: g.n, i: g.i, fled: true }); occ(S); return; } const R = reach(S, g, moveOf(S, g) + 1), W = field(S, g, E); let b = null, bv = 1e9; for (const k in R) { const i = +k; if (i !== g.i && !canStop(S, g, i)) continue; const v = W[i] * 10 + R[k].blows * 6 + R[k].c * .1; if (v < bv) { bv = v; b = i; } } if (b != null && b !== g.i) walk(S, g, pathTo(S, g, b, R), { run: true }); }
-  function endTurn(S) { S.undo = null; for (const g of S.groups) if (g.s === 0 && g.broke && active(g) && !S.end) runAway(S, g); checkEnd(S); if (S.end) return; cartStep(S); if (S.end) return; for (const g of S.groups) if (g.s === 0) g.pin = 0;
+  function endTurn(S) { S.undo = null; for (const g of S.groups) if (g.s === 0 && steady(g) && g.ap > 0 && !g.brace) g.brace = true;   /* whoever has an action left braces of his own accord */ for (const g of S.groups) if (g.s === 0 && g.broke && active(g) && !S.end) runAway(S, g); checkEnd(S); if (S.end) return; cartStep(S); if (S.end) return; for (const g of S.groups) if (g.s === 0) g.pin = 0;
     foeTurn(S); if (S.end) return; startTurn(S); }
   function foeTurn(S) { S.side = 1; ev(S, 'side', { s: 1, turn: S.turn }); freshen(S, 1); if (S.goal.k === 'hold') wave(S); root_AI().foeTurn(S); for (const g of S.groups) if (g.s === 1) { g.pin = 0; if (g.broke && active(g) && !S.end) runAway(S, g); } S.side = 0; checkEnd(S); }
   function startTurn(S) { S.turn++; S.side = 0; for (const k in S.fires) { if (--S.fires[k] <= 0) { delete S.fires[k]; ev(S, 'out', { i: +k }); } else for (const j of nbs(S, +k)) if (S.G[j].burn && !S.fires[j] && !S.burnt[j] && rnd(S) < .16) light(S, j, 2); S.burnt[k] = 1; }
@@ -290,6 +291,8 @@
     if (S.men.some((m, i) => m.cap && !seen.has(i))) return false; const F = S.groups; S.groups = []; const nv = clamp(58 + ((S.cfg.heart == null ? 60 : S.cfg.heart) - 50) * .55, 30, 92); for (const g of L) S.groups.push(mkGroup(S, 0, g.i, g.men.map(i => S.men[i]), { nv: nv, nvM: Math.max(70, nv + 6), dir: 5 })); for (const g of S.groups) { if (g.vet) g.nv = Math.min(g.nvM, g.nv + 5); } for (const f of F) { f.n = S.groups.length; S.groups.push(f); } S.sat = S.men.filter((m, i) => !seen.has(i)).map(m => m.id); occ(S); S.hp0[0] = S.groups.filter(g => g.s === 0).reduce((s, g) => s + g.men.reduce((a, m) => a + m.hp, 0), 0);
     S.phase = 'play'; ev(S, 'begin', {}); S.turn = 1; for (const g of S.groups) if (g.s === 0) spot(S, g); root_AI().intents(S); if (S.cfg.first) { say(S, 'They come on first!', { c: 'bad' }); foeTurn(S); if (!S.end) startTurn(S); } else ev(S, 'side', { s: 0, turn: 1 }); return true; }
 
+  /* the best hex to strike (or shoot) a given enemy from this turn, walking there first; the screen offers it when an enemy is tapped */
+  function strikeFrom(S, g, B) { if (g.mvd || g.ap <= 0 || g.acts.hit) return null; const R = reach(S, g); let b = null; S.moving = g; for (const k in R) { const i = +k; if (i === g.i || !canStop(S, g, i)) continue; const near = touch(S, i, B.i), shot = !near && canShoot(S, g, B, i); if (!near && !shot) continue; const f = forecast(S, g, B, shot ? 'shoot' : 'strike', i), v = f.hits - f.back * .6 - R[k].blows * 1.2 - R[k].c * .01; if (!b || v > b.v) b = { v, i, f, shot, blows: R[k].blows, path: pathTo(S, g, i, R) }; } S.moving = null; return b; }
   const root_AI = () => (root && root.HexAI) || require('./ai.js');
   const KEYS = { m: 'move', a: 'attack', s: 'shove', p: 'pin', k: 'knife', h: 'tend', n: 'guard', b: 'brace', l: 'slip', y: 'rally', f: 'fire', w: 'ward', d: 'dread', o: 'take', t: 'torch', x: 'leave' }, CELL = 'mfot', TARGET = 'aspk', LET = Object.fromEntries(Object.entries(KEYS).map(([a, b]) => [b, a]));
   const tok = (g, k, t) => LET[k] + A62[g.n] + (CELL.includes(LET[k]) ? b36(t) : TARGET.includes(LET[k]) ? A62[t] : '');
@@ -309,9 +312,9 @@
   /* what the game takes away from the fight */
   function outcome(S) { const out = { how: S.end || 'withdrew', why: S.why || '', ef: +clamp(S.end === 'win' ? 0 : strength(S, 1), 0, 1).toFixed(3), loot: +S.loot.toFixed(2), cast: S.cast, turns: S.turn, fled: S.why === 'beastfled' ? 1 : 0, cart: S.cart ? (S.cart.lost ? 0 : 1) : 1, men: {} }; const stat = {}; for (const m of S.dead) stat[m.id] = 'd'; for (const m of S.saved) stat[m.id] = 's'; for (const b of S.bodies) stat[b.m.id] = b.m.cap ? 's' : 'l'; if (S.men.some(m => m.cap && (stat[m.id])) && !S.men.find(m => m.cap).safe && capRoll(S)) out.capDead = 1;
     for (const m of S.men) { if ((S.sat || []).includes(m.id)) continue; const d = {}; for (const k in m.dd) if (m.dd[k] >= .5) d[k] = Math.round(m.dd[k] * 2) / 2; out.men[m.id] = [stat[m.id] || (m.hp < m.mx ? 'h' : 'o'), m.kills || 0, d]; } return out; }
-  /* knocked down and nobody came: the same chance of death the captain has always had */
-  const capRoll = S => M.hash(S.cfg.seed, S.turn, 77) < P.capDead;
+  /* knocked down and nobody came: he is mostly just out of the fight */
+  const capRoll = S => M.hash(S.cfg.seed, S.turn, 77) < (S.end === 'win' || S.end === 'partial' ? P.capDeadWon : P.capDeadLost);
 
-  const API = { P, TYPE, TYPENAME, PATHS, FOES, start, begin, packMap, unpackMap, order, replay, barred, options, forecast, reach, canStop, pathTo, moveOf, suggest, deployTok, outcome, act, tok, at, active, steady, has, sees, cover, flanked, nbs, D, height, chance, shoveOdds, shoveTo, rangeOf, canShoot, touch, ridge, slope, field, stepCost, hitCart, runAway, checkEnd, reveal, foesOf, endTurn, strength, clash, land, ev, say, rnd, occ, walk, shake, face, foeTurn, threatens, hands, spellCells, b36, un36, A62 };
+  const API = { P, TYPE, TYPENAME, PATHS, FOES, strikeFrom, start, begin, packMap, unpackMap, order, replay, barred, options, forecast, reach, canStop, pathTo, moveOf, suggest, deployTok, outcome, act, tok, at, active, steady, has, sees, cover, flanked, nbs, D, height, chance, shoveOdds, shoveTo, rangeOf, canShoot, touch, ridge, slope, field, stepCost, hitCart, runAway, checkEnd, reveal, foesOf, endTurn, strength, clash, land, ev, say, rnd, occ, walk, shake, face, foeTurn, threatens, hands, spellCells, b36, un36, A62 };
   if (root) root.HexEngine = API; if (typeof module !== 'undefined') module.exports = API;
 })(typeof window !== 'undefined' ? window : globalThis);
