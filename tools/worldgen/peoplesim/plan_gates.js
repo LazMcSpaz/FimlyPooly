@@ -2,17 +2,19 @@
    The line is always worked out, since fields and gates need it; T.walls says whether a wall really stands on it.
    Reads: T, the ground, inbound, streets, buildings, market, heart. Writes: P.wall (72 points round the town), gates, posterns, towers, inner,
    outside, riverGap; streets, buildings and homes lose whatever is in the way.
-   Dice: P.R. May use: plan_tools.js, plan_walls.js. */
+   Dice: P.R. May use: plan_tools.js, plan_walls.js, plan_walk.js. */
 const { TAU, hyp, dist, soften, even } = require('./plan_tools.js');
 const { innerWall } = require('./plan_walls.js');
+const { NEVER, STREET_WIDE } = require('./plan_walk.js');
 const K = 72; /* the wall is one distance from the middle for each of this many bearings */
 const GATE_DRY = 7; /* metres of dry ground between a gate and the river */
 const WALL_CLEAR = 5; /* metres either side of the wall where nothing stands */
 const MOST = 0.9; /* the wall goes round this share of what stands; the rest is strung along the roads outside */
 const OUT_BY = 6; /* metres from the last house to the wall */
-const WALL_WADES = 4; /* metres of water depth line the end of a wall reaches out to */
-const BOAT_ROOM = 34; /* metres kept inside the stakes beyond the last boards, for piers and boats */
-const SEA_EDGE = 1; /* metres: this near the waterline counts as water */
+const WADES = 12; /* metres the end of a wall runs out into the water, past the shore */
+const NO_LANDING = 18; /* metres: outside a wall, boards and stilt houses keep this far off the shore */
+const CREEK = 2; /* points of the line: a wall carries straight on over an inlet this narrow */
+const JOINS = 8; /* metres: two streets this near are joined */
 const LEAST_WALL = 5; /* points of the line: a shorter stretch between two inlets is left out */
 const TOWERS = { apart: 34, more: 16 }; /* metres from one to the next */
 /* how far round the wall a point lies, 0 to K */
@@ -23,7 +25,7 @@ const drop = (P, i) => {
   P.buildings.splice(i, 1);
 };
 
-function wallLine({ T, RAD, buildings, streets, seaD }) {
+function wallLine({ RAD, buildings }) {
   const rad = new Float32Array(K),
     sec = Array.from({ length: K }, () => []);
   const inner = buildings.filter(o => !o.outside).map(o => hyp(...o.at)).sort((a, b) => a - b),
@@ -44,11 +46,6 @@ function wallLine({ T, RAD, buildings, streets, seaD }) {
         const k = Math.floor(bearing(p));
         rad[k] = Math.max(rad[k], hyp(...p) + 3);
       }
-  /* a walled stilt town is ringed whole, with room for its boats */
-  if (T.walls && T.stilts) {
-    const boards = [...buildings.flatMap(o => o.shape), ...streets.filter(q => q.kind !== 'main').flatMap(q => q.line)].filter(p => seaD(...p) > 0 && hyp(...p) < RAD * 1.5);
-    for (const p of boards) { const k = Math.floor(bearing(p)); rad[k] = Math.max(rad[k], hyp(...p) + BOAT_ROOM); }
-  }
   let v = [...rad].map((r, i) => Math.max(r, rad[(i + 1) % K], rad[(i + K - 1) % K], cut * 0.55));
   for (let n = 0; n < 4; n++) v = v.map((r, i) => (v[(i + K - 1) % K] + 2 * r + v[(i + 1) % K]) / 4);
   /* smoothing pulls the line in at corners: push it back out wherever it would cut a building of note */
@@ -123,7 +120,7 @@ function mainGates(P, roadIn) {
 /* a wall that really stands cuts the back lanes short; the wider streets get a small gate where they pass it */
 function cutLanes(P) {
   const { seaD, outside, streets, gates, posterns, buildings } = P,
-    inside = p => (seaD(...p) > 0 && !P.T.stilts) || !outside([p[0] * 1.03, p[1] * 1.03]);
+    inside = p => seaD(...p) > (P.T.stilts ? NO_LANDING : 0) || !outside([p[0] * 1.03, p[1] * 1.03]);
   for (const q of streets)
     if (q.kind === 'lane') {
       let best = [],
@@ -168,10 +165,20 @@ function wallTowers({ R, seaD, river, wall, gates, posterns }) {
 }
 
 /* nothing stands against the wall */
-/* where the wall, going on from point i, comes to the water: it stands a few metres out in it */
-function atShore({ wall, seaD }, i, way) {
-  const a = wall[i], b = wall[(i + way + K) % K], da = seaD(...a), db = seaD(...b), t = Math.min(1, (WALL_WADES - da) / (db - da || 1));
-  return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+/* where the wall, going on from its last dry point i, comes to the water: it runs a few metres out and stops */
+function wade({ wall, seaD }, i, way) {
+  const out = [];
+  for (let n = 0, wet = 0, a = wall[i]; n < 4; n++) {
+    const b = wall[(i + way * (n + 1) + K * 4) % K], l = dist(a, b);
+    for (let d = 1; d <= l; d++) {
+      const p = [a[0] + ((b[0] - a[0]) * d) / l, a[1] + ((b[1] - a[1]) * d) / l];
+      if (seaD(...p) > 0) wet++;
+      if (wet >= WADES) return [...out, p];
+    }
+    out.push(b);
+    a = b;
+  }
+  return out;
 }
 
 /* something that belongs outside is moved out from the wall rather than lost */
@@ -188,33 +195,60 @@ function moveOut(P, o) {
 }
 
 function clearWall(P) {
-  const { buildings, wall } = P;
+  const { buildings, wall } = P,
+    stands = P.wallRuns.flatMap(r => even(r, 3));
   for (let i = buildings.length - 1; i >= 0; i--)
-    if (buildings[i].shape.some(p => Math.abs(hyp(...p) - hyp(...wall[bearing(p) | 0])) < WALL_CLEAR)) {
+    if (buildings[i].shape.some(p => stands.some(w => dist(w, p) < WALL_CLEAR) || (P.seaD(...p) < 0 && Math.abs(hyp(...p) - hyp(...wall[bearing(p) | 0])) < WALL_CLEAR))) {
       if (buildings[i].outside && moveOut(P, buildings[i])) continue;
       if (buildings[i].kind !== 'home') P.unplaced.push(buildings[i].name || buildings[i].kind);
       drop(P, i);
     }
 }
 
-/* RULE (Laz): no dock is a way past the wall. Round the boards the ring goes on as stakes driven into the sea bed, and boats come in by water
-   gates; any boardwalk that would have crossed the line ends inside it. */
-function seaStakes(P) {
-  const { T, wall, seaD, outside, streets } = P, wet = wall.map(p => seaD(...p) >= 0);
+/* a road that came in over the water goes round by dry land instead, to the road through the nearest gate */
+function roundToGate(P, q, joined) {
+  const { N, at, idx, seaD, outside, streets, buildings } = P, near = new Uint8Array(N * N), bar = new Uint8Array(N * N);
+  for (const z of joined) for (const p of z.line) if (outside(p) && seaD(...p) < 0 && idx(p) >= 0) near[idx(p)] = 1;
+  for (let i = 0; i < N * N; i++) { const p = at(i); if (seaD(...p) > -4 || !outside([p[0] * 0.95, p[1] * 0.95]) || P.riverGap(p) < 1) bar[i] = NEVER; }
+  const back = q.line.filter(p => seaD(...p) < -7);
+  if (back.length > 3) q.line = back; /* the last few metres down to the water go */
+  const end = [q.line[0], q.line[q.line.length - 1]].sort((a, b) => hyp(...a) - hyp(...b))[0], from = idx(end), cells = from >= 0 && P.walk(from, i => near[i], bar);
+  if (!cells || cells.length < 3) return;
+  const line = even(soften(cells.map(at), 5), 3);
+  streets.push({ kind: 'way', line, w: STREET_WIDE.way });
+  for (let i = buildings.length - 1; i >= 0; i--) if (buildings[i].kind === 'home' && line.some(p => dist(p, buildings[i].at) < 8)) drop(P, i);
+}
+
+/* RULE (Laz): the sea side is open, with no wall round it, but where the town's land side is walled no dock comes ashore outside the wall.
+   Boards end short of the shore there, and whatever hung only on what was cut goes too. */
+function noLanding(P) {
+  const { seaD, streets, buildings, heart, gates } = P,
+    ashore = p => seaD(...p) > 0 && P.noLanding(p);
   for (let i = streets.length - 1; i >= 0; i--) {
+    const q = streets[i], gate = q.kind === 'main' && gates.some(g => q.line.some(p => dist(p, g.at) < JOINS));
+    if (gate) continue; /* the high road, in by its gate, may bridge an inlet on its way */
     const pieces = [[]];
-    for (const p of streets[i].line) {
-      const past = seaD(...p) > -SEA_EDGE && outside([p[0] * 1.03, p[1] * 1.03]);
-      if (!past) pieces[pieces.length - 1].push(p);
+    for (const p of q.line) {
+      if (!ashore(p)) pieces[pieces.length - 1].push(p);
       else if (pieces[pieces.length - 1].length) pieces.push([]);
     }
-    const keep = pieces.filter(q => q.length > 3);
-    if (keep.length !== 1 || keep[0].length !== streets[i].line.length) streets.splice(i, 1, ...keep.map(line => ({ ...streets[i], line })));
+    const keep = pieces.filter(z => z.length > 3);
+    if (pieces.length > 1) streets.splice(i, 1, ...keep.map(line => ({ ...q, line })));
   }
-  const runs = pointRuns(wet).map(r => (r.length === K ? [...wall, wall[0]] : [atShore(P, (r[0] + K - 1) % K, 1), ...r.map(i => wall[i]), atShore(P, (r[r.length - 1] + 1) % K, -1)]));
-  const open = [0, 0.7, -0.7].map(t => Math.round((((T.sea + t) / TAU + 2) % 1) * K - 0.5 + K) % K).filter(i => wet[i]);
-  P.waterGates = [...new Set(open)].map(i => ({ at: wall[i], a: Math.atan2(wall[i][1], wall[i][0]) }));
-  return runs;
+  /* walk out from the middle of town: boards that cannot be reached are gone */
+  const left = new Set(streets), todo = [[heart]];
+  while (todo.length) {
+    const from = todo.pop();
+    for (const q of left) if (q.line.some(p => from.some(z => Math.abs(z[0] - p[0]) < JOINS && dist(z, p) < JOINS + (from[0] === heart ? 20 : 0)))) { left.delete(q); todo.push(q.line); }
+  }
+  const cutOff = [...left].filter(q => q.line.every(p => seaD(...p) <= 0));
+  for (const q of left) if (!cutOff.includes(q)) streets.splice(streets.indexOf(q), 1);
+  for (const q of cutOff) if (q.kind !== 'lane') roundToGate(P, q, streets.filter(z => !left.has(z)));
+  const by = streets.flatMap(q => q.line.map(p => [p[0], p[1], q.w]));
+  for (let i = buildings.length - 1; i >= 0; i--) {
+    const o = buildings[i];
+    if (o.kind === 'home' && seaD(...o.at) > 0 && (ashore(o.at) || !by.some(p => dist(p, o.at) < p[2] + (o.back ? 26 : 12)))) drop(P, i);
+  }
 }
 
 /* no outer wall: a smaller one round what matters most */
@@ -248,13 +282,17 @@ function wallAndGates(P) {
   P.posterns = [];
   if (T.walls) cutLanes(P);
   P.towers = wallTowers(P);
-  /* the parts of the line on dry land; a scrap between two inlets is not worth building, unless it closes a ring */
-  const closed = !!(T.walls && T.stilts), kept = pointRuns(P.wall.map(p => P.seaD(...p) < 0)).filter(r => closed || r.length >= LEAST_WALL);
-  const built = r => (r.length === K ? [...P.wall, P.wall[0]] : [atShore(P, r[0], -1), ...r.map(i => P.wall[i]), atShore(P, r[r.length - 1], 1)]);
+  /* the parts of the line on dry land; a scrap between two inlets is not worth building, unless a stilt town would lie open there */
+  const dry = P.wall.map(p => P.seaD(...p) < 0);
+  for (const r of pointRuns(dry.map(d => !d))) if (r.length <= CREEK) for (const i of r) dry[i] = true;
+  const gated = r => r.some(i => P.gates.some(g => dist(g.at, P.wall[i]) < 26)), all = pointRuns(dry), kept = all.filter(r => r.length >= LEAST_WALL || gated(r));
+  const bare = new Set(all.filter(r => !kept.includes(r)).flat()); /* a headland left unwalled: nothing may land there either */
+  const built = r => (r.length === K ? [...P.wall, P.wall[0]] : [...wade(P, r[0], -1).reverse(), ...r.map(i => P.wall[i]), ...wade(P, r[r.length - 1], 1)]);
   P.wallRuns = T.walls ? kept.map(built) : [];
-  P.waterGates = [];
   if (T.walls) clearWall(P);
-  P.stakes = closed ? seaStakes(P) : [];
-  P.inner = P.wallRuns.length || P.stakes.length ? null : smallerWall(P); /* a wall level with no dry ground to build on counts as none */
+  P.towers = P.towers.filter(t => P.wallRuns.some(r => r.some((p, i) => i && Math.abs(dist(p, t) + dist(r[i - 1], t) - dist(p, r[i - 1])) < 1)));
+  P.noLanding = p => !!(T.walls && T.stilts) && P.seaD(...p) < NO_LANDING && (P.outside(p) || (bare.has(bearing(p) | 0) && P.outside([p[0] * 1.35, p[1] * 1.35])));
+  if (T.walls && T.stilts) noLanding(P);
+  P.inner = P.wallRuns.length ? null : smallerWall(P); /* a wall level with no dry ground to build on counts as none */
 }
 module.exports = { wallAndGates, WALL_POINTS: K };

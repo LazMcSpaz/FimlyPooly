@@ -5,6 +5,7 @@
 const { hyp, soften, even } = require('./plan_tools.js');
 /* what a step costs beside open ground's 1 or more: walked ground gets easier, so paths bend together and merge */
 const STEP = { mainRoad: 0.3, path: 0.45, apart: 4, beside: 5, bridge: 0.6, water: 46, avoid: 7 };
+const NEVER = 2;
 const OWN_UNTIL = 0.8; /* town radii: a road from another town keeps its own line until it is this near */
 const STREET_WIDE = { main: 3.1, way: 2.3, lane: 1.5 }; /* metres from the middle of a street to its edge */
 
@@ -13,14 +14,14 @@ function walker(P) {
   const streets = (P.streets = []);
   const bridges = (P.bridges = []); /* where a path first crosses, a bridge stands; others then use it */
   const hug = new Uint8Array(N * N); /* ground right beside a path: step onto the path, do not tread a second one */
-  /* soft: squares to keep off if possible. own: this is a road from another town, still keeping its own line */
+  /* soft: squares to keep off if possible (1) or at all (NEVER). own: this is a road from another town, still keeping its own line */
   const step = (i, soft, own) => {
     let c = cost[i];
     if (used[i] && !(own && hyp(...at(i)) > RAD * OWN_UNTIL)) c = used[i] === 2 ? STEP.mainRoad : STEP.path;
     else if (used[i]) c += STEP.apart;
     else if (hug[i]) c += STEP.beside;
     if (wet[i]) c = used[i] ? STEP.bridge : STEP.water;
-    if (soft && soft[i]) c += STEP.avoid;
+    if (soft && soft[i]) c += soft[i] === NEVER ? 1e9 : STEP.avoid;
     return c;
   };
   /* the cheapest way from a square to the first one that `goal` accepts, as a list of squares; null if there is none */
@@ -132,4 +133,4 @@ function walker(P) {
   P.walk = walk;
   P.lay = lay;
 }
-module.exports = { walker };
+module.exports = { walker, NEVER, STREET_WIDE };

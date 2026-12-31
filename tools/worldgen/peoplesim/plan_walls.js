@@ -1,6 +1,6 @@
 /* plan_walls.js: two rules of Laz's about walls (Dec 2026), used by townplan.js.
    1. A town with no outer wall still has a smaller one round its most important buildings, if only a palisade.
-   2. No Horaro dock leads past a wall: plan_gates.js closes the ring over the water with stakes (see seaStakes there).
+   2. No Horaro dock comes ashore outside a town's wall, and no wall is built round the sea side (see noLanding in plan_gates.js).
    Reads: the plan so far. Writes: nothing; it gives back what to add. Dice: none. May use: nothing else. */
 const STONE_FROM = 4000; /* people: a town this large builds its inner wall in stone, a smaller one in stakes */
 const MARGIN = 6;        /* metres between a wall and the buildings it guards */

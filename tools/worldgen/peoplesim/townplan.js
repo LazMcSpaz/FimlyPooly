@@ -20,7 +20,7 @@
                  kept ground nobody builds a lane on; heart home in metres; market rounds [x, y, radius]
      plots       fronts places a house could face a street; edgeOf(front); shape(...); fits(shape, by) takes the ground; middleOf(shape)
      buildings   buildings; rank the next one to give; homes how many; unplaced no room for them; hideouts syndicates; onSquare in the market
-     wall        wall its line; outside(p); riverGap(p) metres to the water; gates; posterns; towers; inner the smaller wall
+     wall        wall its line; outside(p); noLanding(p) too near a shore outside the wall for a dock; riverGap(p) metres to the water; gates; posterns; towers; inner the smaller wall
      last        fields; scars; patched the stretch of wall mended after a siege; piers */
 const { dist } = require('./plan_tools.js');
 const { ground } = require('./plan_ground.js');
@@ -67,8 +67,6 @@ function result(P) {
     inner: inner && { made: inner.made, ring: inner.ring, runs: inner.runs, gates: inner.gates, guards: inner.guards },
     wall: P.wall,
     wallRuns: P.wallRuns,
-    stakes: P.stakes, /* the wall carried on over the water, and the gates boats use */
-    waterGates: P.waterGates,
     gates: P.inner ? [] : P.gates, /* only a town with an outer wall has these; the inner wall lists its own */
     posterns: P.posterns,
     towers: P.inner ? [] : P.towers,
