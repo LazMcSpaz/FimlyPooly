@@ -24,9 +24,9 @@ for n in packs:
         b=old.get((p['id'].replace('set_',''),p['yaw']),p);S=p['id'].startswith('set_')
         hx=[{k:v for k,v in dict(q=h['q'],r=h['r'],fill=h['fill'],frac=h.get('frac'),spots=h.get('spots') if h['fill']=='part' else None,rock=1 if S and h.get('lift')==14 else None).items() if v is not None} for h in b['hexes']]
         L.append(dict(id=p['id'],yaw=p['yaw'],name=p.get('name'),culture=p.get('culture'),pack=n,tags=[t for t in p['tags'] if t not in('water','deck','bridge','rock_landing')],hexes=hx))
-for n in('stalls','bridges'):
+for n in('stalls','bridges','yards'):
     for e in('png','json'): shutil.copy(f'{A}/{n}.{e}',T)
-for n in('stalls','bridges'):
+for n in('stalls','bridges','yards'):
   for p in json.load(open(f'{A}/{n}.json'))['pieces']: L.append(dict(id=p['id'],yaw=p['yaw'],name=p.get('name'),culture=p.get('culture'),pack=n,tags=p['tags'],hexes=[{k:v for k,v in h.items() if k in('q','r','fill','frac','spots','lift')} for h in p['hexes']]))
 # fights saved on 2026-12-31 with the first stalls must replay the same: their hexes are kept as they were, and the six old stalls borrow a new one's picture
 J=json.load(open(T+'/stalls.json'));PIC={p['id']:p for p in J['pieces']};BY={(p['id'],p['yaw']):p for p in L}

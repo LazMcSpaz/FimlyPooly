@@ -124,7 +124,7 @@ def run(j):
 if __name__=='__main__':
     ids=set(sys.argv[1:]); J=[]; ok=lambda it:not ids or it['id'] in ids
     for m in BUILD: J+=[('b',(m,i)) for i,it in enumerate(importlib.import_module('items_'+m).ITEMS) if ok(it)]
-    for m in('props','tents','campkit','walls','ruins','shore','stalls','bridges'): J+=[('c',(m,i)) for i,it in enumerate(importlib.import_module(m).ITEMS) if ok(it)]
+    for m in('props','tents','campkit','walls','ruins','shore','stalls','bridges','yards'): J+=[('c',(m,i)) for i,it in enumerate(importlib.import_module(m).ITEMS) if ok(it)]
     import nature; J+=[('n',i) for i,it in enumerate(nature.ITEMS) if ok(it)]
     R={}; al=[]
     with Pool(2) as p:
