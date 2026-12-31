@@ -7,8 +7,43 @@ const { WALL_POINTS } = require('./plan_gates.js');
 const FURLONG = { tries: 5000, apart: 50, more: 26, reach: 240 }; /* metres between the middles of two furlongs; neighbours past `reach` never touch */
 const FROM_SHORE = 14; /* metres: no field nearer the water */
 const FARMED = 0.84; /* share of furlongs under a crop; the rest is grass */
+const PIER_CLEAR = 3; /* metres between a pier and a house */
+const MARGIN = { river: 4, sea: 3, house: 8 }; /* metres of open ground between a field and each of these */
+const LEAST_FIELD = 350; /* square metres: a smaller scrap is left as grass */
 /* years a mark stays on the town */
 const SHOWS = { farms: 25, emptying: 30, raid: 20, fire: 40, burnedOut: 15, siege: 70 };
+
+/* how far a point is from a shape: 0 inside it */
+const near = (p, S) => {
+  let on = false, best = 1e9;
+  for (let i = 0, j = S.length - 1; i < S.length; j = i++) {
+    const a = S[i], b = S[j], l = (b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2 || 1;
+    const t = Math.max(0, Math.min(1, ((p[0] - a[0]) * (b[0] - a[0]) + (p[1] - a[1]) * (b[1] - a[1])) / l));
+    best = Math.min(best, hyp(p[0] - a[0] - t * (b[0] - a[0]), p[1] - a[1] - t * (b[1] - a[1])));
+    if (a[1] > p[1] !== b[1] > p[1] && p[0] < ((b[0] - a[0]) * (p[1] - a[1])) / (b[1] - a[1]) + a[0]) on = !on;
+  }
+  return on ? 0 : best;
+};
+const areaOf = q => Math.abs(q.reduce((n, a, i) => { const b = q[(i + 1) % q.length]; return n + a[0] * b[1] - b[0] * a[1]; }, 0)) / 2;
+
+/* what a field has to stop at: the river, the shore, and the houses strung along the roads */
+function edges({ river, riverWidth, T, FAR, seaD, buildings }) {
+  const list = (river || []).map(p => [p, riverWidth / 2 + MARGIN.river]);
+  if (T.sea != null) for (let y = -FAR * 1.3; y < FAR * 1.3; y += 7) for (let x = -FAR * 1.3; x < FAR * 1.3; x += 7) { const d = seaD(x, y); if (d > -7 && d < 12) list.push([[x, y], MARGIN.sea]); }
+  for (const b of buildings) list.push([b.at, MARGIN.house]);
+  return list;
+}
+/* cut back, straight across, from the nearest thing in the way until nothing is */
+function trim(q, z, list) {
+  const mine = list.filter(([p]) => dist(p, z) < FURLONG.reach / 2).sort((a, b) => dist(a[0], z) - dist(b[0], z));
+  for (const [p, m] of mine) {
+    if (q.length < 3 || near(p, q) >= m) continue;
+    const l = dist(p, z); if (l < m + 4) return [];
+    const nx = (p[0] - z[0]) / l, ny = (p[1] - z[1]) / l;
+    q = clip(q, nx, ny, nx * p[0] + ny * p[1] - m);
+  }
+  return q.length > 2 && areaOf(q) > LEAST_FIELD ? q : [];
+}
 
 /* the whole open land shared out in furlongs, each a bundle of long strips lying its own way */
 function fields(P) {
@@ -25,6 +60,7 @@ function fields(P) {
     const q = [(R() * 2 - 1) * lim, (R() * 2 - 1) * lim];
     if (Z.every(z => dist(z, q) > FURLONG.apart + FURLONG.more * rough(q[0], q[1]))) Z.push(q);
   }
+  const stops = edges(P);
   for (const z of Z) {
     if (!outside([z[0] * 0.93, z[1] * 0.93]) || seaD(...z) > -FROM_SHORE) continue;
     let q = [
@@ -51,6 +87,8 @@ function fields(P) {
           break;
         }
       }
+    q = trim(q, z, stops);
+    if (!q.length) continue;
     fields.push({
       shape: q,
       at: z,
@@ -113,16 +151,24 @@ function scars(P) {
 }
 
 /* boats' ends: boards run out to where a hull floats */
-function piers({ T, R, streets, shallow }) {
+function piers({ T, R, streets, shallow, buildings }) {
   const piers = [];
+  const free = (a, b) => {
+    for (let k = 1; k <= 12; k++) {
+      const p = [a[0] + ((b[0] - a[0]) * k) / 12, a[1] + ((b[1] - a[1]) * k) / 12];
+      if (buildings.some(o => near(p, o.shape) < PIER_CLEAR)) return false;
+    }
+    return true;
+  };
   if (T.stilts) {
     for (let a = T.sea - 1.25; a < T.sea + 1.25; a += 0.3 + R() * 0.12) {
       let best = null;
       for (const q of streets) for (const p of q.line) if (shallow(p) && dAng(Math.atan2(p[1], p[0]), a) < 0.1 && (!best || hyp(...p) > hyp(...best))) best = p;
       if (best) {
-        const l = 20 + R() * 16,
-          e = [best[0] + Math.cos(a) * l, best[1] + Math.sin(a) * l];
-        piers.push([best, e]);
+        const l = 20 + R() * 16;
+        /* straight out if it can, else a little to one side; never through a house */
+        const e = [0, 0.4, -0.4, 0.8, -0.8].map(t => [best[0] + Math.cos(a + t) * l, best[1] + Math.sin(a + t) * l]).find(q => shallow(q) && free(best, q));
+        if (e) piers.push([best, e]);
       }
     }
   }

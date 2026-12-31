@@ -28,7 +28,8 @@ const kpr = HELP.dice(10211, 7);
     return oneOf(n.a) + oneOf(n.b) + oneOf(n.c); };
 
   const appoint = (pl, P0, was, first) => {
-    const child = was && was.end === 'died' && kpr() < CHILD_TAKES_OVER, people = child ? was.people : peopleOf(pl), pp = PEOPLES[people], sex = kpr() < .5 ? 'F' : 'M';
+    const grown = was && W.year - was.born >= 2 * PEOPLES[was.people].adult + 2; /* old enough to leave a grown child */
+    const child = grown && was.end === 'died' && kpr() < CHILD_TAKES_OVER, people = child ? was.people : peopleOf(pl), pp = PEOPLES[people], sex = kpr() < .5 ? 'F' : 'M';
     const age = Math.floor(pp.adult + 2 + kpr() * (pp.life - pp.adult) * TRADE_YEARS), born = Math.max(W.year - age, child ? was.born + pp.adult : -1e9);
     const since = first ? W.year - Math.floor(kpr() * Math.max(0, age - pp.adult)) : W.year;
     const k = { id: 'k' + W.keepers.length, name: nameFor(people, sex, pl), sex, people, born, town: pl.name, post: P0.post, at: P0.at, kind: P0.kind, since, until: null, end: null,

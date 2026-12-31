@@ -22,7 +22,7 @@ const crosses = (shape, ring) => { const n = shape.filter(p => inside(p, ring)).
 /* c = { size, people, radius, heart, market, buildings, streets, riverGap(p) metres to the water's edge, even(line, step) } */
 function innerWall(c) {
   const across = p => { for (let k = 1; k < 12; k++) if (c.riverGap([p[0] + ((c.heart[0] - p[0]) * k) / 12, p[1] + ((c.heart[1] - p[1]) * k) / 12]) < 0) return true; return false; };
-  const near = c.buildings.filter(b => WEIGHT(b) && dist(b.at, c.heart) < Math.max(60, c.radius * (b.lord ? .7 : .42)) && !across(b.at));
+  const near = c.buildings.filter(b => WEIGHT(b) && !b.outside && dist(b.at, c.heart) < Math.max(60, c.radius * (b.lord || b.kind === 'hall' ? .95 : .42)) && !across(b.at));
   const core = near.sort((a, b) => WEIGHT(b) - WEIGHT(a) || dist(a.at, c.heart) - dist(b.at, c.heart)).slice(0, 5); if (!core.length) return null;
   let pts = [...core.flatMap(b => b.lot || b.shape), ...c.market.flatMap(m => [0, 1, 2, 3].map(k => [m[0] + Math.cos(k * 1.571) * m[2], m[1] + Math.sin(k * 1.571) * m[2]]))], ring = null;
   const others = c.buildings.filter(b => b.kind !== 'home' && !core.includes(b));
@@ -50,7 +50,7 @@ function innerWall(c) {
 function dockways(c) {
   const out = [], n = c.wall.length;
   for (let i = 0; i < n; i++) {
-    const a = c.wall[i], b = c.wall[(i + 1) % n], da = c.seaD(...a), db = c.seaD(...b); if (da > 0 === db > 0) continue;
+    const a = c.wall[i], b = c.wall[(i + 1) % n], da = c.seaD(...a), db = c.seaD(...b); if (da > 0 === db > 0 || !c.stands[da > 0 ? (i + 1) % n : i]) continue;
     const t = da / (da - db), end = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t], l = Math.hypot(...end) || 1, o = [end[0] / l, end[1] / l];
     const land = da > 0 ? [b[0] - a[0], b[1] - a[1]] : [a[0] - b[0], a[1] - b[1]], m = Math.hypot(...land) || 1, w = [-land[0] / m, -land[1] / m]; /* w: along the wall, out to sea */
     const at = (u, v) => [end[0] + o[0] * u + w[0] * v, end[1] + o[1] * u + w[1] * v];

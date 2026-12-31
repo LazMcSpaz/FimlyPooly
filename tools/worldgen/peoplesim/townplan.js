@@ -34,7 +34,11 @@ const { wallAndGates } = require('./plan_gates.js');
 const { fieldsAndScars } = require('./plan_fields.js');
 const ONE_BRIDGE = 16; /* metres: two crossings nearer than this share a bridge */
 
-function plan(T) {
+const STILTS = { from: 0.08, most: 0.85 }; /* the Horaro share of a coastal town that builds stilts, and the most of a town that can stand on them */
+
+function plan(town) {
+  const horaro = (town.mix || {}).Horaro || 0;
+  const T = { ...town, stilts: town.sea != null && horaro > STILTS.from ? Math.min(STILTS.most, horaro) : 0 };
   const P = ground(T);
   walker(P);
   paths(P);
@@ -62,9 +66,10 @@ function result(P) {
     walls: T.walls,
     inner: inner && { made: inner.made, ring: inner.ring, runs: inner.runs, gates: inner.gates, guards: inner.guards },
     wall: P.wall,
-    gates: P.gates,
+    wallRuns: P.wallRuns,
+    gates: P.inner ? [] : P.gates, /* only a town with an outer wall has these; the inner wall lists its own */
     posterns: P.posterns,
-    towers: P.towers,
+    towers: P.inner ? [] : P.towers,
     patched: P.patched,
     scars: P.scars,
     piers: P.piers,

@@ -130,6 +130,8 @@ function homes(P) {
   P.homes = 0;
   rows(P);
   backs(P);
+  /* RULE (Laz): whoever's quarter it is, a home that ends up on the boards is a Horaro home */
+  if (P.T.stilts) for (const o of P.buildings) if (o.kind === 'home' && P.seaD(...o.at) > 0) o.people = 'Horaro';
   /* a smaller game draws only the lowest ranks: places of note first, then homes from the heart outward, the backs last */
   P.buildings
     .filter(o => !o.rank)
