@@ -1029,6 +1029,40 @@ Object.assign(BANIM, {
 });
 BANIM.ashwing_flock = { ...BANIM.ashwing };
 
+/* ---------- kept beasts ---------- */
+/* the island's draught beast. Long sagging trunk, thick drooping neck, a broad flat wedge of a head near the ground, bowed legs on wide splayed toes,
+   loose wrinkled hide. No horn, hump, mane or shell. It is never an enemy: the fight screen draws it between a cart's shafts (anims hitched_*, or the plain names without harness) */
+BEASTS.plodder = { name: 'Plodder', size: 'mid', rank: 1, kept: 1, pal: { hide: [190, 142, 78], belly: [214, 180, 126], claw: [146, 110, 74], leather: [104, 46, 38], wood: [150, 116, 78], mouth: [130, 66, 60], pale: [206, 192, 156] }, buf: [84, 64], base: 24 };
+MODEL.plodder = function (q, { cap, dot, limb }) {
+  const D = q.dead || 0, br = q.breath || 0, z = 9.6 - (q.crouch || 0), h = q.head || 0, sw = q.sway || 0, rc = q.reach || 0, B2 = 5 + br * .25;
+  for (const [f, s, p, hd] of [[5.4, 4.4, 0, 0], [5.4, -4.4, .5, 0], [-7.4, 4.2, .5, 1], [-7.4, -4.2, 0, 1]]) { const F0 = D ? [f + (hd ? -2.4 : 3), s * (1 + D * .75), 0] : foot(q, f, s, p, 2.6, 2.4), up = q.rear && !hd ? q.rear * (s > 0 ? 3.4 : 2) : 0;
+    limb([f, s * .66, z - 1], [(f + F0[0]) / 2 + (hd ? -.8 : .6), s * 1.24, z * .46 + F0[2] * .5 + up * .7], [F0[0], F0[1] * 1.04, F0[2] + 1.4 + up], 2.7, 2.1, 1.8, 'hide');
+    for (const a of [-2.6, 0, 2.6]) { cap([F0[0] + .4, F0[1] * 1.04 + a * .4, F0[2] + .8 + up], [F0[0] + 3.7 - Math.abs(a) * .4, F0[1] * 1.04 + a, F0[2] + .5 + up], 1.1, .8, 'claw', { id: 200 + (hd ? 4 : 0) + (s > 0 ? 1 : 0), t: [1, 2, 3][Math.round(a / 2.6) + 1] }); } }
+  /* trunk: heavy at the hips, sagging between, lower again at the shoulder */
+  cap([-7.6, 0, z + .6], [-1, 0, z - .4], 5, B2 + .3, 'hide', { id: 10 }); cap([-1, 0, z - .4], [6, 0, z + .4], B2 + .3, 4.6, 'hide', { id: 10 }); cap([-5, 0, z - 3], [4, 0, z - 3], 3, 3, 'belly', { id: 12, t: 1 });
+  cap([-11.4, 0, z + .8], [-14, sw * 1.4, z - 3.4], 2, 1.3, 'hide', { id: 13 }); cap([-14, sw * 1.4, z - 3.4], [-14.4, sw * 2.4, z - 6], 1.3, 1, 'hide', { id: 13 });
+  /* neck and head */
+  const nx = 12.4 + rc, nz = z - 2.6 + h, hs = sw * .8; cap([7, 0, z + .2], [nx, hs * .5, nz + .4], 4, 2.9, 'hide', { id: 14 }); cap([8.4, 0, z - 3], [nx - .6, hs * .5, nz - 2.4], 1.9, 1.3, 'belly', { id: 15, t: 1 });
+  const T0 = nz - (q.toss || 0) * -2.4, tz = nz - 3.2 + (q.toss || 0) * 4;
+  for (const k of SK) cap([nx + .6, k * 3.3 + hs, T0 - .2], [nx + 7.4, k * 1.7 + hs, tz + .1], 2.2, 1.2, 'hide', { id: 16 });
+  cap([nx + 1.4, hs, T0 - 1.8], [nx + 7, hs, tz - .8 - (q.jaw || 0)], 2.4, 1.4, 'belly', { id: 17, t: 1 }); if (q.jaw) dot([nx + 6.4, 1.2 + hs, tz - .5], 'mouth', 2, 5, 2);
+  for (const k of SK) { cap([nx - .8, k * 4 + hs, T0], [nx - 3, k * 5 + hs, T0 - 2], 1, .8, 'hide', { id: 18 + k, t: 1 }); if (!q.shut) { dot([nx + 2.8, k * 4 + hs, T0 + 1.2], 'eye', 2, 2.4); } else dot([nx + 2.8, k * 4 + hs, T0 + 1], 'hide', 0, 2.4); dot([nx + 7.8, k * 1.6 + hs, tz + 1], 'hide', 0, 2); }
+  /* wrinkles: loose folds round the trunk and neck */
+  for (const [f, r, a0, a1, b] of [[-9.8, 4.7, .5, 1.5, 1.6], [-7.6, 5, .7, 1.9, 1.5], [-5.4, 5, 1.1, 1.8, .8], [-1.8, 4.9, .7, 1.5, -.6], [.6, 4.9, .95, 1.9, -1], [2.8, 4.8, .6, 1.5, -1.5], [4.6, 4.8, 1, 1.9, -1.4]]) for (const k of SK) for (let a = a0; a < a1; a += .12) { const F = f + (a - a0) * b * 2; dot([F - 1.1, k * Math.sin(a) * r, z + Math.cos(a) * r * .96], 'hide', a > 1.5 ? 2 : 3, 1.5); dot([F, k * Math.sin(a) * r, z + Math.cos(a) * r * .96], 'hide', 1, 1.6); }
+  for (const u of [.3, .7]) for (const k of SK) for (let a = .5; a < 2; a += .2) { const f = 7.4 + (nx - 7) * u, r = 4 - 1.1 * u; dot([f, k * Math.sin(a) * r + hs * .5 * u, z + .2 + (nz - z) * u + Math.cos(a) * r], 'hide', 1, 1.5); }
+  if (!q.hitch) return;
+  /* collar, back strap, the two shafts that reach back to the cart, and the halter */
+  for (let i = 0; i <= 12; i++) { const a = i / 12 * Math.PI * 2, b = a + Math.PI / 6; cap([7 + Math.cos(a) * .8, Math.sin(a) * 4.9, z + .2 + Math.cos(a) * 5], [7 + Math.cos(b) * .8, Math.sin(b) * 4.9, z + .2 + Math.cos(b) * 5], 1.35, 1.35, 'leather', { id: 30, t: Math.cos(a) > -.3 ? 2 : 1 }); }
+  for (let a = -1.55; a <= 1.55; a += .08) dot([-3.8, Math.sin(a) * 5.5, z + Math.cos(a) * 5.6], 'leather', 2, 2.8);
+  for (const k of SK) { cap([-15.4 - (q.root || 0), k * 5, 8.6], [8, k * 6.3, z - 1.4], .85, .8, 'wood', { id: 40 + k, t: k > 0 ? 2 : 3 }); dot([8, k * 6.3, z - .6], 'leather', 1, 3, 2); }
+  for (let a = -1.5; a <= 1.5; a += .25) dot([nx + 4.4, Math.sin(a) * 2.6 + hs, T0 - .9 + Math.cos(a) * 2.4], 'leather', 1, 2.6);
+};
+{ const idle = [BF(700, {}), BF(460, { breath: .6, head: -.4 }), BF(700, { breath: 1, head: -.8, sway: .3 }), BF(460, { breath: .5, head: -.4, sway: .6 }), BF(620, { head: -.2, sway: .8, jaw: .5 }), BF(320, { head: -.4, sway: .4 })],
+    walk = cyc(8, 125, u => ({ gait: u, crouch: Math.abs(wv(u)) > .6 ? 0 : .5, head: wv(u * 2) * .7, sway: wv(u) * .6 })),
+    hurt = [BF(90, { root: -1, toss: .7, head: 1.6, rear: .4 }), BF(170, { root: -2, toss: 1.4, head: 3, rear: 1, jaw: 1.2 }), BF(170, { root: -1.6, toss: 1.1, head: 2.4, rear: .3, jaw: .9, sway: 1 }), BF(170, { root: -1.8, toss: 1.3, head: 2.8, rear: .8, jaw: 1.1, sway: -1 }), BF(200, { root: -.8, toss: .5, head: 1.2, crouch: .8 }), BF(180, { crouch: .4, head: .2 })],
+    die = [BF(140, { toss: 1.2, head: 2.6, jaw: 1 }), BF(170, { crouch: 2, head: 1, toss: .4, jaw: .6 }), BF(170, { crouch: 4.2, dead: .5, head: 1.4, shut: 1 }), BF(600, { crouch: 5.6, dead: 1, head: 1.7, toss: .3, shut: 1, sway: 1.4 })], H = L => L.map(p => ({ ...p, hitch: 1 }));
+  BANIM.plodder = { idle: { loop: 1, fr: idle }, walk: { loop: 1, fr: walk }, attack: { hit: 1, fr: hurt }, hurt: { fr: hurt }, die: { hold: 1, fr: die }, roar: { hit: 1, fr: hurt }, hitched_idle: { loop: 1, fr: H(idle) }, hitched_walk: { loop: 1, fr: H(walk) }, hitched_hurt: { fr: H(hurt) } }; }
+
 for (const k in BANIM) { const A = BANIM[k]; A.run = A.run || { loop: 1, fr: A.walk.fr.map(p => ({ ...p, d: Math.round(p.d * .65) })) }; A.flee = A.run; A.special = A.roar; A.block = A.hurt; A.kneel = A.idle; A.cheer = { ...A.roar, loop: 1 }; A.dead = { loop: 1, fr: [A.die.fr[A.die.fr.length - 1]] }; }
 /* ---------- tables ---------- */
 const ALIAS = { shove: 'special', brace: 'special', aim: 'special', dash: 'special', tend: 'special', cast: 'special', rally: 'special', charge: 'run', hit: 'hurt', flinch: 'hurt', wounded: 'kneel', fall: 'die', attack2: 'attack' };
