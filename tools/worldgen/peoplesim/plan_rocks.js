@@ -52,7 +52,8 @@ function rocks(P) {
       if (dist(near.p, c) > STEPS_REACH) continue;
       const from = shape.reduce((m, p) => (dist(p, near.p) < dist(m, near.p) ? p : m)), mid = [(from[0] + near.p[0]) / 2, (from[1] + near.p[1]) / 2];
       const blocks = buildings.filter(o => o !== b && !hit.includes(o) && inside(mid, o.shape)).length;
-      const free = q => seaD(...q) > 1 && !square(q, 4) && !buildings.some(o => !hit.includes(o) && dist(o.at, q) < BOAT) && !boards.some(s => dist(s.p, q) < BOAT) && !piers.some(l => l.some(p => dist(p, q) < BOAT));
+      const free = q => seaD(...q) > 1 && !square(q, 4) &&
+        !buildings.some(o => !hit.includes(o) && dist(o.at, q) < BOAT) && !boards.some(s => dist(s.p, q) < BOAT) && !piers.some(l => l.some(p => dist(p, q) < BOAT));
       const moor = shape.map(p => { const l = hyp(p[0] - c[0], p[1] - c[1]); return [p[0] + ((p[0] - c[0]) / l) * 4, p[1] + ((p[1] - c[1]) / l) * 4]; }).find(free) || null;
       const cost = hit.length * 3 + blocks * 8 + dist(from, near.p) * 0.3 - (moor ? 5 : 0);
       if (!best || cost < best.cost) best = { cost, hit, rock: { shape, by: b.name || b.kind, steps: [from, near.p], moor } };
