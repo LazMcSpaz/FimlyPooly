@@ -1,6 +1,6 @@
 """python3 hexbattle/make_town_pieces.py [art folder]   copies the town art into hexbattle/art/town and writes pieces_town.js: what each piece blocks.
 The 'set_' packs are pictures only; their hexes come from the old pack with the same id, laid flat (one floor, see townmap.js)."""
-import json,os,shutil,sys
+import json,os,re,shutil,sys
 H=os.path.dirname(os.path.abspath(__file__));A=sys.argv[1] if len(sys.argv)>1 else '/home/claude/battlekit/out';T=H+'/art_town';os.makedirs(T,exist_ok=True)
 old={};L=[];cat={(p['id'],p['yaw']) for n in['buildings_horaro','buildings_roduro','buildings_common','buildings_qotiro'] for p in json.load(open(f'{H}/art/{n}.json'))['pieces']}
 for n in['buildings_horaro','buildings_horaro_big','buildings_roduro','buildings_roduro_big']:
@@ -24,7 +24,18 @@ for n in packs:
         b=old.get((p['id'].replace('set_',''),p['yaw']),p);S=p['id'].startswith('set_')
         hx=[{k:v for k,v in dict(q=h['q'],r=h['r'],fill=h['fill'],frac=h.get('frac'),spots=h.get('spots') if h['fill']=='part' else None,rock=1 if S and h.get('lift')==14 else None).items() if v is not None} for h in b['hexes']]
         L.append(dict(id=p['id'],yaw=p['yaw'],name=p.get('name'),culture=p.get('culture'),pack=n,tags=[t for t in p['tags'] if t not in('water','deck','bridge','rock_landing')],hexes=hx))
+for e in('png','json'): shutil.copy(f'{A}/stalls.{e}',T)
+for p in json.load(open(f'{A}/stalls.json'))['pieces']: L.append(dict(id=p['id'],yaw=p['yaw'],name=p.get('name'),culture=p.get('culture'),pack='stalls',tags=p['tags'],hexes=[{k:v for k,v in h.items() if k in('q','r','fill','frac','spots')} for h in p['hexes']]))
+# where each building's door is, in map pixels from its own hex, and which way it looks: x, y, nx, ny (from the walking outlines, as walk.js reads them)
+import math
+O=json.load(open(H+'/outlines.json'))['p'];DOORS={}
+for i,e in O.items():
+    if i.startswith('hor_') or not re.match(r'rod_|qot_|guild_|hovel|turf_c|beehive|keel_|boat_hull|inn_|log_hall|smithy|library|healers|storehouse',i): continue
+    for y,v in e['y'].items():
+        d=v[4] if len(v)>4 else e.get('d')
+        if not d: continue
+        a=math.radians(v[0]);c,s=math.cos(a),math.sin(a);DOORS[f'{i}|{int(y)%360}']=[round(d[0]*c+d[1]*s+v[1]),round(-d[0]*s+d[1]*c+v[2]),round(d[2]*c+d[3]*s,2),round(-d[2]*s+d[3]*c,2)]
 for p in json.load(open(f'{A}/props.json'))['pieces']:    # a moored boat: the same picture, but no place to stand
     if p['id']=='boat': L.append(dict(id='boat_afloat',yaw=p['yaw'],name='Moored boat',culture='generic',tags=['prop','seethrough','boat','water'],hexes=[dict(q=0,r=0,fill='full',frac=.9)]))
-open(H+'/pieces_town.js','w').write('/* made by make_town_pieces.py - do not edit */\n(function (root) { const L = '+json.dumps(L,separators=(',',':'))+';\nif (root) root.BKTownPieces = L; if (typeof module !== "undefined") module.exports = L; })(typeof window !== "undefined" ? window : null);\n')
+open(H+'/pieces_town.js','w').write('/* made by make_town_pieces.py - do not edit */\n(function (root) { const L = '+json.dumps(L,separators=(',',':'))+', D = '+json.dumps(DOORS,separators=(',',':'))+';\nL.doors = D; if (root) root.BKTownPieces = L; if (typeof module !== "undefined") module.exports = L; })(typeof window !== "undefined" ? window : null);\n')
 print(len(L),'pieces',os.path.getsize(H+'/pieces_town.js')//1024,'KB; art',sum(os.path.getsize(T+'/'+f) for f in os.listdir(T))//1024,'KB')
