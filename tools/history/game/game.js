@@ -867,7 +867,7 @@ return API;
       return { cells, miles: g[t] * MILES_PER_CELL, dist: flat * MILES_PER_CELL }; // miles = effort (rough ground counts more); dist = ground covered
     }
     const carts = () => RV >= 16 && !LEGACY && G.job && G.job.kind === 'escort';   /* rules 16: a caravan keeps to the roads */
-    const pathLine = p => p.cells.filter((c, i) => i % 2 === 0 || i === p.cells.length - 1).map(([x, y]) => [x * CELL, y * CELL]);
+    const pathLine = p => p.cells.map(([x, y]) => [x * CELL, y * CELL]);   /* every square, so the line drawn is the way walked */
     const speed = (escort) => Math.min(escort ? 12 : 99, (12 + 3 * G.gear.pack) * (RV >= 11 && !LEGACY && charm('swift') ? 1.15 : 1)); // miles a day
     const daysFor = (miles, escort) => Math.max(1, Math.ceil(miles / speed(escort)));
     const estDays = (a, b) => daysFor(du(a, b) / CELL * MILES_PER_CELL * 1.3); // quick guess for the board
@@ -3646,11 +3646,16 @@ return API;
     // ---- moving over the island
     function threatNear(q) { let t = 0; for (const b of W.beasts) if (!b.dead && b.lair && W.places[b.lair] && du(W.places[b.lair], q) < 12) t += b.tier === 'lesser' ? 1 : 2;
       for (const m of W.menaces || []) if (!m.end && m.home && W.places[m.home] && du(W.places[m.home], q) < 12) t += 1; return t; }
+    // A march keeps the route it set out on instead of finding a new one every few hours. Only marches asked for with the keep mark do
+    // this (the page has sent it since 30 Dec 2026), so games recorded before then still replay exactly as they were played.
+    function keptRoute(to, o) { const Q = G.route; if (!Q || !R43() || Q.x !== to.x || Q.y !== to.y || Q.carts !== !!carts()) return null;
+      return Q.path.cells.some(c => Math.hypot(c[0] * CELL - G.pos.x, c[1] * CELL - G.pos.y) < .75 * CELL) ? Q.path : null; }
     function march(x, y, o) {
       o = o || {}; const to = { x, y }; if (!isLand(to)) { feed('There is no marching over open water.', 'bad'); return false; }
-      const path = findPath(G.pos, to, carts()); if (!path) { feed('No way over land from here to there.', 'bad'); return false; }
+      const path = keptRoute(to, o) || findPath(G.pos, to, carts()); if (!path) { feed('No way over land from here to there.', 'bad'); return false; }
+      if (o.keep || G.route) G.route = R43() ? { x, y, carts: !!carts(), path, from: G.route && G.route.path === path ? G.route.from : [G.pos.x, G.pos.y] } : null;
       const escort = G.job && (G.job.kind === 'escort' || G.job.kind === 'smuggle'); const days = daysFor(path.miles, escort); if (G.job && G.job.caravan && G.job.paidT == null) G.job.paidT = G.T;   // rules 17: caravan wages run from when the carts set out
-      const pl16 = RV >= 16 && !LEGACY ? pathLine(path) : null; G.lastTrip = { miles: Math.round(path.dist), days, ...(pl16 ? { path: pl16 } : {}) }; G.dest = { x, y, name: o.name || placeAt(to) || null, ...(pl16 ? { path: pl16 } : {}) };
+      const pl16 = RV >= 16 && !LEGACY ? pathLine(path) : null; if (pl16 && G.route) { pl16[0] = G.route.from; pl16[pl16.length - 1] = [x, y]; } G.lastTrip = { miles: Math.round(path.dist), days, ...(pl16 ? { path: pl16 } : {}) }; G.dest = { x, y, name: o.name || placeAt(to) || null, ...(pl16 ? { path: pl16 } : {}) };
       if (R37()) return march37(x, y, o, path, escort);
       const per = (path.cells.length - 1) / days; let d;
       G.state = 'march';
@@ -3706,20 +3711,20 @@ return API;
           if (G.H >= 24 && midnight43()) return true;
           if (G.T * 24 + G.H - abs0 >= (isNight(G.H) ? CHUNK_NIGHT : CHUNK_DAY) - 1e-6) { keep(); G.lastTrip = { ...(G.lastTrip || {}), hours: Math.round(hours()), miles: Math.round(TR.miles) }; camp(true); G.at = null; return true; } }
         else if (G.H >= MARCH_TO) { keep(); G.lastTrip = { ...(G.lastTrip || {}), hours: Math.round(hours()), miles: Math.round(TR.miles) }; camp(true); tlPush({ h: 0, dusk: 1 }); return true; }  /* dusk: make camp; the next step carries on at dawn */
-        const nt = R43() && isNight(G.H), span = R43() ? Math.min(1, [MARCH_FROM, MARCH_TO, 24].filter(b => b > G.H + 1e-9)[0] - G.H) : Math.min(1, MARCH_TO - G.H), v = mph37(escort) * (nt ? NIGHT43 : 1); let budget = v * span, used = 0; const pts = [[G.pos.x, G.pos.y]];
+        const nt = R43() && isNight(G.H), span = R43() ? Math.min(1, [MARCH_FROM, MARCH_TO, 24].filter(b => b > G.H + 1e-9)[0] - G.H) : Math.min(1, MARCH_TO - G.H), v = mph37(escort) * (nt ? NIGHT43 : 1); let budget = v * span, used = 0; const pts = [[G.pos.x, G.pos.y]], at = () => i >= n ? n : i + Math.min(.999, left / stepCost(i + 1)), u0 = at();
         while (i < n) { const c = stepCost(i + 1) - left; if (c > budget - used) { left += budget - used; used = budget; break; } used += c; left = 0; i++; pts.push([cells[i][0] * CELL, cells[i][1] * CELL]); }
-        const took = i >= n ? used / v : span; TR.miles += used; G.H += took; G.pos = { x: cells[i][0] * CELL, y: cells[i][1] * CELL };
+        const took = i >= n ? used / v : span; const uu = G.route ? [u0, at()] : undefined; TR.miles += used; G.H += took; G.pos = { x: cells[i][0] * CELL, y: cells[i][1] * CELL };
         if (R43() && G.H >= 24 - 1e-9) { G.H = 24; if (midnight43()) return true; }  /* the day turns the moment midnight passes, whatever stops the march next */
         if (R25()) { const st = Math.max(1, Math.floor(sightRad() / 2)); for (let k = 0; k < pts.length; k += st) reveal({ x: pts[k][0], y: pts[k][1] }, sightRad()); }
         reveal(G.pos, sightRad()); for (const gp of GRP()) if (!gst(gp).found && du(gp, G.pos) < 1.6) findGroup(gp);
         dayPts.push(...pts.map(([px, py]) => ({ x: px, y: py })));
-        if (R38()) { const hs = huntSync(); tlPush({ h: took, pts, hn: huntView(), nt: nt ? 1 : 0 }); if (hs && i >= n) late38 = hs; else if (hs) { keep(); G.lastTrip = { ...(G.lastTrip || {}), hours: Math.round(hours()), miles: Math.round(TR.miles) }; G.state = 'camp'; G.at = enterAt(G.pos); if (hs.caught) huntCatch(hs.caught); else { G.resume = { x, y, name: o.name || null }; G.cont37 = true; huntWarn(hs.warn); } return true; } } else tlPush({ h: took, pts });
+        if (R38()) { const hs = huntSync(); tlPush({ h: took, pts, u: uu, hn: huntView(), nt: nt ? 1 : 0 }); if (hs && i >= n) late38 = hs; else if (hs) { keep(); G.lastTrip = { ...(G.lastTrip || {}), hours: Math.round(hours()), miles: Math.round(TR.miles) }; G.state = 'camp'; G.at = enterAt(G.pos); if (hs.caught) huntCatch(hs.caught); else { G.resume = { x, y, name: o.name || null }; G.cont37 = true; huntWarn(hs.warn); } return true; } } else tlPush({ h: took, pts });
         if (i >= n) break;
         if (!checked && G.H >= checkH) { checked = true; G.chk37.done = true; if (march37Checks(x, y, o, escort, dayPts, to)) { keep(); G.lastTrip = { ...(G.lastTrip || {}), hours: Math.round(hours()), miles: Math.round(TR.miles) }; return true; } }
       }
       G.lastTrip = { ...(G.lastTrip || {}), hours: Math.round(hours()), miles: Math.round(TR.miles) }; G.trip37 = null;
       G.state = 'camp'; G.pos = { x, y }; G.at = enterAt(G.pos); if (G.at) G.pos = { x: W.places[G.at].x, y: W.places[G.at].y };
-      G.dest = null; G.resume = null; G.cont37 = false; arrive();
+      G.dest = null; G.resume = null; G.route = null; G.cont37 = false; arrive();
       if (late38 && G.state === 'camp' && !G.events.length) { if (late38.caught && !placeAt(G.pos)) huntCatch(late38.caught); else if (late38.warn) huntWarn(late38.warn); }  /* word or a catch in the last hour comes after arriving */
       return true;
     }
@@ -6378,8 +6383,8 @@ return API;
           if (c.kind === 'garrison') { if (G.letters.length && crosses(30)) { G.boards[G.at].push(c); lettersDue(); return; } return garrison(c); }
           return openBrief(c); }
         case 'drop': if (G.job && G.state === 'camp') { storyJobEnd(G.job, 'dropped'); refundAdv(G.job, 'You gave the contract up.'); const emp = W.factions[G.job.employer]; if (emp && !G.job.own && !G.job.self) A.L(emp.name, FN).trust -= .4; feed(`You gave up the contract: ${G.job.title}.`, 'bad'); G.job = null; G.dest = null; } return;
-        case 'halt': { if (!R37() || !G.cont37) return; G.cont37 = false; G.resume = null; G.dest = null; G.trip37 = null; arrive(); return; }  /* rules 37: stop at tonight's camp */
-        case 'march': { if (G.state !== 'camp' || !Array.isArray(arg)) return; const [x, y, name] = arg; if (!isFinite(x) || !isFinite(y)) return; march(+x, +y, { name }); return; }
+        case 'halt': { if (!R37() || !G.cont37) return; G.cont37 = false; G.resume = null; G.dest = null; G.route = null; G.trip37 = null; arrive(); return; }  /* rules 37: stop at tonight's camp */
+        case 'march': { if (G.state !== 'camp' || !Array.isArray(arg)) return; const [x, y, name] = arg; if (!isFinite(x) || !isFinite(y)) return; march(+x, +y, { name, keep: arg[3] === 1 }); return; }
         case 'strike': { if (G.state !== 'camp' || !G.job || ['escort', 'smuggle', 'garrison'].includes(G.job.kind)) return; if (du(G.pos, G.job) > 2.5) return; engage(G.job); return; }
         case 'choose': if (G.state === 'prebattle' || G.state === 'turning') choose(arg); return;
         case 'border': liveOrder(arg); return;
