@@ -194,6 +194,19 @@
     wallRun(B, base, inn < 0 ? H : H.slice().reverse(), { swap: inn < 0 ? sw : Object.fromEntries(Object.entries(sw).map(([i, v]) => [H.length - 1 - i, v])), edge: 1 }); if (grown) { let n = 0; for (const i of gap) n += climb(B, H[i][0], H[i][1], inn); if (n < gap.length) return false; } else { if (!T.breach) for (const i of gap) B.put(B.named(['rubble', 'rubble_small'], ['rock', 'lowcover'], [], { max: 1 }), H[i][0], H[i][1]); if (!T.stair) for (const i of [st, tw]) if (i != null) for (const p of B.nb(H[i][0], H[i][1])) if (p[1] === H[i][1] + inn && bank(B, p[0], p[1])) break; } B.wall = H; B.wallBase = base; return true; }
   /* a low line of field wall, turf or fence, broken where people walk */
   function hedge(B, n) { const fam = B.of(['fieldwall', 'turfbank', 'fence', 'fieldwall'].filter(f => BYID[f + '_start'])); if (!fam) return; for (let t = 0; t < 30 && n > 0; t++) { const d = B.of([[1, 0], [1, 0], [0, 1], [1, -1]]), len = B.int(3, 5); let q = qOf(B.int(0, B.w - 1), 0), r = B.int(3, B.h - 5); q = qOf(B.int(0, B.w - 1), r); const H = []; for (let i = 0; i < len; i++) { const c = cOf(q + d[0] * i, r + d[1] * i), rr = r + d[1] * i; if (!B.inn(c, rr) || rr < 2 || rr > B.h - 4) break; H.push([c, rr]); } if (H.length < 3) continue; const lv = B.cell(H[0][0], H[0][1]).h, sw = {}; H.forEach(([c, rr], i) => { if (!B.isFree(c, rr) || B.lane[B.k(c, rr)] || isRoad(B.t(c, rr)) || B.cell(c, rr).h !== lv) sw[i] = '-'; }); if (H.length - Object.keys(sw).length < 2) continue; wallRun(B, fam, H, { swap: sw, soft: 1 }); n--; } }
+  /* A wall piece runs right to the edge of its hex so that the next piece joins on. When nothing joins there (a tree or a path was in the way),
+     this gives the finished end to draw over the cut. Looks only: it changes no cover and no path, so older fights replay the same. */
+  const WALL_FAMILY = { fieldwall: 'fieldwall', turfbank: 'turfbank', fence: 'fence', ditch: 'ditch', q: 'q_wall', r: 'r_wall', s: 's_wall', stake: 'stake_wall' };
+  const ARMS = { corner: [3, 1], sharp: [3, 2], corner_in: [3, 5], end: [3], start: [0] };
+  const familyOf = id => { const w = id.split('_'); return w[0] === 'ruin' ? (w[1] === 'low' ? 'ruin_low' : w[1] === 'wall' ? 'ruin_wall' : null) : WALL_FAMILY[w[0]] || null; };
+  const armsOf = p => { const m = /_(corner_in|corner|sharp|end|start)$/.exec(p.id); return (m ? ARMS[m[1]] : [3, 0]).map(a => (a + Math.round((p.yaw || 0) / 60) + 6) % 6); };
+  function wallCaps(S) {
+    const walls = new Map(), out = []; for (const p of S.map.pieces) if (familyOf(p.id)) walls.set(p.q + ',' + p.r, p);
+    for (const p of walls.values()) for (const a of armsOf(p)) {
+      const q = p.q + AX[a][0], r = p.r + AX[a][1], c = cOf(q, r), n = walls.get(q + ',' + r); if (c < 0 || c >= S.W || r < 0 || r >= S.H) continue; /* it runs on past the edge of the map */
+      if (n && armsOf(n).includes((a + 3) % 6)) continue;
+      const id = familyOf(p.id) + '_end', yaw = (a % 6) * 60; if (BYKEY[id + '|' + yaw]) out.push({ id, yaw, q: p.q, r: p.r, toward: AX[a] }); }
+    return out; }
   function wallRun(B, base, H, op) { op = op || {}; const swap = op.swap || {}, n = H.length, turn = base === 'r_wall' ? B.int(0, 2) : 0, ax = (a, b) => AX.findIndex(d => d[0] === a[0] - b[0] && d[1] === a[1] - b[1]), Q = H.map(([c, r]) => [qOf(c, r), r]), gone = j => swap[j] === '-';
     for (let i = 0; i < n; i++) { if (gone(i)) continue; const me = Q[i], pi = i ? i - 1 : op.closed ? n - 1 : -1, ni = i < n - 1 ? i + 1 : op.closed ? 0 : -1; let a = pi >= 0 ? ax(Q[pi], me) : -1, b = ni >= 0 ? ax(Q[ni], me) : -1; if (a < 0 && op.edge) a = (b + 3) % 6; if (b < 0 && op.edge) b = (a + 3) % 6; if (pi >= 0 && gone(pi)) a = -1; if (ni >= 0 && gone(ni)) b = -1;
       let id, k, y; if (a < 0 && b < 0) { id = base + '_end'; k = 0; } else if (a < 0 && BYID[base + '_start']) { id = base + '_start'; k = (b + 3) % 6; y = 1; } else if (a < 0 || b < 0) { id = base + '_end'; k = a < 0 ? b : a; } else { id = base + SFX[(b - a + 6) % 6]; k = a; } void y; if (swap[i] && a >= 0 && b >= 0) id = swap[i]; if (base === 'x_wall') id = 'x_wall'; if (id === 'r_wall') { const v = ['r_wall', 'r_wall_b', 'r_wall_c'].filter(q => BYID[q]); id = v[(i + turn) % v.length]; } if (!BYID[id]) continue;
@@ -388,6 +401,6 @@
     let open = 0; for (const g of G) if (seen.has(g.i) && g.cap >= 10) open++; if (open < w * M.h * .25) bad.push('cramped ' + open);
     const used = {}; for (const p of M.pieces) { const P = pieceOf(p); if (!P) { bad.push('unknown piece ' + p.id); continue; } for (const x of P.hexes) { const rr = p.r + x.r, cc = cOf(p.q + x.q, rr), k = key(p.q + x.q, rr); if (cc < 0 || cc >= w || rr < 0 || rr >= M.h) { bad.push('off the board ' + p.id); continue; } if (used[k]) bad.push('overlap ' + p.id + ' ' + used[k]); used[k] = p.id; const t = TYPES[M.cells[k].t]; if (t.solid || t.pit || t.water === 2 && !['water', 'shore', 'bridge'].some(y => P.tags.includes(y))) bad.push(p.id + ' in ' + M.cells[k].t); } } return bad; }
 
-  const API = { buildMap, grid, check, setPieces, pieceOf, pieces: () => CAT, TYPES, DIRS, PLACES, STANDINS, key, qOf, cOf, dist, hash, mul, step, routes, placeFor, readCard };
+  const API = { wallCaps, buildMap, grid, check, setPieces, pieceOf, pieces: () => CAT, TYPES, DIRS, PLACES, STANDINS, key, qOf, cOf, dist, hash, mul, step, routes, placeFor, readCard };
   if (root) root.HexMaps = API; if (typeof module !== 'undefined') module.exports = API;
 })(typeof window !== 'undefined' ? window : globalThis);
