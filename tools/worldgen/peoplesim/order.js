@@ -44,6 +44,7 @@ module.exports = [
   'goals_legends2.js', /* Heroes and villains v2 (Laz, 2026-12-09): what legends aim for, now that people can bend the whole w */
   'goals_works.js', /* Great works under the ground (Laz, 2026-12-09): people and factions dig and build delvings for reaso */
   'goals_domains.js', /* Domains (Laz, Dec 2026: fuller worlds). What a lord's land is made of beyond the towns, each part wi */
+  'goals_keepers.js', /* Keepers (Laz, Dec 2026): who keeps each town's inn, smithy, healer's house and market, year by year. */
   'goals_world.js', /* World events in the detailed years, and everyday magic. */
   'goals_lives.js', /* Life goals engine: runs the goals defined in lives_data.js. */
   'goals_ambitions.js', /* Personal ambitions: things people want that are not about another faction. */

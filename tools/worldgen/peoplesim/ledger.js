@@ -130,6 +130,13 @@ function build(W, { P, full, END }) {
     for (const pn of [...new Set([g.hq, ...(g.halls || [])].filter(Boolean))]) if (at(pn) && !find(pn, s => s.kind === 'guild hall' && s.guild === g.name)) add(pn, { kind: 'guild hall',
     name: `the hall of ${g.name}`, guild: g.name, built: pn === g.hq ? g.y : null, by: pn === g.hq ? g.founder || null : null, where: WHERE['guild hall'],
     builtText: pn === g.hq ? 'founded as its first hall' : 'opened' }); }
+  /* a syndicate's hall is a secret: whoever reads this list must not put a sign on it */
+  const secretGuild = new Set((W.guilds || []).filter(g => g.kind === 'crime').map(g => g.name));
+  for (const t of Object.values(L)) for (const s of t.structures) if (s.guild && secretGuild.has(s.guild)) s.hidden = true;
+  /* the everyday buildings, with everyone who kept them (goals_keepers.js) */
+  for (const k of W.keepers || []) { if (!at(k.town)) continue; let s = find(k.town, x => x.kept === k.at || (x.kind === 'market' && k.kind === 'market'));
+    if (!s) s = add(k.town, { kind: k.kind, name: k.at, kept: k.at, built: k.after || k.since < (W.START || 300) ? null : k.since, builtText: 'standing', where: k.kind === 'smithy' ? 'near a gate' : 'in the centre' });
+    (s.keepers = s.keepers || []).push({ id: k.id, name: k.name, people: k.people, from: k.since, to: k.until }); if (k.until == null) s.keeper = k.id; }
   // a town emptied in the history: what stands is abandoned
   for (const [pn, t] of Object.entries(L)) { const pl = W.places[pn]; if (!pl) continue; if (pl.swallowed) { const sy = pl.swallowedY ?? W.year;
     for (const x of t.structures) { x.history = x.history.filter(h => h.y == null || h.y <= sy || /lost|swallowed/.test(h.what));
@@ -138,7 +145,10 @@ function build(W, { P, full, END }) {
   for (const [pn, t] of Object.entries(L)) { const pl = W.places[pn];
     if (pl && !pl.holder && !pl.swallowed && pl.emptiedY) { for (const s of t.structures) if (['standing', 'rebuilt', 'in use'].includes(s.state)) change(s, pl.emptiedY, 'abandoned',
     'abandoned', null); } }
-  for (const [pn, t] of Object.entries(L)) { const w = t.structures.find(s => s.kind === 'walls'); if (w) w.level = (W.places[pn] || {}).walls || 0; }
+  /* the walls on the list and the town's wall level say the same thing */
+  for (const [pn, pl] of Object.entries(W.places)) { if ((pl.walls || 0) > 0 && !pl.swallowed) walls(pn); }
+  for (const [pn, t] of Object.entries(L)) { const pl = W.places[pn] || {}, w = t.structures.find(s => s.kind === 'walls'); if (!w) continue; w.level = pl.walls || 0;
+    if (!w.level && !['gone', 'ruined', 'abandoned'].includes(w.state)) { w.state = 'gone'; w.history.push({ y: null, what: 'no longer standing', fact: null }); } }
   for (const t of Object.values(L)) { t.events.sort((a, b) => a.y - b.y); for (const s of t.structures) s.history.sort((a, b) => (a.y ?? -1) - (b.y ?? -1)); }
   return L;
 }
