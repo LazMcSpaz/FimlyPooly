@@ -5553,7 +5553,7 @@ return API;
     /* what the foe looks like (hexbattle/bodies.js); nothing in the rules reads it */
     const HXB = () => root.HexBodies || (typeof module !== 'undefined' && typeof require === 'function' ? require('./hexbattle/bodies.js') : null);
     function hexSprite(B, kind) { const c = B.c, id = c.beast != null ? c.beast : c.beastId, b = id != null ? W.beasts.find(x => x.id === id) : null, words = `${b ? b.kind + ' ' + (b.name || '') : ''} ${B.foe || ''} ${c.title || ''}`; if (kind === 'pack' || kind === 'great') return HXB().bodyOf(kind, words);
-      if (kind === 'dead') return 'risen'; if (/faithful|cult|congregation|god's/i.test(words)) return 'cultist'; if (kind === 'outlaw' && (c.menace || c.agents)) return 'villain'; return null; }
+      if (kind === 'dead') return HXB().bodyOf(kind, words); if (/faithful|cult|congregation|god's/i.test(words)) return 'cultist'; if (kind === 'outlaw' && (c.menace || c.agents)) return 'villain'; return null; }
     /* how hard the enemy hits, against the odds the game already gives the fight: q = their strength over ours,
        n = heads on our side. Tuned with the sergeant playing: about 95 in 100 won when easy, 75 fair, 40 hard, 10 deadly (rules 44) */
     const HEXK = { outlaw: 1, house: .94, guard: 1, dead: 1.12, pack: 1.85, great: 1.2 }, HEXG = { rout: 1, cart: 1, raid: 1.25, grab: .95, rescue: .95, hold: 1.4 };
