@@ -2,6 +2,7 @@ import json, os, re, shutil, glob
 G=os.environ.get('GAME_DIR') or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))  # the folder that holds game.js
 a=json.load(open(G+'/ui/assets.json'))
 s=open(G+'/ui/index.src.html').read()
+s=s.replace('%%PEOPLEJS%%',open(G+'/ui/words.js').read()+open(G+'/ui/people_pages.js').read())  # who's-who cards, story pages, words of the island
 for k in ['panel','btn','btngo','btnon','thin','parch','night','wood','icons']:
     s=s.replace('%%'+k.upper()+'%%',a[k])
 s=s.replace('%%ZME%%','<i class="ic" aria-hidden="true" style="width:32px;height:32px;background-size:'+str(len(a['names'])*32)+'px 32px;background-position:-'+str(a['names'].index('company')*32)+'px 0"></i>')
