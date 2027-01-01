@@ -59,7 +59,7 @@ const build = {
       onNo: (c, f) => { if (c.wr() < .3) { c.kill(c.a); return { fatal: true }; } return {}; } },
     { id: 'Cheap', can: c => c.w.done >= 1 && c.w.reason !== 'fell', /* not twice */
       score: c => .2 * (2 - c.V(c.a, 'order')) + c.w.failed.length * .08, chance: () => .95, onOk: (c, f) => { c.w.risk += .4; return step(1.5)(c, f); } },
-  ],
+  ],  over: (a, t, w) => (w.at && a.place !== w.at ? 'Left' : null), /* they live elsewhere now */
   more: () => true, /* every step leads to another look at it; fate() says when it is over */
   /* enough has gone into it: does it stand? */
   fate: c => { if (c.w.done < DONE) return null; const i = c.w.info, falls = c.wr() < .05 + c.w.risk, lost = c.w.other && c.P(c.w.other);

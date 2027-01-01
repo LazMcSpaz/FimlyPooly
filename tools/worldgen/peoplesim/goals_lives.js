@@ -12,7 +12,7 @@ const rnd = HELP.dice(10139, 1); /* this module's own dice (decision 0003); the 
   const married = HELP.married;
   const near = (p, place) => p.place === place || ((fac(p) || {}).places || []).includes(place);
   const helpers = {
-    P, pick, alive, age, grown, fac, home, DAY, married, near, W, EXT,
+    P, pick, alive, age, grown, fac, home, DAY, married, family: HELP.family, near, W, EXT,
     life: p => PEOPLES[p.people].life, /* lifespan of their people: ages below are fractions of it */
     leaderish: p => !!(p && fac(p) && (fac(p).leader === p.id || fac(p).heir === p.id)),
     otherPeoples: p => PEOPLE_NAMES.filter(n => n !== p.people && alive().some(o => o.people === n)),

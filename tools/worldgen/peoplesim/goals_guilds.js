@@ -16,7 +16,8 @@ const rnd = HELP.dice(10099, 1); /* this module's own dice (decision 0003); the 
   const TARGET = { swords: 8, magic: 5, crime: 6 };
   const live = g => g.members.map(P).filter(p => p && !p.died);
   const adult = p => age(p) >= PEOPLES[p.people].adult && age(p) < 60;
-  const fitFor = (g, p) => g.kind === 'swords' ? p.vals.honour + (p.retainers ? .2 : 0) : g.kind === 'magic' ? p.vals.order + (p.people === 'Tadoro' ? .4 : 0) + rnd() * .4 : (2 - p.vals.honour) + (2 - p.vals.fair) * .5;
+  const fitFor = (g, p) => g.kind === 'swords' ? p.vals.honour + (p.retainers ? .2 : 0) : g.kind === 'magic' ? p.vals.order + (p.people === 'Tadoro' ? .4 : 0) + rnd() * .4
+    : (2 - p.vals.honour) + (2 - p.vals.fair) * .5;
   const join = (g, p) => { if (p.guild) return; p.guild = g.name; g.members.push(p.id);
     fact({ verb: 'joinedGuild', actor: p.id, place: p.place, size: 1, vis: g.kind === 'crime' ? 'hidden' : 'private', guild: g.name }); };
   const recruit = g => { const need = TARGET[g.kind] - live(g).length; if (need <= 0) return;
@@ -37,7 +38,8 @@ const rnd = HELP.dice(10099, 1); /* this module's own dice (decision 0003); the 
       if (g.kind !== 'crime' && rnd() < (g.kind === 'swords' ? .2 : .1)) {
         const pairs = []; for (const a of facs()) for (const b of facs()) if (a !== b && peek(a.name, b.name).griev > 3) pairs.push([a, b, peek(a.name, b.name).griev]);
         const pr = pairs.sort((x, y) => y[2] - x[2])[Math.floor(rnd() * Math.min(3, pairs.length))];
-        if (pr) { const [a, b] = pr; const m = live(g).sort(() => rnd() - .5)[0] || h;
+        if (pr) { const [a, b] = pr; const ms = live(g).sort(() => rnd() - .5), m = ms.find(p => p.place === hallIn(g, a)) || ms.find(p => p.place)
+          || h; /* someone who lives at that hall, if anyone does */
           /* what the guild is known for (broad history) comes to it twice as often */
           const jobs = g.kind === 'swords' ? ['guard', 'escort', 'hold', 'raid'] : ['ward', 'curse', 'truth', 'haunt'];
           const known = { herds: 'guard', ford: 'hold', escort: 'escort', raid: 'raid', curse: 'curse', ward: 'ward', truth: 'truth', haunt: 'haunt' }[g.specialty];

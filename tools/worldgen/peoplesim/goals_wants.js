@@ -15,12 +15,15 @@
   const hasMagic = p => !!(p.guild && (W.guilds || []).some(g => g.name === p.guild && g.kind === 'magic'));
   const clampP = n => Math.max(.04, Math.min(.96, n)); /* nothing is ever certain, either way */
   const kidsOf = (a, b) => a.children.map(P).filter(k => k && !k.died && (!b || k.parents.includes(b.id)));
-  const c0 = { W, P, V, L, hasMagic, kill: p => kill(p, null), wr, age, grown, free, leaderish, kidsOf, alive, DAY, HELP, PEOPLES, fac: full2,
+  const c0 = { W, P, V, L, hasMagic, kill: p => kill(p, null), reveal, know: (p, f) => { f.knowers.add(p.id); f.truthKnowers.add(p.id); p.knows.add(f.id); }, wr, age, grown, free,
+    leaderish, kidsOf, alive, DAY, HELP, PEOPLES, fac: full2,
     small: (a, b) => kidsOf(a, b).filter(k => !grown(k) && !k.away && !k.captive),
     /* the nearest living kin with a home elsewhere who might take someone in */
     shelter: (a, not) => [...a.parents.map(P), ...a.parents.flatMap(i => (P(i) ? P(i).children : [])).filter(i => i !== a.id).map(P)]
       .find(q => q && free(q) && grown(q) && q.place !== a.place && q.place !== not) || null,
     close: (a, id) => a.parents.includes(id) || a.children.includes(id) || a.parents.some(i => P(i) && P(i).children.includes(id)),
+      /* no tie of blood or marriage between them, near or through a husband or wife */
+    stranger: (x, y) => { const X = [x, P(x.spouse)].filter(Boolean), Y = [y, P(y.spouse)].filter(Boolean); return !X.some(q => Y.some(r => q.id === r.id || HELP.kin(q, r))); },
     move: (p, place, faction, house) => { if (!leaderish(p)) { endOffices(p); p.place = place; p.faction = faction; p.movedY = W.year; if (house) p.house = house; ALIVE = null; } },
     town: a => { const ts = HELP.liveTowns().filter(t => t.name !== a.place && t.holder !== a.faction); return ts.length ? ts[Math.floor(wr() * ts.length)] : null; },
     /* the marriage had tied two sides together, and now it does not */
@@ -29,7 +32,7 @@
     years: (x, y) => { const m = W.facts.find(g => /^(marry|elope)$/.test(g.verb) && [g.actor, g.target].includes(x.id) && [g.actor, g.target].includes(y.id)); return m ? W.year - m.y : null; },
     home: p => { if (p.bornHouse) p.house = p.bornHouse; },
     alone: (p, n) => { p.aloneUntil = W.year + n; },
-    part: (x, y) => { if (x.spouse === y.id) x.spouse = null; if (y.spouse === x.id) y.spouse = null; },
+    part: (x, y) => { (x.parted = x.parted || []).push(y.id); (y.parted = y.parted || []).push(x.id); if (x.spouse === y.id) x.spouse = null; if (y.spouse === x.id) y.spouse = null; },
     join: (x, y) => { if (!HELP.married(x) && !HELP.married(y)) { x.spouse = y.id; y.spouse = x.id; return true; } return false; },
     grudge: (x, y, n, f) => { const l = L(x.id, y.id); l.griev = Math.min(10, l.griev + n); (x.grudgeFact = x.grudgeFact || {})[y.id] = f.id; },
     calm: (x, y) => { L(x.id, y.id).griev = 0; L(y.id, x.id).griev = 0; } };
@@ -37,7 +40,7 @@
   function write(w, verb, more) {
     const a = P(w.who), as = (D[w.key].verbs || {})[verb]; /* some steps keep the verb the rest of the world already knows */
     const f = fact({ verb: as || verb, tells: as ? verb : undefined, actor: w.who, target: w.about || undefined, place: w.at || a.place, size: 3, life: w.key, want: w.id, wantOf: w.root,
-      because: w.cause, reason: w.reason,
+      because: w.cause, reason: w.reason, ...(D[w.key].hush && !D[w.key].hush.test(verb) ? { vis: 'hidden' } : {}),
       cause: w.last != null ? w.last : w.cause, after: w.failed.length && !w.wentWell ? w.failed[w.failed.length - 1] : null, ...w.info, ...more });
     if (!w.at && w.spot && w.spot !== f.place) f.since = f.place; /* their people moved house between one step and the next: say so */
     w.spot = f.place; w.last = f.id; return f;
@@ -56,7 +59,8 @@
   function act(w) {
     const d = D[w.key], a = P(w.who), t = P(w.about);
     if (!a) return end(w); if (a.died) { end(w); const h = d.heir && d.heir(a, w, c0); if (!h || !begin(w.key, { ...h, cause: w.last, root: w.root })) write(w, w.key + 'CutShort',
-      { size: 1 }); return; } if (!free(a) || (t && !t.died && (t.captive || t.away))) return (w.next = now() + 2);
+      { size: 1 }); return; } if (!free(a) || (t && !t.died && (t.captive || t.away))) {
+      if ((w.held = (w.held || 0) + 1) < 8) return (w.next = now() + 2); write(w, w.key + 'SetAside', { size: 1 }); return end(w); } w.held = 0; /* in a cell or over the sea too long */
     const over = d.over && d.over(a, t, w, c0); if (over) { write(w, w.key + (over === true ? 'Else' : over), { size: 2, lives: a.place }); return end(w); }
     const c = { ...c0, a, t, w, o: P(w.other), kids: t ? c0.small(a, t) : [], reason: w.reason };
     const kidIds = w.info.kids ? w.info.kids.filter(i => P(i) && !P(i).died && !grown(P(i))) : c.kids.map(k => k.id);
@@ -74,7 +78,7 @@
       : y.saysNo) || {} : {}) });
     if (plan.say && plan.say.to) { f.moved = !!w.lastTo && w.lastTo !== plan.say.to; w.lastTo = plan.say.to; }
     const r = ok ? y.onOk && y.onOk(c, f, plan) : y.onNo && y.onNo(c, f, plan); if (r) Object.assign(f, r);
-    if (!ok) { w.failed.push(y.id); w.wentWell = false; w.next = now() + (d.quick ? 0 : 2 + Math.floor(wr() * 5)); return d.quick ? act(w) : undefined; }
+    if (!ok) { w.failed.push(y.id); w.wentWell = false; w.next = now() + (d.quick || y.now ? 0 : 2 + Math.floor(wr() * 5)); return d.quick ? act(w) : undefined; }
     if (d.more && d.more(c, f, plan)) { w.failed.push(y.id); w.next = now() + 2 + Math.floor(wr() * 4); w.wentWell = true; return; } /* a step on the way, not the end of it */
     end(w); if (d.follows) react(d.follows(c, f, plan), f, w);
   }
@@ -96,7 +100,8 @@
     const news = fresh(); news.forEach(omens); if (W.season === 1) omens(null);
     for (const f of news) for (const key of Object.keys(D)) { const from = D[key].from; if (!from) continue;
       for (const o of from(f, c0) || []) if (wr() < o.pull * K.lives) { begin(key, { ...o, cause: f.id }); break; } }
-    for (const w of LIST.slice()) if (now() >= w.next) act(w);
+    const dead = i => { const p = P(i); return !!(p && p.died); };
+    for (const w of LIST.slice()) if (now() >= w.next || dead(w.who) || dead(w.about)) act(w); /* a death is told in the year it happened */
     /* what sleeps until someone is old enough to ask */
     for (const z of SLEEP.slice()) { const k = P(z.who); if (!k || k.died) { SLEEP.splice(SLEEP.indexOf(z), 1); continue; }
       if (!grown(k) || W.season !== 2) continue; SLEEP.splice(SLEEP.indexOf(z), 1); if (wr() < z.pull * V(k, 'kin')) begin(z.key, { ...z, p: z.who }); }

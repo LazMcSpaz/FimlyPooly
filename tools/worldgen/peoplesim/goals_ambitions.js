@@ -90,7 +90,7 @@ const rnd = HELP.dice(10141, 1); /* this module's own dice (decision 0003); the 
       fact({ verb: 'prophetMocked', actor: a.id, place: home(a), vision: g.vision, size: 2 }); return 'done'; }] });
   // love across a quarrel: secret meetings, found out, then a wedding that mends things, an elopement, or a broken heart
   recipe({ goal: 'love', key: 'love.across', who: 'p', time: 3, cost: 0, w: () => 1, steps: [
-    (a, g) => { if (g.started) return 'next'; g.started = 1; const b = P(g.target); if (!b || HELP.married(b)) return 'fail';
+    (a, g) => { if (g.started) return 'next'; g.started = 1; const b = P(g.target); if (!b || HELP.married(b) || HELP.kin(a, b)) return 'fail';
       start(a, g, { verb: 'secretLove', target: b.id, vis: 'private', witnesses: [b.id], size: 2 }); return 'next'; },
     (a, g) => { const b = P(g.target); if (!b || HELP.married(b) || HELP.married(a)) return 'fail'; const r = rnd(); g.finished = 1;
       const pa = a.parents.map(P).find(x => x && !x.died);

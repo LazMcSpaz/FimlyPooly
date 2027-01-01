@@ -13,6 +13,11 @@
   H.spouseOf = p => (p && p.spouse ? P(p.spouse) || null : null); /* the recorded spouse, living or dead */
   H.married = p => H.alive(p) && H.alive(H.spouseOf(p)); /* a living spouse; the widowed are not married */
 
+  /* Close kin: parents, grandparents, brothers and sisters, uncles and aunts, first cousins. No match and no love affair between them. */
+  const forebears = (p, n) => (p && n ? (p.parents || []).flatMap(i => [i, ...forebears(P(i), n - 1)]) : []);
+  H.kin = (a, b) => { const A = new Set([a.id, ...forebears(a, 2)]); return [b.id, ...forebears(b, 2)].some(i => A.has(i)); };
+  H.family = (a, b) => H.kin(a, b) || !!(H.spouseOf(a) && H.kin(H.spouseOf(a), b)); /* by blood, or the close kin of a husband or wife */
+
   /* Houses */
   H.standing = f => !!(f && !f.gone);
   H.leaderOf = f => { const l = f && f.leader ? P(f.leader) : null; return H.alive(l) ? l : null; }; /* the living leader, or null */

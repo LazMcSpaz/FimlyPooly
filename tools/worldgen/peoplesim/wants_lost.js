@@ -6,7 +6,7 @@ const { rel } = require('./wants_build.js');
 /* what was taken, only things this person could have had, and why it can't be let go */
 function taken(p, c) {
   const kid = p.children.map(c.P).find(k => k && !k.died && c.grown(k) && !c.HELP.married(k) && k.place === p.place), dead = p.parents.map(c.P).find(q => q && q.died && c.W.year - q.died < 40);
-  const small = p.children.map(c.P).filter(k => k && !k.died && !c.grown(k));
+  const small = p.children.map(c.P).filter(k => k && !k.died && !c.grown(k)).sort((x, y) => y.born - x.born); /* the youngest first */
   const list = [kid && { thing: 'dowry', other: kid.id }, dead && { thing: 'keepsake', other: dead.id }, small.length && { thing: 'seed', other: small[0].id }, { thing: 'team' }].filter(Boolean);
   return list[Math.floor(c.wr() * list.length)];
 }

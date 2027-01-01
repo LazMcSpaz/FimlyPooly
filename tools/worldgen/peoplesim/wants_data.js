@@ -13,19 +13,19 @@ const mood = (p, by, c) => (c.small(p, by).length && c.V(p, 'kin') > 1.1 ? 'chil
 /* ---- leaving a marriage ---- */
 function whyLeave(f, c) {
   const out = [], { P, V } = c, by = P(f.shown || f.actor), sp = spouseOf(by, c);
-  if (f.verb === 'villainRose' && sp && TRADE[f.kind]) out.push({ p: sp.id, about: by.id, reason: 'outlaw', info: { kind: f.kind, mood: mood(sp, by, c) }, pull: .12 * V(sp, 'honour') });
+  if (f.verb === 'villainRose' && sp && TRADE[f.kind]) out.push({ p: sp.id, about: by.id, reason: 'outlaw', info: { kind: f.kind, mood: mood(sp, by, c) }, pull: .1 * V(sp, 'honour') });
   if (/^(attackFail|killOpen)$/.test(f.verb) && f.target && by) { const v = P(f.target);
     if (sp && v && sp.id !== v.id && c.close(sp, v.id)) out.push({ p: sp.id, about: by.id, other: v.id, reason: 'blood', pull: .75 * V(sp, 'kin') });
     for (const id of v ? [...v.parents, ...v.children, ...v.parents.flatMap(i => (P(i) ? P(i).children : []))] : []) { const m = P(id), ms = spouseOf(m, c);
       if (ms && m.name !== v.name && m.id !== by.id && ms.id !== by.id && c.close(ms, by.id)) out.push({ p: m.id, about: ms.id, other: v.id, reason: 'table', info: { killer: by.id },
-        pull: .55 * V(m, 'kin') }); } }
+        pull: .3 * V(m, 'kin') }); } }
   const lost = P(f.verb === 'diedOfSickness' ? f.actor : /^(menaceTaken|killOpen)$/.test(f.verb) ? f.target : null);
   if (lost && lost.parents.length === 2 && !c.grown(lost)) { const [x, y] = lost.parents.map(P);
     if (x && y && x.spouse === y.id && !x.died && !y.died) { const a = V(x, 'kin') > V(y, 'kin') ? x : y; out.push({ p: a.id, about: a === x ? y.id : x.id, other: lost.id, reason: 'child',
       pull: .45 }); } }
   if (/^(followedVentureLost|gambled|tradeRouteLost|fleetLost|restoreHouseGambled)$/.test(f.verb) && sp) out.push({ p: sp.id, about: by.id, reason: 'ruin', pull: .5 });
-  if (f.verb === 'exiled') { const e = P(f.target), s = spouseOf(e, c); if (s && s.faction !== e.faction) out.push({ p: s.id, about: e.id, reason: 'exile', info: { from: f.fac,
-    dest: f.tfac }, pull: .6 }); }
+  if (f.verb === 'exiled') { const e = P(f.target), s = spouseOf(e, c); if (s && s.faction !== e.faction) out.push({ p: s.id, about: e.id, reason: 'exile',
+    info: { from: f.fac, dest: f.tfac, plot: (f.why || []).some(y => String(y).includes('against ' + s.name)) || undefined }, pull: .6 }); }
   if (f.verb === 'secretAffairFound') for (const id of [f.actor, f.target]) { const s = spouseOf(P(id), c); if (s) out.push({ p: s.id, about: id, other: id === f.actor ? f.target : f.actor,
     reason: 'affair', pull: .7 }); }
   if (f.verb === 'marry') for (const [id, to] of [[f.actor, f.target], [f.target, f.actor]]) { /* married to one, in love with another */
@@ -54,10 +54,19 @@ const leaveMarriage = {
       chance: c => .15 + .3 * c.V(c.t, 'kin') - (c.reason === 'affair' ? .1 : 0), onOk: c => { c.calm(c.a, c.t); return { mended: true }; } },
     { id: 'Elders', can: c => !c.leaderish(c.t) || c.reason === 'blood', score: c => .75 * c.V(c.a, 'order') + WEIGHT[c.reason], lack: true,
       chance: c => .24 + WEIGHT[c.reason] - c.kids.length * .08, plan: c => ({ say: { no: c.kids.length ? 'children' : WEIGHT[c.reason] < .1 ? 'reason' : 'custom' } }), onOk: (c,
-        f) => leave(c, f, null) },
+        f) => leave(c, f, null) },    /* an outlaw can be handed over; the house the outlaw robbed will send riders */
+    { id: 'Tell', can: c => c.reason === 'outlaw' && !c.leaderish(c.t) && !!c.HELP.leaderOf(c.fac(c.a)), score: c => .55 * c.V(c.a, 'order') * c.V(c.a, 'fair') - c.kids.length * .08,
+      plan: c => ({ say: { other: c.HELP.leaderOf(c.fac(c.a)).id } }), chance: () => .4, onOk: c => { c.t.diedOf = 'hanged'; c.kill(c.t); return { hanged: true }; },
+      onNo: (c, f) => { c.grudge(c.t, c.a, 4, f); } },
     { id: 'Kin', can: c => c.reason !== 'exile' && !!c.shelter(c.a, c.w.shun) && !c.leaderish(c.a), score: c => (c.reason === 'exile' ? 0 : .8 * c.V(c.a, 'kin')), lack: true,
       plan: c => { const q = c.shelter(c.a, c.w.shun); return q && { q, say: { other: q.id, to: q.place } }; },
       chance: (c, p) => .12 + .25 * c.V(p.q, 'mercy') + WEIGHT[c.reason] * .6 - (c.fac(c.t) && c.fac(c.t).leader === c.t.id ? .15 : 0), onOk: (c, f, p) => leave(c, f, p.q) },
+        /* turning them out instead of leaving: for someone whose own people hold the town */
+    { id: 'Street', can: c => /ruin|affair|outlaw|child/.test(c.reason) && !c.leaderish(c.t) && c.t.place === c.a.place && !!c.town(c.t), score: c => .25 + .5 * c.V(c.a,
+      'honour') + (c.w.stake === 'nowhere' ? .25 : 0),
+      plan: c => { const to = c.town(c.t); return to && { to, say: { to: to.name } }; }, chance: () => .4, onNo: (c, f) => { c.grudge(c.t, c.a, 3, f); },
+      onOk: (c, f, p) => { c.part(c.a, c.t); c.home(c.t); c.move(c.t, p.to.name, p.to.holder); c.alone(c.a, 2 + Math.floor(c.wr() * 7)); c.grudge(c.t, c.a, 3,
+        f); return { keeps: c.kids.map(k => k.id) }; } },
     { id: 'Price', can: c => c.a.coin > price(c), score: c => .55 * c.V(c.a, 'fair'), lack: true, plan: c => ({ n: price(c), say: { amount: Math.round(price(c) / 10) * 10 } }),
       chance: c => .3 + (c.t.coin < c.DAY * 200 ? .2 : 0) - (c.V(c.t, 'honour') - 1) * .5, onOk: (c, f, p) => { c.a.coin -= p.n; c.t.coin += p.n; return leave(c, f, c.reason === 'exile'
         ? null : c.shelter(c.a, c.w.shun)); } },
@@ -73,11 +82,13 @@ const leaveMarriage = {
   giveUp: c => (c.w.failed.length > 1 ? .35 * c.w.failed.length + Math.min(3, c.kids.length) * .1 : c.w.failed.length * .2),
   onGiveUp: (c, f) => { if (c.reason === 'exile') { f.stays = 'exile'; f.to = c.t.place; c.move(c.a, c.t.place, c.t.faction); return; } f.stays = c.kids.length ? 'children' : c.fac(c.t)
     && c.fac(c.t).leader === c.t.id ? 'leader' : 'tried'; },
-  follows: (c, f) => { if (f.mended) return []; const { a, t, V } = c, out = [];
+  follows: (c, f) => { if (f.mended || f.hanged) return []; const { a, t, V } = c, out = [];
     if (f.taken && f.taken.length) out.push({ key: 'getChildren', p: t.id, about: a.id, reason: 'taken', info: { kids: f.taken }, heat: 2.2 + 1.6 * V(t, 'kin') + f.taken.length * .3 });
+    if (f.keeps && f.keeps.length) out.push({ key: 'getChildren', p: t.id, about: a.id, reason: 'kept', info: { kids: f.keeps }, heat: 2 + 1.6 * V(t, 'kin') });
     if (f.left && f.left.length && f.way !== 'Love') out.push({ key: 'getChildren', p: a.id, about: t.id, reason: 'left', info: { kids: f.left }, heat: 1.6 + 1.5 * V(a, 'kin') + f.left.length * .3 });
     if (c.reason === 'love' && f.way !== 'Love' && c.o && !c.o.died) out.push({ key: 'goToLove', p: a.id, about: c.o.id, reason: 'free', heat: 9 });
-    if (c.reason !== 'love') out.push({ key: 'winBackSpouse', p: t.id, about: a.id, reason: /exile|outlaw/.test(c.reason) ? c.reason : 'misses', heat: (c.reason === 'outlaw' ? 1.2
+    if (c.reason !== 'love' && f.way !== 'Street') out.push({ key: 'winBackSpouse', p: t.id, about: a.id,
+      reason: /exile|outlaw/.test(c.reason) ? c.reason : 'misses', heat: (c.reason === 'outlaw' ? 1.2
       : 1.9) + 1.6 * V(t, 'mercy') });
     if (f.way === 'Love') c.grudge(t, c.o, 4 + 2 * V(t, 'honour'), f); else if (f.way === 'Night') c.grudge(t, a, 2 * V(t, 'honour'), f);
     return out; },
@@ -98,8 +109,10 @@ function leave(c, f, to) {
 
 /* ---- getting the children back ---- */
 const getChildren = {
-  ready: (a, t, c) => !!t && !t.died, over: (a, t, w, c) => { const ks = (w.info.kids || []).map(c.P).filter(k => k && !k.died && !c.grown(k)); return !ks.length ? 'Grown' : !t || t.died
-    ? true : null; },
+  ready: (a, t, c) => !!t && !t.died,
+  over: (a, t, w, c) => { const ks = (w.info.kids || []).map(c.P).filter(k => k && !k.died && !c.grown(k)); if (!ks.length) return 'Grown';
+    if (t && !t.died) return null;
+    w.info.kids = ks.map(k => k.id); for (const k of ks) { c.move(k, a.place, a.faction); c.wake(k.id); } return 'Home'; },
   ways: [
     { id: 'Ask', can: () => true, score: c => .9 * c.V(c.a, 'mercy'), plan: c => ({ say: { to: c.t.place } }), chance: c => .1 + .25 * c.V(c.t, 'fair'), onOk: (c, f) => bring(c, f) },
     { id: 'Leader', can: c => { const l = c.HELP.leaderOf(c.W.factions[c.t.faction]); return !!l && l.id !== c.t.id && l.id !== c.a.id; }, score: c => .8 * c.V(c.a, 'order'),
@@ -149,6 +162,7 @@ const goToLove = {
   giveUp: () => 0,
 };
 
-module.exports = { ...require('./wants_build.js'), ...require('./wants_believed.js'), ...require('./wants_lost.js'), leaveMarriage, goToLove, getChildren, winBackSpouse, findParent };
+module.exports = { ...require('./wants_build.js'), ...require('./wants_believed.js'), ...require('./wants_lost.js'), ...require('./wants_trade.js'), ...require('./wants_secret.js'),
+  leaveMarriage, goToLove, getChildren, winBackSpouse, findParent };
 Object.defineProperty(module.exports, 'HEAT', { value: HEAT, enumerable: false });
 Object.defineProperty(module.exports, 'TRADE', { value: TRADE, enumerable: false });

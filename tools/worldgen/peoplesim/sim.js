@@ -59,7 +59,8 @@ function makePerson(o) {
   W.persons.set(p.id, p); ALIVE = null; return p;
 }
 const QH = new Set(PEOPLES.Qotiro.houses);
-const full = p => p.epithet ? p.name + ' ' + p.epithet : p.name + (QH.has(p.house) ? ' ' + p.house : p.house.startsWith('of ') ? ' ' + p.house : / Line$/.test(p.house) ? ' of the ' + p.house : ' of the ' + p.house + ' House');
+const full = p => p.epithet ? p.name + ' ' + p.epithet : p.name + (QH.has(p.house) ? ' ' + p.house : p.house.startsWith('of ') ? ' ' + p.house : / Line$/.test(p.house)
+  ? ' of the ' + p.house : ' of the ' + p.house + ' House');
 
 // ---------------- the log ----------------
 // A fact: one thing that happened. truth = who really did it; shown = who it is believed to be (differs when framed).
@@ -716,8 +717,13 @@ function comply(loser, claimant, o) {
   const press = force + standing + deal + temper + (r() - .5) * 1.4;
   const yes = press > loss; const al = allies.length ? ' and ' + (allies.length === 1 ? allies[0].name : allies.length + ' others who sided with them') : '';
   let why;
-  if (yes) why = force >= 1.8 && force >= deal ? `rather than face ${claimant.name}${al}` : deal >= 1 ? `for ${dealCoin.toLocaleString('en-US')} coin paid by ${claimant.name}` : o.stakes === 'token' || o.stakes === 'coin' ? `rather than lose the trust of their neighbours over it` : `rather than go against the ruling`;
-  else why = o.stakes === 'seat' ? `it was their seat, and ${claimant.name} could not take it from them` : o.stakes === 'town' ? (o.debt ? `it had come to them for an unpaid debt, and ${claimant.name} could not make them give it up` : ratio < 1.1 ? `they had taken it by force and meant to keep it, and ${claimant.name} lacked the strength to make them` : `they judged it worth the fight`) : o.stakes === 'relic' ? `its power was worth more to them than their good name` : o.stakes === 'coin' ? `the sum was more than they would part with` : o.stakes === 'captive' ? `they meant to have their price for ${o.who || 'the captive'}` : `they would not bend`;
+  if (yes) why = force >= 1.8 && force >= deal ? `rather than face ${claimant.name}${al}` : deal >= 1 ? `for ${dealCoin.toLocaleString('en-US')} coin paid by ${claimant.name}`
+    : o.stakes === 'token' || o.stakes === 'coin' ? `rather than lose the trust of their neighbours over it` : `rather than go against the ruling`;
+  else why = o.stakes === 'seat' ? `it was their seat, and ${claimant.name} could not take it from them` : o.stakes === 'town' ? (o.debt
+    ? `it had come to them for an unpaid debt, and ${claimant.name} could not make them give it up` : ratio < 1.1
+      ? `they had taken it by force and meant to keep it, and ${claimant.name} lacked the strength to make them` : `they judged it worth the fight`) : o.stakes === 'relic'
+        ? `its power was worth more to them than their good name` : o.stakes === 'coin' ? `the sum was more than they would part with` : o.stakes === 'captive'
+          ? `they meant to have their price for ${o.who || 'the captive'}` : `they would not bend`;
   return { yes, why, deal: yes && deal >= 1 && force < deal ? dealCoin : 0, allies: allies.map(x => x.name) };
 }
 // defying a ruling has a cost: neighbours trust them less, and those who sided with the claimant hold it against them
@@ -754,8 +760,9 @@ function makePeace(a, b) { for (const w of W.wrongs) if (w.open && ((w.to === a.
   for (const p of [...members(a), ...members(b)]) { const other = p.faction === a.name ? b.name : a.name; L(p.id, other).griev *= .5; } }
 function single(f) { return adults(f).filter(p => !HELP.married(p) && age(p) < PEOPLES[p.people].life * .5); }
 function marry(x, y, why, elope) {
-  if ((x.aloneUntil || 0) > W.year || (y.aloneUntil || 0) > W.year) return; /* not yet: someone just left, or is waiting for another (goals_wants.js) */
-  if (x.captive || y.captive || HELP.married(x) || HELP.married(y) || x.away || y.away) return; /* no courting from a cell, or from over the sea */
+  if ((x.aloneUntil || 0) > W.year || (y.aloneUntil || 0) > W.year) return; /* not yet: someone just left, or is waiting for another (goals_wants.js) */  if ((x.parted
+    || []).includes(y.id)) return; /* one of them walked out: only asking brings them back (wants_data.js) */
+  if (x.captive || y.captive || HELP.kin(x, y) || HELP.married(x) || HELP.married(y) || x.away || y.away) return; /* no courting from a cell, or from over the sea */
   if ((W.factions[x.faction] || {}).player || (W.factions[y.faction] || {}).player) return; /* the player's house marries by the player's choice */
   if (x.parents.some(q => y.parents.includes(q)) || x.parents.includes(y.id) || y.parents.includes(x.id)) return; /* never kin */
   x.spouse = y.id; y.spouse = x.id;
@@ -788,7 +795,7 @@ function lifecycle() {
     if (rnd() < .0015) { ALIVE = null; p.died = W.year; (W.deadQueue = W.deadQueue || []).push(p.id); p.diedOf = 'illness'; noteDeath(p); endOffices(p); continue; }
     const sp = p.spouse && P(p.spouse);
     if (!HELP.married(p) && p.sex === 'F' && !(W.factions[p.faction] || {}).player && a >= PEOPLES[p.people].adult && a < life * .4
-      && rnd() < .06) { const m = EXT.matchFor ? EXT.matchFor(p) : alive().find(q => q.sex === 'M' && !HELP.married(q) && q.faction === p.faction && q.house !== p.house
+      && rnd() < .06) { const m = EXT.matchFor ? EXT.matchFor(p) : alive().find(q => q.sex === 'M' && !HELP.married(q) && q.faction === p.faction && q.house !== p.house && !HELP.kin(p, q)
       && age(q) >= PEOPLES[q.people].adult && age(q) < life * .5); if (m) { p.spouse = m.id; m.spouse = p.id; const cust = PEOPLES[p.people].marriage;
       if (cust === 'wifeJoins') { p.house = m.house; } else if (cust === 'husbandJoins') { m.house = p.house; } if (EXT.wed) EXT.wed(p, m, cust); } }
     if (sp && !sp.died && p.sex === 'F' && a >= PEOPLES[p.people].adult * .8 && a < life * .45 && p.children.length < 6 && rnd() < .05 * (EXT.birthMult ? EXT.birthMult(p) : 1)
@@ -853,7 +860,8 @@ function economy() {
       || 0)) * f.size * MONEY.BASE_YIELD * land * (EXT.cropMult ? EXT.cropMult(pls) : weatherOf(pls)) * (.9 + rnd() * .2) * (EXT.warHarvest ? EXT.warHarvest(f, war) : Math.pow(.75,
       war)) * Math.pow(.95, cutOff);
     if (pls.some(p => p.coast)) f.grain += f.size * MONEY.COAST_FISH * Math.pow(.9,
-      cutOff) * (EXT.fishMult ? EXT.fishMult() : 1) * (EXT.keepMult ? EXT.keepMult(f) : 1) * (W.season === 4 ? .6 : 1) * (EXT.shipMult ? EXT.shipMult(f) : 1); /* no salt, less of the catch keeps; winter seas keep the boats in; good boats fish further out */
+      cutOff) * (EXT.fishMult ? EXT.fishMult() : 1) * (EXT.keepMult ? EXT.keepMult(f) : 1) * (W.season === 4 ? .6 : 1) * (EXT.shipMult ? EXT.shipMult(f)
+        : 1); /* no salt, less of the catch keeps; winter seas keep the boats in; good boats fish further out */
     else if (pls.some(p => p.kind === 'lakefish')) f.grain += f.size * MONEY.COAST_FISH * .7 * Math.pow(.9, cutOff); /* lake towns fish their lakes (their fields are from the map now) */
     f.grain -= f.size * 3 * ((f.rationed || 0) >= W.year ? .8 : 1); /* rationing stretches stores */
     const home = pls.reduce((s, p) => s + (p.base || p.size || 0), 0);

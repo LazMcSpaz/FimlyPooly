@@ -100,7 +100,7 @@ function teller(W, h) {
     if (!out) return null;
     if (last.life === 'findParent' || F.some(f => /^goToLove/.test(f.verb))) return null;
     const a = P(first.actor), wed = W.facts.find(f => f.id > out.id && f.verb === 'marry' && (f.actor === a.id || f.target === a.id)), he = a.sex === 'F' ? 'She' : 'He';
-    if (F.some(f => /^winBackSpouse\w+Ok$/.test(f.verb)) || out.way === 'Love') return null;
+    if (F.some(f => /^winBackSpouse\w+Ok$/.test(f.verb)) || out.way === 'Love' || (a.died && /Late$/.test(last.verb) && last.target === a.id)) return null;
     if (wed && !told.has(wed.id)) return `${given(a.id)} ${wed.y < last.y ? 'had married' : 'married'} again in ${wed.y}${wed.y < last.y ? '' : `, to ${names.at(wed.actor === a.id
       ? wed.target : wed.actor, wed)}`}.`;
     return a.died && !wed ? `${given(a.id)} never married again. ${he} died in ${a.died}.` : null;
@@ -117,7 +117,7 @@ function teller(W, h) {
       if (/^a personal grudge/.test(w)) return !f.linked ? '<out of ' + w : known && !told.fresh ? '<over ' + known : null; /* '<': said before the deed */
       if (/^the coalition/.test(w) && why && told.has(why.id)) return null;
       const weak = w.match(/^too little land, and (.*)$/); if (weak) return ', being short of land and seeing that ' + weak[1];
-      if (/^passed over for /.test(w)) return ', having been ' + w;
+      if (/^passed over for /.test(w)) return f.verb === 'killHidden' ? '' : ', having been ' + w; /* the one who was passed over is the killer, whom nobody saw */
       if (/^threatened /.test(w) && f.target) return ', because \u0001' + f.target + '\u0002 had ' + w;
       if (/^had /.test(w)) continue;
       if (s.includes(w) || /^a slow settling|^the ruling of/.test(w)) continue; const m = w.match(/^(\d{3}): (.*)$/);
@@ -207,10 +207,11 @@ function teller(W, h) {
       const c = W.facts[f.cause], sides = c ? [c.fac, c.tfac, c.ofac].filter(Boolean) : [];
       const known = !out.length || sides.includes(f.fac) || sides.includes(f.tfac) || peopleOf(f).some(id => had.has(id)) || ctx.news.some(x => x.tie) || !peopleOf(f).length;
       if (c && hidden(c) && !told.has(c.id) && !(chosen && !out.length)) s += ' Nobody knew why.';
-      const when = y == null ? `In ${f.y}, ` : f.y === y ? '' : f.y === y + 1 ? (turn++ % 2 ? 'A year later, ' : 'The next year, ') : `In ${f.y}, `;
+      const back = y != null && f.want && /^(clearDebt|beBest|keepQuiet)Wanted$/.test(f.verb); /* these look back at the event just told */
+      const when = back ? '' : y == null ? `In ${f.y}, ` : f.y === y ? '' : f.y === y + 1 ? (turn++ % 2 ? 'A year later, ' : 'The next year, ') : `In ${f.y}, `;
       const where = c && !known && f.place && !s.includes(f.place) ? (f.place === place ? `also at ${f.place}, ` : `over at ${f.place}, `) : '';
       const lead = when + where + (!out.length && f.place && !s.includes(f.place) ? `at ${f.place}, ` : ''), low = LOWER.test(s) || plainStart ? s[0].toLowerCase() + s.slice(1) : s;
-      out.push(CAP(lead ? lead + low.replace(/^by then /, '') : s)); y = f.y; if (f.place) place = f.place; }
+      out.push(CAP(lead ? lead + low.replace(/^by then /, '') : s)); if (!back) y = f.y; if (f.place) place = f.place; }
     const e = chosen ? afterwards(F, told) : ending(F, cast, kids); if (e) out.push(e);
     return { root, text: out.join(' '), steps: F.map(f => f.id), lines: out };
   }
@@ -220,7 +221,8 @@ function teller(W, h) {
   const all = (least = 3) => { const kids = kidsNow(), size = i => 1 + (kids[i] || []).reduce((s, k) => s + size(k), 0);
     const plain = W.facts.filter(f => f.cause == null && !f.want && kids[f.id] && size(f.id) >= least).map(f => tell(f.id, kids));
     const roots = [...new Set(W.facts.filter(f => f.want).map(f => f.wantOf))];
-    return plain.concat(roots.map(w => wantSteps(w, kids)).filter(F => F.length >= least).map(F => ({ ...tell(F[0].id, kids, F), want: F.find(f => f.want).life })))
+    return plain.concat(roots.map(w => wantSteps(w, kids)).filter(F => F.length >= Math.max(least,
+      4)) /* a want cut off before it got anywhere is a fact, not a story */.map(F => ({ ...tell(F[0].id, kids, F), want: F.find(f => f.want).life })))
       .sort((a, b) => a.root - b.root); };
   return { tell: root => tell(root, kidsNow()), all };
 }

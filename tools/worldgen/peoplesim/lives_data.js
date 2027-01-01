@@ -340,7 +340,7 @@ goal({ key: 'winBack', theme: 'love & family', who: (p, c) => c.grown(p) && !c.m
       { id: 'Cold', p: .4, text: '{t} did not answer {A}.', then: 'done' }] }] });
 
 goal({ key: 'secretAffair', theme: 'love & family', who: (p, c) => c.grown(p) && c.married(p) && V(p, 'honour') < 1, rate: .00015,
-  target: (p, c) => { const o = c.pick(c.alive().filter(o => o.place === p.place && o.sex !== p.sex && c.grown(o) && o.id !== p.spouse && c.married(o))); return o && o.id; },
+  target: (p, c) => { const o = c.pick(c.alive().filter(o => o.place === p.place && o.sex !== p.sex && c.grown(o) && o.id !== p.spouse && c.married(o) && !c.family(p, o))); return o && o.id; },
   stages: [
     { out: [{ id: 'Began', p: 1, text: '{a} and {t}, both married to others, began meeting in secret.', vis: 'hidden', then: 'next' }] },
     { cool: 6, out: [
