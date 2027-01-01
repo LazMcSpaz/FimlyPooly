@@ -41,7 +41,7 @@ for (const e of L) { if (/^(secretAffairLeft|leaveMarriage(Elders|Kin|Price|Love
 // someone said to have left a place keeps acting there within ten years
 const LEFT = /(payDebtFled|clearNameLeft|secretAffairLeft|leaveMarriageNightOk|rebuildHomeMoved)$/;
 for (const e of L) if (LEFT.test(e.verb)) { const later = L.find(x => x.actor === e.actor && x.y > e.y && x.y <= e.y + 10 && x.place === e.place
-  && !/died|Died|caughtOnRoad/.test(x.verb)); /* caught on the road there is not living there */
+  && !L.some(b => /^winBackSpouse\w+Ok$/.test(b.verb) && b.target === e.actor && b.y >= e.y && b.y <= x.y) /* they came back */ && !/died|Died|caughtOnRoad/.test(x.verb)); /* caught on the road there is not living there */
   if (later) hit('left but stayed', `${e.y} ${e.verb} then ${later.y} ${later.verb} at ${e.place}`); }
 // an affair 'both married' when a spouse is already dead
 for (const e of L) if (e.verb === 'secretAffairBegan') for (const id of [e.actor, e.target]) { const p = P[id]; const sp = p && p.spouse && P[p.spouse];
