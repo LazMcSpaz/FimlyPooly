@@ -30,7 +30,7 @@ const believed = {
       'piety') - .05 + (c.w.crowd ? .15 : 0), onOk: () => ({}) },
     { id: 'Fast', can: () => true, score: c => .4 * c.V(c.a, 'piety') + c.w.failed.length * .2, chance: c => .4, onOk: c => crowd(c, 15 + Math.floor(c.wr() * 40)) },
     { id: 'Family', can: c => !!home(c), score: c => .35 * c.V(c.a, 'kin') + c.w.failed.length * .2, plan: c => { const to = c.town(c.a); return to && { q: home(c), to,
-      say: { other: home(c).id, orel: rel(c.a, home(c)), to: to.name } }; }, chance: (c, p) => .2 + .25 * c.V(p.q, 'piety'),
+      say: { other: home(c).id, orel: rel(c.a, home(c)), again: c.w.info.rel === rel(c.a, home(c)), to: to.name } }; }, chance: (c, p) => .2 + .25 * c.V(p.q, 'piety'),
       onOk: (c, f, p) => { c.move(c.a, p.to.name, p.to.holder); c.move(p.q, p.to.name, p.to.holder); return {}; } },
     { id: 'Sect', can: c => (c.w.crowd || 0) >= 25, score: c => 1.1, chance: () => .95, onOk: c => crowd(c, Math.floor(c.w.crowd * .6)) },
   ],

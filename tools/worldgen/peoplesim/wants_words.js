@@ -19,7 +19,8 @@ function bits(f, x) {
     akin: f.other ? kin(a, f.other) || (a.spouse === f.other ? ((x.P(f.other) || {}).sex === 'F' ? 'wife' : 'husband') : null) : null, akinOr: 'kin', tk: kin(a, f.target) || 'parent',
       tkin: f.other ? kin(t, f.other) : null, ofkids: ids.length === 1 ? kin(a, ids[0]) : 'children' };
 }
-const say = fn => (f, x) => { const n = bits(f, x), t = fn(f, n, x), s = t && f.since && /Elders|Night|Ask|Leader|Letter/.test(f.verb) ? `${n.A} had moved to ${f.since} by then. ${CAP(t)}`
+const say = fn => (f, x) => { const n = bits(f, x), t = fn(f, n, x), s = t && f.since && /^(leaveM|getCh|winB|findP)\w*(Elders|Night|Ask|Leader|Letter)/.test(f.verb)
+  ? `${n.A} had moved to ${f.since} by then. ${CAP(t)}`
   : t; return s && CAP(s.replace(/\s+/g, ' ').trim()); };
 
 /* what the last failure, or the lack of means, has to do with what they do now */
@@ -49,11 +50,12 @@ const WHY = {
   blood: (f, n) => `${n.A} could not go on living with the one who had gone for ${n.a.his} own ${n.akin || 'kin'} with a blade, and wanted the marriage ended`,
   table: (f, n, x) => `${n.A} was married to ${n.T}, and ${n.t.his} ${n.kinOf(f.target, f.killer) || 'kin'} ${n.s(f.killer)} had turned a blade on ${n.a.his} ${n.akin
     || 'kin'} ${n.o}. ${n.A} could not sit at that family's table any longer`,
-  child: (f, n) => [`with their ${n.akin || 'child'} ${n.o} dead, ${n.A} could not bear the house or ${n.T} in it, and wanted to go`,
+  child: (f, n) => [`with their ${n.akin || 'child'} ${n.o} dead, ${n.A} could not bear to go on living with ${n.T}, and wanted to go`,
     `${n.A} held ${n.T} to blame for not keeping their ${n.akin || 'child'} ${n.o} safe, and no longer wanted to be married to ${n.t.him}`][n.v(2)],
   exile: (f, n) => `to go on being married to ${n.T}, ${n.A} would have had to leave ${n.P} and live among ${f.dest || 'strangers'}. ${CAP(n.a.he)} wanted to stay, and to be free of the marriage`,
   ruin: (f, n) => `${n.T} had never asked ${n.A} before risking what belonged to them both. ${CAP(n.a.he)} wanted to leave before the house went too`,
-  affair: (f, n) => `everyone at ${n.P} knew about ${n.T} and ${n.o}, and ${n.A} did not want to be pitied in ${n.a.his} own street. ${CAP(n.a.he)} wanted the marriage over`,
+  affair: (f, n, x) => `${f.because != null && x.facts[f.because].place !== n.P ? `word of it reached ${n.P}, and everyone there`
+    : `everyone at ${n.P}`} knew about ${n.T} and ${n.o}, and ${n.A} did not want to be pitied in ${n.a.his} own street. ${CAP(n.a.he)} wanted the marriage over`,
   love: (f, n) => `${f.heard ? `${n.A} had loved ${n.o} before the match with ${n.T} was made` : `by then ${n.A} was married to ${n.T}, but ${n.a.he} had loved ${n.o} first`}, and had not ` +
     `stopped. ${CAP(n.a.he)} wanted to be free of it`,
 };
@@ -61,7 +63,7 @@ const STAKE = {
   children: (f, n) => `. But there ${n.crowd ? `were ${n.crowd} children` : `${n.many ? 'were their children' : 'was their child'} ${n.kids}`} to think of, and whoever left might lose ` +
     `${n.many ? 'them' : 'the child'}`, leader: (f, n) => `. But ${n.T} led the house, and few would take ${n.a.his} side`,
   nowhere: (f, n) => `. But ${n.a.he} had no family living anywhere else, and nowhere to go`,
-  years: (f, n) => `, after ${f.years} years of marriage`,
+  years: (f, n) => `, after ${f.years} years together`,
   tie: (f, n) => `. But the match had been made to bind ${f.tie} to ${f.tied}, and it would not be ${n.a.his} loss alone`, none: () => '' };
 
 const W = {
@@ -138,8 +140,9 @@ const W = {
 const the = w => w.replace(/^an? /, 'the ').replace(/ (over the river|on the ridge|cut in the rock|between the islands|for the games|for watching the stars)$/, '');
 const PARTS = { cistern: ['only the marks were on the rock', 'the first chamber was cut', 'it was half cut', 'little was left to cut'], hillside: ['only the lowest wall was in',
   'the first terrace held', 'half the slope was done', 'little was left to do'],
-  other: ['only the footings were in', 'the walls were knee high', 'it stood half built', 'little was left to do'] };
-const partOf = f => PARTS[(/cistern|hillside/.exec(f.what || '') || ['other'])[0]][f.part || 0];
+  stilt: ['only the first posts were in', 'the first span was up', 'it stood half built', 'little was left to do'], other: ['only the footings were in', 'the walls were knee high',
+    'it stood half built', 'little was left to do'] };
+const partOf = f => PARTS[(/cistern|hillside|stilt/.exec(f.what || '') || ['other'])[0]][f.part || 0];
 const own = (f, n) => (f.rel ? `${n.a.his} ${f.rel}` : n.o), any = (n, l) => l[n.v(l.length)], far = f => (f.first && f.id % 2 ? `. By the end of that year ${partOf(f)}` : '');
 const AFTERB = { Patron: () => `with nobody to pay for it,`, Town: () => `with so few hands,`, Land: () => `with the land out of reach,`, Hands: n => `once ${n.a.he} could walk again,`,
   Coin: () => `with no coin left,`, Cheap: () => '' };
@@ -170,7 +173,7 @@ Object.assign(W, {
     [`${n.o} said ${n.P} had managed without one until now.`,
     `${n.o} would pay if it carried ${n.o}'s own name, and ${n.A} would not have that.`, `${n.o} laughed, and then saw that ${n.a.he} meant it, and still said no.`])}`,
   buildTownOk: (f, n) => `${leadB(f, n)}${n.A} ${any(n, [`asked every household at ${n.P} for two days' work, and most of them came`,
-    `went from door to door at ${n.P}, and by autumn half the town was carrying stone`])}${far(f)}.`,
+    `went from door to door at ${n.P}, and by autumn half the town was carrying ${/stilt|boat/.test(f.what) ? 'timber' : 'stone'}`])}${far(f)}.`,
   buildTownNo: (f, n) => `${leadB(f, n)}${n.A} ${any(n, [`asked every household at ${n.P} for two days' work, and a handful came`,
     `went from door to door at ${n.P} asking for hands. People had their own fields to see to`])}.`,
   buildLandOk: (f, n) => `${leadB(f, n)}${n.A} sold land that should have gone to ${n.a.his} ${n.akin || 'heir'} ${n.o}, who did not forgive it${far(f)}.`,
@@ -178,17 +181,18 @@ Object.assign(W, {
   buildHandsOk: (f, n) => `${leadB(f, n)}${n.A} ${f.helped ? 'worked through the winter beside anyone who would come' : 'went to work on it alone, and did what one pair of hands could'}${far(f)}.`,
   buildHandsNo: (f, n) => `${leadB(f, n)}${n.A} went up to work on it${f.helped ? '' : ' alone'}. ${f.fatal ? `A stone slipped, and ${n.A} died there, with ${the(f.what)} unfinished.`
     : `A stone slipped, and ${n.a.he} was months mending.`}`,
-  buildCheapOk: (f, n) => `${leadB(f, n)}${n.A} filled the rest with rubble where there should have been cut stone, and told nobody.`,
+  buildCheapOk: (f, n) => `${leadB(f, n)}${n.A} ${/stilt|boat/.test(f.what) ? 'finished it with green timber where there should have been seasoned'
+    : 'filled the rest with rubble where there should have been cut stone'}, and told nobody.`,
   buildCoinNo: (f, n) => `${leadB(f, n)}${n.A} put the last of ${n.a.his} coin into it, and was cheated on the stone.`, buildCheapNo: (f, n) => `${leadB(f,
     n)}${n.A} tried to do the rest with rubble, and had to pull it down again.`,
   buildStands: (f, n) => `${any(n, [`${n.A} saw ${the(f.what)} finished`, `${the(f.what)} was finished, and stood`])}.${f.named ? ` People at ${n.P} called it after ${f.named}.` : ''}`,
-  buildFell: (f, n) => `${the(f.what)} at ${n.P} came down${f.cheap ? ' where the rubble was' : ''}, and ${f.dead} people died under it.`,
+  buildFell: (f, n) => `${the(f.what)} at ${n.P} came down${f.cheap ? (/stilt|boat/.test(f.what) ? ' where the green timber was' : ' where the rubble was') : ''}, and ${f.dead} people died under it.`,
   buildGaveUp: (f, n) => `${leadB(f, n)}${n.A} gave it up. ${f.part ? any(n, [`${CAP(the(f.what))} was left as it stood, and people took stone from it.`,
     `What there was of it stayed there, half a promise, for anyone to see.`]) : `What there was of it can still be seen at ${n.P}.`}`,
 });
 /* ---- wanting to be believed (wants_believed.js) ---- */
 const SEEN = { water: 'the water coming back', fire: 'the town burning', sick: 'the sick lying in rows', fall: 'strangers in the streets', hungry: 'empty bins and a dry field' };
-const AFTERV = { Market: n => `laughed at in the market,`, Leader: n => `told to keep quiet,`, Fast: n => `as soon as ${n.a.he} could stand,`,
+const AFTERV = { Market: n => `laughed at in the market,`, Leader: () => `turned away there,`, Fast: n => `as soon as ${n.a.he} could stand,`,
   Family: n => `with ${n.a.his} own family against ${n.a.him},` };
 const leadV = (f, n) => (f.after && AFTERV[f.after] ? AFTERV[f.after](n) + ' ' : '');
 Object.assign(W, {
@@ -205,8 +209,10 @@ Object.assign(W, {
   believedFastOk: (f, n) => `${leadV(f, n)}${n.A} sat down in the market and would not eat until people listened. By the ninth day about ${f.followers} were sitting there too.`,
   believedFastNo: (f, n) => `${leadV(f, n)}${n.A} sat down in the market and would not eat until people listened. ${any(n, [`On the sixth day ${n.a.he} was carried home.`,
     `Somebody's grandmother brought soup on the fourth day, and ${n.a.he} ate it.`, `It rained, and after three days there was nobody left to see.`])}`,
-  believedFamilyOk: (f, n) => `${leadV(f, n)}${n.A} begged ${n.a.his} ${f.orel} ${n.o} to leave with ${n.a.him}, and the two of them shut the house and went to ${n.to}.`,
-  believedFamilyNo: (f, n) => `${leadV(f, n)}${n.A} begged ${n.a.his} ${f.orel} ${n.o} to leave with ${n.a.him}. ${n.o} ${any(n, ['had a house there and a living, and would not',
+  believedFamilyOk: (f, n) => `${leadV(f, n)}${n.A} ${f.again ? `had married again, and begged ${n.a.his} new` : `begged ${n.a.his}`} ${f.orel} ${n.o} to leave with ${n.a.him}, and the two ` +
+    `of them shut the house and went to ${n.to}.`,
+  believedFamilyNo: (f, n) => `${leadV(f, n)}${n.A} ${f.again ? `had married again, and begged ${n.a.his} new` : `begged ${n.a.his}`} ${f.orel} ${n.o} to leave with ${n.a.him}. ${n.o} ` +
+    `${any(n, ['had a house there and a living, and would not',
     'wept, and would not', `said that one of them had to stay sane`])}.`,
   believedSectOk: (f, n) => `those who believed ${n.A}, about ${f.followers} by now, began to meet apart from the rest, and kept a faith of their own.`,  believedSectNo: (f,
     n) => `those who believed ${n.A} met once, quarrelled over what it meant, and did not meet again.`,
@@ -227,7 +233,8 @@ const AFTERG = { House: n => `with no help from ${n.a.his} own side,`, Track: n 
 const AFTERS = { Healer: n => `when that did nothing,`, Mage: n => `with the coin gone and no change,`, Shrine: n => `when there was no sign,`, Herb: n => `when it did no good,`, Carry: n => `` };
 const led = (T, f, n) => (f.after && T[f.after] && T[f.after](n) ? T[f.after](n) + ' ' : '');
 const sick = (f, n) => `${n.a.his} ${f.rel || n.tk}`;
-Object.assign(W, {  leaveMarriageElse: (f, n) => `the two of them were parted in the end by other things.`, goToLoveElse: (f, n) => `before ${n.a.he} had gone, ${n.A} married someone else.`,
+Object.assign(W, {  leaveMarriageElse: (f, n) => `the marriage ended before ${n.A} had found a way to end it. Nobody wrote down how.`,
+  leaveMarriageLeft: (f, n) => `it was ${n.T} who left in the end, and married someone else.`, goToLoveElse: (f, n) => `before ${n.a.he} had gone, ${n.A} married someone else.`,
   getChildrenElse: (f, n) => `${n.T} died, and there was nobody left to ask.`, winBackSpouseElse: (f, n) => `${n.A} married someone else, and stopped asking.`,
   findParentElse: (f, n) => `as it fell out, the two of them came to live in the same town, and met in the street.`,
   buildCutShort: (f, n) => `${n.A} died with ${the(f.what)} unfinished.`, leaveMarriageCutShort: (f, n) => `${n.A} died still married to ${n.T}.`, getBackCutShort: (f,
@@ -259,7 +266,7 @@ Object.assign(W, {  leaveMarriageElse: (f, n) => `the two of them were parted in
 
   saveThemWanted: (f, n) => `${n.T} fell sick with it. ${n.A} would not sit by and watch ${n.t.him} die.`,
   saveThemHealerOk: (f, n) => `${led(AFTERS, f, n)}${n.A} fetched the healer, who sat up three nights with ${n.T}. On the fourth ${n.t.he} asked for food.`,
-  saveThemHealerNo: (f, n) => `${led(AFTERS, f, n)}${n.A} fetched the healer, who had forty others to see, and left a powder.`,
+  saveThemHealerNo: (f, n) => `${led(AFTERS, f, n)}${n.A} fetched the healer. The healer had forty others to see, and could only leave a powder.`,
   saveThemMageOk: (f, n) => `${led(AFTERS, f, n)}${n.A} paid the mage ${n.o} ${num(f.amount)} coin to come, and whatever ${n.o} did in that room, ${n.T} got up from it.`,
   saveThemMageNo: (f, n) => `${led(AFTERS, f, n)}${n.A} paid the mage ${n.o} ${num(f.amount)} coin to come. ${n.o} worked all night, took the coin, and ${n.T} was no better.`,
   saveThemShrineOk: (f, n) => `${led(AFTERS, f, n)}${n.A} knelt at the shrine until ${n.a.his} knees bled. When ${n.a.he} came home ${n.T} was sitting up.`,

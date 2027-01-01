@@ -42,7 +42,7 @@ const leaveMarriage = {
   ready: (a, t, c) => !!t && a.spouse === t.id && !t.died,
   starts: (w, c) => { const a = c.P(w.who), o = c.P(w.other); w.shun = (c.W.facts[w.cause] || {}).place; /* nobody runs to the town they are running from */
     if (w.reason === 'love') { a.lovedOnce = true; if (c.V(o, 'honour') * c.wr() > .35) c.alone(o, 5); } }, /* the other may wait a while */
-  over: (a, t, w, c) => (!t || t.died ? 'Widowed' : a.spouse !== t.id ? true : null),
+  over: (a, t, w, c) => (!t || t.died ? 'Widowed' : a.spouse !== t.id ? (c.HELP.married(t) ? 'Left' : true) : null),
   stake: (a, t, c, reason) => { const kids = c.small(a, t), staying = reason === 'exile'; if (kids.length) return { stake: 'children', kids: kids.map(k => k.id) };
     if (c.fac(t) && c.fac(t).leader === t.id) return { stake: 'leader' }; if (!c.shelter(a) && !staying) return { stake: 'nowhere' };
     const n = c.years(a, t), m = c.match(a, t), side = r => (m && m.snap && m.snap[r] && m.snap[r].faction); /* whose match it was, as it stood that day */

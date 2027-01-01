@@ -15,6 +15,7 @@ Years 300–450, person by person: the engine (sim.js), the goal modules that ad
 - `words.js`, `words_more.js`: one plain line per verb. `data.js`: everything that differs between peoples. `knobs.js`: sliders, multipliers where 1 = normal.
 - `names.js`: the name a person had at the time of a fact. `chains.js`: tells a chain of linked facts as a story; says only what the record holds.
 - `causes.js`: runs once the history is over and links events to the earlier event the record already ties them to (`cause`, `linked`: because or after). No match, no link.
+- `goals_wants.js`: runs wants: a reason from someone's own life, several ways to get it, a failed try changes the next. The wants are data (`wants_*.js`), their sentences are in `wants_words.js`.
 - `coherence.js`: things that must never happen. `audit.js`: many worlds, with targets Laz set.
 
 ## Writing a module

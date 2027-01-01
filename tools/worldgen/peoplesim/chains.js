@@ -148,7 +148,7 @@ function teller(W, h) {
         return double(id) ? name : given(id); }
       const before = all.slice(0, at); /* the sentence may have said who they are already */
       if (/\b(children|child) (\u0001[^\u0002]+\u0002(, | and ))*$/.test(before)) { cast.set(id, name); said.add(id); out.news.push({ id, tie: 'child' }); return given(id); }
-      if (/\b(his|her|their|whose) (mother|father|sister|brother|daughter|son|wife|husband|kin) $|\bmarried to $/.test(before)) { cast.set(id, name); said.add(id); out.news.push({ id,
+      if (/\b(his|her|their|whose) (?:new )?(mother|father|sister|brother|daughter|son|wife|husband|kin) $|\bmarried to $/.test(before)) { cast.set(id, name); said.add(id); out.news.push({ id,
         tie: 'kin' }); return name; }
       let tie = null; /* the closest tie wins: "Lihuna's daughter" before "Liwoa's sister" */
       const near = k => /^(mother|father|daughter|son|wife|husband)$/.test(k) ? 0 : /^(sister|brother)$/.test(k) ? 1 : 2;
