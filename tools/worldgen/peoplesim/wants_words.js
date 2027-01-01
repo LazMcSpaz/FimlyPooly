@@ -123,7 +123,8 @@ const W = {
   winBackSpouseAskNo: (f, n) => `${lead(f, n)}${n.A} went to ${n.to}${f.moved ? ', where ' + n.T + ' had moved,' : ''} and asked ${n.T} to come back. ${n.T} said no.`,
   winBackSpouseLetterOk: (f, n) => `${lead(f, n)}${n.A} wrote to ${n.T} at ${n.to}, and the letter did what talking had not: ${n.t.he} came.`,
   winBackSpouseLetterNo: (f, n) => `${lead(f, n)}${n.A} wrote to ${n.T} at ${n.to}, and had no answer.`,
-  winBackSpouseWaitOk: (f, n) => `${n.A} left the door unbarred and waited, and one day ${n.T} came back through it.`,
+  winBackSpouseWaitOk: (f, n) => `${n.A} left the door unbarred and waited. ${any(n,
+    [`${n.T} had been a guest at someone else's table long enough, and one day came back through it.`, `${n.T} had found it no easier to be alone, and one day came back through it.`])}`,
   winBackSpouseWaitNo: (f, n) => `${n.A} waited, and ${n.T} did not come.`,
   winBackSpouseGaveUp: (f, n) => [`${n.A} let ${n.T} go.`, `${n.A} stopped asking.`][n.v(2)],
   winBackSpouseLate: (f, n) => `${n.T} died with nothing settled between them.`,
@@ -148,11 +149,12 @@ const W = {
 };
 /* ---- building something (wants_build.js) ---- */
 const the = w => w.replace(/^an? /, 'the ').replace(/ (over the river|on the ridge|cut in the rock|between the islands|for the games|for watching the stars)$/, '');
-const PARTS = { cistern: ['only the marks were on the rock', 'the first chamber was cut', 'it was half cut', 'little was left to cut'], hillside: ['only the lowest wall was in',
+const PARTS = { bridge: ['only the footings were in', 'the first arch was up', 'it reached halfway across', 'little was left to do'],
+   cistern: ['only the marks were on the rock', 'the first chamber was cut', 'it was half cut', 'little was left to cut'], hillside: ['only the lowest wall was in',
   'the first terrace held', 'half the slope was done', 'little was left to do'],
   stilt: ['only the first posts were in', 'the first span was up', 'it stood half built', 'little was left to do'], other: ['only the footings were in', 'the walls were knee high',
     'it stood half built', 'little was left to do'] };
-const partOf = f => PARTS[(/cistern|hillside|stilt/.exec(f.what || '') || ['other'])[0]][f.part || 0];
+const partOf = f => PARTS[(/cistern|hillside|stilt|bridge/.exec(f.what || '') || ['other'])[0]][f.part || 0];
 const own = (f, n) => (f.rel ? `${n.a.his} ${f.rel}` : n.o), any = (n, l) => l[n.v(l.length)], far = f => (f.first && f.id % 2 ? `. By the end of that year ${partOf(f)}` : '');
 const AFTERB = { Patron: () => `with nobody to pay for it,`, Town: () => `with so few hands,`, Land: () => `with the land out of reach,`, Hands: n => `once ${n.a.he} could walk again,`,
   Coin: () => `with no coin left,`, Cheap: () => '' };
@@ -168,6 +170,8 @@ Object.assign(W, {
     siege: f.rel ? any(n, [`${n.A} believed ${own(f, n)} would be living if anyone had seen ${f.foe || 'the enemy'} coming, and wanted ${f.what}`, `${n.A} had buried ${own(f,
       n)}, and wanted ${f.what}, so that ${n.P} would have a day's warning the next time`])
       : `nobody at ${n.P} had seen ${f.foe || 'the enemy'} coming, and ${n.A} wanted ${f.what} before they came again`,
+    ill: any(n, [`${n.A} had nursed ${own(f, n)} in a room with four others asleep in it, and wanted ${f.what} at ${n.P}`,
+      `${n.A} had carried ${own(f, n)} from door to door, and nobody would open. ${CAP(n.a.he)} wanted ${f.what}`]),
     sick: `${n.A} believed it was the water that had killed ${own(f, n)}, and wanted ${f.what}`, fire: `there had been too little water to fight it with. ${n.A} wanted ${f.what} before the next one`,
     hungry: f.kids && f.kids.length ? `${n.A} had put ${n.kids} to bed hungry that winter, and wanted ${f.what} so as never to do it again`
       : `${n.A} had seen ${n.P} go short, and wanted ${f.what} against the next bad year`,
@@ -254,7 +258,7 @@ Object.assign(W, {  leaveMarriageElse: (f, n) => `the marriage ended before ${n.
   findParentElse: (f, n) => `as it fell out, the two of them came to live in the same town, and met in the street.`,  ...Object.fromEntries(['build', 'leaveMarriage', 'getBack', 'believed',
     'getChildren', 'winBackSpouse', 'goToLove', 'findParent', 'saveThem', 'clearDebt', 'beBest', 'keepQuiet']
     .map(k => [k + 'SetAside', (f, n) => `other things took ${n.A} away from it, and it was never settled.`])),  buildLeft: (f,
-      n) => `${n.A} lived elsewhere by then, and ${the(f.what)} was left as it stood.`,
+      n) => `${n.A} had moved to ${f.lives}, and ${the(f.what)} was left as it stood.`,
   buildCutShort: (f, n) => `${n.A} died with ${the(f.what)} unfinished.`, leaveMarriageCutShort: (f, n) => `${n.A} died still married to ${n.T}.`, getBackCutShort: (f,
     n) => `${n.A} died without ever getting ${GOODS[f.thing]} back.`,
   believedMoved: (f, n) => `${n.A}'s household moved away to ${f.lives}, and the warning went with them.`,

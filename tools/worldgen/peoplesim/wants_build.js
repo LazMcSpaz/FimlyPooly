@@ -5,7 +5,8 @@ const DONE = 2.4;
 /* what would have stopped it, by people */
 const THING = {
   drowned: { Horaro: 'a sea wall', '*': 'a stone bridge over the river' }, lostAtSea: { '*': 'a lighthouse' }, storm: { Horaro: 'a new harbour', '*': 'a sea wall' },
-  siege: { '*': 'a watch-tower on the ridge' }, sick: { '*': 'a cistern cut in the rock' }, fire: { '*': 'a cistern cut in the rock' },
+  siege: { '*': 'a watch-tower on the ridge' }, sick: { '*': 'a cistern cut in the rock' },
+  ill: { '*': 'a house for the sick' }, sea: { '*': 'a sea wall' }, fire: { '*': 'a cistern cut in the rock' },
   hungry: { Horaro: 'a great boat-house', Roduro: 'a terraced hillside', '*': 'a covered market' }, childless: { Roduro: 'a great hall', Horaro: 'a stilt-walk between the islands',
     Qotiro: 'a sun-stair', Tadoro: 'a library' } };
 const thing = (why, people) => THING[why][people] || THING[why]['*'];
@@ -18,10 +19,12 @@ function whyBuild(f, c) {
   const out = [], { P, V } = c, there = (p, pl) => c.free(p) && c.grown(p) && p.place === pl && !c.leaderish(p);
   /* one loss, one of the family, one thing wanted over it */
   const has = (pl, what) => c.W.facts.some(g => g.verb === 'greatWorkDone' && g.place === pl && g.what === what) || c.W.wants.some(w => w.at === pl && w.info.what === what);
-  const add = (p, why, o) => { const what = thing(why, p.people); if (!has(f.place, what)) out.push({ p: p.id, about: null, at: f.place, reason: why, ...o, info: { what, ...(o.info || {}) } }); };
+  const add = (p, why, o) => { const what = thing(f.coastal ? 'sea' : why, p.people);
+    if (!has(f.place, what)) out.push({ p: p.id, about: null, at: f.place, reason: why, ...o, info: { what, ...(o.info || {}) } }); };
   if (LOSS[f.verb]) { const d = P(f.actor); /* one of the family, whoever cares most */
     const kin = d ? [...d.parents, ...d.children, d.spouse].filter(Boolean).map(P).filter(p => there(p, f.place)).sort((x, y) => V(y, 'kin') - V(x, 'kin')) : [];
-    if (kin[0]) add(kin[0], LOSS[f.verb], { other: d.id, info: { rel: rel(kin[0], d), foe: f.tfac }, pull: f.verb === 'diedInSiege' ? .14 : .45 }); }
+    if (kin[0]) add(kin[0], f.verb === 'diedOfSickness' && /cough|sweat|sleep/.test(f.what || '') ? 'ill' : LOSS[f.verb], /* bad water is blamed for a flux or a fever only */
+      { other: d.id, info: { rel: rel(kin[0], d), foe: f.tfac }, pull: f.verb === 'diedInSiege' ? .14 : .45 }); }
   if (TOWN[f.verb] && f.place) { const p = c.alive().filter(p => there(p, f.place) && (!f.tfac || p.faction === f.tfac) && p.coin > 20 * c.DAY * 10).sort((x, y) => V(y, 'mercy') + V(y,
     'order') - V(x, 'mercy') - V(x, 'order'))[0];
     if (p) add(p, TOWN[f.verb], { info: { foe: f.fac, kids: f.verb === 'badHarvest' ? p.children.map(P).filter(k => k && !k.died && !c.grown(k)).map(k => k.id) : undefined },

@@ -207,7 +207,7 @@ function teller(W, h) {
       const c = W.facts[f.cause], sides = c ? [c.fac, c.tfac, c.ofac].filter(Boolean) : [];
       const known = !out.length || sides.includes(f.fac) || sides.includes(f.tfac) || peopleOf(f).some(id => had.has(id)) || ctx.news.some(x => x.tie) || !peopleOf(f).length;
       if (c && hidden(c) && !told.has(c.id) && !(chosen && !out.length)) s += ' Nobody knew why.';
-      const back = y != null && f.want && /^(clearDebt|beBest|keepQuiet)Wanted$/.test(f.verb); /* these look back at the event just told */
+      const back = y != null && f.want && /^(clearDebt|beBest|keepQuiet|leaveMarriage)Wanted$/.test(f.verb); /* these look back at the event just told */
       const when = back ? '' : y == null ? `In ${f.y}, ` : f.y === y ? '' : f.y === y + 1 ? (turn++ % 2 ? 'A year later, ' : 'The next year, ') : `In ${f.y}, `;
       const where = c && !known && f.place && !s.includes(f.place) ? (f.place === place ? `also at ${f.place}, ` : `over at ${f.place}, `) : '';
       const lead = when + where + (!out.length && f.place && !s.includes(f.place) ? `at ${f.place}, ` : ''), low = LOWER.test(s) || plainStart ? s[0].toLowerCase() + s.slice(1) : s;

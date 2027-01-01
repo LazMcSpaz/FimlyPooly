@@ -104,6 +104,6 @@ const rnd = HELP.dice(10141, 1); /* this module's own dice (decision 0003); the 
   // ripples for what ambitions leave behind (registered with the ripples file if present)
   EXT.ambitionRipples = {
     greatWorkDone: f => ({ verb: 'buildHall', what: /bridge|walk|road/.test(f.what) ? f.what.replace(/ over the river| between the islands/,
-      '') : /cistern|well/.test(f.what) ? 'a well-house' : /hall|library|market|boat-house/.test(f.what) ? f.what : 'a hall' }),
+      '') : /cistern|well/.test(f.what) ? 'a well-house' : /hall|library|market|boat-house|house for the sick/.test(f.what) ? f.what : 'a hall' }),
   };
 })();
