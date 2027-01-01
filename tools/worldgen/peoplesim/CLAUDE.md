@@ -13,6 +13,7 @@ Years 300–450, person by person: the engine (sim.js), the goal modules that ad
 - `goals_*.js`: modules, run inside sim.js in the order `order.js` lists. A new module must be added to order.js (the check script fails otherwise).
 - `helpers.js`: one shared answer per shared question (decision 0008).
 - `words.js`, `words_more.js`: one plain line per verb. `data.js`: everything that differs between peoples. `knobs.js`: sliders, multipliers where 1 = normal.
+- `names.js`: the name a person had at the time of a fact. `chains.js`: tells a chain of linked facts as a story; says only what the record holds.
 - `coherence.js`: things that must never happen. `audit.js`: many worlds, with targets Laz set.
 
 ## Writing a module

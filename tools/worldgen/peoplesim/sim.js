@@ -1162,6 +1162,8 @@ const out = render(W, { P, full, age, PEOPLES, SEED, START, END, EXTRA: require(
 fs.writeFileSync(`${__dirname}/out/timeline_${SEED}.md`, out.md);
 fs.writeFileSync(`${__dirname}/out/log_${SEED}.json`, JSON.stringify(W.facts.map(f => ({ ...f, answersFact: f.answers != null && W.wrongs[f.answers] ? W.wrongs[f.answers].factId : undefined,
   knowers: f.knowers.size, truthKnowers: f.truthKnowers.size, publicIn: [...f.publicIn] })), null, 0));
+fs.writeFileSync(`${__dirname}/out/chains_${SEED}.md`, [`# Linked events as stories, seed ${SEED}`, '',
+  ...require('./chains.js').teller(W, { P, full, age, PEOPLES, SEED, START, END, EXTRA: require('./words_more.js') }).all().map(c => `- ${c.text}\n`)].join('\n'));
 if (BROAD) { /* end state for the game export */
   const nm = id => { const p = W.persons.get(id); return p ? { id, name: full(p), age: age(p), role: p.role, fac: p.faction, alive: !p.died } : null; };
   const st = { seed: SEED, knobs: K, year: W.year, zone: W.zone ? W.zone.zone || null : null, zoneThreat: !!(W.zone && W.zone.rate),

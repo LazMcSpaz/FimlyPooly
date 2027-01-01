@@ -24,6 +24,7 @@ BROAD=1 WATCH=1 node sim.js 3      # detailed history, years 300-450
 
 - **What `sim.js` writes, in `peoplesim/out/`:**
   - `timeline_3.md`: the readable history, with a front page of eras, legends and beasts.
+  - `chains_3.md`: every chain of linked events told as a short story (chains.js).
   - `log_3.json`: the coded event log.
   - `state_3.json`: the end state, with people, factions, places, ruins and the settlement ledger.
 - **Time:** about 5 seconds per world.
@@ -47,6 +48,7 @@ All of these run from `peoplesim/` after a world has been made.
 
 - `node worldstats.js 3`: a few numbers showing what kind of world came out.
 - `node variety.js 3`: the kinds of history, and which grew into chains.
+- `node ../harness/words_free.js out/log_3.json`: a fingerprint of the world without its wording, for changes that touch only how things are said.
 - `node coherence.js 3`: things that should never happen. Add `--list` for details.
 - `node watch_report.js 3`: how varied the quest supply is.
 - `./bench.sh 1 2 3 4`: runs several seeds in parallel and averages the variety numbers.

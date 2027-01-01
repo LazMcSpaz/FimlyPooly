@@ -8,13 +8,15 @@ function render(W, h) {
 
   const { P, full, age } = h;
   let CUR = null;
-  const nm = (id, role) => { const sn = CUR && CUR.snap && CUR.snap[role || 'actor']; if (sn) return `${sn.name} (${sn.faction.replace(/^the /, '')}${sn.leader ? ', leader' : ''})`;
+  const names = require('./names.js').namesOf(W, id => P(id) ? full(P(id)) : '?');
+  const nm = (id, role) => { if (h.REF && P(id)) return h.REF(id); /* chains.js names people itself */
+    const sn = CUR && CUR.snap && CUR.snap[role || 'actor']; if (sn) return `${sn.name} (${sn.faction.replace(/^the /, '')}${sn.leader ? ', leader' : ''})`;
     const p = P(id); return p ? `${full(p)} (${p.faction.replace(/^the /, '')})` : ({ actor: CUR && CUR.fac, target: CUR && CUR.tfac, other: CUR && CUR.ofac }[role || 'actor'] || 'someone'); };
   const rel = (a, b) => { const x = P(a), y = P(b); if (!x || !y) return null; const m = y.sex === 'F'; let r = null; if (x.parents.includes(b)) r = m ? 'mother' : 'father';
     else if (x.children.includes(b)) r = m ? 'daughter' : 'son'; else if (x.spouse === b) r = m ? 'wife' : 'husband';
     else if (x.parents.some(p => y.parents.includes(p))) r = m ? 'sister' : 'brother'; return r && x.name + "'s " + r; };
   const FN = id => (CUR && id === CUR.target && CUR.tfac) || (CUR && id === CUR.other && CUR.ofac) || (CUR && id === CUR.actor && CUR.fac) || (P(id) ? P(id).faction : 'another party');
-  const short = id => { const p = P(id); return p ? full(p) : '?'; };
+  const short = id => h.REF && P(id) ? h.REF(id) : P(id) ? names.at(id, CUR) : '?'; /* the name they had then */
   const FA = f => (f.fac || FN(f.actor)).replace(/^t/, 'T');
   // every sentence starts with a capital, even when it opens with 'someone'
   const L = f => { let s = L0(f); if (typeof s === 'string' && f.choice && f.verb === 'claimPaid') s = s.replace(/\.$/, ', ' + f.choice + '.');
@@ -115,9 +117,11 @@ function render(W, h) {
       case 'murrain': return `A murrain ran through the herds in the ${f.region
         || 'island'}, worst around ${f.place}; ${f.count >= 1000 ? 'thousands' : f.count >= 200 ? 'hundreds' : 'many'} of beasts died.`;
       case 'herdsEaten': return `${FA(f)} slaughtered their herds to get through the famine.`;
-      case 'badHarvest': return f.region && f.region !== 'island' ? `A poor harvest in the ${f.region} of the island, worst around ${f.place}.` : `A poor harvest across the island.`;
+      case 'badHarvest': return f.region && f.region !== 'island' ? `There was a poor harvest in the ${f.region} of the island, worst around ${f.place}.`
+        : `There was a poor harvest across the island.`;
       case 'famine': return f.ended && (f.lasted || 0) < 1 && (f.dead
-        || 0) < 400 ? `A hungry season among ${f.fac}: the stores ran out before the harvest.` : `Famine among ${f.fac}: the stores ran out.`;
+        || 0) < 400 ? `There was a hungry season among ${f.fac}: the stores ran out before the harvest.`
+        : `There was famine among ${f.fac}: the stores ran out.`;
       case 'famineEnd': return `The famine among ${f.fac} ended${(f.lasted || 0) >= 2 ? ' after ' + f.lasted + ' years' : ''}; about ${(+f.amount).toLocaleString('en-US')} people had died or left.`;
       case 'guardsDismissed': return `${f.tfac.replace(/^t/, 'T')} let the ${f.fac.replace(/^the /, '')} guards go.`;
       case 'guardsHired': return `${f.tfac.replace(/^t/, 'T')} hired warriors of ${f.fac} to guard their fields.`;
@@ -190,7 +194,7 @@ function render(W, h) {
     const con = v.con && v.want && WANT[v.want] ? '; ' + v.con + ' wanted ' + WANT[v.want](v.wantT) : '';
     return (v.pro ? v.pro + ' spoke for it and ' : '') + how + con;
   };
-  if (h.lineOnly) return { line: f => { PREV = null; try { return L(f); } catch (e) { return null; } } }; /* the game asks for one fact at a time */
+  if (h.lineOnly) return { line: (f, prev) => { PREV = prev == null ? null : prev; try { return L(f); } catch (e) { return null; } } }; /* the game asks for one fact at a time */
   const VSHOWN = new Set();
   let year = null;
   const md = [`# Generated history, seed ${h.SEED}, years ${h.START}–${h.END}`, '',
