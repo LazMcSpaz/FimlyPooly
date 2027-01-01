@@ -87,7 +87,7 @@ const COSTS = [
   { id: 'dry', echo: 'heals feeds', kind: 'place', t: ['the nearest well tastes of iron', 'the wells around it run low', 'every other well within a day\'s walk has gone dry'] },
   { id: 'barren', echo: 'feeds luck', t: ['one corner of a neighbour\'s field bears nothing', 'a neighbour\'s field bears nothing', 'the next town\'s fields fail instead'] },
   { id: 'hunger', echo: 'feeds', t: ['its keeper is always a little hungry', 'nothing its keeper eats has any taste', 'its keeper starves, whatever they eat, unless someone takes over from them'] },
-  { id: 'blows', echo: 'turnsAway strikes', t: ['its keeper bruises easily', 'whatever it turns aside lands on one of the kin', 'for every harm it turns aside, one of the kin dies'] },
+  { id: 'blows', echo: 'turnsAway', t: ['its keeper bruises easily', 'whatever it turns aside lands on one of the kin', 'for every harm it turns aside, one of the kin dies'] },
   { id: 'stay', echo: 'turnsAway holds heals calls', t: ['its keeper feels ill at ease away from it', `its keeper can't spend a night away from it`,
     'whoever has had the good of it falls sick if they ever move away'] },
   { id: 'lostWay', echo: 'opens finds hides', t: ['its keeper takes wrong turnings', `its keeper can't find the way home alone`, 'one traveller in ten is never seen again'] },

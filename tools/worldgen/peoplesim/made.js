@@ -11,8 +11,10 @@ const CAP = s => s.charAt(0).toUpperCase() + s.slice(1);
 function strength(s, r) { const x = r(), base = x < .4 ? 1 : x < .72 ? 2 : x < .91 ? 3 : 4; return Math.min(5, base + (r() < (s.skill || 0) * .5 ? 1 : 0) + (s.essence
   ? (s.essence.how === 'killed' ? 2 : 1) : 0)); }
 
-/* the value a person stands out by most, high or low (data.js values sit around 1) */
-function manner(e) { const [k, v] = Object.entries(e.vals).sort((a, b) => Math.abs(b[1] - 1) - Math.abs(a[1] - 1))[0]; return { key: k, ...D.MANNER[k][v >= 1 ? 'hi' : 'lo'], high: v >= 1 }; }
+/* one of the three values a person stands out by most, high or low (data.js values sit around 1); the plainest is likeliest */
+function manner(e, r) {
+  const top = Object.entries(e.vals).sort((a, b) => Math.abs(b[1] - 1) - Math.abs(a[1] - 1)).slice(0, 3), [k, v] = weigh(top, x => Math.abs(x[1] - 1), r);
+  return { key: k, ...D.MANNER[k][v >= 1 ? 'hi' : 'lo'], high: v >= 1 }; }
 
 function make(s, r, seen = {}) {
   const need = D.NEEDS[s.verb]; if (!need) return null;
@@ -27,7 +29,7 @@ function make(s, r, seen = {}) {
   const costs = D.COSTS.filter(c => words(c.echo).includes(q) && (!c.kind || (c.kind === 'place') === isPlace)), cost = weigh(costs, c => rare(c.id), r);
   /* a life given willingly pays part of the price */
   const paid = Math.max(1, size - (s.essence && s.essence.willing ? 2 : 0)), heavy = paid <= 2 ? 0 : paid === 3 ? 1 : 2;
-  const wrong = r() < 1 / 12 + .08 * (1 - (s.skill || 0)) ? D.WRONG[q] : null, e = s.essence, m = e ? manner(e) : null;
+  const wrong = r() < 1 / 12 + .08 * (1 - (s.skill || 0)) ? D.WRONG[q] : null, e = s.essence, m = e ? manner(e, r) : null;
   for (const k of [q, form, cost.id]) seen[k] = (seen[k] || 0) + 1;
   const worth = Math.round(10 * size ** 1.5 * Q.wide * (isPlace ? 1.15 : 1) * (1 - .12 * heavy) * (wrong ? .8 : 1)) / 10, tier = D.TIERS.find(t => worth < t[0]);
   const does = Q.does[size - 1](x), here = isPlace ? 'for as long as it is tended' : size >= 4 ? `while it is kept in ${s.place}` : 'in the house where it is kept';
