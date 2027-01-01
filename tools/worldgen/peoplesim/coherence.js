@@ -27,14 +27,14 @@ twice('foundLost', e => e.what); twice('workingFound', e => e.what); twice('lawM
   twice('greatWorkDone', e => e.actor + e.what);
 // two spouses at once: a person marries while their earlier spouse is alive and not released
 const spouse = {};
-for (const e of L) { if (/^(secretAffairLeft|leaveMarriageReleased|leaveMarriageFled)$/.test(e.verb)) { for (const x of [e.actor, e.target]) if (x && spouse[x]) { const y = spouse[x];
+for (const e of L) { if (/^(secretAffairLeft|leaveMarriage(Elders|Kin|Price|Love|Night)Ok)$/.test(e.verb)) { for (const x of [e.actor, e.target]) if (x && spouse[x]) { const y = spouse[x];
   if (spouse[y] === x) delete spouse[y]; delete spouse[x]; } continue;
-  } /* a marriage that ended in life, not death (lives_data.js) */ if (e.verb === 'marry' || e.verb === 'elope' || /Wed$/.test(e.verb)) { for (const [x, y] of [[e.actor,
+  } /* a marriage that ended in life, not death (lives_data.js) */ if (e.verb === 'marry' || e.verb === 'elope' || /^winBackSpouse\w+Ok$/.test(e.verb) || (/Wed$/.test(e.verb) && e.verb !== 'winBackSpouseWed')) { for (const [x, y] of [[e.actor,
   e.target]]) { if (!x || !y) continue; const prev = spouse[x];
   if (prev && prev !== y && P[prev] && (P[prev].died == null || P[prev].died > e.y)) hit('married twice', `${e.y} ${P[x] && P[x].full} (to ${P[prev].full}, alive)`); spouse[x] = y;
   spouse[y] = x; } } }
 // someone said to have left a place keeps acting there within ten years
-const LEFT = /(payDebtFled|clearNameLeft|secretAffairLeft|leaveMarriageFled|rebuildHomeMoved)$/;
+const LEFT = /(payDebtFled|clearNameLeft|secretAffairLeft|leaveMarriageNightOk|rebuildHomeMoved)$/;
 for (const e of L) if (LEFT.test(e.verb)) { const later = L.find(x => x.actor === e.actor && x.y > e.y && x.y <= e.y + 10 && x.place === e.place && !/died|Died/.test(x.verb));
   if (later) hit('left but stayed', `${e.y} ${e.verb} then ${later.y} ${later.verb} at ${e.place}`); }
 // an affair 'both married' when a spouse is already dead

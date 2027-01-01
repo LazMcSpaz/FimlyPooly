@@ -11,8 +11,8 @@ const num = n => WORDNUM[n] || String(n);
 const times = n => n === 1 ? 'again' : (n === 2 ? 'twice' : num(n) + ' times') + ' more';
 const list = a => a.length > 1 ? a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1] : a[0] || '';
 /* openings that lose their capital when something is put in front; anything else may be a name */
-const LOWER = new RegExp('^(The|A|An|At|In|On|By|From|For|After|Since|When|With|Once|Through|Among|About|People|Families|Settlers|Farmers|Travellers|Diggers|Children|Ploughs|'
-  + 'Folk|Beasts|Over|Out|Nobody|No|Every|Everyone|Most|Many|Some|Half|One|Two|Three|Several|'
+const LOWER = new RegExp('^(Because|The|A|An|At|In|On|By|From|For|After|Since|When|With|Once|Through|Among|About|People|Families|Settlers|Farmers|Travellers|Diggers|Children|Ploughs|'
+  + 'There|Folk|Beasts|Cast|Over|Out|Nobody|No|Every|Everyone|Most|Many|Some|Half|One|Two|Three|Several|'
   + 'Other|Fire|Winter|Sickness|Lights|Strange|Word|Raiders|Herders|Riders|Hungry|Neighbours|Work|Famine|Boats|Thieves|Soldiers|They|Nothing|Something)\\b');
 const esc = x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const isP = id => /^p\d/.test(id || '');
@@ -64,6 +64,7 @@ function teller(W, h) {
   const WED = new Map(), pair = (a, b) => a < b ? a + b : b + a; let wedRead = 0;
   const wedBy = f => (a, b) => { for (; wedRead < W.facts.length; wedRead++) { const g = W.facts[wedRead];
       if (/^(marry|matchMade|elope)$/.test(g.verb) && g.actor && g.target && !WED.has(pair(g.actor, g.target))) WED.set(pair(g.actor, g.target), g.id);
+      if (g.verb === 'leaveMarriageLoveOk' || g.verb === 'goToLoveAskOk') WED.set(pair(g.actor, g.other || g.target), g.id);
       if (g.life === 'leaveMarriage' && g.target && !WED.has(pair(g.actor, g.target))) WED.set(pair(g.actor, g.target), -1); }
     const at = a && b ? WED.get(pair(a, b)) : undefined; return at == null ? true : at < f.id ? 'yes' : false; };
 
@@ -73,6 +74,32 @@ function teller(W, h) {
     while (edge.length && keep.size < MOST) { const next = edge.flatMap(i => (kids[i] || []).filter(k => !keep.has(k))); if (!next.length) break;
       const best = next.sort((a, b) => weigh(b) - weigh(a) || a - b)[0]; keep.add(best); edge.push(best); }
     return [...keep].sort((a, b) => a - b).map(i => W.facts[i]);
+  }
+
+  /* a want is its own story: what gave rise to it, every step taken over it, whoever it moved next, and the few things that came of it */
+  const MOST_AFTER = 4;
+  function wantSteps(rootWant, kids) {
+    const own = W.facts.filter(f => f.wantOf === rootWant && !f.quiet), first = own[0], ids = new Set(own.map(f => f.id));
+    if (first.before != null) ids.add(first.before); if (first.because != null) ids.add(first.because);
+    const ours = new Set(own.flatMap(peopleOf)), near = i => !ids.has(i) && !/^settlersCame$/.test(W.facts[i].verb) && peopleOf(W.facts[i]).some(p => ours.has(p)); /* only what comes back to the same people */
+    for (const f of own) if (f.came != null) ids.add(f.came);
+    const edge = own.flatMap(f => kids[f.id] || []).filter(near); let n = 0;
+    while (edge.length && n < MOST_AFTER) { const i = edge.sort((a, b) => a - b).shift(); ids.add(i); n++; edge.push(...(kids[i] || []).filter(near)); }
+    return [...ids].sort((a, b) => a - b).map(i => W.facts[i]);
+  }
+  /* what became of the one who wanted out, from the record of later marriages and deaths */
+  function afterwards(F, told) {
+    const first = F.find(f => f.want); if (!first || first.life !== 'leaveMarriage') return null;
+    const last = F[F.length - 1], out = F.find(f => f.life === 'leaveMarriage' && f.ok && !f.mended);
+    if (!out && first.want && F.find(f => f.reason === 'love') && /GaveUp$/.test(last.verb)) { /* what became of the one they gave up */
+      const o = P(F.find(f => f.reason === 'love').other), m = o && W.facts.find(g => g.id > last.id && g.verb === 'marry' && [g.actor, g.target].includes(o.id));
+      return !o ? null : m ? `${given(o.id)} married someone else in ${m.y}.` : o.died ? `${given(o.id)} never married.` : `${given(o.id)} had still not married in ${W.year}.`; }
+    if (!out) return null;
+    if (last.life === 'findParent' || F.some(f => /^goToLove/.test(f.verb))) return null;
+    const a = P(first.actor), wed = W.facts.find(f => f.id > out.id && f.verb === 'marry' && (f.actor === a.id || f.target === a.id)), he = a.sex === 'F' ? 'She' : 'He';
+    if (F.some(f => /^winBackSpouse\w+Ok$/.test(f.verb)) || out.way === 'Love') return null;
+    if (wed && !told.has(wed.id)) return `${given(a.id)} ${wed.y < last.y ? 'had married' : 'married'} again in ${wed.y}${wed.y < last.y ? '' : `, to ${names.at(wed.actor === a.id ? wed.target : wed.actor, wed)}`}.`;
+    return a.died && !wed ? `${given(a.id)} never married again. ${he} died in ${a.died}.` : null;
   }
 
   /* the recorded reason, as the end of a sentence; null when there is none worth saying here */
@@ -96,7 +123,8 @@ function teller(W, h) {
       if (/^(they|he|she) /.test(w)) return ', because ' + w;
       if (/^(after|for|to|with|as) /.test(w)) return ', ' + w;
       if (/^(no|too little) /.test(w)) return ', having ' + w;
-      if (/^(the|a|an) /.test(w)) return ', because of ' + w; }
+      if (/^the .* (were|was) (weak|strong|hungry|poor)/.test(w)) return ', because ' + w;
+      if (/^(the|a|an) /.test(w)) return /Fail|Failed$/.test(f.verb) ? '<because of ' + w : ', because of ' + w; } /* the reason for trying, not for failing */
     return null;
   }
 
@@ -110,9 +138,12 @@ function teller(W, h) {
       if (!P(id)) return 'someone';
       const aside = t => /^['’]/.test(after) ? '' : /^[.,;:?!)]/.test(after) || !after ? ', ' + t : ', ' + t + ',';
       if (cast.has(id)) { const was = cast.get(id); cast.set(id, name);
-        if (was !== name && !said.has(id) && f.actor === id && f.verb !== 'tradePact') { said.add(id); const wed = name.startsWith(given(id) + ' of') || P(id).house && name.endsWith(P(id).house);
+        if (was !== name && !said.has(id) && !f.want && f.actor === id && f.verb !== 'tradePact') { said.add(id); const wed = name.startsWith(given(id) + ' of') || P(id).house && name.endsWith(P(id).house);
           return P(id).epithet && name.endsWith(P(id).epithet) ? name : wed && P(id).spouse ? given(id) + aside('now ' + name.slice(given(id).length + 1) + ' by marriage') : name; }
         return double(id) ? name : given(id); }
+      const before = all.slice(0, at); /* the sentence may have said who they are already */
+      if (/\b(children|child) (\u0001[^\u0002]+\u0002(, | and ))*$/.test(before)) { cast.set(id, name); said.add(id); out.news.push({ id, tie: 'child' }); return given(id); }
+      if (/\b(his|her|their|whose) (mother|father|sister|brother|daughter|son|wife|husband|kin) $|\bmarried to $/.test(before)) { cast.set(id, name); said.add(id); out.news.push({ id, tie: 'kin' }); return name; }
       let tie = null; /* the closest tie wins: "Lihuna's daughter" before "Liwoa's sister" */
       const near = k => /^(mother|father|daughter|son|wife|husband)$/.test(k) ? 0 : /^(sister|brother)$/.test(k) ? 1 : 2;
       const ties = [...cast.keys()].reverse().map(o => ({ o, k: kinWord(P, o, id, wedBy(f)) })).filter(t => t.k).sort((a, b) => near(a.k) - near(b.k));
@@ -140,15 +171,15 @@ function teller(W, h) {
     return p.died ? p.died >= last.y && p.died - last.y <= 3 ? `${nm(a)} died ${p.died === last.y ? 'that same year' : 'in ' + p.died}.` : null : null;
   }
 
-  function tell(root, kids) {
-    const F = steps(root, kids), cast = new Map(), told = new Map(), out = [], ctx = { sides: new Set(), news: [] }; const things = new Set(); let y = null, place = null, turn = 0;
+  function tell(root, kids, chosen) {
+    const F = chosen || steps(root, kids), cast = new Map(), told = new Map(), out = [], ctx = { sides: new Set(), news: [] }; const things = new Set(); let y = null, place = null, turn = 0;
     for (let i = 0; i < F.length; i++) { const f = F[i]; if (told.has(f.id)) continue;
-      const fold = F.slice(i).filter(g => g.verb === f.verb && g.cause === f.cause && !told.has(g.id)); /* the same thing following from the same cause */
+      const fold = F.slice(i).filter(g => !(f.want && g !== f) && g.verb === f.verb && g.cause === f.cause && !told.has(g.id)); /* the same thing following from the same cause */
       let s = null;
       if (fold.length > 1 && f.verb === 'diedInSiege') { ctx.news = []; fold.forEach(g => told.set(g.id, 1));
         s = 'Among the dead ' + (fold.length > 1 ? 'were ' : 'was ') + list(fold.map(g => '\u0001' + g.actor + '\u0002')) + '.'; }
       else { s = words.line(f, i && F[i - 1].id === f.cause ? f.cause : null); told.set(f.id, 1);
-        const again = F.slice(i + 1).filter(g => g.verb === f.verb && g.actor === f.actor && g.target === f.target && g.place === f.place && g.ok === f.ok && g.actor && !(kids[g.id] || []).length);
+        const again = F.slice(i + 1).filter(g => !f.want && g.verb === f.verb && g.actor === f.actor && g.target === f.target && g.place === f.place && g.ok === f.ok && g.actor && !(kids[g.id] || []).length);
         if (s && again.length) { again.forEach(g => told.set(g.id, 1)); 
           const more = `${times(again.length)} ${again[again.length - 1].y === f.y ? 'that year' : 'by ' + again[again.length - 1].y}.`;
           s = /;|, and /.test(s) ? s + ' The same happened ' + more : s.replace(/\.$/, '') + ', and ' + more;
@@ -156,7 +187,8 @@ function teller(W, h) {
       if (!s) continue; ctx.news = [];
       told.fresh = !!(i && F[i - 1].id === f.cause);
       const why = reason(f, told, s), had = new Set(cast.keys()); if (why) s = why[0] === '<' ? CAP(why.slice(1)) + ', ' + s : s.replace(/\.$/, '') + why + '.';
-      s = people(s, f, cast, ctx);
+      const plainStart = f.want && !/^\u0001/.test(s) && !/^[^ ]*\u0001/.test(s); /* a want's sentence opening on a reason, not on a name */
+      s = people(s, f, cast, ctx); if (f.want) s = s.replace(/([.!?] )([a-zʻ])/g, (m, a, b) => a + b.toUpperCase());
       for (const id of cast.keys()) for (const nme of names.all(id)) if (nme !== cast.get(id) || had.has(id)) /* names written inside older words */
         if (had.has(id) && nme !== given(id) && !(f.epithet && nme.endsWith(f.epithet))) s = s.replace(new RegExp(esc(nme) + '(?! House)', 'g'), x => s.includes('now ' + x) ? x : given(id));
       if (f.verb === 'killHidden') s += f.shown && f.shown !== f.actor && P(f.shown)
@@ -166,19 +198,22 @@ function teller(W, h) {
       s = second(number(s).replace(/^By now /, ''), things);
       const c = W.facts[f.cause], sides = c ? [c.fac, c.tfac, c.ofac].filter(Boolean) : [];
       const known = !out.length || sides.includes(f.fac) || sides.includes(f.tfac) || peopleOf(f).some(id => had.has(id)) || ctx.news.some(x => x.tie) || !peopleOf(f).length;
-      if (c && hidden(c) && !told.has(c.id)) s += ' Nobody knew why.';
+      if (c && hidden(c) && !told.has(c.id) && !(chosen && !out.length)) s += ' Nobody knew why.';
       const when = y == null ? `In ${f.y}, ` : f.y === y ? '' : f.y === y + 1 ? (turn++ % 2 ? 'A year later, ' : 'The next year, ') : `In ${f.y}, `;
       const where = c && !known && f.place && !s.includes(f.place) ? (f.place === place ? `also at ${f.place}, ` : `over at ${f.place}, `) : '';
-      const lead = when + where + (!out.length && f.place && !s.includes(f.place) ? `at ${f.place}, ` : ''), low = LOWER.test(s) ? s[0].toLowerCase() + s.slice(1) : s;
-      out.push(CAP(lead ? lead + low : s)); y = f.y; if (f.place) place = f.place; }
-    const e = ending(F, cast, kids); if (e) out.push(e);
+      const lead = when + where + (!out.length && f.place && !s.includes(f.place) ? `at ${f.place}, ` : ''), low = LOWER.test(s) || plainStart ? s[0].toLowerCase() + s.slice(1) : s;
+      out.push(CAP(lead ? lead + low.replace(/^by then /, '') : s)); y = f.y; if (f.place) place = f.place; }
+    const e = chosen ? afterwards(F, told) : ending(F, cast, kids); if (e) out.push(e);
     return { root, text: out.join(' '), steps: F.map(f => f.id), lines: out };
   }
 
-  const kidsNow = () => { const k = {}; for (const f of W.facts) if (f.cause != null && !f.quiet) (k[f.cause] = k[f.cause] || []).push(f.id); return k; };
+  const kidsNow = () => { const k = {}; for (const f of W.facts) if (f.cause != null && !f.quiet && !f.want) (k[f.cause] = k[f.cause] || []).push(f.id); return k; };
   /* every chain of at least `least` events, in the order they began */
   const all = (least = 3) => { const kids = kidsNow(), size = i => 1 + (kids[i] || []).reduce((s, k) => s + size(k), 0);
-    return W.facts.filter(f => f.cause == null && kids[f.id] && size(f.id) >= least).map(f => tell(f.id, kids)); };
+    const plain = W.facts.filter(f => f.cause == null && !f.want && kids[f.id] && size(f.id) >= least).map(f => tell(f.id, kids));
+    const roots = [...new Set(W.facts.filter(f => f.want).map(f => f.wantOf))];
+    return plain.concat(roots.map(w => wantSteps(w, kids)).filter(F => F.length >= least).map(F => ({ ...tell(F[0].id, kids, F), want: F.find(f => f.want).life })))
+      .sort((a, b) => a.root - b.root); };
   return { tell: root => tell(root, kidsNow()), all };
 }
 module.exports = { teller, kinWord };

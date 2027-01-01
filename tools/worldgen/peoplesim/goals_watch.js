@@ -29,7 +29,7 @@
     return n; };
   // how a reason to act weakens with the years: halves every `half` years, never below `floor`
   const fade = (yrs, half, floor = 0) => Math.max(floor, Math.pow(.5, Math.max(0, yrs) / half));
-  const NOT_FATED = new Set(['leaveMarriage', 'secretAffair']); /* a marriage breaks, or an affair starts, from what happens to people, not by the fates' design */
+  const NOT_FATED = new Set(['secretAffair']); /* an affair starts from what happens to people, not by the fates' design */
   const CAP = { hermit: 1, greatFeast: 2 }; /* a few ambitions read oddly in bunches */
   const want = pl => 2 + Math.min(3, Math.floor((pl.size
     || 0) / 800)); /* 2 in a hamlet, up to 5 in a city (one fewer than before 2026-12-18: goals_memory.js also revives old wrongs through the history) // the fates aim for a town full of stories: 2 in a hamlet, up to 6 in a city */

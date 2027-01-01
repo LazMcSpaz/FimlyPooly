@@ -209,7 +209,7 @@ module.exports = {
   festivalChampion: (f, x) => `${x.a} was named champion of ${f.fest} at ${f.place}.`,
   settlersCame: (f, x) => `About ${f.count} people came to settle at ${f.place}, drawn by its new well-house.`,
   followedVentureWon: (f, x) => `${x.a} followed ${x.short(f.target)} into the same trade and did well by it.`,
-  followedVentureLost: (f, x) => `${x.a} followed ${x.short(f.target)} into the same trade and lost everything.`,
+  followedVentureLost: (f, x) => `${x.a} put all the coin they had into the trade that had made ${x.short(f.target)} rich, and lost it.`,
   craftPatron: (f, x) => `${x.a} took ${x.short(f.target)} under their roof to work at ${f.craft}.`,
   estateSold: (f, x) => `${x.a} had to sell land to pay what was owed.`,
   wentAway: (f, x) => `${x.a}, child of ${x.short(f.target)}, went ${f.where} to seek a fortune.`,
@@ -575,6 +575,7 @@ const LIFEFILL = (txt, f, x) => { const t = txt.replace(/\{a\}/g, x.a).replace(/
   return t.charAt(0).toUpperCase() + t.slice(1); };
 for (const d of LIVES) for (const st of d.stages) for (const o of st.out) { if (o.text) module.exports[d.key + o.id] = (f, x) => LIFEFILL(o.text, f, x);
   if (o.alt) module.exports[d.key + o.id + 'Not'] = (f, x) => LIFEFILL(o.alt, f, x); }
+{ const WW = require('./wants_words.js'); Object.assign(module.exports, WW.lines); WW.over(module.exports); }
 // heroes and villains v2 (goals_workings.js cataclysm and answer workings; goals_legends2.js aims, fates and showdowns)
 { const M = module.exports; const base = { componentGot: M.componentGot, workingPerform: M.workingPerform, workingDone: M.workingDone };
   const died = (f, n) => f.dies ? `; it cost them their life` : '';
@@ -633,7 +634,7 @@ for (const d of LIVES) for (const st of d.stages) for (const o of st.out) { if (
 { const M = module.exports; const C2 = s => (s || '').replace(/^t/, 'T'); const nmOf = (f, r) => (f.snap && f.snap[r] && f.snap[r].name) || 'someone';
   const ORIGIN = (f, x) => { const s = x.facts[f.src] || {}; const y = f.srcY; switch (f.origin) {
     case 'escaped': return `had slipped away when ${s.fac || 'their hunters'} came after them in ${y}`;
-    case 'rising': return f.srcWhy ? `${f.srcWhy.replace(/^escaped/, 'had escaped')} in ${y}` : `had got away from a crushed rising in ${y}`;
+    case 'rising': return /^had (been a younger child|gone hungry|come home)/.test(f.srcWhy || '') ? f.srcWhy : f.srcWhy ? `${f.srcWhy.replace(/^escaped/, 'had escaped')} in ${y}` : `had got away from a crushed rising in ${y}`;
     case 'exileBandit': return `had been an exile with nothing, living off the roads since ${y}`;
     case 'exiled': return `had been exiled from ${f.srcFac || s.fac} in ${y}${f.srcWhy
       ? (/^(for|as|after|because|over)\b/.test(f.srcWhy) ? ' ' : /^the /.test(f.srcWhy) ? ' for ' : ', ') + f.srcWhy : ''}`;
@@ -643,7 +644,7 @@ for (const d of LIVES) for (const st of d.stages) for (const o of st.out) { if (
     case 'student': return `had turned what ${s.target ? x.short(s.target) : 'their teacher'} taught them ${s.use || 'to bad use'} in ${y}`;
     case 'syndicate': return [`had been caught out in ${y} doing the dirty work of ${f.guild} against ${s.tfac || 'a rival house'}`,
       `had done ${f.guild}'s jobs against ${s.tfac || 'a rival house'} until ${y}, when the work came to light`.replace(/s's /, "s' "),
-      `was one of the hands ${f.guild} used against ${s.tfac || 'a rival house'}, and was found out in ${y}`][(f.id || 0) % 3];
+      `had been one of the hands ${f.guild} used against ${s.tfac || 'a rival house'}, until it was found out in ${y}`][(f.id || 0) % 3];
     case 'grudge': return `had never forgiven ${f.whom ? x.short(f.whom) : 'a ruler'} for ${f.grudge || 'an old wrong'} in ${y}`;
     case 'outlawRaid': return `had been robbing the roads of ${s.tfac || 'their neighbours'} since ${y}`;
     case 'guildMage': return null;
@@ -694,7 +695,7 @@ for (const d of LIVES) for (const st of d.stages) for (const o of st.out) { if (
         `In the wreck ${f.what || 'the cataclysm'} had made of the land since ${f.srcY}, ${a} ${act(f)}.`][f.v % 3];
     }
     const o = ORIGIN(f, x); if (!o) return `${a} ${act(f)}.`;
-    return f.v % 3 === 1 ? `${a} ${act(f)}. They ${o}.` : f.v % 3 === 2 && ['exiled', 'escaped', 'rising', 'exileBandit', 'debt',
+    return f.v % 3 === 1 ? `${a} ${act(f)}. ${x.short(f.actor)} ${o}.` : f.v % 3 === 2 && ['exiled', 'escaped', 'rising', 'exileBandit', 'debt',
       'castOut'].includes(f.origin) ? `${a} ${act(f)}; they ${o}, and had nothing left to lose.` : `${a}, who ${o}, ${act(f)}.`;
   };
   M.villainNotorious = (f, x) => { const L0 = { bandit: 'the roads', reeve: 'the farms', smuggler: 'the markets', slaver: 'the poor', necro: 'the graves', cult: 'the hungry',

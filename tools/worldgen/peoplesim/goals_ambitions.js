@@ -10,9 +10,6 @@ const rnd = HELP.dice(10141, 1); /* this module's own dice (decision 0003); the 
   const old = p => age(p) > life(p) * .6;
   const home = p => (EXT.homePlace ? EXT.homePlace(p) : p.place);
   const start = (a, g, o) => { const f = fact({ size: 2, actor: a.id, place: home(a), ...o }); g.causeId = f.id; return f; };
-  const WORK = { Roduro: ['a stone bridge over the river', 'a terraced hillside', 'a watch-tower on the ridge', 'a great hall', 'a covered market', 'a cistern cut in the rock'],
-    Horaro: ['a sea wall', 'a lighthouse', 'a new harbour', 'a stilt-walk between the islands', 'a great boat-house'],
-    Qotiro: ['a war-hall', 'a sun-stair', 'a stone ring for the games'], Tadoro: ['a library', 'a scriptorium', 'a hall of records', 'a lens-tower for watching the stars'] };
   const LOST = ['the old road over the pass, lost since the founding', 'the wreck of a ship that sank with a founder\'s treasure', 'the spring the first families drank from',
     'the grave of the first leader of their people', 'a book of the old ways said to be hidden in the hills', 'the source of the river'];
   const BEYOND = ['the country beyond the Overgrowth', 'the islands past the reef', 'the far side of the mountains', 'the old towns the Overgrowth took'];
@@ -21,7 +18,6 @@ const rnd = HELP.dice(10141, 1); /* this module's own dice (decision 0003); the 
   const TEACH = { Roduro: 'stone-growing', Horaro: 'reading the sea', Qotiro: 'the war-songs', Tadoro: 'writing' };
   const VISION = ['that the dead of the island are restless', 'that the Overgrowth is a punishment', 'that the old gods sleep under the mountain', 'that every house must free its debtors',
     'that a great flood is coming', 'that the peoples of the island were once one people'];
-  GOALS.build = { who: 'p', maxAge: 80, done: (a, g) => !!g.finished };
   GOALS.seek = { who: 'p', maxAge: 60, done: (a, g) => !!g.finished };
   GOALS.explore = { who: 'p', maxAge: 60, done: (a, g) => !!g.finished };
   GOALS.teach = { who: 'p', maxAge: 80, done: (a, g) => !!g.finished };
@@ -33,26 +29,15 @@ const rnd = HELP.dice(10141, 1); /* this module's own dice (decision 0003); the 
     if (!home(p) || !grown(p) || p.captive || p.away || p.goals.length >= 2 || (p.ambitions || 0) >= 2 || p.goals.some(g => ['build', 'seek', 'explore', 'teach', 'prophesy',
       'love'].includes(g.type))) return;
     const roll = () => rnd();
-    if (p.coin > 60 * DAY * 10 && p.vals.order > 1 && roll() < .0009 * K.lives * K.craft) { const ws = (WORK[p.people] || WORK.Roduro).filter(w => !(p.built || []).includes(w));
-      if (ws.length) { const w = pick(ws); (p.built = p.built || []).push(w); origAdd(p, 'build', null, ['to leave something that lasts'], { what: w }); } }
-    else if (p.defiance > 1.1 && youngish(p) && roll() < .0009 * K.lives) origAdd(p, 'explore', null, ['restless'], { where: pick(BEYOND) });
+    /* building something is a want now: wants_build.js */
+    if (p.defiance > 1.1 && youngish(p) && roll() < .0009 * K.lives) origAdd(p, 'explore', null, ['restless'], { where: pick(BEYOND) });
     else if ((p.vals.piety > 1.1 || p.vals.kin > 1.3) && roll() < .00022 * K.lives) { const left = LOST.filter(w => !(W.foundThings || []).includes(w)
       && !alive().some(o => o.goals.some(g => g.type === 'seek' && g.what === w))); if (left.length) origAdd(p, 'seek', null, ['to find what was lost'], { what: pick(left) }); }
     else if (old(p) && roll() < .0005 * K.lives) origAdd(p, 'teach', null, ['to pass on what they know'], { art: p.craft || TEACH[p.people] || 'the old ways' });
-    else if (p.vals.piety > 1.25 && !p.prophet && roll() < .0018 * K.faith && (p.prophet = true)) origAdd(p, 'prophesy', null, ['a vision'], { vision: pick(VISION) });
     else if (!HELP.married(p) && youngish(p) && roll() < .006 * K.lives) { const o = pick(alive().filter(o => !HELP.married(o) && !o.away && youngish(o) && o.sex !== p.sex
       && o.faction !== p.faction && o.house !== p.house && peek(p.faction, o.faction).griev + peek(o.faction, p.faction).griev > 1.5)); if (o) origAdd(p, 'love', o.id, ['love across a quarrel']); }
   });
 
-  // build: vow, labour (may stall or need a patron), finish or collapse
-  recipe({ goal: 'build', key: 'build.great', who: 'p', time: 4, cost: 0, w: () => 1, steps: [
-    (a, g) => { if (g.started) return 'next'; g.started = 1; start(a, g, { verb: 'workBegun', what: g.what }); a.coin *= .6; return 'next'; },
-    (a, g) => { if (rnd() < .3) { const pat = pick(alive().filter(o => o.id !== a.id && o.coin > a.coin * 2 && o.place === a.place && age(o) >= PEOPLES[o.people].adult));
-      /* only a grown patron (children now inherit coin) */ if (pat) { fact({ verb: 'workPatron', actor: pat.id, target: a.id, place: a.place, what: g.what, size: 2 }); pat.coin *= .8;
-      return 'next'; } fact({ verb: 'workStalled', actor: a.id, place: home(a), what: g.what, size: 2 }); g.cool = 8; return rnd() < .3 ? 'fail' : 'wait'; } return 'next'; },
-    (a, g) => { if (rnd() < .12) { const dead = 2 + Math.floor(rnd() * 12); fact({ verb: 'workCollapsed', actor: a.id, place: home(a), what: g.what, dead, size: 4, harm: 2 }); rep(a, -2);
-      g.finished = 1; return 'done'; }
-      fact({ verb: 'greatWorkDone', actor: a.id, place: home(a), what: g.what, size: 3, tags: 'gift' }); rep(a, 3); g.finished = 1; return 'done'; }] });
   // seek: go looking, perhaps more than once; find it, lose someone, or give up
   recipe({ goal: 'seek', key: 'seek.search', who: 'p', time: 3, cost: 0, w: () => 1, steps: [
     (a, g) => { if (g.started) return 'next'; g.started = 1; start(a, g, { verb: 'searchBegun', what: g.what }); return 'next'; },

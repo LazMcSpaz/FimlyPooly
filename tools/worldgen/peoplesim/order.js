@@ -48,6 +48,7 @@ module.exports = [
   'goals_world.js', /* World events in the detailed years, and everyday magic. */
   'goals_lives.js', /* Life goals engine: runs the goals defined in lives_data.js. */
   'goals_ambitions.js', /* Personal ambitions: things people want that are not about another faction. */
+  'goals_wants.js', /* Wants (stage 3): what people want because of their own lives, the ways they try, and who that moves next. */
   'goals_ripples.js', /* Ripples: things other than wrongs have consequences too. */
   'goals_change.js', /* Change over time, ties between people, and mysteries. */
   'goals_watch.js', /* The fates (also called the watchers). Their job: keep the world interesting and full of rich stories */

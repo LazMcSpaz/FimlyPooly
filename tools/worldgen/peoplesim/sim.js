@@ -754,6 +754,7 @@ function makePeace(a, b) { for (const w of W.wrongs) if (w.open && ((w.to === a.
   for (const p of [...members(a), ...members(b)]) { const other = p.faction === a.name ? b.name : a.name; L(p.id, other).griev *= .5; } }
 function single(f) { return adults(f).filter(p => !HELP.married(p) && age(p) < PEOPLES[p.people].life * .5); }
 function marry(x, y, why, elope) {
+  if ((x.aloneUntil || 0) > W.year || (y.aloneUntil || 0) > W.year) return; /* not yet: someone just left, or is waiting for another (goals_wants.js) */
   if (x.captive || y.captive || HELP.married(x) || HELP.married(y) || x.away || y.away) return; /* no courting from a cell, or from over the sea */
   if ((W.factions[x.faction] || {}).player || (W.factions[y.faction] || {}).player) return; /* the player's house marries by the player's choice */
   if (x.parents.some(q => y.parents.includes(q)) || x.parents.includes(y.id) || y.parents.includes(x.id)) return; /* never kin */
@@ -761,6 +762,7 @@ function marry(x, y, why, elope) {
   const cust = PEOPLES[x.people].marriage; const [m, w] = x.sex === 'M' ? [x, y] : [y, x];
   fact({ verb: elope ? 'elope' : 'marry', actor: x.id, target: y.id, place: x.place, size: x.faction !== y.faction || elope ? 3 : 1, tags: elope ? 'elope' : null, why: why ? [why] : [] });
   const mover = cust === 'wifeJoins' ? w : cust === 'husbandJoins' ? m : null;
+  if (mover && !mover.bornHouse) mover.bornHouse = mover.house; /* the house they go back to if it ends */
   if (mover) { const host = mover === w ? m : w; if (mover.faction !== host.faction) endOffices(mover); mover.house = host.house; mover.faction = host.faction; mover.place = host.place; }
   if (elope) for (const par of y.parents.map(P).filter(Boolean)) L(par.id, x.id).griev += 4;
 }
@@ -1164,7 +1166,7 @@ require('./causes.js').record(W, { P, full }); /* after the last tick and after 
 fs.writeFileSync(`${__dirname}/out/log_${SEED}.json`, JSON.stringify(W.facts.map(f => ({ ...f, answersFact: f.answers != null && W.wrongs[f.answers] ? W.wrongs[f.answers].factId : undefined,
   knowers: f.knowers.size, truthKnowers: f.truthKnowers.size, publicIn: [...f.publicIn] })), null, 0));
 fs.writeFileSync(`${__dirname}/out/chains_${SEED}.md`, [`# Linked events as stories, seed ${SEED}`, '',
-  ...require('./chains.js').teller(W, { P, full, age, PEOPLES, SEED, START, END, EXTRA: require('./words_more.js') }).all().map(c => `- ${c.text}\n`)].join('\n'));
+  ...require('./chains.js').teller(W, { P, full, age, PEOPLES, SEED, START, END, EXTRA: require('./words_more.js') }).all().map(c => `- ${c.want ? `[${c.want}] ` : ""}${c.text}\n`)].join('\n'));
 if (BROAD) { /* end state for the game export */
   const nm = id => { const p = W.persons.get(id); return p ? { id, name: full(p), age: age(p), role: p.role, fac: p.faction, alive: !p.died } : null; };
   const st = { seed: SEED, knobs: K, year: W.year, zone: W.zone ? W.zone.zone || null : null, zoneThreat: !!(W.zone && W.zone.rate),

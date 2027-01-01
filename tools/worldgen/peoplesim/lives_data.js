@@ -443,20 +443,7 @@ goal({ key: 'recover', theme: 'crime & secrets', who: (p, c) => c.grown(p),
       { id: 'Took', w: c => 2 - V(c.a, 'fair'), text: '{A} had {w} taken back by night.', size: 3, then: 'done' },
       { id: 'Gone', p: .5, text: '{w} had been sold over the sea before {A} got there.', then: 'done' }] }] });
 
-goal({ key: 'leaveMarriage', theme: 'love & family', who: (p, c) => c.grown(p) && c.married(p), rate: .00012,
-  target: (p, c) => p.spouse,
-  from: { secretAffairFound: (f, c) => { const a = c.P(f.actor); const sp = a && c.married(a) && c.P(a.spouse); return sp && { p: sp, target: a.id }; } },
-  stages: [
-    { out: [{ id: 'Unhappy', p: 1, text: '{a} told the elders of {p} that they could no longer live with {t}.', size: 2, then: 'next' }] },
-    { out: [
-      { id: 'Released', w: c => V(c.a, 'fair'), text: 'The elders of {p} released {A} from the marriage to {t}.', size: 2, then: 'done', fx: c => { if (c.t) { c.t.spouse = null;
-        c.a.spouse = null; } } },
-      { id: 'Refused', p: 1, text: 'The elders of {p} told {A} to go home to {t}.', then: 'next' }] },
-    { cool: 4, out: [
-      { id: 'Fled', w: c => c.leaderish(c.a) ? 0 : .6, leaves: true, alt: '{A} meant to leave {t}, and stayed.', text: '{A} left {t} and {p} without leave.', size: 2, then: 'done',
-        fx: c => { if (!c.leave(c.a)) return false; c.unwed(c.a); return true; } },
-      { id: 'Stayed', p: 1, text: '{A} stayed with {t}, and in time they made a kind of peace.', then: 'done' }] }] });
-
+/* leaving a marriage is a want now: wants_data.js */
 goal({ key: 'sponsor', theme: 'learning', who: (p, c) => c.grown(p) && p.coin > 15 * c.DAY * 10 && V(p, 'mercy') > 1, rate: .0002,
   from: { schoolGrew: (f, c) => { const x = c.pick(c.alive().filter(p => p.place === f.place && c.grown(p) && p.coin > 15 * c.DAY * 10 && p.id !== f.actor)); return x && { p: x };
     }, studentSurpassed: (f, c) => { const x = c.pick(c.alive().filter(p => p.place === f.place && c.grown(p) && p.coin > 15 * c.DAY * 10)); return x && { p: x }; } },

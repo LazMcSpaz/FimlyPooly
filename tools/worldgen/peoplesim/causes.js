@@ -90,7 +90,6 @@ function linksOf(W, h) {
 
   for (const f of F) {
     if (f.cause == null && !f.quiet) { let c = worded(f), kind = 'because'; if (!c && AFTER[f.verb]) { c = AFTER[f.verb](f); kind = 'after'; }
-      if (!c && f.life === 'leaveMarriage') { c = last(byP.get(f.actor), f, 40, x => /^(marry|matchMade)$/.test(x.verb) && [x.actor, x.target].includes(f.target)); kind = 'after'; }
       if (c && c.id < f.id) OUT.set(f.id, { cause: c.id, kind }); }
     if (f.verb === 'revealed' && typeof f.about === 'number') put(told, f.about, f.id);
     for (const id of new Set([f.actor, f.target, f.shown])) put(byP, id, f); put(byPlace, f.place, f); put(byVerb, f.verb, f); put(byThing, f.what, f);

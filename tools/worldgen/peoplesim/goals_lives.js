@@ -35,7 +35,7 @@ const rnd = HELP.dice(10139, 1); /* this module's own dice (decision 0003); the 
   // How soon after the event a person still takes it up: the pull halves every `half` years and is gone after `max`.
   // Searching for the missing is urgent (that year or the next); buying back the family land can wait a generation.
   const TIMING = {
-    findKin: [1, 4], vigil: [1, 3], raiseOrphans: [1, 3], militia: [1, 3], rebuildHome: [1, 3], leaveMarriage: [1, 3],
+    findKin: [1, 4], vigil: [1, 3], raiseOrphans: [1, 3], militia: [1, 3], rebuildHome: [1, 3],
     fleet: [2, 6], champion: [2, 6], greatFeast: [2, 6], learnMagic: [2, 6], hospice: [2, 6], tameBeast: [2, 6], sponsor: [2, 6], newVillage: [2, 8], healerPath: [2, 8],
     tradeRoute: [3, 10], payDebt: [3, 10], earnName: [3, 10], pilgrim: [3, 10], studyZone: [3, 10], poet: [3, 10], foreignWays: [3, 10], convert: [3, 12], winBack: [3, 12],
     workshop: [5, 15], mapCoast: [4, 15], reconcile: [8, 30], clearName: [3, 10], recover: [8, 30], restoreHouse: [12, 40],
