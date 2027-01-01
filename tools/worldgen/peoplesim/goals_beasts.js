@@ -162,7 +162,8 @@ const rnd = HELP.dice(10069, 1); /* this module's own dice (decision 0003); the 
     if (EXT.herdTake && !b.def.under) EXT.herdTake(ground, .012 * k * left); /* it takes from the herds before anything else (2026-12-18) */
     b.toll += Math.round(k * (1 + rnd() * 2)); f.beastHarm = f.beastHarm || {}; f.beastHarm[b.id] = (f.beastHarm[b.id] || 0) + 1; f.beastHarmY = f.beastHarmY || {}; f.beastHarmY[b.id] = W.year;
     // a named person who lives there may be taken
-    if (rnd() < RATE[b.tier] * left) { const vs = alive().filter(p => p.place === ground && !p.captive && age(p) >= 12 && !(b.tier === 'lesser' && p.offices.length));
+    if (rnd() < RATE[b.tier] * left && !(EXT.madeStops && EXT.madeStops('beast', { place: ground, beast: bn(b) }))) { const vs = alive().filter(p => p.place === ground && !p.captive
+      && age(p) >= 12 && !(b.tier === 'lesser' && p.offices.length));
       if (vs.length) { const v = pick(vs); notice(b);
       fact({ verb: 'beastKill', target: v.id, place: ground, size: b.tier === 'lesser' ? 2 : 3, beast: bn(b), beastId: b.id, song: !!b.def.song, raises: !!b.def.raises, zone: Z.zone });
       kill(v, 'beast'); b.named++; b.victims = [...(b.victims || []), v.id];

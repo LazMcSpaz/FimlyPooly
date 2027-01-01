@@ -20,7 +20,7 @@ function make(s, r, seen = {}) {
   const need = D.NEEDS[s.verb]; if (!need) return null;
   const rare = k => 1 / (1 + (seen[k] || 0)); /* the least used so far is likelier */
   const size = strength(s, r), x = { ...s, danger: need.danger(s), foe: need.foe || s.foe, nature: !!need.foe, slight: need.slight, minor: need.minor };
-  const q = weigh(words(need.q).filter(k => k !== 'remembers' || s.dead), (k) => rare(k) * (words(need.q)[0] === k ? 1.5 : 1), r), Q = D.QUALITIES[q];
+  const q = s.quality || weigh(words(need.q).filter(k => k !== 'remembers' || s.dead), (k) => rare(k) * (words(need.q)[0] === k ? 1.5 : 1), r), Q = D.QUALITIES[q];
   const place = r() < (size >= 3 ? .45 : .2), pool = Object.entries(place ? D.PLACES : D.THINGS).filter(([, f]) => words(f.q).includes(q) && (!f.coast || s.coast));
   const from = pool.length ? pool : Object.entries(D.THINGS).filter(([, f]) => words(f.q).includes(q)), isPlace = pool.length ? place : false;
   const [form, F] = weigh(from, ([k, f]) => rare(k) * (f.by.includes(s.maker.people) ? 3 : 1), r);

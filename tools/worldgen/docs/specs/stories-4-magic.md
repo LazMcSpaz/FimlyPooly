@@ -21,3 +21,6 @@ Step 1 changes nothing. The rest change worlds and reach Sellswords only as a ne
 Causes, not targets. No gameplay rules. What would let a bound person go comes from Laz's culture sheets: laid under the family house (Roduro), burned on a temple summit (Qotiro), given to the sea (Horaro), written down truthfully (Tadoro).
 ## Out of scope
 What the things do in a game.
+## State, 2027-01-01 (paused)
+Step 4 is half built on the branch, not graded, not on main: a want gets a thing made (`wants_made.js`: pay a mage, alone, a willing elder, an ancestor called back, a killing); `goals_made.js` lets it act. Everything else asks one question, `EXT.madeStops(kind, ...)`: raids, sieges, killings, theft, floods, sickness, beasts; harvests ask `EXT.madeHarvest`. What each quality does is data in `made_acts.js`; a quality not listed there can't be made in a history. Not read yet: finds, calls, opens.
+To fix before grading: the fact "a wounded description in the present tense", "his father his father", a cause without its own sentence (banditRaid), a thing that never does anything.

@@ -272,7 +272,7 @@ recipe({ goal: 'avenge', key: 'avenge.bloodForBlood', who: 'both', time: 2, cost
     if (hidden && !g.frameOn && rnd() < .3) { const sc = alive().find(p => p.faction !== doer.faction && p.faction !== v.faction && peek(v.faction, p.faction).griev + peek(v.faction,
       p.faction).fear > 1.5); if (sc) g.frameOn = sc.id; }
     const s = (doer.retainers + 5) * (hidden ? 1.5 : 1), d = v.retainers + 3;
-    const win = rnd() < s / (s + d);
+    const win = !(EXT.madeStops && EXT.madeStops('kill', { place: v.place, victim: v, actor: doer.id, fac: doer.faction })) && rnd() < s / (s + d);
     const frameOn = hidden && g.frameOn ? g.frameOn : null;
     if (win) { kill(v, doer.id); fact({ verb: hidden ? 'killHidden' : 'killOpen', actor: doer.id, target: v.id, place: v.place, vis: hidden ? 'hidden' : 'public', size: 6, harm: 6,
       tags: hidden ? 'killHidden' : 'killOpen', helpers: hand ? [hand.id] : [], shown: frameOn || (hidden ? null : doer.id), why: g.why, goalOf: a.name || a.id }); settle(a, g.target, 5);
@@ -375,7 +375,7 @@ recipe({ goal: 'food', key: 'food.raid', who: 'f', time: 1, cost: 0, ok: a => { 
       && t.kind === 'trade'))).sort((x, y) => (x.walls - y.walls) - feudLevel(a.name, x.holder) + feudLevel(a.name, y.holder) + (EXT.toPlace(a, x.name) - EXT.toPlace(a,
       y.name)) * 2 + (rnd() - .5) * 2)[0]; if (!vic) return 'fail';
     const vf = W.factions[vic.holder]; const s = strength(a) * .5, d = strength(vf) * .3 * (1 + vic.walls * .3);
-    const win = rnd() < s / (s + d); const lead = leaderOf(a);
+    const win = !(EXT.madeStops && EXT.madeStops('raid', { place: vic.name, fac: a.name })) && rnd() < s / (s + d); const lead = leaderOf(a);
     let loot = 0; if (win) { loot = Math.round(Math.min(vf.grain * .15, a.size * 2)); vf.grain -= loot; a.grain += loot; hungerOf(a); hungerOf(vf); }
     // a hungry raid on someone who already owes you is also your answer to them: it uses up the one escalation
     const owed = openWrongsTo(a.name).find(w => w.by === vf.name && !w.escalated);
@@ -482,7 +482,7 @@ recipe({ goal: 'remove', key: 'remove.hidden', who: 'p', time: 2, cost: 1050, ok
     // optional step: shift blame onto someone the victim's people already distrust
     const scape = rnd() < .5 ? alive().filter(p => p.faction !== a.faction && p.faction !== v.faction && peek(v.faction, p.faction).griev + peek(v.faction, p.faction).fear > 1.5).sort((x,
       y) => peek(v.faction, y.faction).griev - peek(v.faction, x.faction).griev)[0] : null;
-    const win = rnd() < ((v.guarded || 0) > W.year ? .3 : .6);
+    const win = !(EXT.madeStops && EXT.madeStops('kill', { place: v.place, victim: v, actor: a.id, fac: a.faction })) && rnd() < ((v.guarded || 0) > W.year ? .3 : .6);
     if (win) { kill(v, (hand || a).id); fact({ verb: 'killHidden', actor: a.id, target: v.id, place: v.place, vis: 'hidden', helpers: hand ? [hand.id] : [], shown: scape ? scape.id : null,
       size: 6, harm: 6, tags: scape ? 'frame' : 'killHidden', why: g.why });
       if (scape) { const ff = fact({ verb: 'blameSpread', actor: a.id, target: scape.id, place: v.place, vis: 'hidden', size: 3, tags: 'frame', framed: scape.id, victim: v.id });
@@ -594,7 +594,8 @@ recipe({ goal: 'answer', key: 'answer.retaliate', who: 'f', time: 1, cost: 0, ok
     if (w.kind === 'theft' || w.kind === 'insult' && rnd() < .5) { /* raid them back */
       const vic = tf.places.map(n => W.places[n]).filter(pl => EXT.reachMult(a, pl.name) > 0).sort((x, y) => EXT.toPlace(a, x.name) - EXT.toPlace(a, y.name) || x.walls - y.walls)[0];
         if (!vic) return 'fail';
-      const s = strength(a) * .5 * EXT.reachMult(a, vic.name), d = strength(tf) * .3 * (1 + vic.walls * .3); const win = rnd() < s / (s + d);
+      const s = strength(a) * .5 * EXT.reachMult(a, vic.name), d = strength(tf) * .3 * (1 + vic.walls * .3); const win = !(EXT.madeStops && EXT.madeStops('raid', { place: vic.name,
+        fac: a.name })) && rnd() < s / (s + d);
       let loot = 0; if (win) { loot = Math.round(Math.min(tf.grain * .1, a.size)); tf.grain -= loot; a.grain += loot; hungerOf(a); hungerOf(tf); }
       fact({ verb: win ? 'raid' : 'raidFail', fac: a.name, tfac: tf.name, actor: leaderOf(a).id, target: tf.leader, place: vic.name, size: 3, tags: 'raid', harmFaction: tf.name, loot, why,
         answers: w.id });
@@ -611,7 +612,7 @@ recipe({ goal: 'answer', key: 'answer.retaliate', who: 'f', time: 1, cost: 0, ok
     const hidden = doer.vals.honour < 1.1 || peek(a.name, tf.name).fear > 4 || rnd() < .3;
     const hand = hidden && rnd() < .6 ? hireHand(doer, v) : null;
     const s = (doer.retainers + 5) * (hidden ? 1.5 : 1), d = v.retainers + 3;
-    if (rnd() < s / (s + d)) { kill(v, doer.id);
+    if (!(EXT.madeStops && EXT.madeStops('kill', { place: v.place, victim: v, actor: doer.id, fac: doer.faction })) && rnd() < s / (s + d)) { kill(v, doer.id);
       fact({ verb: hidden ? 'killHidden' : 'killOpen', actor: doer.id, target: v.id, place: v.place, vis: hidden ? 'hidden' : 'public', size: w.kind === 'death' ? 6 : 3, harm: 6,
       tags: hidden ? 'killHidden' : 'killOpen', helpers: hand ? [hand.id] : [], shown: hidden ? null : doer.id, why, answers: w.id }); closeWrong(w, 'answered'); return 'done'; }
     fact({ verb: 'attackFail', actor: doer.id, target: v.id, place: v.place, vis: hidden ? 'private' : 'public', witnesses: [v.id], size: 3, tags: 'attackOpen', why, answers: w.id }); return 'fail';
@@ -738,7 +739,8 @@ function siege(a, pl, why) { const hf = W.factions[pl.holder]; if (!hf || hf ===
   const w8 = EXT.warMods ? EXT.warMods(a, hf, pl) : { s: 1, d: 1 };
   const s = strength(a) * EXT.reachMult(a, pl.name) * w8.s, d = strength(hf) * (1 + pl.walls * .35) * (hf.places.length > 1 ? .6 : 1) * w8.d;
   if (s < d * SIEGE_MIN) return false; /* a siege needs an army that can ring the town and outlast it; a smaller house does not try */
-  const win = rnd() < s / (s + d); a.wars.add(hf.name); hf.wars.add(a.name); W.warY = W.warY || {}; W.warY[[a.name, hf.name].sort().join('|')] = W.year; const lead = leaderOf(a);
+  const win = !(EXT.madeStops && EXT.madeStops('siege', { place: pl.name, fac: a.name })) && rnd() < s / (s + d); a.wars.add(hf.name); hf.wars.add(a.name); W.warY = W.warY
+    || {}; W.warY[[a.name, hf.name].sort().join('|')] = W.year; const lead = leaderOf(a);
     const dead = Math.round(a.size * .01 + hf.size * .01); if (EXT.warCost) EXT.warCost(a, hf, pl, win, s, d, dead); a.size = Math.max(0, a.size - Math.round(dead / 2));
     hf.size = Math.max(0, hf.size - Math.round(dead / 2)); const back = (pl.held || []).filter(h => h.fac === a.name).pop();
     const inside = adults(hf).filter(p => p.place === pl.name).map(p => p.id);
@@ -836,7 +838,8 @@ function harvestWeather() {
   W.pw = {};
   for (const pl of Object.values(W.places)) { const k = regionOf(pl); const high = (pl.hab || []).some(h => h === 'high' || h === 'hills');
     let v = 1 + C.all + C.reg[k] + isle + blow[k]; if (high && v < 1) v -= (1 - v) * .2; if (pl.coast) v = 1 + (v - 1) * .85;
-    W.pw[pl.name] = forced != null ? forced : Math.max(.45, Math.min(1.35, v)); }
+    W.pw[pl.name] = forced != null ? forced : Math.max(.45, Math.min(1.35, v));
+    if (EXT.madeHarvest) W.pw[pl.name] = EXT.madeHarvest(pl, W.pw[pl.name]); }
   const vals = Object.values(W.pw); W.weather = vals.reduce((s, v) => s + v, 0) / vals.length;
   if (W.weather < .8) fact({ verb: 'badHarvest', size: 3, place: null, region: 'island' });
   else for (const k of regs) { const pls = Object.values(W.places).filter(pl => regionOf(pl) === k && !pl.swallowed);

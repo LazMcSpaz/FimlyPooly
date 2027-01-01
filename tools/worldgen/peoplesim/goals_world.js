@@ -45,7 +45,8 @@ const rnd = HELP.dice(10133, 1); /* this module's own dice (decision 0003); the 
       const dead = Math.round(pl.size * (.01 + rnd() * .04) * Math.min(2, K.sickness) * (EXT.lawMult ? EXT.lawMult(pl, 'sickhouse') : 1) * (EXT.healMult ? EXT.healMult(pl) : 1));
         pl.size = Math.max(200, pl.size - dead); s.toll += dead; { const hf = W.factions[pl.holder]; if (hf) hf.size = Math.max(100, hf.size - dead); }
       const named = folk(pl).filter(p => rnd() < (age(p) > PEOPLES[p.people].life * .7 || age(p) < 8 ? .12 : .03)).slice(0, 2);
-      for (const p of named) { p.diedOf = s.what; kill(p, null); fact({ verb: 'diedOfSickness', actor: p.id, place: pl.name, what: s.what, size: 2, cause: s.cause });
+      for (const p of named) { if (EXT.madeStops && EXT.madeStops('sickness', { place: pl.name, victim: p, sick: s.what })) continue; p.diedOf = s.what; kill(p,
+        null); fact({ verb: 'diedOfSickness', actor: p.id, place: pl.name, what: s.what, size: 2, cause: s.cause });
         const orphans = p.children.map(P).filter(c => c && !c.died && !grown(c)); const other = p.parents.length ? null : null;
         if (orphans.length && !(P(p.spouse) && !P(p.spouse).died) && rnd() < .7) { const host = pick(folk(pl).filter(o => grown(o) && o.id !== p.id && o.vals.mercy > 1));
           if (host) fact({ verb: 'orphansTaken', actor: host.id, target: orphans[0].id, other: p.id, place: pl.name, size: 2, cause: W.facts.length - 1, n: orphans.length }); } }
@@ -71,7 +72,8 @@ const rnd = HELP.dice(10133, 1); /* this module's own dice (decision 0003); the 
     if (rnd() < .008 * K.disasters) { const pl = wpk(ts, p => (p.coast ? 1 : .3) + (['valley', 'crossing', 'grain'].includes(p.kind) ? .6 : 0) + Math.max(0, wet(p) - 1) * 4);
       const coastal = pl.coast; const lost = Math.round(pl.size * (.01 + rnd() * .03) * (EXT.lawMult ? EXT.lawMult(pl, 'floodmark') : 1)); pl.size -= lost;
       { const hf = W.factions[pl.holder]; if (hf) hf.size = Math.max(100, hf.size - lost); } pl.food = Math.max(0, (pl.food || 3) - 1);
-      const f = fact({ verb: 'flood', place: pl.name, coastal, lost, size: 3, fac: pl.holder }); const vics = folk(pl).filter(() => rnd() < .04).slice(0, 1);
+      const f = fact({ verb: 'flood', place: pl.name, coastal, lost, size: 3, fac: pl.holder }); const dry = EXT.madeStops && EXT.madeStops('flood', { place: pl.name }),
+        vics = folk(pl).filter(() => rnd() < .04 && !dry).slice(0, 1);
         for (const v of vics) { kill(v, null); fact({ verb: 'drowned', actor: v.id, place: pl.name, size: 2, cause: f.id }); }
       aftermath(pl, f, 'flood'); }
     if (rnd() < .007 * K.disasters) { const pl = wpk(ts, p => (.4 + Math.max(0, 1 - wet(p)) * 4) * (EXT.lawMult ? EXT.lawMult(p, 'thatch') : 1));

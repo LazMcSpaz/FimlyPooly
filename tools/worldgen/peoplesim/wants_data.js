@@ -163,6 +163,7 @@ const goToLove = {
 };
 
 module.exports = { ...require('./wants_build.js'), ...require('./wants_believed.js'), ...require('./wants_lost.js'), ...require('./wants_trade.js'), ...require('./wants_secret.js'),
+  ...require('./wants_made.js'),
   leaveMarriage, goToLove, getChildren, winBackSpouse, findParent };
 Object.defineProperty(module.exports, 'HEAT', { value: HEAT, enumerable: false });
 Object.defineProperty(module.exports, 'TRADE', { value: TRADE, enumerable: false });

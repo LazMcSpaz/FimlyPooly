@@ -311,7 +311,7 @@ Object.assign(W, {  leaveMarriageElse: (f, n) => `the marriage ended before ${n.
   saveThemLost: (f, n) => `${n.T} did not live.`,
   saveThemGaveUp: (f, n) => `there was nothing left to try but to sit with ${n.T}, and in the end that was enough. ${CAP(n.t.he)} mended by ${n.t.self}.`,
 });
-Object.assign(W, require('./wants_words_trade.js')({ CAP, any, num, led }), {
+Object.assign(W, require('./wants_words_trade.js')({ CAP, any, num, led }), require('./wants_words_made.js')({ CAP, any, num }), {
   leaveMarriageTellOk: (f, n) => `${lead(f, n)}${n.A} went to ${n.o} and told where ${n.T} slept. Riders came before light, and ${n.T} was hanged at ${n.P}. ${CAP(n.a.he)} did not go to ` +
     `watch.`,  leaveMarriageStreetOk: (f, n) => `${lead(f, n)}${n.A} put ${n.T}'s clothes and tools out in the street, and barred the door. ${any(n,
       [`The neighbours watched, and nobody took ${n.T}'s side.`, `${n.T} knocked until dark.`])} ${CAP(n.t.he)} went to live at ${n.to}.`,

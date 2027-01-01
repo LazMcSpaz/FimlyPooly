@@ -92,6 +92,10 @@ function teller(W, h) {
   function afterwards(F, told) {
     const first = F.find(f => f.want), still = first && (W.wants || []).find(w => w.root === first.wantOf); /* the history ends with someone still trying */
     if (still && P(still.who) && !P(still.who).died) return `In ${W.year}, ${given(still.who)} had still not given up.`;
+    const o = first && first.life === 'getMade' && (W.made || []).find(m => m.root === first.wantOf); /* what became of a magical thing */
+    if (o) { const more = o.uses - F.filter(f => f.verb === 'getMadeWorked').length;
+      return (more > 0 ? `It did the same ${more === 1 ? 'once more' : more === 2 ? 'twice more' : `${more} more times`}. ` : '') + (o.gone ? `It was lost with ${o.place} in ${o.gone}.`
+        : '') || null; }
     if (!first || first.life !== 'leaveMarriage') return null;
     const last = F[F.length - 1], out = F.find(f => f.life === 'leaveMarriage' && f.ok && !f.mended);
     if (!out && first.want && F.find(f => f.reason === 'love') && /GaveUp$/.test(last.verb)) { /* what became of the one they gave up */

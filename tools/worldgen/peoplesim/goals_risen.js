@@ -49,7 +49,8 @@ const rnd = HELP.dice(10067, 1); /* this module's own dice (decision 0003); the 
   const prey = a => EXT.facs().filter(f => f.name !== a.faction && f.places.some(n => EXT.placeDist(a.place, n) <= 1)).sort((x, y) => y.coin - x.coin)[0];
   recipe({ goal: 'banditry', key: 'bandit.road', who: 'p', time: 1, cost: 0,
     steps: [a => { if (rnd() > .35) return 'wait'; const f = prey(a); if (!f) return 'wait'; const pl = EXT.nearPlace(a, f, 1);
-      const take = Math.round(Math.min(f.coin * .01, DAY * 300 * (1 + a.retainers / 5))); const ok = rnd() < clamp(.5 + a.retainers * .02 - (pl ? pl.walls * .05 : 0), .2, .8);
+      const take = Math.round(Math.min(f.coin * .01, DAY * 300 * (1 + a.retainers / 5))); const ok = !(pl && EXT.madeStops && EXT.madeStops('raid', { place: pl.name, actor: a.id,
+        fac: a.faction })) && rnd() < clamp(.5 + a.retainers * .02 - (pl ? pl.walls * .05 : 0), .2, .8);
       if (ok) { moveCoin(f, a, take); a.retainers = Math.min(30, a.retainers + 1); L(f.name, a.id).griev = Math.min(10, peek(f.name, a.id).griev + 1.5); }
       a.raids = (a.raids || 0) + 1; const bigShow = take >= DAY * 800 && W.year - (a.bigRaidY ?? -99) >= 6; if (ok && bigShow) a.bigRaidY = W.year;
         fact({ verb: ok ? 'banditRaid' : 'banditRepulsed', actor: a.id, tfac: f.name, place: pl ? pl.name : a.place, size: 2, lootCoin: take, first: a.raids === 1, big: bigShow });

@@ -15,7 +15,8 @@
   const hasMagic = p => !!(p.guild && (W.guilds || []).some(g => g.name === p.guild && g.kind === 'magic'));
   const clampP = n => Math.max(.04, Math.min(.96, n)); /* nothing is ever certain, either way */
   const kidsOf = (a, b) => a.children.map(P).filter(k => k && !k.died && (!b || k.parents.includes(b.id)));
-  const c0 = { W, P, V, L, hasMagic, kill: p => kill(p, null), reveal, know: (p, f) => { f.knowers.add(p.id); f.truthKnowers.add(p.id); p.knows.add(f.id); }, wr, age, grown, free,
+  const c0 = { W, P, V, L, hasMagic, kill: p => kill(p, null), killBy: (p, by) => kill(p, by.id), fact: o => fact(o), EXT, reveal, know: (p,
+    f) => { f.knowers.add(p.id); f.truthKnowers.add(p.id); p.knows.add(f.id); }, wr, age, grown, free,
     leaderish, kidsOf, alive, DAY, HELP, PEOPLES, fac: full2,
     small: (a, b) => kidsOf(a, b).filter(k => !grown(k) && !k.away && !k.captive),
     /* the nearest living kin with a home elsewhere who might take someone in */
