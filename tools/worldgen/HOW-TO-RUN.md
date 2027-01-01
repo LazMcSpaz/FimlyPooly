@@ -49,6 +49,7 @@ All of these run from `peoplesim/` after a world has been made.
 - `node worldstats.js 3`: a few numbers showing what kind of world came out.
 - `node variety.js 3`: the kinds of history, and which grew into chains.
 - `node ../harness/words_free.js out/log_3.json`: a fingerprint of the world without its wording, for changes that touch only how things are said.
+- `node ../harness/same_events.js out/log_3.json`: the same, also leaving out causes and quiet marks, for changes that only link events which happened anyway.
 - `node coherence.js 3`: things that should never happen. Add `--list` for details.
 - `node watch_report.js 3`: how varied the quest supply is.
 - `./bench.sh 1 2 3 4`: runs several seeds in parallel and averages the variety numbers.

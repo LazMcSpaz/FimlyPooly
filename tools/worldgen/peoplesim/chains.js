@@ -3,7 +3,7 @@
    nothing said about a hidden cause except that nobody knew, repeats folded together, and how it stands at the end.
    Reads the world; changes nothing and rolls no dice. Used by sim.js (out/chains_N.md) and, later, by the games.
    Everything said here comes from the record. Where the record is silent, this is silent too. */
-const { namesOf } = require('./names.js');
+const { namesOf } = require('./names.js'), { called } = require('./causes.js');
 const MARK = /\u0001([^\u0002]+)\u0002/g, CAP = s => s ? s[0].toUpperCase() + s.slice(1) : s;
 const MOST = 9; /* steps told from one chain; the rest are the smaller side branches */
 const WORDNUM = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
@@ -12,7 +12,7 @@ const times = n => n === 1 ? 'again' : (n === 2 ? 'twice' : num(n) + ' times') +
 const list = a => a.length > 1 ? a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1] : a[0] || '';
 /* openings that lose their capital when something is put in front; anything else may be a name */
 const LOWER = new RegExp('^(The|A|An|At|In|On|By|From|For|After|Since|When|With|Once|Through|Among|About|People|Families|Settlers|Farmers|Travellers|Diggers|Children|Ploughs|'
-  + 'Nobody|No|Every|Everyone|Most|Many|Some|Half|One|Two|Three|Several|'
+  + 'Folk|Beasts|Over|Out|Nobody|No|Every|Everyone|Most|Many|Some|Half|One|Two|Three|Several|'
   + 'Other|Fire|Winter|Sickness|Lights|Strange|Word|Raiders|Herders|Riders|Hungry|Neighbours|Work|Famine|Boats|Thieves|Soldiers|They|Nothing|Something)\\b');
 const esc = x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const isP = id => /^p\d/.test(id || '');
@@ -46,7 +46,7 @@ function second(s, seen) {
     for (let k = w.length; k >= 2; k--) if (!LINK.has(w[k - 1]) && seen.has(w.slice(0, k).join(' '))) return (art[0] === 'A' ? 'The ' : 'the ') + rest;
     return m; });
   for (const m of s.matchAll(/\b[Aa]n? ((?:[\wʻḍṭḌṬ-]+ ?){2,6})/g)) { const w = m[1].trim().split(' ');
-    for (let k = 2; k <= w.length; k++) if (w[0] !== 'few') seen.add(w.slice(0, k).join(' ')); }
+    for (let k = 2; k <= w.length; k++) if (!/^(few|common|place)$/.test(w[0])) seen.add(w.slice(0, k).join(' ')); }
   return out;
 }
 
@@ -80,9 +80,18 @@ function teller(W, h) {
     if (/^(marry|elope|matchMade|omen)$/.test(f.verb)) return null; /* the line says it already */
     for (let w of [].concat(f.why || [])) { if (typeof w !== 'string' || w.length < 4) continue;
       if (/%|^the leader decided|council|gathering|advisors|^\w+$|^answering/.test(w)) continue; /* how it was decided, not why */
-      w = w.replace(/ \(\d+ of 10\)/g, ''); if (s.includes(w) || /^a slow settling|^the ruling of/.test(w)) continue; const m = w.match(/^(\d{3}): (.*)$/);
+      w = w.replace(/ \(\d+ of 10\)/g, ''); const why = W.facts[f.cause], known = why && f.linked === 'because' && called(why, id => '\u0001' + id + '\u0002');
+      if (/among their own people/.test(w) && why && told.has(why.id)) { const k = called(why, id => '\u0001' + id + '\u0002');
+        return k && f.verb === 'exiled' ? ' for ' + k : k && !told.fresh && why.target !== f.actor ? '<over ' + k : null; }
+      if (/^a personal grudge/.test(w)) return !f.linked ? '<out of ' + w : known && !told.fresh ? '<over ' + known : null; /* '<': said before the deed */
+      if (/^the coalition/.test(w) && why && told.has(why.id)) return null;
+      const weak = w.match(/^too little land, and (.*)$/); if (weak) return ', being short of land and seeing that ' + weak[1];
+      if (/^passed over for /.test(w)) return ', having been ' + w;
+      if (/^threatened /.test(w) && f.target) return ', because \u0001' + f.target + '\u0002 had ' + w;
+      if (/^had /.test(w)) continue;
+      if (s.includes(w) || /^a slow settling|^the ruling of/.test(w)) continue; const m = w.match(/^(\d{3}): (.*)$/);
       if (m) { const c = W.facts[f.cause]; if (c && told.has(c.id) && c.y === +m[1]) return null; w = m[2] + (+m[1] === f.y ? '' : ' in ' + m[1]); }
-      if (/^(a personal grudge|bad blood)/.test(w)) return ', out of ' + w.replace(/^a /, 'a ');
+      if (/^bad blood/.test(w)) return ', out of ' + w.replace(/^a /, 'a ');
       if (/^(fear of|hatred of|anger)/.test(w)) return ', out of ' + w;
       if (/^(they|he|she) /.test(w)) return ', because ' + w;
       if (/^(after|for|to|with|as) /.test(w)) return ', ' + w;
@@ -112,6 +121,7 @@ function teller(W, h) {
         tie = alone ? (P(o).sex === 'F' ? 'her ' : 'his ') + k : (double(o) ? cast.get(o) : given(o)) + "'s " + k; break; }
       const sn = f.snap && ['actor', 'target', 'other'].map(r => f[r] === id && f.snap[r]).find(Boolean);
       cast.set(id, name); said.add(id); out.news.push({ id, tie });
+      if (tie && /\b(duelist|mage|champion) $/.test(all.slice(0, at))) return name + aside(tie);
       if (tie) return tie + ' ' + name; /* "Ḍuqi's son Leḍe of ..." */
       return sn && sn.leader ? name + aside('leader of ' + sn.faction) : sn && !out.sides.has(sn.faction) && !s.includes(sn.faction)
         ? (out.sides.add(sn.faction), name + aside('of ' + sn.faction)) : name; }
@@ -138,18 +148,22 @@ function teller(W, h) {
       if (fold.length > 1 && f.verb === 'diedInSiege') { ctx.news = []; fold.forEach(g => told.set(g.id, 1));
         s = 'Among the dead ' + (fold.length > 1 ? 'were ' : 'was ') + list(fold.map(g => '\u0001' + g.actor + '\u0002')) + '.'; }
       else { s = words.line(f, i && F[i - 1].id === f.cause ? f.cause : null); told.set(f.id, 1);
-        const again = F.slice(i + 1).filter(g => g.verb === f.verb && g.actor === f.actor && g.target === f.target && g.place === f.place && g.actor && !(kids[g.id] || []).length);
+        const again = F.slice(i + 1).filter(g => g.verb === f.verb && g.actor === f.actor && g.target === f.target && g.place === f.place && g.ok === f.ok && g.actor && !(kids[g.id] || []).length);
         if (s && again.length) { again.forEach(g => told.set(g.id, 1)); 
-          s = s.replace(/\.$/, '') + `, and ${times(again.length)} ${again[again.length - 1].y === f.y ? 'that year' : 'by ' + again[again.length - 1].y}.`;
+          const more = `${times(again.length)} ${again[again.length - 1].y === f.y ? 'that year' : 'by ' + again[again.length - 1].y}.`;
+          s = /;|, and /.test(s) ? s + ' The same happened ' + more : s.replace(/\.$/, '') + ', and ' + more;
         } }
       if (!s) continue; ctx.news = [];
-      const why = reason(f, told, s), had = new Set(cast.keys()); if (why) s = s.replace(/\.$/, '') + why + '.';
+      told.fresh = !!(i && F[i - 1].id === f.cause);
+      const why = reason(f, told, s), had = new Set(cast.keys()); if (why) s = why[0] === '<' ? CAP(why.slice(1)) + ', ' + s : s.replace(/\.$/, '') + why + '.';
       s = people(s, f, cast, ctx);
       for (const id of cast.keys()) for (const nme of names.all(id)) if (nme !== cast.get(id) || had.has(id)) /* names written inside older words */
-        if (had.has(id) && nme !== given(id)) s = s.replace(new RegExp(esc(nme) + '(?! House)', 'g'), x => s.includes('now ' + x) ? x : given(id));
+        if (had.has(id) && nme !== given(id) && !(f.epithet && nme.endsWith(f.epithet))) s = s.replace(new RegExp(esc(nme) + '(?! House)', 'g'), x => s.includes('now ' + x) ? x : given(id));
       if (f.verb === 'killHidden') s += f.shown && f.shown !== f.actor && P(f.shown)
         ? ` People blamed ${people('\u0001' + f.shown + '\u0002.', f, cast, ctx)}` : hidden(f) ? ' Nobody found out who did it.' : '';
-      s = second(number(s), things);
+      /* said when they were introduced */
+      for (const id of had) s = s.replace(new RegExp(esc(given(id)) + " \\((?:the [^)]*|[^)]*'s (?:mother|father|son|daughter|sister|brother|wife|husband))\\)", 'g'), given(id));
+      s = second(number(s).replace(/^By now /, ''), things);
       const c = W.facts[f.cause], sides = c ? [c.fac, c.tfac, c.ofac].filter(Boolean) : [];
       const known = !out.length || sides.includes(f.fac) || sides.includes(f.tfac) || peopleOf(f).some(id => had.has(id)) || ctx.news.some(x => x.tie) || !peopleOf(f).length;
       if (c && hidden(c) && !told.has(c.id)) s += ' Nobody knew why.';

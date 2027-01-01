@@ -635,7 +635,8 @@ for (const d of LIVES) for (const st of d.stages) for (const o of st.out) { if (
     case 'escaped': return `had slipped away when ${s.fac || 'their hunters'} came after them in ${y}`;
     case 'rising': return f.srcWhy ? `${f.srcWhy.replace(/^escaped/, 'had escaped')} in ${y}` : `had got away from a crushed rising in ${y}`;
     case 'exileBandit': return `had been an exile with nothing, living off the roads since ${y}`;
-    case 'exiled': return `had been exiled from ${f.srcFac || s.fac} in ${y}${f.srcWhy ? (/^(for|as|after|because|over)\b/.test(f.srcWhy) ? ' ' : ', ') + f.srcWhy : ''}`;
+    case 'exiled': return `had been exiled from ${f.srcFac || s.fac} in ${y}${f.srcWhy
+      ? (/^(for|as|after|because|over)\b/.test(f.srcWhy) ? ' ' : /^the /.test(f.srcWhy) ? ' for ' : ', ') + f.srcWhy : ''}`;
     case 'castOut': return `had been cast out in ${y}${s.faith ? ' for ' + s.faith : ''}`;
     case 'judged': return `had been judged by ${s.actor ? x.short(s.actor) : 'their own people'} in ${y} for a deed brought to light`;
     case 'debt': return `had run from a debt${s.tfac ? ' owed to ' + s.tfac : ''} in ${y}`;

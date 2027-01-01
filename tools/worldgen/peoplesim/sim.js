@@ -1160,6 +1160,7 @@ if (BROAD && W.zone) BROAD.PREHISTORY[2] = BROAD.PREHISTORY[2].replace('old, tra
   W.zone.rate ? `${W.zone.zone}, ${W.zone.desc}${W.zone.order ? `, watched by ${W.zone.order.name}` : ''}` : 'old, trackless forest that no group had ever cleared');
 const out = render(W, { P, full, age, PEOPLES, SEED, START, END, EXTRA: require('./words_more.js'), SUMMARY: require('./stories.js').summary, PREHISTORY: BROAD ? BROAD.PREHISTORY : null });
 fs.writeFileSync(`${__dirname}/out/timeline_${SEED}.md`, out.md);
+require('./causes.js').record(W, { P, full }); /* after the last tick and after the timeline: links the record already holds */
 fs.writeFileSync(`${__dirname}/out/log_${SEED}.json`, JSON.stringify(W.facts.map(f => ({ ...f, answersFact: f.answers != null && W.wrongs[f.answers] ? W.wrongs[f.answers].factId : undefined,
   knowers: f.knowers.size, truthKnowers: f.truthKnowers.size, publicIn: [...f.publicIn] })), null, 0));
 fs.writeFileSync(`${__dirname}/out/chains_${SEED}.md`, [`# Linked events as stories, seed ${SEED}`, '',
