@@ -20,7 +20,7 @@ goal({ key: 'restoreHouse', theme: 'family & home', who: (p, c) => c.grown(p),
     { out: [{ id: 'Vow', p: 1, text: '{a} swore to buy back {w}.', then: 'next' }] },
     { cool: 8, out: [
       { id: 'Saved', w: c => V(c.a, 'order'), text: '{A} put by enough over the years to buy back {w}.', size: 3, then: 'next', fx: c => c.rep(c.a, 2) },
-      { id: 'Gambled', w: c => 2 - V(c.a, 'order'), text: '{A} tried to win the money for {w} at dice and lost what little there was.', then: 'next', fx: c => c.coin(c.a, -.8) },
+      { id: 'Gambled', w: c => 2 - V(c.a, 'order'), text: '{A} went to the dice table to win enough to buy back {w}, and lost what little there was.', then: 'next', fx: c => c.coin(c.a, -.8) },
       { id: 'Borrowed', p: .6, text: '{A} borrowed against the future to buy back {w}.', then: 'next', fx: c => c.debt(c.a) }] },
     { cool: 4, out: [
       { id: 'Restored', w: c => c.prev === 'Saved' ? 3 : .5, text: '{A} held a feast on the land {t} had lost, and the house was whole again.', size: 3, then: 'done', fx: c => c.rep(c.a, 2) },

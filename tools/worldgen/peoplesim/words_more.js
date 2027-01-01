@@ -634,7 +634,8 @@ for (const d of LIVES) for (const st of d.stages) for (const o of st.out) { if (
 { const M = module.exports; const C2 = s => (s || '').replace(/^t/, 'T'); const nmOf = (f, r) => (f.snap && f.snap[r] && f.snap[r].name) || 'someone';
   const ORIGIN = (f, x) => { const s = x.facts[f.src] || {}; const y = f.srcY; switch (f.origin) {
     case 'escaped': return `had slipped away when ${s.fac || 'their hunters'} came after them in ${y}`;
-    case 'rising': return /^had (been a younger child|gone hungry|come home)/.test(f.srcWhy || '') ? f.srcWhy : f.srcWhy ? `${f.srcWhy.replace(/^escaped/, 'had escaped')} in ${y}` : `had got away from a crushed rising in ${y}`;
+    case 'rising': return /^had (been a younger child|gone hungry|come home)/.test(f.srcWhy || '') ? f.srcWhy : f.srcWhy ? `${f.srcWhy.replace(/^escaped/, 'had escaped')} in ${y}`
+      : `had got away from a crushed rising in ${y}`;
     case 'exileBandit': return `had been an exile with nothing, living off the roads since ${y}`;
     case 'exiled': return `had been exiled from ${f.srcFac || s.fac} in ${y}${f.srcWhy
       ? (/^(for|as|after|because|over)\b/.test(f.srcWhy) ? ' ' : /^the /.test(f.srcWhy) ? ' for ' : ', ') + f.srcWhy : ''}`;

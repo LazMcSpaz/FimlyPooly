@@ -4,7 +4,8 @@
    <word> keeps only chains that match it (a pattern), for grading one kind of story; - takes any. */
 const fs = require('fs'), path = require('path');
 const [count, seed, word, out, ...dirs] = process.argv.slice(2);
-let x = (+seed * 7919 + 13) % 2147483647; const dice = () => (x = (x * 16807) % 2147483647) / 2147483647;
+let x = (+seed * 2654435761) >>> 0; /* mulberry32: small seeds still give well-mixed draws */
+const dice = () => { x = (x + 0x6D2B79F5) >>> 0; let t = Math.imul(x ^ (x >>> 15), 1 | x); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 const rx = word === '-' ? null : new RegExp(word), picked = [];
 for (const d of dirs) { const [label, dir] = d.split('=');
   const all = fs.readdirSync(dir).filter(f => /^chains_\d+\.md$/.test(f)).sort()

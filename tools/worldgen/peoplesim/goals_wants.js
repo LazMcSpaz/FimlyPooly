@@ -12,9 +12,10 @@
   const leaderish = p => !!(full2(p) && (full2(p).leader === p.id || full2(p).heir === p.id));
   const free = p => p && !p.died && !p.captive && !p.away && p.place && !(full2(p) || {}).player;
   const wanting = p => LIST.some(w => w.who === p.id);
+  const hasMagic = p => !!(p.guild && (W.guilds || []).some(g => g.name === p.guild && g.kind === 'magic'));
   const clampP = n => Math.max(.04, Math.min(.96, n)); /* nothing is ever certain, either way */
   const kidsOf = (a, b) => a.children.map(P).filter(k => k && !k.died && (!b || k.parents.includes(b.id)));
-  const c0 = { W, P, V, L, kill: p => kill(p, null), wr, age, grown, free, leaderish, kidsOf, alive, DAY, HELP, PEOPLES, fac: full2,
+  const c0 = { W, P, V, L, hasMagic, kill: p => kill(p, null), wr, age, grown, free, leaderish, kidsOf, alive, DAY, HELP, PEOPLES, fac: full2,
     small: (a, b) => kidsOf(a, b).filter(k => !grown(k) && !k.away && !k.captive),
     /* the nearest living kin with a home elsewhere who might take someone in */
     shelter: (a, not) => [...a.parents.map(P), ...a.parents.flatMap(i => (P(i) ? P(i).children : [])).filter(i => i !== a.id).map(P)]
@@ -35,16 +36,17 @@
 
   function write(w, verb, more) {
     const a = P(w.who), as = (D[w.key].verbs || {})[verb]; /* some steps keep the verb the rest of the world already knows */
-    const f = fact({ verb: as || verb, tells: as ? verb : undefined, actor: w.who, target: w.about || undefined, place: w.at || a.place, size: 3, life: w.key, want: w.id, wantOf: w.root, because: w.cause, reason: w.reason,
-      cause: w.last != null ? w.last : w.cause, after: w.failed.length && !w.wentWell ? w.failed[w.failed.length - 1] : null, ...more });
+    const f = fact({ verb: as || verb, tells: as ? verb : undefined, actor: w.who, target: w.about || undefined, place: w.at || a.place, size: 3, life: w.key, want: w.id, wantOf: w.root,
+      because: w.cause, reason: w.reason,
+      cause: w.last != null ? w.last : w.cause, after: w.failed.length && !w.wentWell ? w.failed[w.failed.length - 1] : null, ...w.info, ...more });
     if (!w.at && w.spot && w.spot !== f.place) f.since = f.place; /* their people moved house between one step and the next: say so */
     w.spot = f.place; w.last = f.id; return f;
   }
   function begin(key, o) {
-    const a = P(o.p), d = D[key]; if (!free(a) || !grown(a) || wanting(a) || (d.ready && !d.ready(a, P(o.about), c0))) return null;
+    const a = P(o.p), d = D[key]; if (!free(a) || !grown(a) || wanting(a) || (!o.root && (a.wanted || []).includes(key)) || (d.ready && !d.ready(a, P(o.about), c0))) return null;
     const w = { id: 'w' + (W.wantN = (W.wantN || 0) + 1), key, who: a.id, about: o.about, other: o.other || null, reason: o.reason, cause: o.cause, last: null, failed: [], since: now(),
-      next: now() + 1 + Math.floor(wr() * 3), info: o.info || {}, at: o.at || null, done: 0, risk: 0 };
-    w.root = o.root || w.id; LIST.push(w); w.spot = a.place; if (P(o.about)) w.lastTo = P(o.about).place; if (d.starts) d.starts(w, c0);
+      next: now() + (d.quick ? 0 : 1 + Math.floor(wr() * 3)), info: o.info || {}, at: o.at || null, done: 0, risk: 0 };
+    w.root = o.root || w.id; LIST.push(w); (a.wanted = a.wanted || []).push(key); w.spot = a.place; if (P(o.about)) w.lastTo = P(o.about).place; if (d.starts) d.starts(w, c0);
     const st = d.stake ? d.stake(a, P(o.about), c0, o.reason) : {}; w.tie = st.stake === 'tie'; w.stake = st.stake; w.stakeKids = st.kids || [];
     write(w, key + 'Wanted', { other: w.other || undefined, what: w.info.what, ...w.info, ...st }); if (w.info.part) w.done = w.info.part; return w;
   }
@@ -53,22 +55,26 @@
   /* one try, or giving up */
   function act(w) {
     const d = D[w.key], a = P(w.who), t = P(w.about);
-    if (!a) return end(w); if (a.died) { end(w); const h = d.heir && d.heir(a, w, c0); if (h) begin(w.key, { ...h, cause: w.last, root: w.root }); return; } if (!free(a) || (t && !t.died && (t.captive || t.away))) return (w.next = now() + 2);
-    const over = d.over && d.over(a, t, w, c0); if (over) { if (over !== true) write(w, w.key + over, { size: 2 }); return end(w); }
+    if (!a) return end(w); if (a.died) { end(w); const h = d.heir && d.heir(a, w, c0); if (!h || !begin(w.key, { ...h, cause: w.last, root: w.root })) write(w, w.key + 'CutShort',
+      { size: 1 }); return; } if (!free(a) || (t && !t.died && (t.captive || t.away))) return (w.next = now() + 2);
+    const over = d.over && d.over(a, t, w, c0); if (over) { write(w, w.key + (over === true ? 'Else' : over), { size: 2, lives: a.place }); return end(w); }
     const c = { ...c0, a, t, w, o: P(w.other), kids: t ? c0.small(a, t) : [], reason: w.reason };
     const kidIds = w.info.kids ? w.info.kids.filter(i => P(i) && !P(i).died && !grown(P(i))) : c.kids.map(k => k.id);
-    const fate = d.fate && d.fate(c); if (fate) { const f = write(w, w.key + fate.id, fate.say); if (fate.fx) Object.assign(f, fate.fx(f) || {}); end(w); react(fate.follows ? fate.follows(f) : [], f, w); return; }
+    const fate = d.fate && d.fate(c); if (fate) { const f = write(w, w.key + fate.id, fate.say); if (fate.fx) Object.assign(f, fate.fx(f) || {}); end(w); react(fate.follows
+      ? fate.follows(f) : [], f, w); return; }
     const open = d.ways.filter(y => !w.failed.includes(y.id) && !(w.barred || []).includes(y.id)).map(y => ({ y, can: y.can(c), s: y.score(c) * (.75 + wr() * .5) })).sort((p, q) => q.s - p.s);
     const pick = open.find(z => z.can && z.s > 0), stop = d.giveUp(c) * (.75 + wr() * .5);
     if (!pick || stop > pick.s) { const f = write(w, w.key + 'GaveUp', { what: w.info.what, size: 2, kids: kidIds, tries: w.failed.length }); if (d.onGiveUp) d.onGiveUp(c, f); return end(w); }
     /* the way they would rather have taken, if they had had the means: the record of why this one and not that */
-    const better = open.find(z => !z.can && z.y.lack && z.s > pick.s * .8 && !w.said), lack = better && !(w.stake === 'nowhere' && better.y.id === 'Kin') ? better.y.id : null; if (lack) { w.said = true; (w.barred = w.barred || []).push(lack); } /* having said so, they don't try it after all */
+    const better = open.find(z => !z.can && z.y.lack && z.s > pick.s * .8 && !w.said), lack = better && !(w.stake === 'nowhere' && better.y.id === 'Kin') ? better.y.id
+      : null; if (lack) { w.said = true; (w.barred = w.barred || []).push(lack); } /* having said so, they don't try it after all */
     const y = pick.y, plan = y.plan ? y.plan(c) : {}; if (!plan) { w.failed.push(y.id); return; }
     const ok = wr() < clampP(y.chance(c, plan));
-    const f = write(w, w.key + y.id + (ok ? 'Ok' : 'No'), { what: w.info.what, lack, kids: kidIds, way: y.id, ok, ...(plan.say || {}), ...((ok ? y.onOk : y.onNo) ? (ok ? y.saysOk : y.saysNo) || {} : {}) });
+    const f = write(w, w.key + y.id + (ok ? 'Ok' : 'No'), { what: w.info.what, lack, kids: kidIds, way: y.id, ok, ...(plan.say || {}), ...((ok ? y.onOk : y.onNo) ? (ok ? y.saysOk
+      : y.saysNo) || {} : {}) });
     if (plan.say && plan.say.to) { f.moved = !!w.lastTo && w.lastTo !== plan.say.to; w.lastTo = plan.say.to; }
     const r = ok ? y.onOk && y.onOk(c, f, plan) : y.onNo && y.onNo(c, f, plan); if (r) Object.assign(f, r);
-    if (!ok) { w.failed.push(y.id); w.wentWell = false; w.next = now() + 2 + Math.floor(wr() * 5); return; }
+    if (!ok) { w.failed.push(y.id); w.wentWell = false; w.next = now() + (d.quick ? 0 : 2 + Math.floor(wr() * 5)); return d.quick ? act(w) : undefined; }
     if (d.more && d.more(c, f, plan)) { w.failed.push(y.id); w.next = now() + 2 + Math.floor(wr() * 4); w.wentWell = true; return; } /* a step on the way, not the end of it */
     end(w); if (d.follows) react(d.follows(c, f, plan), f, w);
   }
@@ -81,8 +87,10 @@
   /* something was foretold: wait for it, for as long as `until` */
   const OMENS = W.omens = W.omens || []; c0.foretold = (w, o) => OMENS.push({ w, ...o });
   function omens(f) { for (const z of OMENS.slice()) { const a = P(z.w.who);
-    if (f ? z.verbs.includes(f.verb) && (f.place === z.w.at || (!f.place && f.fac && f.fac === (W.places[z.w.at] || {}).holder)) && f.id > z.w.last : W.year > z.until) { OMENS.splice(OMENS.indexOf(z), 1);
-      if (f) write(z.w, z.w.key + 'Came', { came: f.id, how: z.how, years: f.y - z.said, late: !!a.died }); else if (!a.died) write(z.w, z.w.key + 'Never', { how: z.how, size: 2 }); } } }
+    if (f ? z.verbs.includes(f.verb) && (f.place === z.w.at || (!f.place && f.fac && f.fac === (W.places[z.w.at] || {}).holder)) && f.id > z.w.last
+      : W.year > z.until) { OMENS.splice(OMENS.indexOf(z), 1);
+      if (f) write(z.w, z.w.key + 'Came', { came: f.id, how: z.how, years: f.y - z.said, late: !!a.died, lives: a.place }); else write(z.w, z.w.key + 'Never', { how: z.how, size: 2,
+        late: !!a.died }); } } }
 
   HOOKS.economy.push(() => {
     const news = fresh(); news.forEach(omens); if (W.season === 1) omens(null);

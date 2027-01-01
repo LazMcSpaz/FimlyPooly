@@ -27,5 +27,8 @@ Fail the account outright (score 0) if any of these holds. Quote the sentence.
 - New accounts average at least 2 points above the old ones, at least half are stories, and no more than one in ten fails the gate.
 - Variety is at least 2.
 
+## Before any reviewer
+`harness/want_check.js` runs on every world: it looks for contradictions reviewers have already caught once. Each new kind a reviewer finds is added there.
+
 ## Small batches
 One goal at a time, three worlds, one grading round of about 12 accounts. Under the bar: fix what the reviewer named and grade once more with a fresh reviewer. Still under: stop, write down why, and try a different approach. Only what passes goes to eight worlds and then to main.
