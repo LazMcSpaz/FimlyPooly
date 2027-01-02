@@ -21,8 +21,8 @@ const rnd = HELP.dice(10103, 1); /* this module's own dice (decision 0003); the 
       holder: holder ? holder.id : f ? f.leader : null, holderFac: holder ? holder.faction : f ? f.name : null, place, hidden: false, real: true, made: W.year, power, how, newRelic: true,
       history: [{ y: W.year, t: how }] };
     W.objects.push(o);
-    fact({ verb: 'relicMade', actor: o.holder, place, size: 5, relic: name, how, power: POWER[power], holderFac: o.holderFac });
-    return o;
+    const f0 = fact({ verb: 'relicMade', actor: o.holder, place, size: 5, relic: name, how, power: POWER[power], holderFac: o.holderFac });
+    EXT.adoptMade(o, power, f0); return o;
   }
   EXT.makeRelic = make;
   const WEAPON = { war: ['the Shield of', 'claim'], duel: ['the Blade of', 'claim'], rescue: ['the Blade of', 'claim'], beast: ['the Spear of', 'beastbane'], faith: ['the Staff of', 'ward'],
@@ -81,28 +81,11 @@ const rnd = HELP.dice(10103, 1); /* this module's own dice (decision 0003); the 
       o.holderFac = to.name; o.holder = to.leader; if (o.history) o.history.push({ y: W.year, t: 'went to ' + to.name + ' when ' + hf.name + ' came to an end' });
     }
   });
-  // ---- powers and pulls (new relics only)
+  /* each keeps a history of who held it. What its power does is the same for everything made by magic (goals_made.js, goals_made_use.js) */
   const holderFacOf = o => (P(o.holder) && !P(o.holder).died ? P(o.holder).faction : o.holderFac);
-  const keptAt = o => { const f = W.factions[holderFacOf(o)]; if (!f || !f.places.length) return null; return f.places.includes(o.place) ? o.place : f.places[0]; };
-  EXT.beastbane = facName => (W.objects || []).some(o => o.newRelic && o.power === 'beastbane' && holderFacOf(o) === facName && !o.lostIn) ? .5 : 1;
-  EXT.relicFor = (p, power) => (W.objects || []).find(o => o.newRelic && o.power === power && o.holder === p.id && !o.lostIn);
-  HOOKS.economy.push(() => {
-    if (W.season !== 1) return;
-    for (const o of (W.objects || []).filter(o => o.newRelic && !o.lostIn && !o.sealed)) {
-      // history: note each change of hands
-      const hf = holderFacOf(o); if (hf && hf !== o.lastFac) { if (o.lastFac) o.history.push({ y: W.year, t: 'had passed to ' + hf, move: true }); o.lastFac = hf; }
-      const pn = keptAt(o); const h = P(o.holder);
-      if (o.power === 'ward' && pn) { if (ZR && W.zone.creepAt[pn] != null) W.zone.creepAt[pn] = Math.max(0, W.zone.creepAt[pn] - .15); }
-      if (o.power === 'claim' && h && !h.died) h.legit = Math.min(1.4, (h.legit || 1) + .03);
-      if (o.power === 'fear' && h && !h.died) {
-        for (const f of EXT.facs()) if (f.name !== h.faction) L(f.name, h.faction).fear = Math.min(10, peek(f.name, h.faction).fear + .2);
-        if (EXT.addDread) EXT.addDread(h, .5, 'dark');
-        if (rnd() < .015) { const seal = rnd() < .6; o.history.push({ y: W.year, t: 'its holder ' + full(h) + ' came to a bad end' + (seal ? ', and it was sealed away' : '') });
-          fact({ verb: 'relicCurse', target: h.id, place: h.place, size: 4, relic: o.name, seal, fac: h.faction }); kill(h, 'curse'); if (seal) { o.sealed = true; o.hidden = true;
-          o.hiddenBy = 'sealed away after a curse'; o.hiddenY = W.year; } }
-      }
-    }
-  });
+  HOOKS.economy.push(() => { if (W.season !== 1) return;
+    for (const o of (W.objects || []).filter(o => o.newRelic && !o.lostIn && !o.sealed)) { const hf = holderFacOf(o); if (hf && hf !== o.lastFac) { if (o.lastFac) o.history.push({ y: W.year,
+      t: 'had passed to ' + hf, move: true }); o.lastFac = hf; } } });
   // a working relic stands in for one component when its holder starts a great working
   HOOKS.economy.push(() => {
     for (const w of (W.workings || []).filter(w => !w.end && w.stage === 'gather' && !w.relicHelp)) {

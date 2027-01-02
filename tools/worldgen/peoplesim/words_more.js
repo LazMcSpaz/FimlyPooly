@@ -43,7 +43,8 @@ module.exports = {
   cureFound: (f, x) => `${x.a} found a way to stop ${f.what}, and it stopped.`,
   healerDied: (f, x) => `${x.a} caught ${f.what} from the sick and died of it.`,
   cureFailed: (f, x) => `${x.short(f.actor)}'s remedy did nothing against ${f.what}.`,
-  flood: (f, x) => `${f.coastal ? 'The sea came over' : 'The river rose over'} ${f.place}${f.lost ? ` and about ${n(Math.round(f.lost / 10) * 10)} people were lost` : ''}.`,
+  flood: (f, x) => `${f.coastal ? 'The sea came over' : 'The river rose over'} ${f.place}${f.lost >= 5 ? ` and about ${n(Math.round(f.lost / 10) * 10)} people were lost` : f.lost ?
+    ' and a few people were lost' : ''}.`,
   drowned: (f, x) => `${x.a} drowned in the flood at ${f.place}.`,
   townFire: (f, x) => `Fire took ${f.street} at ${f.place}.`,
   fireHero: (f, x) => `${x.a} went back into the fire at ${f.place} and brought out ${f.saved} people.`,

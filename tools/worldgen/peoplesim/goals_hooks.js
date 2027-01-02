@@ -81,6 +81,16 @@
     // 7. guild rivalries still running
     for (const g of W.guilds || []) if (!g.gone && g.rivalOf) { const o = W.guilds.find(x => x.name === g.rivalOf && !x.gone);
       if (o) add({ kind: 'guild rivalry', theme: 'companies & guilds', place: g.hq, what: g.name + ' and ' + o.name, note: `${g.name} against ${o.name}` }); }
+    // 8. magical things and places: somebody inside who wants out, a price still to be paid, something worth taking, something lost or walled up
+    const MK = EXT.madeKit, PAYS = new Set(['blows', 'passes', 'barren', 'dry', 'hunger', 'badEnd', 'noOther', 'years']); /* prices that fall on people year after year */
+    for (const o of W.made || []) { const k = MK.keeper(o), at = MK.where(o), base = { theme: 'magic', place: at || o.place, who: k ? k.id : null, cast: [k && k.id].filter(Boolean), what: o.name,
+      made: o.id, facts: [...new Set([o.fact, o.last])].filter(x => x != null) };
+      if (o.sealed) { add({ ...base, kind: 'a thing walled up', note: `${o.name}, sealed away in ${o.sealed}: ${o.says.does}` }); continue; }
+      if (o.gone || !at) continue; const soul = o.essence && !o.essence.willing ? o.essence.name : null;
+      if (soul) add({ ...base, kind: 'someone bound in a thing', note: `${soul} is held in ${o.name} at ${at}, and never agreed to it` });
+      else if (o.heavy === 2 && PAYS.has(o.cost)) add({ ...base, kind: 'a price that keeps falling', note: `${o.name} at ${at}: ${o.says.cost}` });
+      else if (/^(coveted|fought over)$/.test(o.tier)) add({ ...base, kind: 'a thing worth taking', note: `${o.name} at ${at}: ${o.says.does}` });
+      else if (o.isPlace && o.size >= 3) add({ ...base, kind: 'a place of magic', note: `${o.name}: ${o.says.does}` }); }
     return out;
   };
 })();

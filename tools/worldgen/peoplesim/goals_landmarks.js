@@ -43,6 +43,9 @@
   const nameOf = (lm, grand) => grand ? `${BUILT[lm.kind].grand} of ${lm.place}` : `the ${BUILT[lm.kind].n} of ${lm.place}`;
   const push = (lm, y, t, fct) => lm.history.push({ y, t, fact: fct ?? null });
   function make(o) { const lm = { id: W.landmarks.length, invest: 0, state: 'standing', history: [], grand: false, ...o }; W.landmarks.push(lm); return lm; }
+  /* a place made by magic (goals_made.js) is a landmark of its town like any other: what ruins one ruins the other */
+  EXT.addLandmark = o => { const lm = make({ strange: true, built: W.year, ...o }); push(lm, lm.built, o.how); return lm; };
+  EXT.ruinMade = (id, how) => { const lm = W.landmarks.find(l => l.made === id); if (lm && lm.state !== 'ruined') { lm.state = 'ruined'; push(lm, W.year, how); } };
   // ---- natural features, present from the start (about one town in six)
   for (const pl of Object.values(W.places)) { if (pl.swallowed || LR() > .17) continue; const opts = NAT.filter(n => n.ok(pl)); if (!opts.length) continue; const n = lp(opts);
     const lm = make({ kind: n.k, natural: true, place: pl.name, name: n.n, text: n.text, built: null, by: null }); push(lm, null, 'there before the town was'); }
@@ -62,14 +65,15 @@
       && l.history[l.history.length - 1].fact > x.id && l.built === x.y));
       const hit = (lm, chance, how) => { if (LR() > chance) return; lm.state = lm.state === 'damaged' && LR() < .4 ? 'ruined' : 'damaged';
         const fc = fact({ verb: lm.state === 'ruined' ? 'landmarkRuined' : 'landmarkDamaged', place: pn, size: 3, name: lm.name, how, fac: W.places[pn] && W.places[pn].holder });
-        push(lm, x.y, `${lm.state} ${how}`, fc.id); if (lm.state === 'ruined' && lm.grand) regrand(lm.kind, W.year); };
+        push(lm, x.y, `${lm.state} ${how}`, fc.id); if (lm.state === 'ruined' && lm.made != null) EXT.unmake(lm.made, how); if (lm.state === 'ruined' && lm.grand) regrand(lm.kind, W.year); };
       if (x.verb === 'placeTaken' && (x.dead || 0) >= 80) for (const lm of here.filter(l => !l.natural)) hit(lm, .25, `when ${x.fac} sacked the town`);
       if (x.verb === 'townFire') for (const lm of here.filter(l => !l.natural && ['library', 'exchange', 'college', 'arena'].includes(l.kind))) hit(lm, .2, 'in the fire');
       if (x.verb === 'quakeStruck') for (const lm of here.filter(l => !l.natural || l.kind === 'pillar' || l.kind === 'arch')) hit(lm, ['tower', 'colossus', 'lighthouse', 'arch',
         'pillar'].includes(lm.kind) ? .5 : .25, `in ${x.what}`);
       if (x.verb === 'stormStruck') for (const lm of here.filter(l => l.kind === 'lighthouse' || l.kind === 'arch')) hit(lm, .5, `in ${x.what}`);
       if (['swallowed', 'cataLost'].includes(x.verb)) for (const lm of here) { lm.state = 'ruined';
-        push(lm, x.y, x.verb === 'swallowed' ? `lost with the town to ${x.zone}` : `lost with the town in ${x.what}`, x.id); if (lm.grand) regrand(lm.kind, W.year); }
+        if (lm.made != null) EXT.unmake(lm.made, 'lost with the town'); push(lm, x.y, x.verb === 'swallowed' ? `lost with the town to ${x.zone}` : `lost with the town in ${x.what}`, x.id);
+          if (lm.grand) regrand(lm.kind, W.year); }
       // strange landmarks, made by events
       const makeStrange = (k, name, text, how) => { if (W.landmarks.some(l => l.place === pn && l.kind === k)) return;
         const lm = make({ kind: k, strange: true, place: pn, name, text, built: x.y, by: null });

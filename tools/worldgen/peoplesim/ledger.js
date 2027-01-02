@@ -123,7 +123,8 @@ function build(W, { P, full, END }) {
     for (const l of w.layers || []) if (l.y !== w.y) change(o, l.y, null, l.t, l.fact); o.state = st; }
   // landmarks: built, strange and natural, with the grand title where it lies
   for (const lm of W.landmarks || []) { if (!at(lm.place)) continue;
-    const o = add(lm.place, { kind: 'landmark', landmark: lm.kind, name: lm.name, grand: !!lm.grand, natural: !!lm.natural, strange: !!lm.strange, text: lm.text || null, built: lm.built,
+    const o = add(lm.place, { kind: 'landmark', landmark: lm.kind, name: lm.name, grand: !!lm.grand, natural: !!lm.natural, strange: !!lm.strange, text: lm.text || null, made: lm.made != null ?
+      lm.made : undefined, built: lm.built,
     by: lm.by, invest: Math.round(lm.invest || 0),
     where: lm.natural ? 'the town grew up around it' : lm.kind === 'lighthouse' ? 'on the headland' : lm.kind === 'hole' ? 'in the middle of the town' : 'a landmark of the town',
     builtText: (lm.history[0] || {}).t || 'built' });

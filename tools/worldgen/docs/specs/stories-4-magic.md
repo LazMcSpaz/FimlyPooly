@@ -25,8 +25,14 @@ Causes, not targets. No gameplay rules. What would let a bound person go comes f
 What the things do in a game.
 ## How a working runs
 want -> an ordinary try (most, not all) -> a mage, or alone -> it works or goes wrong -> the price, always -> what those it fell on want about it. The same row is less likely each time in one world (strange ones much less). Whether the mage said what it would cost is on the fact (`warned`).
-## Not done
-Qualities of made things not read yet: finds, calls, opens (so they aren't made in histories).
+## Magical things joined to the rest (2027-01-02)
+One list (`W.made`) for what people had made, the relics of the great deeds (`goals_relics.js` births them, `EXT.adoptMade` lists them) and what is left from years 1-300 (`goals_made_old.js`, each from something the broad history holds).
+- Places are landmarks of their town (`EXT.addLandmark`), so the town record, the export and sackings all know them. Ruin one and the other goes too.
+- Every quality does something: finds, calls, opens, claims and dreads are in `goals_made_use.js`.
+- Who makes them: a household, a ruler, a priest, a practised mage (`wants_makers.js`). Who else wants them: somebody who lost their own to the same trouble (`wants_covet.js`), and houses with the means.
+- Who is inside: one who never agreed asks to be let go (`wants_soul.js`); one who did has a wish, and rests when it comes true.
+- Heirs decide whether to keep them. Quest hooks: `goals_hooks.js` part 8. Export: `magical` in `chronicle/export_history.js`.
+- `harness/made_check.js` checks that each keeps to the rules its own description states.
 ## Grading (blind, docs/grading/stories.md)
 | Round | Magic | Old | Stories | Gate fails | Variety |
 |---|---|---|---|---|---|
@@ -37,3 +43,16 @@ Qualities of made things not read yet: finds, calls, opens (so they aren't made 
 
 Round 12 passed, just: one in nine against a bar of one in ten, and that fault (a spell done alone said to have been "paid for") was fixed afterwards, ungraded. What changed the result after round 10 was structure, not wording: a wonder now touches one person, and a made thing is kept or given up.
 In round 12 the ordinary stories from stage 3 did worse than in their own round (6.1; 3 of 9 failed the gate): money handed back that was never taken, a wife "free" with nothing said, a gift spoken of as bought. Those three are fixed, ungraded.
+
+### Magical things and places alone, old stories beside them (2027-01-02)
+| Round | New | New without the gate | Old | Stories | Gate fails | Variety |
+|---|---|---|---|---|---|---|
+| 13 | 4.5 | 8.3 | 5.3 | 3 of 11 | 5 of 11 | 1 |
+| 14 | 6.3 | 8.6 | 3.3 | 5 of 11 | 4 of 11 | 2 |
+| 15 | 2.9 | 9.1 | 3.5 | 2 of 11 | 7 of 11 | 1 |
+| 16 | 5.5 | 8.9 | 3.7 | 5 of 11 | 5 of 11 | 2 |
+| 17 | 6.9 | 8.6 | 4.1 | 5 of 11 | 2 of 11 | 1 |
+| 18 | 6.8 | 9.2 | 4.5 | 5 of 11 | 3 of 11 | 2 |
+
+Not passed: it needs half to be stories and no more than one in ten to fail the gate. It is on the branch and not on main. More rounds than the rule allows were run; stop here.
+What failed the gate each time was a sentence that did not know something the record knows (who led the attackers, how it changed hands, that two people share a name), not a missing idea. What holds variety down is one skeleton: disaster, wish, making, price, disposal. The different approach is cultures: whose people they are should change who makes such a thing, what it means, and what becomes of it. Grade again then.

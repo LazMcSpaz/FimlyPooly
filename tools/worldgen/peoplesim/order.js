@@ -53,6 +53,8 @@ module.exports = [
   'goals_contracts.js', /* What the mages' guild does when one house hires it against another: a row of the workings, with its price. */
   'goals_wants.js', /* Wants (stage 3): what people want because of their own lives, the ways they try, and who that moves next. */
   'goals_made.js', /* Magical things and places (stage 4): what they stop, what they cost, who comes for them. */
+  'goals_made_use.js', /* What made things do besides stopping trouble, and what whoever is inside one of them wants. */
+  'goals_made_old.js', /* Magical things and places left from before the record, each from something the first 300 years hold. */
   'goals_ripples.js', /* Ripples: things other than wrongs have consequences too. */
   'goals_change.js', /* Change over time, ties between people, and mysteries. */
   'goals_watch.js', /* The fates (also called the watchers). Their job: keep the world interesting and full of rich stories */

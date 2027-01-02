@@ -89,15 +89,25 @@ function teller(W, h) {
     if (first.life === 'wonder') for (const i of kids[first.because] || []) if (W.facts[i].verb === 'wonderEnded') ids.add(i); /* and how it stopped */
     const edge = own.flatMap(f => kids[f.id] || []).filter(near); let n = 0;
     while (edge.length && n < MOST_AFTER) { const i = edge.sort((a, b) => a - b).shift(); ids.add(i); n++; edge.push(...(kids[i] || []).filter(near)); }
-    return [...ids].sort((a, b) => a - b).map(i => W.facts[i]);
+    const first1 = i => (W.facts[i].verb === 'getMadeKnown' && W.facts[i].old ? -1 : i); /* what people already knew comes before what happened to it */
+    return [...ids].sort((a, b) => first1(a) - first1(b)).map(i => W.facts[i]);
   }
   /* what became of the one who wanted out, from the record of later marriages and deaths */
   function afterwards(F, told) {
     const first = F.find(f => f.want), still = first && (W.wants || []).find(w => w.root === first.wantOf); /* the history ends with someone still trying */
     if (still && P(still.who) && !P(still.who).died) return `In ${W.year}, ${given(still.who)} had still not given up.`;
     const o = first && first.life === 'getMade' && (W.made || []).find(m => m.root === first.wantOf); /* what became of a magical thing */
-    if (o) { const more = o.uses - F.filter(f => f.verb === 'getMadeWorked').length;
-      return (more > 0 ? `It did the same ${more === 1 ? 'once more' : more === 2 ? 'twice more' : `${more} more times`}. ` : '') + (o.lostY ? `It was lost with ${o.place} in ${o.lostY}.`
+    if (o) { const more = o.gone ? 0 : o.uses - F.filter(f => /^getMade(Worked|Found|Called|Opened)$/.test(f.verb)).length; /* an ending needs no tally after it */
+      const told = F.filter(f => /^object(Stolen|Taken|Sold)$/.test(f.verb)).length, moves = (o.old || o.relic) && !o.gone && !o.sealed ? (o.moves || 0) - told : 0, x = o.object != null &&
+        W.objects[o.object];
+      const now = moves > 0 && x ? `It changed hands ${moves === 1 ? 'once' : moves === 2 ? 'twice' : num(moves) + ' times'} more after that${o.gone || o.sealed ? '' : `, and in ${W.year} it was ` +
+        `with ${x.holderFac}`}. ` : '';
+      const k = !o.gone && !o.sealed && !now && W.objects && (P(o.isPlace ? o.keeper : (W.objects[o.object] || {}).holder) || null), rest = k && !k.died && (o.old || o.relic ||
+        F[F.length - 1].y < W.year - 8) && (o.old || F.some(f => peopleOf(f).includes(k.id))) ? `In ${W.year} it was ${o.isPlace ?
+        'still there' : `at ${k.place}`}${F.some(f => peopleOf(f).includes(k.id)) ? `, and ${given(k.id)} kept it` : ''}. ` : '';
+      return now + (more > 0 ? `${{ calls: 'People went on coming home like that', feeds: 'It went on feeding the town in bad years', heals: 'It went on curing people',
+        finds: 'It went on finding what was lost' }[o.quality]
+        || 'It went on working'}, ${more === 1 ? 'once' : more === 2 ? 'twice' : `${more} times`} more. ` : '') + rest + (o.lostY ? `It was lost with ${o.place} in ${o.lostY}.`
         : '') || null; }
     if (!first || first.life !== 'leaveMarriage') return null;
     const last = F[F.length - 1], out = F.find(f => f.life === 'leaveMarriage' && f.ok && !f.mended);
@@ -221,12 +231,15 @@ function teller(W, h) {
       const known = !out.length || (f.want && /Wanted$/.test(f.verb)) || sides.includes(f.fac) || sides.includes(f.tfac) || peopleOf(f).some(id => had.has(id)) || ctx.news.some(x => x.tie) ||
         !peopleOf(f).length;
       if (c && hidden(c) && !told.has(c.id) && !(chosen && !out.length)) s += ' Nobody knew why.';
-      const back = y != null && f.want && (/^(clearDebt|beBest|keepQuiet|leaveMarriage|magic|setRight|getMade|wonder)Wanted$/.test(f.verb) || (f.verb === 'magicPrice' && !f.waited)); /* these look
+      const back = y != null && f.want && (/^(clearDebt|beBest|keepQuiet|leaveMarriage|magic|setRight|getMade|wonder|covet|freeSoul)Wanted$/.test(f.verb) || (f.verb === 'magicPrice' &&
+        !f.waited)); /* these look
          back at the event just told */
-      const when = back ? '' : y == null ? `In ${f.y}, ` : f.y === y ? '' : f.y === y + 1 ? (turn++ % 2 ? 'A year later, ' : 'The next year, ') : `In ${f.y}, `;
+      const long = f.verb === 'getMadeKnown' && f.old && !out.length; /* how things had always been: no year of its own */
+      const when = back || long ? '' : y == null ? `In ${f.y}, ` : f.y === y ? '' : f.y === y + 1 ? (turn++ % 2 ? 'A year later, ' : 'The next year, ') : `In ${f.y}, `;
       const where = c && !known && f.place && !s.includes(f.place) ? (f.place === place ? `also at ${f.place}, ` : `over at ${f.place}, `) : '';
-      const lead = when + where + (!out.length && f.place && !s.includes(f.place) ? `at ${f.place}, ` : ''), low = LOWER.test(s) || plainStart ? s[0].toLowerCase() + s.slice(1) : s;
-      out.push(CAP(lead ? lead + low.replace(/^by then /, '') : s)); if (!back) y = f.y; if (f.place) place = f.place; }
+      const lead = when + where + (!out.length && f.place && !s.includes(f.place) ? `at ${f.place}, ` : ''), low = (LOWER.test(s) || plainStart) && !((f.thing || f.what) &&
+        !/^the /.test(f.thing || f.what) && s.startsWith(f.thing || f.what)) ? s[0].toLowerCase() + s.slice(1) : s;
+      out.push(CAP(lead ? lead + low.replace(/^by then /, '') : s)); if (!back && !long) y = f.y; if (f.place) place = f.place; }
     const e = chosen ? afterwards(F, told) : ending(F, cast, kids); if (e) out.push(e);
     return { root, text: out.join(' '), steps: F.map(f => f.id), lines: out };
   }
@@ -237,7 +250,11 @@ function teller(W, h) {
     const plain = W.facts.filter(f => f.cause == null && !f.want && kids[f.id] && size(f.id) >= least).map(f => tell(f.id, kids));
     const roots = [...new Set(W.facts.filter(f => f.want).map(f => f.wantOf))];
     return plain.concat(roots.map(w => wantSteps(w, kids)).filter(F => F.length >= Math.max(least,
-      4)) .filter(F => !F.some(f => /^(magic|setRight|getMade)$/.test(f.life)) || F.some(f => f.ok)) /* a want cut off before it got anywhere is a fact, not a story
+      4)) .filter(F => !F.some(f => /^(magic|setRight|getMade)$/.test(f.life)) || F.some(f => f.ok))
+      .filter(F => !F.some(f => f.verb === 'getMadeKnown') || F.filter(f => /^(getMade|freeSoul)/.test(f.verb)).length > 2)
+      .filter(F => !F.some(f => f.verb === 'getMadeWanted') || F.some(f => /^(getMade(Life|Paid|Worked|Left|Broken|Truth|Voice|Wish|Found|Called|Opened)|covet|freeSoul)/.test(f.verb))) /* made,
+         and nothing came of it */ /* a thing that was only bought and sold is no story */ /* a want cut
+         off before it got anywhere is a fact, not a story
          */.map(F => ({ ...tell(F[0].id, kids, F), want: F.find(f => f.want).life })))
       .sort((a, b) => a.root - b.root); };
   return { tell: root => tell(root, kidsNow()), all };

@@ -5,6 +5,10 @@ const CAP = s => s[0].toUpperCase() + s.slice(1), an = w => (/^[aeiou]/.test(w) 
 const list = a => (a.length > 1 ? a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1] : a[0] || '');
 const num = n => Number(n).toLocaleString('en-US');
 
+/* which wording: counted through, so that the same one doesn't come round again until the others have been used. A fact keeps the one it was first given */
+const TURN = new Map(), HAS = new Map();
+const turn = (f, n) => { const at = f.id + '|' + n; if (!HAS.has(at)) { const k = f.verb + (f.reason || '') + n, t = TURN.has(k) ? TURN.get(k) + 1 : f.id; TURN.set(k, t); HAS.set(at, t);
+  } return HAS.get(at) % n; };
 /* what a sentence needs: names as A and T, pronouns for each, the other person, the children */
 function bits(f, x) {
   const a = x.P(f.actor) || {}, t = x.P(f.target) || {}, pro = p => (p.sex === 'F' ? { he: 'she', him: 'her', his: 'her', self: 'herself' } : { he: 'he', him: 'him', his: 'his', self: 'himself' });
@@ -13,7 +17,7 @@ function bits(f, x) {
       ? w('sister', 'brother') : null; };
   const o = f.other ? x.short(f.other) : 'someone', ids = f.kids || [];
   return { ob: pro(x.P(f.other) || {}), chain: /^\u0001/.test(x.short(f.actor)), s: id => x.short(id), kinOf: (p, q) => kin(x.P(p), q), A: x.short(f.actor), T: x.short(f.target), o,
-    a: pro(a), t: pro(t), wife: a.sex === 'F' ? 'wife' : 'husband', P: f.place, to: f.to, v: n => f.id % n,
+    a: pro(a), t: pro(t), wife: a.sex === 'F' ? 'wife' : 'husband', P: f.place, to: f.to, v: n => turn(f, n),
     kids: ids.length > 3 ? 'the children' : list(ids.map(i => x.short(i))), many: ids.length !== 1, crowd: ids.length > 3 ? ['four', 'five', 'six', 'seven', 'eight', 'nine'][ids.length - 4]
       || 'ten' : null, had: ids.length > 0,
     akin: f.other ? kin(a, f.other) || (a.spouse === f.other ? ((x.P(f.other) || {}).sex === 'F' ? 'wife' : 'husband') : null) : null, akinOr: 'kin', tk: kin(a, f.target) || 'parent',

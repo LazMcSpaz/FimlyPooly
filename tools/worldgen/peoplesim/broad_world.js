@@ -137,13 +137,16 @@ function build(seed) {
   const stories = sec('## The stories every child knows', '## What year 300 inherits').replace(/^### /gm, '#### ');
   const inherit = sec('## What year 300 inherits');
   const PREHISTORY = ['## Before the record (years 1–300)', '',
-    `The Roduro have always lived on the island, with Horaro boat families beside them. Qotiro came a few at a time; the Ṭaḍoro came later and taught. In the middle of the island lay old, trackless country that no group had ever cleared. In year 300 the island's peoples were: ${FACS.map(f => f.name).join(', ')}.`, ''];
+    `The Roduro have always lived on the island, with Horaro boat families beside them. Qotiro came a few at a time; the Ṭaḍoro came later and taught. In the middle of the island lay old, ` +
+      `trackless country that no group had ever cleared. In year 300 the island's peoples were: ${FACS.map(f => f.name).join(', ')}.`, ''];
   if (stories) PREHISTORY.push('### The stories every child knows', '', stories, '');
   const markets = towns.filter(t => t.market || (college && t.holder === 'college')).map(t => `${t.name} (${holderName(t)})`);
   let inh = inherit.replace(/^\*\*Towns that answer to no group:\*\*.*$/m, markets.length ? `**Market towns, and who protected them in year 300:** ${markets.join(', ')}.` : '');
-  if (college) inh = `**${cap(college.name)}** (Ṭaḍoro). Towns: ${towns.filter(t => t.holder === 'college').map(t => t.name).join(', ')}. The Ṭaḍoro teachers, copyists and arbiters of the island, gathered around their school.\n\n` + inh;
+  if (college) inh = `**${cap(college.name)}** (Ṭaḍoro). Towns: ${towns.filter(t => t.holder === 'college').map(t => t.name).join(', ')}. The Ṭaḍoro teachers, copyists and arbiters of the island, ` +
+    `gathered around their school.\n\n` + inh;
   if (inh) PREHISTORY.push('### What the year 300 inherited', '',
-    inh.replace(/^\*\*(Old debts|Holy places and days|Sayings|Things kept|Disputed claims|Old arrangements|Island-wide customs|Towns that answer to no group|Ruins|Newcomers|Still unfolding)/gm, '**$1'), '');
+    inh.replace(/^\*\*(Old debts|Holy places and days|Sayings|Things kept|Disputed claims|Old arrangements|Island-wide customs|Towns that answer to no group|Ruins|Newcomers|Still unfolding)/gm,
+      '**$1'), '');
   // ---- open threads from the broad history: the detailed sim picks them up in its first years
   const gn = id => { const g = G(id); return g && !g.gone ? g.name : null; };
   const OPEN = [];
@@ -169,7 +172,20 @@ function build(seed) {
   const REALMS = (B.realms || []).filter(r => !r.ended && G(r.group) && !G(r.group).gone).map(r => ({ name: r.name, form: r.form, title: r.title, how: r.how, overlord: G(r.group).name,
     capital: r.capital, y: r.y, founder: r.founder, rival: r.rival || null }));
   const FEALTY = live.filter(g => g.lord != null && G(g.lord) && !G(g.lord).gone).map(g => ({ from: g.name, to: G(g.lord).name }));
-  return { BEASTPAST: B.beastPast || [], TRAVEL: travel, VILLAGES: (B.villages || []).filter(v => !v.gone), GUILDS: B.guilds || [], WORKS: B.works || [], REALMS, FEALTY, OPEN, STORIES,
+  /* what the first centuries could have left something magical behind for (goals_made_old.js): each an event the broad history holds, at a town that still stands */
+  const OLDEST = [], yr = (t, rx) => +((t.match(rx) || [])[1] || 0), seat = n => { const g = live.find(g => g.name === n); return g && B.towns[g.seat] ? B.towns[g.seat].name : null; };
+  for (const t of towns) for (const n of t.notes || []) { let y = yr(n, /^flooded in (\d+)/); if (y) OLDEST.push({ y, place: t.name, verb: 'flood', why: `after the flood of ${y}` });
+    y = yr(n, /^taken by .* in (\d+)$/); if (y) OLDEST.push({ y, place: t.name, verb: 'townSacked', why: `after ${n.match(/^taken by (.*) from /)[1]} took the town in ${y}` }); }
+  for (const b of B.beastPast || []) OLDEST.push({ y: b.y, place: b.place, verb: 'beastKill', why: `after ${b.kind} hunted there in ${b.y}` });
+  for (const l of B.legacy || []) { const at = (l.text.match(/boat families of (\S+) set lamps adrift for the drowned/) || [])[1], w = yr(l.text, /in the hard winter of (\d+)$/),
+    s = (l.text.match(/^a spring near (\S+) that people say heals fevers/) || [])[1];
+    if (at) OLDEST.push({ y: l.y, place: at, verb: 'drowned', why: `for the people who drowned in ${l.y}` }); if (w) OLDEST.push({ y: w, place: seat(l.who[0]), verb: 'badHarvest',
+      why: `after the hard winter of ${w}` });
+    if (s) OLDEST.push({ y: l.y, place: s, verb: 'sicknessCame', quality: 'heals', form: 'spring', why: `and the sick have gone there since ${l.y}` }); }
+  for (const t of B.threads || []) if (t.kind === 'blood' && t.y > 0 && t.dead && G(t.a) && G(t.b)) OLDEST.push({ y: t.y, place: seat(G(t.b).name) || seat(G(t.a).name), verb: 'killOpen',
+    dead: t.dead, foe: gn(t.a) || gn(t.b), why: `after ${t.dead} was killed in ${t.y}` });
+  return { OLDEST: OLDEST.filter(o => o.place && o.y > 0), BEASTPAST: B.beastPast || [], TRAVEL: travel, VILLAGES: (B.villages || []).filter(v => !v.gone), GUILDS: B.guilds || [],
+    WORKS: B.works || [], REALMS, FEALTY, OPEN, STORIES,
     CUSTOMS, PLACES, FACTIONS: FACS, NEIGHBOURS, ZONE_BORDER, ARRIVALS, REL, PREHISTORY, landing, college: college && college.name };
 }
 module.exports = { build };
