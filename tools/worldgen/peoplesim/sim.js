@@ -166,7 +166,7 @@ function seatLeader(f, quiet) {
   const heir = f.heir && P(f.heir); if (heir && !heir.died && !heir.captive && heir.faction === f.name && cand.includes(heir)) { next = heir; f.heir = null; }
   else if (f.gov === 'council') next = (heads.length ? heads : cand).sort((a, b) => a.born - b.born)[0];
   else if (f.gov === 'sole') next = cand.sort((a, b) => (b.faiths[0].dev * b.charisma * b.legit) - (a.faiths[0].dev * a.charisma * a.legit))[0];
-  else next = pick(cand);
+  else next = pick(cand.filter(p => !(EXT.marked && EXT.marked(p.id, 'mute'))).concat(cand.length > 1 ? [] : cand)) || pick(cand); /* a speaker needs a voice */
   const prev = f.leader && HELP.leaderOf(f);
   if (prev) prev.offices = prev.offices.filter(o => o !== 'leader');
   f.leader = next.id; f.vacant = false; next.offices.push('leader');
@@ -1201,7 +1201,8 @@ if (BROAD) { /* end state for the game export */
       changedFac: W.cata.changedFac || null, changed: W.cata.changed || null, beastAt: W.cata.beastAt || null, cause: W.cata.cause } : null,
     landmarks: (W.landmarks || []).map(l => ({ id: l.id, kind: l.kind, place: l.place, name: l.name, grand: !!l.grand, natural: !!l.natural, strange: !!l.strange, text: l.text || null,
       built: l.built, by: l.by, invest: Math.round(l.invest || 0), state: l.state, history: l.history })),
-    keepers: W.keepers || [],
+    keepers: W.keepers || [], marks: (W.marks || []).filter(m => !m.ended && (m.until == null || m.until > W.year)), made: (W.made || []).filter(o => !o.gone)
+      .map(o => ({ ...o, heard: [...(o.heard || [])] })), wonders: W.wonders || [],
     realms: (W.realms || []).map(r => ({ name: r.name, form: r.form, title: r.title, how: r.how, overlord: r.overlord, capital: r.capital, y: r.y, founder: r.founder, rival: r.rival,
       ended: r.ended || null, blows: r.blows, struckBy: r.struckBy || null, restored: !!r.restored, from: r.from || null })),
     works: (W.works || []).map(w => ({ id: w.id, y: w.y, kind: w.kind, crude: !!w.crude, by: w.by || null, builderId: w.builderId || null, builder: w.builder || w.group || null,

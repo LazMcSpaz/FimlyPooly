@@ -49,17 +49,18 @@
   function begin(key, o) {
     const a = P(o.p), d = D[key]; if (!free(a) || !grown(a) || wanting(a) || (!o.root && (a.wanted || []).includes(key)) || (d.ready && !d.ready(a, P(o.about), c0))) return null;
     const w = { id: 'w' + (W.wantN = (W.wantN || 0) + 1), key, who: a.id, about: o.about, other: o.other || null, reason: o.reason, cause: o.cause, last: null, failed: [], since: now(),
-      next: now() + (d.quick ? 0 : 1 + Math.floor(wr() * 3)), info: o.info || {}, at: o.at || null, done: 0, risk: 0 };
+      next: now() + (hasty(d, { info: o.info || {} }) ? 0 : 1 + Math.floor(wr() * 3)), info: o.info || {}, at: o.at || null, done: 0, risk: 0 };
     w.root = o.root || w.id; LIST.push(w); (a.wanted = a.wanted || []).push(key); w.spot = a.place; if (P(o.about)) w.lastTo = P(o.about).place; if (d.starts) d.starts(w, c0);
     const st = d.stake ? d.stake(a, P(o.about), c0, o.reason) : {}; w.tie = st.stake === 'tie'; w.stake = st.stake; w.stakeKids = st.kids || [];
     write(w, key + 'Wanted', { other: w.other || undefined, what: w.info.what, ...w.info, ...st }); if (w.info.part) w.done = w.info.part; return w;
   }
-  const end = w => LIST.splice(LIST.indexOf(w), 1);
+  const end = w => LIST.splice(LIST.indexOf(w), 1);  const hasty = (d, w) => (typeof d.quick === 'function' ? d.quick(w) : d.quick);
 
   /* one try, or giving up */
   function act(w) {
     const d = D[w.key], a = P(w.who), t = P(w.about);
-    if (!a) return end(w); if (a.died) { end(w); const h = d.heir && d.heir(a, w, c0); if (!h || !begin(w.key, { ...h, cause: w.last, root: w.root })) write(w, w.key + 'CutShort',
+    if (!a) return end(w); if (a.died) { end(w); const h = d.heir && d.heir(a, w, c0); if (!h || !begin(w.key, { ...h, cause: w.last, root: w.root })) if (!(W.facts[w.last] || {}).fatal) write(w,
+      w.key + 'CutShort', /* unless the last step has said so */
       { size: 1 }); return; } if (!free(a) || (t && !t.died && (t.captive || t.away))) {
       if ((w.held = (w.held || 0) + 1) < 8) return (w.next = now() + 2); write(w, w.key + 'SetAside', { size: 1 }); return end(w); } w.held = 0; /* in a cell or over the sea too long */
     const over = d.over && d.over(a, t, w, c0); if (over) { write(w, w.key + (over === true ? 'Else' : over), { size: 2, lives: a.place }); return end(w); }
@@ -79,8 +80,9 @@
       : y.saysNo) || {} : {}) });
     if (plan.say && plan.say.to) { f.moved = !!w.lastTo && w.lastTo !== plan.say.to; w.lastTo = plan.say.to; }
     const r = ok ? y.onOk && y.onOk(c, f, plan) : y.onNo && y.onNo(c, f, plan); if (r) Object.assign(f, r);
-    if (!ok) { w.failed.push(y.id); w.wentWell = false; w.next = now() + (d.quick || y.now ? 0 : 2 + Math.floor(wr() * 5)); return d.quick ? act(w) : undefined; }
-    if (d.more && d.more(c, f, plan)) { w.failed.push(y.id); w.next = now() + 2 + Math.floor(wr() * 4); w.wentWell = true; return; } /* a step on the way, not the end of it */
+    if (!ok) { w.failed.push(y.id); w.wentWell = false; w.next = now() + (hasty(d, w) || y.now ? 0 : 2 + Math.floor(wr() * 5)); return hasty(d, w) ? act(w) : undefined;}
+    if (d.more && d.more(c, f, plan)) { w.failed.push(y.id); w.next = now() + 2 + Math.floor(wr() * 4) + (d.wait ? d.wait(c) * 4 : 0); const at = d.next && d.next(c, now());
+      if (at != null) w.next = at; w.wentWell = true; if (at != null) return act(w); return; } /* a step on the way, not the end of it */
     end(w); if (d.follows) react(d.follows(c, f, plan), f, w);
   }
   /* of those it touched, the one or two it weighs on most, and only if it weighs enough */

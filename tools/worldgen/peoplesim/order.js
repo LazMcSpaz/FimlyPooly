@@ -48,6 +48,9 @@ module.exports = [
   'goals_world.js', /* World events in the detailed years, and everyday magic. */
   'goals_lives.js', /* Life goals engine: runs the goals defined in lives_data.js. */
   'goals_ambitions.js', /* Personal ambitions: things people want that are not about another faction. */
+  'goals_marks.js', /* Lasting marks on people, towns and things (stage 4, magic), and what each one does. */
+  'goals_wonders.js', /* Rare wonders: once or twice in a history, something nobody did and nothing explains. */
+  'goals_contracts.js', /* What the mages' guild does when one house hires it against another: a row of the workings, with its price. */
   'goals_wants.js', /* Wants (stage 3): what people want because of their own lives, the ways they try, and who that moves next. */
   'goals_made.js', /* Magical things and places (stage 4): what they stop, what they cost, who comes for them. */
   'goals_ripples.js', /* Ripples: things other than wrongs have consequences too. */

@@ -2,11 +2,13 @@
 const C = s => (s || '').replace(/^t/, 'T');
 const pos = s => s + (/s$/.test(s) ? "'" : "'s");
 const n = x => (+x || 0).toLocaleString('en-US');
-const TOLL = f => f.toll >= 20 && !f.quietToll ? ` In ${f.years > 1 ? f.years + ' years' : 'its time'} it had killed about ${n(Math.round(f.toll / 10) * 10)} people${f.namedToll ? `, ${f.namedToll} of them known by name` : ''}.` : '';
+const TOLL = f => f.toll >= 20 && !f.quietToll ? ` In ${f.years > 1 ? f.years + ' years' : 'its time'} it had killed about ${n(Math.round(f.toll / 10) * 10)} people${f.namedToll ?
+  `, ${f.namedToll} of them known by name` : ''}.` : '';
 const J = a => !a || !a.length ? '' : a.length > 1 ? a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1] : a[0];
 const PLW = w => /^(the |a |an )?([\w-]+ )?(cisterns|pens|catacombs|tunnels|warrens|halls|vaults|stores|works|stairs)\b/i.test(w || '') ? 'were' : 'was';
 const n2 = x => (+x || 0).toLocaleString('en-US');
 const U = s => (s || '').charAt(0).toUpperCase() + (s || '').slice(1);
+const WONDERS = require('./wonders_data.js').WHAT, CONTRACTS = require('./contracts_data.js');
 const LIVES = require('./lives_data.js').list;
 module.exports = {
   companyDeed: f => f.text, /* the player's company (game mode) */
@@ -21,7 +23,8 @@ module.exports = {
   omenTrue: (f, x) => `People at ${f.place} remembered the omen: ${f.what}.`,
   strangeLights: (f, x) => `Lights were seen ${f.where} at ${f.place}, where the working had gone wrong.`,
   vanished: (f, x) => `${x.a} went out from ${f.place} one morning and did not come back.`,
-  mysteryLooked: (f, x) => `${x.a} went to find out what was behind ${f.kind === 'omen' ? `the omen at ${f.place} (${f.what})` : f.kind === 'lights' ? `the lights at ${f.place}` : `the disappearance of ${x.short(f.who)}`}.`,
+  mysteryLooked: (f, x) => `${x.a} went to find out what was behind ${f.kind === 'omen' ? `the omen at ${f.place} (${f.what})` : f.kind === 'lights' ? `the lights at ${f.place}` : `the ` +
+    `disappearance of ${x.short(f.who)}`}.`,
   foundAlive: (f, x) => `${x.a} found ${x.short(f.target)} ${f.how}.`,
   foundDead: (f, x) => `${x.a} found ${x.short(f.target)} dead, ${f.how}.`,
   mysteryExplained: (f, x) => `${x.a} found it was ${f.how}.`,
@@ -56,6 +59,12 @@ module.exports = {
   strangersDriven: (f, x) => `${f.actor ? x.a + ' had' : 'The town had'} ${f.who} driven away from ${f.place}.`,
   workingHired: (f, x) => `${f.actor ? x.a : 'The town'} hired ${x.short(f.target)}, a mage of ${f.guild}, ${f.what}.`,
   workingWorked: (f, x) => `${x.short(f.actor)}'s working held: ${f.what.replace(/^to /, 'they had been asked to ')}, and it was done.`,
+  wonderCame: f => { const s = WONDERS.find(z => z.key === f.key).came(f.place); return s[0].toUpperCase() + s.slice(1) + '. No mage had had a hand in it.'; },
+  wonderEnded: (f, x) => { const s = WONDERS.find(z => z.key === f.key).ended(f.place, f.years); return s[0].toUpperCase() + s.slice(1) + (f.target ? `. ${x.short(f.target)} was the ` +
+    `first` : '') + '.'; },
+  contractDone: (f, x) => CONTRACTS[f.job][f.wrong ? 'wrongText' : 'didText'](f, { s: x.short, C }),
+  contractPrice: (f, x) => CONTRACTS[f.job].priceText(f, { s: x.short, C }),
+  workingPrice: (f, x) => `${require('./workings_jobs.js').find(z => z.id === f.k).price({ T: x.short(f.target) })}.`,
   workingFailed: (f, x) => `${x.short(f.actor)}'s working came to nothing.`,
   workingWentWrong: (f, x) => `${x.short(f.actor)}'s working at ${f.place} went wrong: ${f.how}.`,
   magesFeared: (f, x) => `${x.a} demanded ${f.demand}, after what ${x.short(f.target)} had done.`,
@@ -67,7 +76,8 @@ module.exports = {
   // cataclysms (goals_cataclysm.js)
   cataclysm: (f, x) => f.text,
   cataMakerDied: (f, x) => `${x.a} did not live through ${f.what}.`,
-  cataLost: (f, x) => f.how === 'first' ? `${f.place} was the first place lost to ${f.what}.` : f.how === 'overrun' ? `${f.place} was overrun in ${f.what}${f.fled ? `; the survivors fled to ${f.fled}` : ''}.` : `${f.place} was ${f.how} in ${f.what}${f.fled ? `; the survivors fled to ${f.fled}` : ''}.`,
+  cataLost: (f, x) => f.how === 'first' ? `${f.place} was the first place lost to ${f.what}.` : f.how === 'overrun' ? `${f.place} was overrun in ${f.what}${f.fled ?
+    `; the survivors fled to ${f.fled}` : ''}.` : `${f.place} was ${f.how} in ${f.what}${f.fled ? `; the survivors fled to ${f.fled}` : ''}.`,
   cataStrike: (f, x) => { const c = U(f.creature || 'something'); const d = f.victim ? `; ${x.short(f.victim)} was among the dead` : '';
     return [`${c} came out of the lands lost to ${f.what} and fell on ${f.place}${d}.`, `${c} got over the walls of ${f.place} in the night${d}.`,
     `Herders outside ${f.place} were taken by ${f.creature || 'something'} from the lost lands${d}.`,
@@ -95,15 +105,27 @@ module.exports = {
   cataSurfaced: (f, x) => [`On a storm tide ${f.beast} rose out of the deep into the shallows off ${f.place}; for a few days it could be reached, and anyone brave enough could fight it.`,
     `${U(f.beast)} came up into the shallows off ${f.place} in a gale, close enough to be fought, and went back down when the sea calmed.`,
     `Fishers off ${f.place} saw ${f.beast} in the shallows after a great storm, the first time in years it could be reached.`][((f.y || 0) + (f.place || '').length) % 3],
-  cataLured: (f, x) => f.won ? `At ${f.place}, ${f.fac} ${f.lure} to lure ${f.beast}; it landed on it, and before it could step away they brought it down.` : [`At ${f.place}, ${f.fac} ${f.lure} to lure ${f.beast}; it came, drank the working dry and stepped away, and about ${n2(f.dead)} were caught where the stone went wrong.`, `${U(f.beast)} landed on the lure ${f.fac} had set at ${f.place}, but it stepped away before the blow fell; about ${n2(f.dead)} died in the warping.`, `The lure at ${f.place} held ${f.beast} only for a breath; ${f.fac} lost about ${n2(f.dead)} people and it was gone again.`][(f.id || 0) % 3],
-  cataBaited: (f, x) => f.won ? `${C(f.fac)} dragged ${f.bait} into the shallows off ${f.place} to bait ${f.beast} up out of the deep; it rose to feed, and their boats and spears killed it there.` : [`${C(f.fac)} dragged ${f.bait} into the shallows off ${f.place} to bait ${f.beast} up; it rose, took the bait and about ${n2(f.dead)} of the hunters with it, and went back down.`, `Off ${f.place}, ${f.fac} baited ${f.beast} up with ${f.bait} and went at it with every boat they had. It broke the boats, killed about ${n2(f.dead)}, and sank away again.`, `${C(f.fac)} lured ${f.beast} into the shallows off ${f.place} with ${f.bait}, but it was too much for them: about ${n2(f.dead)} drowned, and it went back into the deep.`][(f.id || 0) % 3],
+  cataLured: (f, x) => f.won ? `At ${f.place}, ${f.fac} ${f.lure} to lure ${f.beast}; it landed on it, and before it could step away they brought it down.` : [`At ${f.place}, ${f.fac} ${f.lure} ` +
+    `to lure ${f.beast}; it came, drank the working dry and stepped away, and about ${n2(f.dead)} were caught where the stone went wrong.`, `${U(f.beast)} landed on the lure ${f.fac} had set at ` +
+      `${f.place}, but it stepped away before the blow fell; about ${n2(f.dead)} died in the warping.`, `The lure at ${f.place} held ${f.beast} only for a breath; ${f.fac} lost about ` +
+        `${n2(f.dead)} people and it was gone again.`][(f.id || 0) % 3],
+  cataBaited: (f, x) => f.won ? `${C(f.fac)} dragged ${f.bait} into the shallows off ${f.place} to bait ${f.beast} up out of the deep; it rose to feed, and their boats and spears killed it ` +
+    `there.` : [`${C(f.fac)} dragged ${f.bait} into the shallows off ${f.place} to bait ${f.beast} up; it rose, took the bait and about ${n2(f.dead)} of the hunters with it, and went back down.`,
+      `Off ${f.place}, ${f.fac} baited ${f.beast} up with ${f.bait} and went at it with every boat they had. It broke the boats, killed about ${n2(f.dead)}, and sank away again.`,
+        `${C(f.fac)} lured ${f.beast} into the shallows off ${f.place} with ${f.bait}, but it was too much for them: about ${n2(f.dead)} drowned, and it went back into the deep.`][(f.id || 0) % 3],
   cataBaitedOn: (f, x) => `${x.a} threw ${f.target ? x.t + ', a captive,' : f.what} into the water off ${f.place}, a town of ${f.tfac}; ${f.beast} rose there and tore the harbour apart.`,
-  reliefPaid: (f, x) => f.how === 'credit' ? `${C(f.fac)} borrowed ${n(f.amount)} coin${f.lender ? ' from ' + f.lender : ''} to feed and rehouse the people after ${f.for}.` : [`${C(f.fac)} spent ${n(f.amount)} coin on relief after ${f.for}.`, `${C(f.fac)} opened the treasury after ${f.for}: ${n(f.amount)} coin for food, timber and the homeless.`, `After ${f.for}, ${f.fac} paid ${n(f.amount)} coin to feed and rehouse those who had lost everything.`][(f.id || 0) % 3],
-  reliefRefused: (f, x) => f.could ? (f.rich ? `${C(f.fac)} sent no help after ${f.for}, though the treasury was full; ${x.a} would not spend it, and the people did not forget.` : `${C(f.fac)} sent no help after ${f.for}; ${x.a} said the treasury could not spare it, and the people did not forget.`) : `${C(f.fac)} had nothing left to give after ${f.for}, and no one would lend; the people were left to fend for themselves.`,
+  reliefPaid: (f, x) => f.how === 'credit' ? `${C(f.fac)} borrowed ${n(f.amount)} coin${f.lender ? ' from ' + f.lender : ''} to feed and rehouse the people after ${f.for}.` : [`${C(f.fac)} spent ` +
+    `${n(f.amount)} coin on relief after ${f.for}.`, `${C(f.fac)} opened the treasury after ${f.for}: ${n(f.amount)} coin for food, timber and the homeless.`,
+      `After ${f.for}, ${f.fac} paid ${n(f.amount)} coin to feed and rehouse those who had lost everything.`][(f.id || 0) % 3],
+  reliefRefused: (f, x) => f.could ? (f.rich ? `${C(f.fac)} sent no help after ${f.for}, though the treasury was full; ${x.a} would not spend it, and the people did not forget.` : `${C(f.fac)} ` +
+    `sent no help after ${f.for}; ${x.a} said the treasury could not spare it, and the people did not forget.`) : `${C(f.fac)} had nothing left to give after ${f.for}, and no one would lend; the ` +
+      `people were left to fend for themselves.`,
   publicWorks: (f, x) => `${C(f.fac)} ${f.what}${f.how === 'credit' ? `, on ${n(f.amount)} coin borrowed${f.lender ? ' from ' + f.lender : ''}` : `, for ${n(f.amount)} coin`}.`,
   realmCourtUnpaid: (f, x) => `${C(f.fac)} could no longer pay for the court and the gifts that held ${f.what} together; the sworn houses noticed.`,
-  landmarkBuilt: (f, x) => `${C(f.fac)} built ${/^[aeiou]/.test(f.what) ? 'an' : 'a'} ${f.what} at ${f.place}${f.how === 'credit' ? `, on ${n(f.amount)} coin borrowed${f.lender ? ' from ' + f.lender : ''}` : `, for ${n(f.amount)} coin`}.`,
-  landmarkEnlarged: (f, x) => f.restored ? `${C(f.fac)} restored the ${f.what} at ${f.place} and made it larger than before, for ${n(f.amount)} coin.` : `${C(f.fac)} poured ${n(f.amount)} coin more into the ${f.what} at ${f.place}.`,
+  landmarkBuilt: (f, x) => `${C(f.fac)} built ${/^[aeiou]/.test(f.what) ? 'an' : 'a'} ${f.what} at ${f.place}${f.how === 'credit' ? `, on ${n(f.amount)} coin borrowed${f.lender ?
+    ' from ' + f.lender : ''}` : `, for ${n(f.amount)} coin`}.`,
+  landmarkEnlarged: (f, x) => f.restored ? `${C(f.fac)} restored the ${f.what} at ${f.place} and made it larger than before, for ${n(f.amount)} coin.` : `${C(f.fac)} poured ${n(f.amount)} coin ` +
+    `more into the ${f.what} at ${f.place}.`,
   landmarkGrand: (f, x) => f.old ? `The ${f.what} at ${f.place} had outgrown the one at ${f.old}; people began to call it ${f.name}.` : `People began to call the ${f.what} at ${f.place} ${f.name}.`,
   landmarkDamaged: (f, x) => `${U(f.name)} was damaged ${f.how}.`,
   landmarkRuined: (f, x) => `${U(f.name)} was ruined ${f.how}.`,
@@ -142,7 +164,8 @@ module.exports = {
   delveDone: (f, x) => `${x.a} finished ${f.what}.`,
   delveUnfinished: (f, x) => `${U(f.what)} ${PLW(f.what)} left half-dug.`,
   delveCollapsed: (f, x) => `The diggings of ${f.what} fell in, and ${f.dead} workers died.`,
-  guardiansMade: (f, x) => `${f.guild ? C(f.guild) + ', paid by ' + x.short(f.actor) + ',' : f.maker ? x.short(f.maker) + ', paid by ' + x.short(f.actor) + ',' : x.a} ${f.how === 'bound' ? 'bound guardians of stone' : 'built guardian engines of bronze'} to keep ${f.what}.`,
+  guardiansMade: (f, x) => `${f.guild ? C(f.guild) + ', paid by ' + x.short(f.actor) + ',' : f.maker ? x.short(f.maker) + ', paid by ' + x.short(f.actor) + ',' : x.a} ${f.how === 'bound' ?
+    'bound guardians of stone' : 'built guardian engines of bronze'} to keep ${f.what}.`,
   delveWrong: (f, x) => `A working went wrong inside ${f.what}, and its doors were sealed.`,
   delveSealedDead: (f, x) => `The sick of ${f.place} were carried down into ${f.what}, and the way was walled up behind them.`,
   delveFlooded: (f, x) => `The flood filled the lower halls of ${f.what}.`,
@@ -252,7 +275,8 @@ module.exports = {
     && f.companions.length ? ', with ' + J(f.companions) : ''}, and founded ${f.fac} there.`,
   coalitionFormed: f => `${U(J(f.members))} banded together against ${f.tfac}, ${f.reason}${f.hero ? `; ${f.hero} stood with them` : ''}.`,
   coalitionEnded: f => `The league against ${f.tfac} broke up${f.how === 'gone' ? `: ${f.tfac} was no more` : f.how === 'tired' ? ', worn out by years of war' : `: ${f.tfac} had been cut back`}.`,
-  hostBattle: (f, x) => `${U(J(f.members))} brought ${f.tfac} to battle${f.place ? ' near ' + f.place : ''}; ${f.win ? 'the host was broken' + (f.vDies ? ' and ' + f.snap.target.name + ' was killed' : '') : 'the host held'}.`,
+  hostBattle: (f, x) => `${U(J(f.members))} brought ${f.tfac} to battle${f.place ? ' near ' + f.place : ''}; ${f.win ? 'the host was broken' + (f.vDies ?
+    ' and ' + f.snap.target.name + ' was killed' : '') : 'the host held'}.`,
   hostScattered: f => `${U(f.tfac)} scattered; its people went home${f.leaderAlive ? ', and its leader fled back to the hills' : ''}.`,
   // great workings
   workingBegun: (f, x) => f.side === 'hero' ? `${x.a} set out to work ${f.name}, to ${f.what}.` : `In secret, ${x.a} began gathering what ${f.name} needs, to ${f.what}.`,
@@ -265,13 +289,15 @@ module.exports = {
   workingKnown: (f, x) => f.side === 'hero' ? null : `Word spread that ${x.a} was gathering what ${f.name} needs (${f.have.join(', ')}), to ${f.what}.`,
   workingPerform: (f, x) => `${x.a} began ${f.name} at ${f.place}; it would take ${f.seasons} seasons inside the circle.`,
   workingAbandoned: (f, x) => `${x.a} gave up on ${f.name}.`,
-  workingBacklash: (f, x) => `${U(f.name)}, worked by ${x.a} at ${f.place}, went wrong; ${f.dies ? f.snap.actor.name + ' died in it' : f.snap.actor.name + ' lived'}, and ${f.scar ? f.zone + ' burst out over the land around ' + f.place : 'the land around ' + f.place + ' was left half dead'}.`,
+  workingBacklash: (f, x) => `${U(f.name)}, worked by ${x.a} at ${f.place}, went wrong; ${f.dies ? f.snap.actor.name + ' died in it' : f.snap.actor.name + ' lived'}, and ${f.scar ?
+    f.zone + ' burst out over the land around ' + f.place : 'the land around ' + f.place + ' was left half dead'}.`,
   workingDone: (f, x) => { const a = x.a, n = f.snap.actor.name; switch (f.kind) {
     case 'longNight': return `${a} finished the Long Night at ${f.place}: for a season the dead of the land around it walked. About ${n2(f.dead)} people died${f.hit
       && f.hit.length ? ' among ' + J(f.hit) : ''}${f.victim ? ', ' + f.victim + ' among them' : ''}.`;
     case 'crownBinding': return `${a} finished the Crown-Binding: ${f.ruler || 'the leader'} of ${f.tfac} now did ${n}'s bidding.`;
     case 'deathAside': return `${a} finished the Death Set Aside at ${f.place}, and sealed their death in a vessel there.`;
-    case 'bindLegend': return f.beast ? `${a} finished the Binding: ${f.beast} now hunted where ${n} sent it.` : `${a} finished the Binding, but the beast it was meant for was already gone, and it bound nothing.`;
+    case 'bindLegend': return f.beast ? `${a} finished the Binding: ${f.beast} now hunted where ${n} sent it.` : `${a} finished the Binding, but the beast it was meant for was already gone, and ` +
+      `it bound nothing.`;
     case 'callWinter': return `${a} finished the Calling of Winter at ${f.place}; the next harvest failed across the island.`;
     case 'tremor': return `${a} finished the Great Tremor, and the walls of ${f.place2} fell.`;
     case 'greatWard': return `${a} finished the Great Ward at ${f.place}; ${f.zone || 'the zone'} would not cross it for a hundred years${f.dies ? '. It took ' + n + "'s life" : ''}.`;
@@ -279,12 +305,15 @@ module.exports = {
     case 'unbinding': return `${a} finished the Unbinding: ${f.freed || 'what was bound'} was free of ${f.villain || 'its binder'}.`;
     } return null; },
   workingStopped: (f, x) => `${x.a}${f.party
-    && f.party.length ? ', with ' + J(f.party) + ',' : ''} went to ${f.place} to stop ${f.name}${f.stage === 'perform' ? ' in the middle of the working' : ' before it could begin'}: ${f.win ? 'they broke it, and ' + f.snap.target.name + (f.villainDies ? ' was killed' : ' fled') : 'they were beaten back'}${f.fallen && f.fallen.length ? '; ' + J(f.fallen) + (f.fallen.length > 1 ? ' were' : ' was') + ' killed' : ''}.`,
+    && f.party.length ? ', with ' + J(f.party) + ',' : ''} went to ${f.place} to stop ${f.name}${f.stage === 'perform' ? ' in the middle of the working' : ' before it could begin'}: ${f.win ?
+      'they broke it, and ' + f.snap.target.name + (f.villainDies ? ' was killed' : ' fled') : 'they were beaten back'}${f.fallen && f.fallen.length ? '; ' + J(f.fallen) + (f.fallen.length > 1 ?
+        ' were' : ' was') + ' killed' : ''}.`,
   bindingEnded: f => `${C(f.tfac)} were free of the Crown-Binding when the binder died.`,
   beastUnbound: (f, x) => `The binding on ${f.beast} broke${f.turned ? `, and it turned on ${x.a} and killed them` : ''}.`,
   deathCheated: (f, x) => `${x.t} should have died at ${f.place}, but did not. Folk whispered that their death was kept somewhere else.`,
   vesselHunt: (f, x) => f.ok ? `${x.a}${f.party
-    && f.party.length ? ', with ' + J(f.party) + ',' : ''} found the vessel holding the death of ${x.t} at ${f.place} and broke it.` : `${x.a} searched ${f.place} for the vessel holding the death of ${x.t}, and did not find it.`,
+    && f.party.length ? ', with ' + J(f.party) + ',' : ''} found the vessel holding the death of ${x.t} at ${f.place} and broke it.` : `${x.a} searched ${f.place} for the vessel holding the death ` +
+      `of ${x.t}, and did not find it.`,
   // legends and their bonds
   ascended: (f, x) => { const SRC = { relic: 'the old relic they carried', beast: 'the beasts they had brought down', war: 'holding the walls', duel: 'the duels they had won',
     rescue: 'the captives they had brought home', faith: 'tending the hungry and the sick', rite: 'holding back the zone', kill: 'the people they had killed',
@@ -292,14 +321,18 @@ module.exports = {
     feed: 'setting beasts on their neighbours', graves: 'robbing the dead', dark: 'their dark workings', zeal: 'forcing their faith on others', cruelty: 'their cruelty' };
     const why = (f.src || []).map(k => SRC[k]).filter(Boolean); const W2 = why.length > 1 ? why[0] + ', and for ' + why[1] : why[0];
     const fa = f.snap.actor ? ' (' + f.snap.actor.faction.replace(/^the /, '') + ')' : '';
-    return `${f.oldName}${fa} was now known across the island as ${f.epithet}${why.length ? ', ' + (f.kind === 'hero' ? 'famed for ' : 'feared for ') + W2 : ''}${f.againstName ? `; folk said ${f.kind === 'hero' ? 'they had risen against' : 'they had risen to answer'} ${f.againstName}` : ''}.`; },
+    return `${f.oldName}${fa} was now known across the island as ${f.epithet}${why.length ? ', ' + (f.kind === 'hero' ? 'famed for ' : 'feared for ') + W2 : ''}${f.againstName ?
+      `; folk said ${f.kind === 'hero' ? 'they had risen against' : 'they had risen to answer'} ${f.againstName}` : ''}.`; },
   bondSworn: (f, x) => `${x.a} swore to follow ${f.snap.target.name}.`,
-  bondLove: (f, x) => `${f.snap.actor.name} and ${x.t} fell in love${f.across ? `, though ${f.snap.actor.name} was of ${f.snap.actor.faction} and ${f.snap.target.name} of ${f.snap.target.faction}` : ''}.`,
-  bondRival: (f, x) => f.against ? `${f.snap.actor.name} and ${f.snap.target.name} became sworn enemies.` : f.villain ? `${x.a} swore to see ${f.snap.target.name} brought down.` : `${x.a}, who resented the fame of ${f.snap.target.name}, became their rival.`,
+  bondLove: (f, x) => `${f.snap.actor.name} and ${x.t} fell in love${f.across ? `, though ${f.snap.actor.name} was of ${f.snap.actor.faction} and ${f.snap.target.name} of ` +
+    `${f.snap.target.faction}` : ''}.`,
+  bondRival: (f, x) => f.against ? `${f.snap.actor.name} and ${f.snap.target.name} became sworn enemies.` : f.villain ? `${x.a} swore to see ${f.snap.target.name} brought down.` : `${x.a}, who ` +
+    `resented the fame of ${f.snap.target.name}, became their rival.`,
   rivalReconciled: (f, x) => `${x.a} and ${f.snap.target.name} put their rivalry aside, and ${f.snap.actor.name} swore to follow them.`,
   rivalClash: (f, x) => { const w = f.winner === f.actor ? f.snap.actor.name : f.snap.target.name, l = f.winner === f.actor ? f.snap.target.name : f.snap.actor.name;
     return `${x.a} and ${x.t} met at ${f.place} as rivals; ${w} ${f.dead ? 'killed ' + l : 'got the better of ' + l}.`; },
-  bondTorn: (f, x) => `With ${f.ofac} and ${f.tfac} at odds, ${x.a} had to choose between their own people and ${f.snap.target.name}: ${f.choice === 'stay' ? 'they stayed at ' + f.snap.target.name + "'s side" : f.choice === 'home' ? 'they went home' : 'they chose their own people, and turned on ' + f.snap.target.name}.`,
+  bondTorn: (f, x) => `With ${f.ofac} and ${f.tfac} at odds, ${x.a} had to choose between their own people and ${f.snap.target.name}: ${f.choice === 'stay' ?
+    'they stayed at ' + f.snap.target.name + "'s side" : f.choice === 'home' ? 'they went home' : 'they chose their own people, and turned on ' + f.snap.target.name}.`,
   betrayed: (f, x) => `${x.a} betrayed ${x.t}${f.dead ? ' and killed them' : ', who barely escaped with their life'}.`,
   loversParted: (f, x) => `${x.a} and ${x.t} were forced apart by the feud between their sides.`,
   heroFell: (f, x) => `After the killing of ${x.t}, ${f.snap.actor.name.replace(' ' + f.now, '')} ${f.old} turned to vengeance and cruelty, and came to be called ${f.now}.`,
@@ -308,7 +341,10 @@ module.exports = {
     'Songs about them were sung at ' + f.place + ' for generations'][f.mark || 0], vil = ['Folk would not go near their grave at ' + f.place,
     'Their bones were burned and scattered so they could not rest at ' + f.place, 'Mothers at ' + f.place + ' used their name to frighten children'][f.mark || 0];
     const mem = f.kind === 'hero' ? hero : vil;
-    const how = f.how === 'beast' ? ' was killed by a beast' : f.byName ? ' was killed by ' + f.byName : f.how === 'age' ? ' died of old age' : f.how === 'illness' ? ' died of an illness' : f.how === 'raid' ? ' died in a raid' : f.how === 'rescue' ? ' died during a rescue' : f.how === 'zone' ? ' died inside ' + (f.zone || 'the zone') : f.how === 'working' ? ' died in the working they had finished' : f.how === 'backlash' ? ' died when a working went wrong' : f.how === 'curse' ? ' came to a bad end' : ' died at ' + f.place;
+    const how = f.how === 'beast' ? ' was killed by a beast' : f.byName ? ' was killed by ' + f.byName : f.how === 'age' ? ' died of old age' : f.how === 'illness' ?
+      ' died of an illness' : f.how === 'raid' ? ' died in a raid' : f.how === 'rescue' ? ' died during a rescue' : f.how === 'zone' ? ' died inside ' + (f.zone ||
+        'the zone') : f.how === 'working' ? ' died in the working they had finished' : f.how === 'backlash' ? ' died when a working went wrong' : f.how === 'curse' ?
+          ' came to a bad end' : ' died at ' + f.place;
     const told = ['beast', 'killed', 'backlash', 'working', 'curse', 'secret'].includes(f.how); /* the death itself was already told */
     if (told) return f.kind === 'hero' ? ['A shrine to ' + nm + ' grew up where they were buried at ' + f.place + '.',
       'The cairn of ' + nm + ' at ' + f.place + ' became a place where people left offerings.',
@@ -316,7 +352,8 @@ module.exports = {
       'The bones of ' + nm + ' were burned and scattered so they could not rest at ' + f.place + '.', 'Mothers at ' + f.place + ' used the name of ' + nm + ' to frighten children.'][f.mark || 0];
     return `${nm}${how}. ${mem}.`; },
   legendHunt: (f, x) => `${x.a}${f.party.length ? ', with ' + (f.party.length > 1 ? f.party.slice(0,
-    -1).join(', ') + ' and ' + f.party[f.party.length - 1] : f.party[0]) + ',' : ''} went after ${f.beast} at ${f.place}${f.win ? ' and killed it' : ' and was driven back'}${f.fallen.length ? `; ${f.fallen.join(' and ')} ${f.fallen.length > 1 ? 'were' : 'was'} killed` : ''}.${f.win ? TOLL(f) : ''}`,
+    -1).join(', ') + ' and ' + f.party[f.party.length - 1] : f.party[0]) + ',' : ''} went after ${f.beast} at ${f.place}${f.win ? ' and killed it' : ' and was driven back'}${f.fallen.length ?
+      `; ${f.fallen.join(' and ')} ${f.fallen.length > 1 ? 'were' : 'was'} killed` : ''}.${f.win ? TOLL(f) : ''}`,
   epithetChanged: (f, x) => `After that, folk stopped calling ${f.snap.actor.name.replace(' ' + f.now, '')} ${f.old} and called them ${f.now}.`,
   // the calamity
   calamity: f => `Beyond ${f.border.join(' and ')} lay ${f.zone}: ${f.desc}.${f.order ? ` ${C(f.order)} held the edge.` : ''}`,
@@ -324,7 +361,8 @@ module.exports = {
   beastTurnedClaim: () => null,
   zoneNear: f => { const ps = f.places || [f.place]; const list = ps.length > 1 ? ps.slice(0, -1).join(', ') + ' and ' + ps[ps.length - 1] : ps[0];
     return f.stage === 5 ? `${C(f.creep)} crept close to ${list}; fields at the edge were lost.` : `${C(f.creep)} reached the walls of ${list}.`; },
-  swallowed: f => `${C(f.zone)} swallowed ${f.place}.${f.fac ? ` ${C(f.fac)} lost it; about ${n(f.lost)} of its people died or scattered${f.fled ? `, and the rest crowded into ${f.fled}` : ''}.` : ''}`,
+  swallowed: f => `${C(f.zone)} swallowed ${f.place}.${f.fac ? ` ${C(f.fac)} lost it; about ${n(f.lost)} of its people died or scattered${f.fled ? `, and the rest crowded into ` +
+    `${f.fled}` : ''}.` : ''}`,
   orderBegs: f => { const J = a => a.length > 1 ? a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1] : a[0];
     return `${C(f.order)} begged the lords for help holding back ${f.creep}: ${f.gave.length ? J(f.gave) + ' gave' : 'no one gave'}${f.refused.length ? `; ${J(f.refused)} refused` : ''}.`; },
   holdPaid: f => `${C(f.fac)} paid ${f.order} to hold ${f.creep} back from ${f.place}.`,
@@ -345,26 +383,36 @@ module.exports = {
     'the ')} out of ${f.place} and was not seen again.` : `${x.t} was killed by ${f.beast} at ${f.place}${f.raises ? ', and rose again among its dead' : ''}.`,
   beastOnRoad: (f, x) => f.dead ? `${x.a} was killed by ${f.beast} on the road to ${f.place}.` : `${x.a} turned back from the road to ${f.place}, which ${f.beast} had closed.`,
   beastTurned: f => `With ${f.fac} feeding it, ${f.beast.replace(/^a /, 'the ')} turned to hunting the land of ${f.tfac} at ${f.place}.`,
-  beastFed: f => f.feed ? `${C(f.fac)} began ${f.feed} ${f.beast} near ${f.place}, to keep it from the rest of their land.` : f.fields ? `${C(f.fac)} began leaving fields unharvested for ${f.beast} near ${f.place}, to keep it from the rest.` : f.sea ? `${C(f.fac)} began casting offerings into the sea for ${f.beast} off ${f.place}, to keep it from their boats.` : `${C(f.fac)} began leaving herds out for ${f.beast} near ${f.place}, to keep it from their fields.`,
+  beastFed: f => f.feed ? `${C(f.fac)} began ${f.feed} ${f.beast} near ${f.place}, to keep it from the rest of their land.` : f.fields ? `${C(f.fac)} began leaving fields unharvested for ` +
+    `${f.beast} near ${f.place}, to keep it from the rest.` : f.sea ? `${C(f.fac)} began casting offerings into the sea for ${f.beast} off ${f.place}, to keep it from their boats.` : `${C(f.fac)} ` +
+      `began leaving herds out for ${f.beast} near ${f.place}, to keep it from their fields.`,
   placeAbandoned: f => `${C(f.fac)} gave up the outlying farms of ${f.place} to ${f.beast}; about ${n(f.moved)} people moved away.`,
   beastHunted: (f, x) => /riftling/.test(f.beast
-    || '') ? `${x.a} led ${f.fac} against ${f.beast} at ${f.place}, and they broke and vanished back into the Rift; they will come out again.` : `${x.a} led a hunt for ${f.fac} and killed ${f.beast} at ${f.place}.${f.toll ? TOLL(f) : ''}`,
+    || '') ? `${x.a} led ${f.fac} against ${f.beast} at ${f.place}, and they broke and vanished back into the Rift; they will come out again.` : `${x.a} led a hunt for ${f.fac} and killed ` +
+      `${f.beast} at ${f.place}.${f.toll ? TOLL(f) : ''}`,
   beastHuntFailed: (f, x) => `${x.a} led a hunt for ${f.fac} against ${f.beast} at ${f.place} and failed${f.dead ? `; ${f.snap.actor.name} was killed` : ''}.`,
-  beastChampion: (f, x) => `${f.byPerson ? x.t : C(f.fac)} paid ${x.a}${f.pardon ? ', an outlaw,' : ''} ${n(f.amount)} coin to kill ${f.beast}; ${f.snap.actor.name} ${f.win ? 'did it' + (f.pardon ? ' and was pardoned' : '') : f.dead ? 'was killed trying' : 'failed'}.${f.toll ? TOLL(f) : ''}`,
+  beastChampion: (f, x) => `${f.byPerson ? x.t : C(f.fac)} paid ${x.a}${f.pardon ? ', an outlaw,' : ''} ${n(f.amount)} coin to kill ${f.beast}; ${f.snap.actor.name} ${f.win ?
+    'did it' + (f.pardon ? ' and was pardoned' : '') : f.dead ? 'was killed trying' : 'failed'}.${f.toll ? TOLL(f) : ''}`,
   beastSlain: (f, x) => { const v = f.forKin && x.P(f.forKin);
-    if (/riftling/.test(f.beast || '')) return `${x.a} fought ${f.beast} at ${f.place} until they broke and vanished back into the Rift${v ? `, for ${x.short(f.forKin)}` : ''}; they will come out again.`; return `${x.a} hunted down and killed ${f.beast} at ${f.place}${v ? `, which had killed ${x.short(f.forKin)}` : ''}.${f.toll ? TOLL(f) : ''}`; },
+    if (/riftling/.test(f.beast || '')) return `${x.a} fought ${f.beast} at ${f.place} until they broke and vanished back into the Rift${v ? `, for ${x.short(f.forKin)}` : ''}; they will come out ` +
+      `again.`; return `${x.a} hunted down and killed ${f.beast} at ${f.place}${v ? `, which had killed ${x.short(f.forKin)}` : ''}.${f.toll ? TOLL(f) : ''}`; },
   beastSlayFailed: (f, x) => `${x.a} went after ${f.beast} at ${f.place} and ${f.dead ? 'was killed' : 'came back empty-handed'}.`,
   greatHunt: (f, x) => { const J = a => a.length > 1 ? a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1] : a[0]; const others = f.came.filter(c => c !== f.fac);
-    return `${C(f.fac)} called a great hunt against ${f.beast}${others.length ? `; ${J(others)} came${f.refused.length ? ` but ${J(f.refused)} would not` : ''}` : f.refused.length ? `; ${J(f.refused)} would not come` : '; no one else came'}. ${f.win ? `They killed it at ${f.place}` : 'It broke the hunt'}${f.fallenNames.length ? `; ${f.fallenNames.length > 1 ? f.fallenNames.slice(0, -1).join(', ') + ' and ' + f.fallenNames[f.fallenNames.length - 1] + ' were' : f.fallenNames[0] + ' was'} killed` : ''}.${f.win && f.toll ? TOLL(f) : ''}`; },
+    return `${C(f.fac)} called a great hunt against ${f.beast}${others.length ? `; ${J(others)} came${f.refused.length ? ` but ${J(f.refused)} would not` : ''}` : f.refused.length ?
+      `; ${J(f.refused)} would not come` : '; no one else came'}. ${f.win ? `They killed it at ${f.place}` : 'It broke the hunt'}${f.fallenNames.length ? `; ${f.fallenNames.length > 1 ?
+        f.fallenNames.slice(0, -1).join(', ') + ' and ' + f.fallenNames[f.fallenNames.length - 1] + ' were' : f.fallenNames[0] + ' was'} killed` : ''}.${f.win && f.toll ? TOLL(f) : ''}`; },
   lesserNoticed: f => `${U(f.beast)}${f.fromZone ? ` came out of ${f.zone} and` : ''} began preying on herds and travellers around ${f.place}.`,
   townEmptying: f => `${f.share >= .5 ? 'Half' : 'A quarter'} of the people of ${f.place} had fled ${f.beast} or been taken by it.`,
   greatHuntUnanswered: f => `${C(f.fac)} called a great hunt against ${f.beast}, but no one would come.`,
   wallsCracked: f => `${U(f.beast)} walked past ${f.place}, and its walls cracked.`,
   sacredSlain: f => `The ${f.people} of ${f.tfac} called the killing of ${f.beast}${f.paid ? ', paid for by ' + f.fac + ',' : ' by ' + f.fac} a crime against the old ways.`,
   // grain and money
-  grainDear: f => f.region ? `Grain grew dear in the ${f.region} of the island: ${n(f.price)} coin a month's ration, while other quarters had it cheaper.` : `Grain prices rose across the island to ${n(f.price)} coin a month's ration.`,
+  grainDear: f => f.region ? `Grain grew dear in the ${f.region} of the island: ${n(f.price)} coin a month's ration, while other quarters had it cheaper.` : `Grain prices rose across the island ` +
+    `to ${n(f.price)} coin a month's ration.`,
   grainTerms: f => `${C(f.fac)} would sell grain to ${f.tfac} only if they first settled ${f.for.replace(/^(\d+): (.*)$/, (m, y,
-    t) => /^the [\w-]+ (of|on|at|in|from|against)\b|^the (taking|killing|raid|attack|theft|death|burning|loss|seizure|forgery|split|insult|exile)\b/i.test(t) ? `${t} in ${y}` : /^an? [\w-]+ \w+$/.test(t) || /^an? (unpaid|old|broken)\b/.test(t) ? `${t.replace(/^an? /, 'the ')} of ${y}` : `the time in ${y} when ${t}`)} (${f.what}${f.amount ? ' of ' + n(f.amount) + ' coin' : ''}); ${f.tfac} ${f.agreed ? 'agreed' : 'refused'}.`,
+    t) => /^the [\w-]+ (of|on|at|in|from|against)\b|^the (taking|killing|raid|attack|theft|death|burning|loss|seizure|forgery|split|insult|exile)\b/i.test(t) ?
+      `${t} in ${y}` : /^an? [\w-]+ \w+$/.test(t) || /^an? (unpaid|old|broken)\b/.test(t) ? `${t.replace(/^an? /, 'the ')} of ${y}` : `the time in ${y} when ${t}`)} (${f.what}${f.amount ?
+        ' of ' + n(f.amount) + ' coin' : ''}); ${f.tfac} ${f.agreed ? 'agreed' : 'refused'}.`,
   grainOnCredit: f => `${C(f.fac)} bought grain from ${f.tfac}${f.amount > 0 ? `, ${n(f.amount)} coin of it on credit` : ''}.`,
   loanMade: f => `${C(f.fac)} lent ${f.tfac} ${n(f.amount)} coin.`,
   debtCalled: f => `${C(f.fac)} called in ${f.what} from ${f.tfac}: ${n(f.amount)} coin, with the interest.`,
@@ -390,7 +438,8 @@ module.exports = {
   caughtOnRoad: (f, x) => `${x.a} was seen on the road to ${f.place} and turned back; ${f.warned ? C(f.warned) + ' were warned' : x.t + ' was warned' + (f.guarded ? ' and already on guard' : '')}.`,
   died: (f, x) => `${x.a} died${f.of === 'age' ? ' of old age' : ' of an illness'}${f.heir ? ', leaving the seat without its named heir' : ''}.`,
   plunderFail: f => `${C(f.fac)} raided ${f.tfac} at ${f.place} for plunder and was driven off.`,
-  cattleRaid: (f, x) => `${x.a} led a raid on the herds of ${f.tfac} at ${f.place} and ${f.head ? `drove off ${n(f.head)} head of the herds, selling some along the way for ${n(f.lootCoin)} coin` : `came home with ${n(f.lootCoin)} coin's worth of Mossbacks`}.`,
+  cattleRaid: (f, x) => `${x.a} led a raid on the herds of ${f.tfac} at ${f.place} and ${f.head ? `drove off ${n(f.head)} head of the herds, selling some along the way for ${n(f.lootCoin)} ` +
+    `coin` : `came home with ${n(f.lootCoin)} coin's worth of Mossbacks`}.`,
   cattleRaidFail: (f, x) => `${x.a} led a raid on the herds of ${f.tfac} at ${f.place} and was beaten off${f.dead ? `; ${f.snap.actor.name} was killed` : ''}.`,
   // standing
   buildHall: (f, x) => `${x.a} paid for ${f.what}${f.place ? ' at ' + f.place : ''}.`,
@@ -400,7 +449,9 @@ module.exports = {
   // captives
   capture: (f, x) => `${C(f.fac)} seized ${x.t}${f.place ? ' at ' + f.place : ''}.`,
   captureFail: (f, x) => `${C(f.fac)} tried to seize ${x.t}${f.place ? ' at ' + f.place : ''} and failed.`,
-  released: (f, x) => f.how === 'released by ruling' ? null : f.how === 'ransomed' ? `${C(f.fac)} paid ${n(f.amount)} coin to ${f.tfac} to free ${x.a}.` : f.how === 'exchanged' ? `${x.a} was exchanged for a captive held by ${f.fac}.` : f.how === 'rescued' ? null : `${C(f.tfac)} ${f.how === 'let go' ? `let ${x.a} go` : `set ${x.a} free`}${f.how === 'released by ruling' ? ' on an arbiter\'s ruling' : f.how === 'released in goodwill' ? ' as a gesture of goodwill' : ''}.`,
+  released: (f, x) => f.how === 'released by ruling' ? null : f.how === 'ransomed' ? `${C(f.fac)} paid ${n(f.amount)} coin to ${f.tfac} to free ${x.a}.` : f.how === 'exchanged' ?
+    `${x.a} was exchanged for a captive held by ${f.fac}.` : f.how === 'rescued' ? null : `${C(f.tfac)} ${f.how === 'let go' ? `let ${x.a} go` : `set ${x.a} ` +
+      `free`}${f.how === 'released by ruling' ? ' on an arbiter\'s ruling' : f.how === 'released in goodwill' ? ' as a gesture of goodwill' : ''}.`,
   rescued: (f, x) => `${C(f.fac)} rescued ${x.t} from ${f.tfac} at ${f.place}.`,
   rescueFailed: (f, x) => `${C(f.fac)} tried to rescue ${x.t} from ${f.tfac} at ${f.place} and failed${f.died ? `; ${f.snap.target.name} was killed in the attempt` : ''}.`,
   captiveRuling: (f, x) => `The arbiter ${x.short(f.actor)} told ${f.tfac} to release ${x.t}; ${f.tfac} ${f.accepted ? 'did' : 'refused'}${f.choice ? (f.accepted ? ', ' : ': ') + f.choice : ''}.`,
@@ -424,7 +475,8 @@ module.exports = {
   // food
   rationing: f => `${C(f.fac)} rationed food and seized stores from their own people.`,
   migration: f => `About ${n(f.count)} of ${f.fac} left their hungry land to live among ${f.tfac}.`,
-  dispersed: f => f.tfac ? `${C(f.fac)} were too few to hold together; the last of them scattered among ${f.tfac}.` : `${C(f.fac)} were too few to hold together as a people; those left lived on as scattered households with no one to lead them.`,
+  dispersed: f => f.tfac ? `${C(f.fac)} were too few to hold together; the last of them scattered among ${f.tfac}.` : `${C(f.fac)} were too few to hold together as a people; those left lived on ` +
+    `as scattered households with no one to lead them.`,
   // power and seats
   rewarded: (f, x) => `${x.a} rewarded the leading houses of ${f.fac} with ${n(f.amount)} coin to keep their loyalty.`,
   purgeFailed: (f, x) => `${x.a} tried to outlaw ${x.t} and could not make it stick.`,
@@ -462,13 +514,15 @@ module.exports = {
   guarded: () => null,
   sentAway: (f, x) => `${x.a} sent ${x.t} away to safety among ${f.tfac}.`,
   sheltered: () => null,
-  patronage: (f, x) => `${x.a} became a client of ${x.t}${f.how === 'marriage' ? ' through a marriage' : f.how === 'gifts' ? ' through gifts' : f.how === 'service' ? ' by lending men' : ', joined by ' + f.how}.`,
+  patronage: (f, x) => `${x.a} became a client of ${x.t}${f.how === 'marriage' ? ' through a marriage' : f.how === 'gifts' ? ' through gifts' : f.how === 'service' ?
+    ' by lending men' : ', joined by ' + f.how}.`,
   defected: (f, x) => `${x.a.replace(/ \([^)]*\)$/,
     '')} left ${f.fac} for ${f.tfac}${f.how === 'openly' ? ', openly' : f.how === 'with something' && f.amount ? `, taking ${n(f.amount)} coin from the treasury` : ''}.`,
   travel: f => `${C(f.fac)} set out ${f.what}.`,
   foundedSettlement: f => `${C(f.fac)} founded ${f.place} in the hard country${f.near ? ' near ' + f.near : ''}.`,
   // justice and secrets
-  proxyDuel: (f, x) => `${x.a} hired the duelist ${x.short(f.other)} to fight ${x.t}; ${f.died ? `the champion ${f.won ? 'won' : 'lost'}, and ${f.won ? f.snap.target.name : f.snap.other.name} died` : f.won ? `${x.t.replace(/ \(.*$/, '')} was beaten in front of everyone and lived with the shame` : `the champion was beaten, and the hirer was laughed at`}.`,
+  proxyDuel: (f, x) => `${x.a} hired the duelist ${x.short(f.other)} to fight ${x.t}; ${f.died ? `the champion ${f.won ? 'won' : 'lost'}, and ${f.won ? f.snap.target.name : f.snap.other.name} ` +
+    `died` : f.won ? `${x.t.replace(/ \(.*$/, '')} was beaten in front of everyone and lived with the shame` : `the champion was beaten, and the hirer was laughed at`}.`,
   proxyRefused: (f, x) => `${x.a} refused to face ${x.short(f.other)}, a duelist hired by ${x.t}.`,
   ruinDebt: (f, x) => `${x.a} called in the whole debt of ${n(f.amount)} coin owed by ${x.t}, all at once, to ruin them.`,
   inquiry: (f, x) => `The arbiter ${x.short(f.actor)} held an inquiry for ${x.t}${f.found ? ' and found the truth' : ' and found nothing'}.`,
@@ -495,7 +549,8 @@ module.exports = {
   forgery: () => null,
   objectShown: f => `${C(f.fac)} showed ${f.what} in public.`, /* a copy when f.fake; the log keeps the truth */
   objectGiven: f => `${C(f.fac)} gave ${f.what} to ${f.tfac} in return for an old favour.`,
-  objectRuling: (f, x) => `The arbiter ${x.short(f.actor)} heard ${pos(f.fac)} claim to ${f.what}, held by ${f.tfac}; ${f.ruling ? (f.accepted ? `${f.tfac} gave it up${f.choice ? ', ' + f.choice : ''}` : `the ruling went to ${f.fac}, but ${f.tfac} kept it${f.choice ? ': ' + f.choice : ''}`) : 'the claim failed'}.`,
+  objectRuling: (f, x) => `The arbiter ${x.short(f.actor)} heard ${pos(f.fac)} claim to ${f.what}, held by ${f.tfac}; ${f.ruling ? (f.accepted ? `${f.tfac} gave it up${f.choice ?
+    ', ' + f.choice : ''}` : `the ruling went to ${f.fac}, but ${f.tfac} kept it${f.choice ? ': ' + f.choice : ''}`) : 'the claim failed'}.`,
   // faith
   converted: (f, x) => `${x.t} took up ${f.faith}, won over by ${x.a}.`,
   preached: () => null,
@@ -530,18 +585,22 @@ module.exports = {
   orderRumour: f => f.n ? `Talk of ${f.order} came back${f.place ? ' at ' + f.place : ''}: people said it was recruiting again.` : `Whispers spread of a hidden fellowship called ${f.order}.`,
   orderKnown: f => `${C(f.order)} became known: a sworn order hidden among the old houses.`,
   // land
-  placeClaimed: f => `${C(f.fac)} claimed ${f.place} from ${f.tfac}${f.how === 'marriage' ? ' through a marriage into the house that held it' : f.how === 'settled' ? ', where their own people were now the most' : ''}; ${f.tfac} gave it up.`,
+  placeClaimed: f => `${C(f.fac)} claimed ${f.place} from ${f.tfac}${f.how === 'marriage' ? ' through a marriage into the house that held it' : f.how === 'settled' ?
+    ', where their own people were now the most' : ''}; ${f.tfac} gave it up.`,
   claimDenied2: f => `${C(f.fac)} claimed ${f.place} from ${f.tfac}${f.how === 'marriage' ? ' through a marriage' : ''}; ${f.tfac} refused.`,
   spreadWord: f => [`${C(f.fac)} spread word at ${f.place} ${f.what}.`, `${C(f.fac)} set rumours going in ${f.place} ${f.what}.`,
     `Tales were told in the market at ${f.place} ${f.what}, put about by ${f.fac}.`][(f.id || 0) % 3],
   placeTurned: f => `The people of ${f.place} turned against ${f.tfac} and went over to ${f.fac}.`,
   placeStayed: () => null,
-  deedRuling: (f, x) => `The arbiter ${x.short(f.actor)} heard ${pos(f.fac)} claim to ${f.placeName} on ${f.what}; ${f.forged ? 'the deed was found to be forged' : f.ruling ? (f.accepted ? `${f.tfac} gave it up${f.choice ? ', ' + f.choice : ''}` : `the ruling went to ${f.fac}, but ${f.tfac} refused${f.choice ? ': ' + f.choice : ''}`) : 'the claim failed'}.`,
+  deedRuling: (f, x) => `The arbiter ${x.short(f.actor)} heard ${pos(f.fac)} claim to ${f.placeName} on ${f.what}; ${f.forged ? 'the deed was found to be forged' : f.ruling ? (f.accepted ?
+    `${f.tfac} gave it up${f.choice ? ', ' + f.choice : ''}` : `the ruling went to ${f.fac}, but ${f.tfac} refused${f.choice ? ': ' + f.choice : ''}`) : 'the claim failed'}.`,
   settlingOut: f => `${C(f.fac)} began to send their people to settle at ${f.place}, held by ${f.tfac}.`,
   // heroes and villains from the commons
   risen: (f, x) => { const who = { hero: 'a common soldier', captain: 'a common soldier', rebel: 'a commoner', bandit: 'a commoner', prophet: 'a common preacher', healer: 'a village healer',
     refugee: 'one of the newcomers' }[f.kind] || 'a commoner'; const what = f.why && f.why[0] ? f.why[0] : '';
-    return f.kind === 'prophet' ? `${x.a}, ${who}, began to preach in the famine among ${f.fac}.` : f.kind === 'healer' ? `${x.a}, ${who}, became known for tending the starving of ${f.fac}.` : f.kind === 'bandit' ? `${x.a}, ${who}, ${what}, and took to the hills as an outlaw.` : f.kind === 'rebel' ? `${x.a}, ${who}, ${what} and was given a seat on the council of ${f.fac}.` : f.kind === 'refugee' ? `${x.a}, ${who}, ${what} and became their voice among ${f.fac}.` : `${x.a}, ${who}, ${what} and was raised to a place among the notables of ${f.fac}.`; },
+    return f.kind === 'prophet' ? `${x.a}, ${who}, began to preach in the famine among ${f.fac}.` : f.kind === 'healer' ? `${x.a}, ${who}, became known for tending the starving of ` +
+      `${f.fac}.` : f.kind === 'bandit' ? `${x.a}, ${who}, ${what}, and took to the hills as an outlaw.` : f.kind === 'rebel' ? `${x.a}, ${who}, ${what} and was given a seat on the council of ` +
+        `${f.fac}.` : f.kind === 'refugee' ? `${x.a}, ${who}, ${what} and became their voice among ${f.fac}.` : `${x.a}, ${who}, ${what} and was raised to a place among the notables of ${f.fac}.`; },
   turnedBandit: (f, x) => `${x.a} turned bandit.`,
   /* hidden and quiet acts: shown when they come out, or in the private record */
   affair: (f, x) => `${x.short(f.actor)} began a secret affair with ${x.short(f.target)}.`,
@@ -554,7 +613,8 @@ module.exports = {
   orderPlaced: (f, x) => `${x.short(f.actor)} saw ${x.short(f.target)}, one of ${f.order}, put into a seat.`,
   orderSteers: (f, x) => `${C(f.order)} used what they knew to bend ${x.short(f.target)} to their wishes.`,
   sheltered: (f, x) => `${x.short(f.actor)} sheltered ${x.short(f.target)} from ${x.short(f.other)}.`,
-  banditRaid: (f, x) => (f.first || f.big) ? `${x.a} and an outlaw band ${f.first ? 'began robbing' : 'robbed'} travellers and stores of ${f.tfac} near ${f.place}, taking ${n(f.lootCoin)} coin.` : null,
+  banditRaid: (f, x) => (f.first || f.big) ? `${x.a} and an outlaw band ${f.first ? 'began robbing' : 'robbed'} travellers and stores of ${f.tfac} near ${f.place}, taking ${n(f.lootCoin)} ` +
+    `coin.` : null,
   banditRepulsed: () => null,
   banditBroken: (f, x) => `${C(f.fac)} hunted down the outlaw ${x.t}${f.dead ? ' and killed them' : ' and took them prisoner'}.`,
   banditEscaped: (f, x) => `${C(f.fac)} went after the outlaw ${x.t}, who escaped.`,
@@ -566,7 +626,8 @@ module.exports = {
     villageFounded: f => f.text, bandFormed: f => f.text, brokeAway: f => f.text, /* domains (goals_domains.js) */
   boundsWalk: f => f.moved ? [`When ${f.fac} walked their bounds in the spring, they found a boundary stone moved toward ${f.tfac}'s land, and said so loudly.`,
     `${C(f.fac)}'s spring walk of the bounds turned up a stone shifted a field's width onto their side of the line; they blamed ${f.tfac}.`,
-    `At the walking of the bounds, the elders of ${f.fac} counted one stone short on the side facing ${f.tfac}.`][f.id % 3] : `${C(f.fac)} walked their bounds in the spring, as their custom is; every stone was where it should be.`,
+    `At the walking of the bounds, the elders of ${f.fac} counted one stone short on the side facing ${f.tfac}.`][f.id % 3] : `${C(f.fac)} walked their bounds in the spring, as their custom is; ` +
+      `every stone was where it should be.`,
   omen: (f, x) => `The priestesses read the hunger among ${f.fac} as an omen against ${x.a}.`,
 };
 // life goals: one sentence per outcome, filled from the fact
@@ -583,7 +644,8 @@ for (const d of LIVES) for (const st of d.stages) for (const o of st.out) { if (
   Object.assign(M, {
     componentGot: (f, x) => ({
       seal: `${x.a} broke into ${f.sealOf
-        || 'an old sealed place'} at ${f.place}, ${f.sealState === 'sealed' ? 'long sealed, and carried off the stone that sealed it' : 'long abandoned, and carried off the old ward-stone from its door'}.`,
+        || 'an old sealed place'} at ${f.place}, ${f.sealState === 'sealed' ?
+          'long sealed, and carried off the stone that sealed it' : 'long abandoned, and carried off the old ward-stone from its door'}.`,
       mage: f.side === 'villain' ? `${x.a} made the mage ${x.t} serve them.` : `The mage ${x.t} agreed to help ${f.snap.actor.name}.`,
       lives: `Followers of ${x.a} killed a dozen people at ${f.place} in one night, for a working.`,
       envoy: `${x.a} sent a ship over the sea from ${f.place}, and it came back with an answer.`,
@@ -591,9 +653,11 @@ for (const d of LIVES) for (const st of d.stages) for (const o of st.out) { if (
       cataHeart: `${x.a} went in past ${f.place} and came back with ${f.compName}.`,
       high: `${x.a} lit a great fire on the heights above ${f.place}.`,
       changed: `${x.a} took blood from one of the changed at ${f.place}.`,
-      song: f.songAt ? `${x.a} found the old stone-songs carved deep in ${f.songAt}, near ${f.place}, and learned them.` : `${x.a} learned the old stone-songs from the last who still remembered them.`,
+      song: f.songAt ? `${x.a} found the old stone-songs carved deep in ${f.songAt}, near ${f.place}, and learned them.` : `${x.a} learned the old stone-songs from the last who still remembered ` +
+        `them.`,
     })[f.comp] || base.componentGot(f, x),
-    workingPerform: (f, x) => f.kind === 'callFleet' ? `${x.a} sent the last word over the sea from ${f.place}; the war-house's ships were to come within ${f.seasons} seasons.` : base.workingPerform(f, x),
+    workingPerform: (f, x) => f.kind === 'callFleet' ? `${x.a} sent the last word over the sea from ${f.place}; the war-house's ships were to come within ${f.seasons} ` +
+      `seasons.` : base.workingPerform(f, x),
     workingDone: (f, x) => { const a = x.a, n = f.snap.actor.name; switch (f.kind) {
       case 'sealing': return f.ok ? `${a} finished the Sealing at ${f.place}${died(f, n)}.` : `${a} worked the Sealing at ${f.place}, but it did not hold; ${f.what} was only weakened for a while.`;
       case 'layToRest': return f.ok ? (f.sleep ? `${a} finished the Laying to Rest at ${f.place}, singing ${f.beast} toward sleep${died(f,
@@ -601,28 +665,35 @@ for (const d of LIVES) for (const st of d.stages) for (const o of st.out) { if (
       case 'clearSky': return f.ok ? `${a} finished the Clearing of the Sky at ${f.place}; the ash began to thin.` : `${a} lit the great fires of the Clearing at ${f.place}, but the sky stayed dark.`;
       case 'cure': return f.ok ? `${a} finished the Cure at ${f.place}.` : `${a} tried the Cure at ${f.place}; it did not work.`;
       case 'kindling': return f.ok ? `${a} finished the Kindling at ${f.place}.` : `${a} tried to kindle magic again at ${f.place}, and nothing answered.`;
-      case 'callingSong': return f.ok ? `${a} sang the Calling Song at ${f.place}, and ${f.beast} turned and followed the singing away from ${f.from}, out to ${f.to}, where it settled to eat the rock.` : `${a} sang the Calling Song at ${f.place}, but ${f.beast} would not follow.`;
+      case 'callingSong': return f.ok ? `${a} sang the Calling Song at ${f.place}, and ${f.beast} turned and followed the singing away from ${f.from}, out to ${f.to}, where it settled to eat the ` +
+        `rock.` : `${a} sang the Calling Song at ${f.place}, but ${f.beast} would not follow.`;
       case 'sleepSong': return f.ok ? `${a} sang the Sleep-Song at ${f.place}, and ${f.beast} lay down where it stood and slept${died(f,
         n)}.` : `${a} sang the Sleep-Song at ${f.place}; ${f.beast} slowed, but did not sleep.`;
-      case 'darkCalling': return f.place2 ? `${a} worked the Dark Calling, and ${f.beast} followed the singing from ${f.from} straight into ${f.place2}, a town of ${f.tfac}.` : `${a} worked the Dark Calling, but ${f.beast} did not answer.`;
+      case 'darkCalling': return f.place2 ? `${a} worked the Dark Calling, and ${f.beast} followed the singing from ${f.from} straight into ${f.place2}, a town of ${f.tfac}.` : `${a} worked the ` +
+        `Dark Calling, but ${f.beast} did not answer.`;
       } return base.workingDone(f, x); },
-    workingBacklash: (f, x) => f.pact ? (f.kind === 'callFleet' ? `${U(f.name)}, made by ${x.a}, came to nothing: the war-house kept the coin, and no ships came.` : `${U(f.name)}, worked by ${x.a} at ${f.place}, broke apart before it was done, and nothing answered.`) : base.workingBacklash(f, x),
+    workingBacklash: (f, x) => f.pact ? (f.kind === 'callFleet' ? `${U(f.name)}, made by ${x.a}, came to nothing: the war-house kept the coin, and no ships came.` : `${U(f.name)}, worked by ` +
+      `${x.a} at ${f.place}, broke apart before it was done, and nothing answered.`) : base.workingBacklash(f, x),
     workingOvertaken: (f, x) => f.why === 'taken' ? `${x.a} gave up on ${f.name}: ${f.what} had come without them.` : `${x.a} gave up on ${f.name}; it was no longer needed.`,
-    hvCrownSeized: (f, x) => `${x.a} came to ${f.place} with ${n2(f.men)} followers while ${f.what} was breaking apart${f.target ? `, killed ${x.t},` : ''} and took the seat of the ${f.title} for themselves.`,
+    hvCrownSeized: (f, x) => `${x.a} came to ${f.place} with ${n2(f.men)} followers while ${f.what} was breaking apart${f.target ? `, killed ${x.t},` : ''} and took the seat of the ${f.title} for ` +
+      `themselves.`,
     hvCrownFailed: (f, x) => `${x.a} tried to take the seat of the ${f.title} of ${f.what} at ${f.place}, and was ${f.dies ? 'killed in the attempt' : 'driven off'}.`,
     hvGodKing: (f, x) => f.self ? `${x.a} declared at ${f.place} that the god who had answered them at ${f.at} in ${f.y0} had made them a god-king, and ${f.fac} were made to worship them.`
-      : `${x.a} declared at ${f.place} that the god who had answered ${x.short(f.prophet)} at ${f.at} in ${f.y0} now spoke through them alone, and made ${f.fac} worship them as a god-king${f.theo ? `; ${f.theo} called it blasphemy and went to war` : ''}.`,
+      : `${x.a} declared at ${f.place} that the god who had answered ${x.short(f.prophet)} at ${f.at} in ${f.y0} now spoke through them alone, and made ${f.fac} worship them as a ` +
+        `god-king${f.theo ? `; ${f.theo} called it blasphemy and went to war` : ''}.`,
     hvWarlord: (f, x) => { const all = f.payers.concat(f.refusers);
       return `${x.a} offered ${J(all)} protection in the years of ${f.what}${f.creature
       && f.kind !== 'waking' ? ` against ${f.creature}` : ''}, for a share of every harvest. ${f.payers.length ? U(J(f.payers)) + ' paid' : ''}${f.payers.length
       && f.refusers.length ? '; ' : ''}${f.refusers.length ? J(f.refusers) + ' refused' : ''}.`; },
     hvWarlordRaid: (f, x) => `Men of ${x.a} burned the outlying farms of ${f.place} after ${f.fac} refused to pay.`,
-    hvLeague: (f, x) => `${x.a} brought ${J(f.members.slice(1))} into a league with ${f.fac}, sworn to ${f.kind === 'fleet' ? `drive ${f.tfac} off the island` : f.kind === 'theocracy' ? `break ${f.tfac}, who ruled in the god's name` : `bring down ${f.tfac} and their god-king`}.`,
+    hvLeague: (f, x) => `${x.a} brought ${J(f.members.slice(1))} into a league with ${f.fac}, sworn to ${f.kind === 'fleet' ? `drive ${f.tfac} off the island` : f.kind === 'theocracy' ?
+      `break ${f.tfac}, who ruled in the god's name` : `bring down ${f.tfac} and their god-king`}.`,
     hvExodus: (f, x) => `${x.a} led about ${n2(f.count)} people of ${f.fac}, who had lost ${f.from} to ${f.what}, onto the empty land at ${f.place}${f.companions
       && f.companions.length ? ', with ' + J(f.companions) : ''}, and settled them there.`,
     hvExodusSea: (f, x) => `${x.a} led about ${n2(f.count)} people of ${f.fac}, who had lost ${f.from} to ${f.what}, onto ships at ${f.place}${f.companions
       && f.companions.length ? ', with ' + J(f.companions) : ''}, to find new land over the sea. They were not heard from again.`,
-    hvRealmRestored: (f, x) => `${x.a} brought ${J(f.members)} to swear to ${f.fac} at ${f.place}, and took up the title of ${f.title}, unused since ${f.old} fell in ${f.oldY}. The new realm was called ${f.what}.`,
+    hvRealmRestored: (f, x) => `${x.a} brought ${J(f.members)} to swear to ${f.fac} at ${f.place}, and took up the title of ${f.title}, unused since ${f.old} fell in ${f.oldY}. The new realm was ` +
+      `called ${f.what}.`,
     hvShowdown: (f, x) => { const hn = f.snap.actor.name, vn = f.snap.target.name;
       const who = { cata: `, who had brought ${f.what} about on purpose`, working: ', whose dark working was known across the island', godking: ', who called themselves a god-king',
       crown: ', who had taken a crown by murder' }[f.cause || f.why] || '';
@@ -705,7 +776,8 @@ for (const d of LIVES) for (const st of d.stages) for (const o of st.out) { if (
       `By now ${f.oldName} had a following, and a name to go with it: ${f.epithet}. They had been at it since ${f.since}.`,
       `Folk began to call ${f.oldName} ${f.epithet}, and men came looking to join their band at ${f.place}.`][f.v % 3]; };
   M.villainEnd = (f, x) => { const a = x.a; switch (f.how) {
-    case 'dismissed': return `${f.snap.other ? f.snap.other.name : 'The new leader'} dismissed ${a}, who had been ${f.oldLord ? f.oldLord + "'s" : 'the old leader\'s'} reeve${f.years ? ' for ' + f.years + ' years' : ''}.`;
+    case 'dismissed': return `${f.snap.other ? f.snap.other.name : 'The new leader'} dismissed ${a}, who had been ${f.oldLord ? f.oldLord + "'s" : 'the old leader\'s'} reeve${f.years ?
+      ' for ' + f.years + ' years' : ''}.`;
     case 'fled': return [`With ${f.hate} sides out for their blood, ${a} fled the island and was not seen again.`,
       `${a} slipped away over the sea one night, with half the country hunting them.`][f.id % 2];
     case 'repented': return `${a} gave up their old trade and went home.`;
@@ -724,13 +796,19 @@ for (const d of LIVES) for (const st of d.stages) for (const o of st.out) { if (
       `${x.a} put a new levy on the markets of ${f.place}, in ${lord}${/s$/.test(lord) ? "'" : "'s"} name.`][f.v % 4];
     const why = ['on a charge of hiding grain', 'for speaking against ' + lord, 'as a lesson to the rest', 'over a debt of a few coins'][f.v % 4];
     return f.dead ? `${x.a}, reeve to ${lord}, hanged ${x.t} at ${f.place} ${why}.` : `${x.a}, reeve to ${lord}, had ${x.t} flogged at ${f.place} ${why}.`; };
-  M.menaceSmuggle = (f, x) => f.caught ? `${C2(f.tfac)} caught some of the people of ${x.a} running goods at ${f.place}, and hanged them; ${f.snap.actor.name} was not among them.` : [`The people of ${x.a} ran untaxed goods past ${f.tfac}'s tolls at ${f.place}, clearing ${n(f.amount)} coin.`, `${x.a} sold stolen goods back to ${f.tfac} at ${f.place} for ${n(f.amount)} coin.`, `${x.a} bought off the watch at ${f.place} and emptied a store of ${f.tfac}'s.`, `${x.a} forged ${f.tfac}'s seal on bills of sale and made ${n(f.amount)} coin from it.`][f.v % 4];
-  M.menaceSlaving = (f, x) => f.fought ? `The slavers of ${x.a} came for the outlying farms of ${f.place}, but ${f.tfac} drove them off.` : [`The slavers of ${x.a} carried off about ${f.count} people from the farms ${f.place ? 'around ' + f.place : 'under them'}.`, `About ${f.count} people of ${f.tfac} went missing from around ${f.place}; they had been taken by the slavers of ${x.a} and sold over the sea.`, `${x.a} took about ${f.count} people from ${f.place} in a night raid, to sell.`][f.v % 3];
+  M.menaceSmuggle = (f, x) => f.caught ? `${C2(f.tfac)} caught some of the people of ${x.a} running goods at ${f.place}, and hanged them; ${f.snap.actor.name} was not among them.` : [`The people ` +
+    `of ${x.a} ran untaxed goods past ${f.tfac}'s tolls at ${f.place}, clearing ${n(f.amount)} coin.`, `${x.a} sold stolen goods back to ${f.tfac} at ${f.place} for ${n(f.amount)} coin.`,
+      `${x.a} bought off the watch at ${f.place} and emptied a store of ${f.tfac}'s.`, `${x.a} forged ${f.tfac}'s seal on bills of sale and made ${n(f.amount)} coin from it.`][f.v % 4];
+  M.menaceSlaving = (f, x) => f.fought ? `The slavers of ${x.a} came for the outlying farms of ${f.place}, but ${f.tfac} drove them off.` : [`The slavers of ${x.a} carried off about ${f.count} ` +
+    `people from the farms ${f.place ? 'around ' + f.place : 'under them'}.`, `About ${f.count} people of ${f.tfac} went missing from around ${f.place}; they had been taken by the slavers of ` +
+      `${x.a} and sold over the sea.`, `${x.a} took about ${f.count} people from ${f.place} in a night raid, to sell.`][f.v % 3];
   M.menaceBarrow = (f, x) => f.work ? [`${x.a} broke into ${f.work} at ${f.place} and carried off bones and grave-goods.`,
     `${x.a} was seen coming out of ${f.work} at ${f.place} with a sack of bones.`,
     `The dead in ${f.work} at ${f.place} were found disturbed; ${x.a} had been there.`][f.v % 3] : [`${x.a} dug up fresh graves outside ${f.place}.`,
     `Graves were opened outside ${f.place}, and the bodies taken; folk blamed ${x.a}.`, `${x.a} robbed the graveyard of ${f.place}.`][f.v % 3];
-  M.menaceRaise = (f, x) => [`The dead walked at ${f.place} for a night, raised by ${x.a}; ${f.count ? 'about ' + n(f.count) + ' people were killed or ran off, and ' : ''}the herds scattered.`, `${x.a} raised the dead outside ${f.place}. They were put down by morning, but ${f.tfac} lost ${f.count ? 'about ' + n(f.count) + ' people and ' : ''}much of the stock.`, `Corpses came up out of the ground near ${f.place} and went for the living; it was the work of ${x.a}.`][f.v % 3];
+  M.menaceRaise = (f, x) => [`The dead walked at ${f.place} for a night, raised by ${x.a}; ${f.count ? 'about ' + n(f.count) + ' people were killed or ran off, and ' : ''}the herds scattered.`,
+    `${x.a} raised the dead outside ${f.place}. They were put down by morning, but ${f.tfac} lost ${f.count ? 'about ' + n(f.count) + ' people and ' : ''}much of the stock.`,
+      `Corpses came up out of the ground near ${f.place} and went for the living; it was the work of ${x.a}.`][f.v % 3];
   M.menaceCult = (f, x) => f.first ? [`The cult of ${x.a} drew about ${f.count} followers from among ${f.tfac} around ${f.place}.`,
     `About ${f.count} of ${f.tfac} left their homes near ${f.place} to follow ${x.a}.`, `${x.a} preached at ${f.place} and about ${f.count} people followed them out of it.`,
     `The cult of ${x.a} grew by about ${f.count} near ${f.place}.`][f.v % 4] : `The cult of ${x.a} grew by about ${f.count} near ${f.place}.`;
@@ -739,7 +817,8 @@ for (const d of LIVES) for (const st of d.stages) for (const o of st.out) { if (
   M.menacePoison = (f, x) => { const v = nmOf(f, 'target');
     return f.dead ? [`${x.t} sickened and died at ${f.place}. It was whispered that ${x.a} had been paid to do it.`,
     `${x.t} died at ${f.place} of something in their cup; folk said ${x.a} had sold the poison.`,
-    `${x.t} was poisoned at ${f.place}; the poison had come from ${x.a}, and someone had paid for it.`][f.v % 3] : `Someone tried to poison ${x.t} at ${f.place}; ${v} lived, and the poison was traced to ${x.a}.`; };
+    `${x.t} was poisoned at ${f.place}; the poison had come from ${x.a}, and someone had paid for it.`][f.v % 3] : `Someone tried to poison ${x.t} at ${f.place}; ${v} lived, and the poison was ` +
+      `traced to ${x.a}.`; };
   M.menaceBeasts = (f, x) => f.victim ? [`Beasts called by ${x.a} came down on the herds around ${f.place}, and killed ${f.victim} who was guarding them.`,
     `The beasts of ${x.a} fell on the flocks of ${f.tfac} near ${f.place}; ${f.victim} died trying to drive them off.`,
     `${f.victim} was torn apart near ${f.place} by beasts that answered ${x.a}.`,
@@ -750,11 +829,14 @@ for (const d of LIVES) for (const st of d.stages) for (const o of st.out) { if (
     `${x.a} made ${f.work} near ${f.place} their stronghold.`][f.v % 3];
   M.menaceRite = (f, x) => f.ok ? ({ necro: `${x.a} worked a dark rite near ${f.place} to ${f.what}; the dead came down on ${f.tfac} for a season.`,
     cult: `The cult of ${x.a} worked a rite at ${f.place} to ${f.what}, and sickness ran through ${f.tfac} for a season.`,
-    beasts: `${x.a} worked a rite to ${f.what}, and beasts harried ${f.tfac} around ${f.place} for a season.` }[f.kind]) : `${x.a} tried a dark rite near ${f.place} to ${f.what}; it went wrong${f.dies ? ', and killed them' : ''}.`;
-  M.menaceGrip = (f, x) => f.kind === 'reeve' ? `${x.a} now ran ${f.place} in all but name; ${f.snap.other ? f.snap.other.name : 'their master'} let them.` : `${x.a} had ${f.place} in their grip: the watch, the markets and the boatmen all paid them.`;
+    beasts: `${x.a} worked a rite to ${f.what}, and beasts harried ${f.tfac} around ${f.place} for a season.` }[f.kind]) : `${x.a} tried a dark rite near ${f.place} to ${f.what}; it went ` +
+      `wrong${f.dies ? ', and killed them' : ''}.`;
+  M.menaceGrip = (f, x) => f.kind === 'reeve' ? `${x.a} now ran ${f.place} in all but name; ${f.snap.other ? f.snap.other.name : 'their master'} let them.` : `${x.a} had ${f.place} in their grip: ` +
+    `the watch, the markets and the boatmen all paid them.`;
   M.menaceRaid = (f, x) => f.ok ? [`The band of ${x.a} raided ${f.place} and took ${n(f.loot)} coin and much of the grain${f.target ? `; ${x.t} was killed trying to stop them` : ''}.`,
     `${x.a} fell on ${f.place} with their band, burned the outlying farms and carried off ${n(f.loot)} coin${f.target ? `; ${x.t} died in the fighting` : ''}.`,
-    `${x.a} sacked the edges of ${f.place}${f.target ? `, killing ${x.t},` : ''} and got away with ${n(f.loot)} coin.`][f.v % 3] : `The band of ${x.a} came at ${f.place}, but ${f.tfac} drove them off.`;
+    `${x.a} sacked the edges of ${f.place}${f.target ? `, killing ${x.t},` : ''} and got away with ${n(f.loot)} coin.`][f.v % 3] : `The band of ${x.a} came at ${f.place}, but ${f.tfac} drove them ` +
+      `off.`;
   M.menaceEscaped = (f, x) => [`${C2(f.fac)} went after ${x.t}, who escaped.`, `${C2(f.fac)} hunted for ${x.t} and found only an empty camp.`,
     `${C2(f.fac)} sent men after ${x.t}; they came back empty-handed.`][f.v % 3];
   M.menaceHunted = (f, x) => { const what = { bandit: 'the bandit chief', reeve: 'the reeve', smuggler: 'the smuggler', slaver: 'the slaver', necro: 'the grave-robber',
@@ -764,5 +846,6 @@ for (const d of LIVES) for (const st of d.stages) for (const o of st.out) { if (
   M.menacePardoned = (f, x) => `${C2(f.fac)} offered ${x.t} a pardon in return for service, and they took it.`;
   M.menaceDefiant = (f, x) => `${C2(f.fac)} offered ${x.t} a pardon; it was refused.`;
   M.menaceFought = (f, x) => { const v = nmOf(f, 'target'), h = nmOf(f, 'actor');
-    return f.won ? `${x.a} went after ${x.t} near ${f.place} and ${f.dead ? 'killed them' : 'brought them in alive'}.` : `${x.a} went after ${x.t} near ${f.place}, and ${f.dead ? 'was killed' : 'was beaten off'}; ${v}'s name only grew.`; };
+    return f.won ? `${x.a} went after ${x.t} near ${f.place} and ${f.dead ? 'killed them' : 'brought them in alive'}.` : `${x.a} went after ${x.t} near ${f.place}, and ${f.dead ?
+      'was killed' : 'was beaten off'}; ${v}'s name only grew.`; };
 }

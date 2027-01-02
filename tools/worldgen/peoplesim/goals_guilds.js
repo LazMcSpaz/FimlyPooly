@@ -46,7 +46,8 @@ const rnd = HELP.dice(10099, 1); /* this module's own dice (decision 0003); the 
           const pool = known ? [...jobs, known] : jobs; const job = pool[Math.floor(rnd() * pool.length)];
           if (g.kind === 'swords' && rnd() < (g.rep[b.name] || 0) * .1 && rnd() < .5) { fact({ verb: 'guildRefused', actor: h.id, fac: a.name, tfac: b.name, place: hallIn(g, a), size: 2,
             guild: g.name }); rep(g, b.name, 1); rep(g, a.name, -1); continue; }
-          const f = fact({ verb: 'guildHired', actor: m.id, fac: a.name, tfac: b.name, place: hallIn(g, a), size: 2, guild: g.name, job });
+          const f = fact({ verb: 'guildHired', actor: m.id, fac: a.name, tfac: b.name, place: hallIn(g, a), size: 2, guild: g.name, job }); if (g.kind === 'magic' &&
+            EXT.contract) EXT.contract(job, a, b, m, f);
           rep(g, a.name, 1); rep(g, b.name, -1); L(b.name, a.name).griev += .5;
           if (g.kind === 'swords' && rnd() < .15 && m !== h) { kill(m, null);
             fact({ verb: 'guildFell', target: m.id, actor: h.id, fac: a.name, tfac: b.name, place: hallIn(g, a), size: 2, guild: g.name, cause: f.id }); } } }

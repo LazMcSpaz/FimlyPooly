@@ -50,7 +50,8 @@ const rnd = HELP.dice(10061, 1); /* this module's own dice (decision 0003); the 
 
   // ======== get an object (29) / recover something lost (30) ========
   GOALS.getObject = { who: 'both', maxAge: 16, done: (a, g) => { const o = W.objects[g.target]; return objHolderFac(o) === (a.id ? a.faction : a.name); } };
-  HOOKS.cands.push((f, cands) => { for (const o of W.objects) if (o.real && (o.origin === f.name || (o.people === f.people && o.kind === 'relic' && (!W.factions[o.origin]
+  HOOKS.cands.push((f, cands) => { for (const o of W.objects) if (o.real && !(o.kind === 'made' && W.made[o.made].tier === 'keepsake') /* nobody goes to war for a keepsake */
+    && (o.origin === f.name || (o.people === f.people && o.kind === 'relic' && (!W.factions[o.origin]
     || W.factions[o.origin].gone))) && objHolderFac(o) !== f.name && W.year - ((o.lastMove || {}).y || -99) > 10 && !(o.gaveAway && o.gaveAway[f.name] && W.year - o.gaveAway[f.name] < 30)
     && !f.goals.some(g => g.type === 'getObject' && g.target === o.id) && rnd() < .15) cands.push({ type: 'getObject', target: o.id,
     cause: o.name + (o.hidden ? ', lost' : ' held by ' + objHolderFac(o)) }); });

@@ -11,12 +11,7 @@ const rnd = HELP.dice(10133, 1); /* this module's own dice (decision 0003); the 
   const SICK = ['a coughing sickness', 'a spotted fever', 'the sweating sickness', 'a wasting flux', 'a sleeping sickness'];
   const STRANGER = [['a band of Tadoro scribes', 'Tadoro'], ['a Qotiro war-band without a master', 'Qotiro'], ['boat families driven out by a storm', 'Horaro'],
     ['a travelling healer from over the sea', null], ['a company of masons from the mainland', null]];
-  const WORKING = [['to ward the granary from rot', 'ward'], ['to find water under the dry fields', 'water'], ['to raise the stones for a wall', 'stones'],
-    ['to calm the sea for the fishing fleet', 'sea'], ['to drive a sickness out of a house', 'cure'], ['to light the long winter with a sun-fire', 'fire'],
-    ['to read where a lost child had gone', 'seek']];
-  const GONE_WRONG = { ward: 'the grain turned to ash in the stores', water: 'the spring came up bitter and the well had to be stopped', stones: 'the stones fell and crushed a worker',
-    sea: 'a storm came instead of a calm', cure: 'the sickness passed into the mage', fire: 'the fire caught a roof and burned a street',
-    seek: 'it showed the child dead, and the family turned on the mage' };
+  const JOBS = require('./workings_jobs.js'), jobOf = k => JOBS.find(z => z.id === k), WORKING = JOBS.map(z => [z.what, z.id]), jr = HELP.dice(10259, 17); /* the jobs are a table */
   const NEWWORK = ['a way to keep fish fresh with a cold-mark', 'a working that makes stone grow faster', 'a mark that warns of fire', 'a way to speak across a valley', 'a working that eases birth'];
   const mages = () => alive().filter(p => p.guild && (W.guilds || []).some(g => g.name === p.guild && g.kind === 'magic'));
   const sickness = []; /* { place, what, start, cause, toll, hops } */
@@ -105,13 +100,18 @@ const rnd = HELP.dice(10133, 1); /* this module's own dice (decision 0003); the 
       const lead = lead0 && lead0.id !== m.id ? lead0 : null; const [what, k] = (EXT.workingNeed && EXT.workingNeed(pl, WORKING)) || pick(WORKING);
       /* hired for a real need at the place (goals_magic.js) */
       const f = fact({ verb: 'workingHired', actor: lead && !lead.died ? lead.id : null, target: m.id, place: pl.name, what, k, size: 2, guild: m.guild });
-      const r = rnd() / (EXT.workSkill ? EXT.workSkill(m, pl) : 1); m.workings = (m.workings || 0) + 1; if (EXT.strainAdd) EXT.strainAdd(pl, r < .6 ? 1 : r < .82 ? 2 : 4);
-      if (r < .6) { if (EXT.workingDid) EXT.workingDid(pl, k); fact({ verb: 'workingWorked', actor: m.id, place: pl.name, what, size: 2, cause: f.id });
+      /* it goes wrong about one time in six for a beginner, and never less than one in twelve; ground that suits the work helps */
+      const job = jobOf(k), skill = EXT.workSkill(m, pl, job.ground), bad = Math.max(1 / 12, .18 - .1 * (skill - 1)), x = rnd(), r = x < bad ? .9 : x < bad + .22 / skill ? .7 : .3;
+        m.workings = (m.workings || 0) + 1; if (EXT.strainAdd) EXT.strainAdd(pl, r < .6 ? 1 : r < .82 ? 2 : 4);
+      if (r < .6) { if (EXT.workingDid) EXT.workingDid(pl, k); const done = fact({ verb: 'workingWorked', actor: m.id, place: pl.name, what, size: 2, cause: f.id });
+        /* and somebody in the town pays for it, though it worked */
+        const us = alive().filter(q => q.place === pl.name && grown(q) && !q.captive && !q.away && q.id !== m.id && !(lead && q.id === lead.id)), q = us[Math.floor(jr() * us.length)];
+        if (q) { const g = fact({ verb: 'workingPrice', actor: m.id, target: q.id, place: pl.name, k, size: 3, cause: done.id }); job.hurt(q, EXT, g); L(q.id, lead ? lead.id : m.id).griev += 3; }
         m.rep[m.faction] = clamp((m.rep[m.faction] || 0) + 1, -10, 10); if (m.workings >= 3 && !m.famed && rnd() < .5) { m.famed = true;
         fact({ verb: 'mageFamed', actor: m.id, place: pl.name, size: 3, cause: f.id }); } }
       else if (r < .82) fact({ verb: 'workingFailed', actor: m.id, place: pl.name, what, size: 2, cause: f.id });
-      else { const wr = fact({ verb: 'workingWentWrong', actor: m.id, place: pl.name, what, how: GONE_WRONG[k], size: 4, harm: 1, cause: f.id, harmFaction: pl.holder });
-        (W.scars = W.scars || []).push({ place: pl.name, y: W.year, how: GONE_WRONG[k], cause: wr.id });
+      else { const wr = fact({ verb: 'workingWentWrong', actor: m.id, place: pl.name, what, how: job.wrong, size: 4, harm: 1, cause: f.id, harmFaction: pl.holder });
+        (W.scars = W.scars || []).push({ place: pl.name, y: W.year, how: job.wrong, cause: wr.id });
         if (rnd() < .5) laterW(1, () => { const acc = pick(alive().filter(p => p.place === pl.name && grown(p) && !p.guild && p.vals.piety > 1));
           if (acc) fact({ verb: 'magesFeared', actor: acc.id, target: m.id, place: pl.name, size: 3, cause: wr.id, demand: pick(['that the mages leave the town',
           'that no working be done inside the walls', 'that the mage be tried before the council']) }); }); } }

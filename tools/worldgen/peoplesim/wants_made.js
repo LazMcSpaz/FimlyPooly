@@ -36,7 +36,7 @@ function finish(c, f, maker, e, how) {
 
 const getMade = {
   hush: /Wanted|Hire|Alone|Elder|Call|Worked|Paid|Truth|GaveUp|CutShort|SetAside|Else/, /* all but a killing for it */
-  from: (f, c) => { const need = D.NEEDS[f.verb], pull = PULL[f.verb]; if (!need || !pull || !f.place || f.want || !c.W.places[f.place]) return [];
+  from: (f, c) => { const need = D.NEEDS[f.verb], pull = PULL[f.verb]; if (!need || !pull || !f.place || f.want || !c.W.places[f.place] || (f.verb === 'banditRaid' && !f.first && !f.big)) return [];
     const w = touched(f, c), ps = w && w.ps.filter(p => !c.leaderish(p)); if (!ps || !ps.length) return []; const p = ps[Math.floor(c.wr() * ps.length)];
     const qs = words(need.q).filter(q => A.READ.has(q) && (q !== 'remembers' || w.lost)); if (!qs.length) return [];
     const foeFac = f.fac && f.fac !== p.faction && /raid|townSacked|diedInSiege/.test(f.verb) ? f.fac : null;
@@ -45,14 +45,14 @@ const getMade = {
   ready: (a, t, c) => !!c.EXT.addMade,
   ways: [
     { id: 'Hire', can: c => c.a.coin > c.DAY * 120 && !!mageFor(c), lack: true, score: c => .75 * c.V(c.a, 'order') + .1, plan: c => { const m = mageFor(c), n = Math.round(c.a.coin * .3 / 10) * 10;
-      return m && { m, n, say: { other: m.id, amount: n } }; }, chance: (c, p) => .45 + .05 * Math.min(4, p.m.workings || 0), onOk: (c, f,
+      return m && { m, n, say: { other: m.id, amount: n } }; }, chance: (c, p) => .7 + .05 * Math.min(4, p.m.workings || 0), onOk: (c, f,
         p) => { c.a.coin -= p.n; p.m.coin += p.n; return finish(c, f, p.m); },
       onNo: (c, f, p) => { c.a.coin -= p.n / 2; p.m.coin += p.n / 2; } },
     { id: 'Elder', can: c => !!old(c), score: c => .45 * c.V(c.a, 'kin') + c.w.failed.length * .15, plan: c => { const e = old(c); return e && { e, say: { other: e.id } }; }, chance: (c,
       p) => .15 + .3 * c.V(p.e, 'kin'),
       onOk: (c, f, p) => { const r = finish(c, f, mageFor(c) || p.e, p.e, 'dying'); p.e.diedOf = 'going into ' + r.thing; c.kill(p.e); return r; } },
     { id: 'Call', can: c => !!ghost(c), score: c => .4 * c.V(c.a, 'piety') + c.w.failed.length * .15, plan: c => { const e = ghost(c); return e && { e, say: { other: e.id, years: c.W.year - e.died,
-      willing: c.wr() < .2 + .3 * c.V(e, 'kin') } }; }, chance: () => .5,
+      willing: c.wr() < .2 + .3 * c.V(e, 'kin') } }; }, chance: () => .6,
       onOk: (c, f, p) => { const r = finish(c, f, mageFor(c) || c.a, p.e, 'called'); /* calling back somebody who did not agree is as bad as raising the dead */
         if (!f.willing) for (const q of c.alive().filter(q => q.id !== c.a.id && c.HELP.kin(q, p.e) && c.grown(q)).slice(0, 4)) { c.grudge(q, c.a, 3, f); r.shocked = (r.shocked
           || []).concat(q.id); } return r; } },

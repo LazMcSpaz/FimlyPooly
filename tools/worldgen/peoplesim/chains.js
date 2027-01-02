@@ -52,7 +52,8 @@ function second(s, seen) {
 
 /* houses named in the plural take plural words: "the Hearths of Ironden were at fault" */
 const MANY = '(the (?:[\\w-]+ )?[\\w-]*(?:s|Folk|Kin)(?: of [A-Z][\\wʻ-]+)?)';
-const number = s => s.replace(new RegExp(MANY + ' was\\b', 'gi'), '$1 were').replace(new RegExp(MANY + ' (withdrew|sent|kept|lost|held|called|took) its\\b', 'gi'), '$1 $2 their')
+const number = s => s.replace(new RegExp(MANY + ' was\\b', 'gi'), (m, a) => (/(sickness|illness|ness|class)$/.test(a) ?
+  m : a + ' were')).replace(new RegExp(MANY + ' (withdrew|sent|kept|lost|held|called|took) its\\b', 'gi'), '$1 $2 their')
   .replace(new RegExp('((?:land|waters) ' + MANY + ') claims\\b', 'gi'), '$1 claim')
   .replace(/\bTadoro\b/g, 'Ṭaḍoro');
 
@@ -82,8 +83,10 @@ function teller(W, h) {
     const own = W.facts.filter(f => f.wantOf === rootWant && !f.quiet), first = own[0], ids = new Set(own.map(f => f.id));
     if (first.before != null) ids.add(first.before); if (first.because != null) ids.add(first.because);
     const ours = new Set(own.flatMap(peopleOf)), near = i => !ids.has(i) && !/^(settlersCame|festival\w*|converts?\w*)$/.test(W.facts[i].verb)
-      && peopleOf(W.facts[i]).some(p => ours.has(p)); /* only what comes back to the same people */
+      && peopleOf(W.facts[i]).some(p => ours.has(p)) && W.facts[i].y - own[own.length - 1].y <= 30;
+      /* only what comes back to the same people, in their own time */
     for (const f of own) if (f.came != null) ids.add(f.came);
+    if (first.life === 'wonder') for (const i of kids[first.because] || []) if (W.facts[i].verb === 'wonderEnded') ids.add(i); /* and how it stopped */
     const edge = own.flatMap(f => kids[f.id] || []).filter(near); let n = 0;
     while (edge.length && n < MOST_AFTER) { const i = edge.sort((a, b) => a - b).shift(); ids.add(i); n++; edge.push(...(kids[i] || []).filter(near)); }
     return [...ids].sort((a, b) => a - b).map(i => W.facts[i]);
@@ -142,7 +145,8 @@ function teller(W, h) {
     const said = new Set(), here = [];
     s = s.replace(new RegExp(MARK.source + ' \\([^)]*\\)', 'g'), '\u0001$1\u0002'); /* the house in brackets is said in the introduction */
     return s.replace(MARK, (m, id, at, all) => { const r = one(m, id, at, all); if (!here.includes(id)) here.push(id); return r; });
-    function one(m, id, at, all) { const after = all.slice(at + m.length), name = names.at(id, f);
+    function one(m, id, at, all) { const after = all.slice(at + m.length), full = names.at(id, f), name = /^['’]s/.test(after) && f.want && P(id) && !double(id) ? given(id) : full; /* "Gure's
+       hands", not "Gure of the Deep-Wall House's hands" */
       if (!P(id)) return 'someone';
       const aside = t => /^['’]/.test(after) ? '' : /^[.,;:?!)]/.test(after) || !after ? ', ' + t : ', ' + t + ',';
       if (cast.has(id)) { const was = cast.get(id); cast.set(id, name);
@@ -152,13 +156,15 @@ function teller(W, h) {
         return double(id) ? name : given(id); }
       const before = all.slice(0, at); /* the sentence may have said who they are already */
       if (/\b(children|child) (\u0001[^\u0002]+\u0002(, | and ))*$/.test(before)) { cast.set(id, name); said.add(id); out.news.push({ id, tie: 'child' }); return given(id); }
-      if (/\b(his|her|their|whose) (?:new )?(mother|father|sister|brother|daughter|son|wife|husband|kin) $|\bmarried to $/.test(before)) { cast.set(id, name); said.add(id); out.news.push({ id,
+      if (/(?:\b(his|her|their|whose)|\u0002['’]s) (?:new )?(mother|father|sister|brother|daughter|son|wife|husband|kin) $|\bmarried to $/i.test(before)) { cast.set(id, name); said.add(id);
+        out.news.push({ id,
         tie: 'kin' }); return name; }
       let tie = null; /* the closest tie wins: "Lihuna's daughter" before "Liwoa's sister" */
       const near = k => /^(mother|father|daughter|son|wife|husband)$/.test(k) ? 0 : /^(sister|brother)$/.test(k) ? 1 : 2;
       const ties = [...cast.keys()].reverse().map(o => ({ o, k: kinWord(P, o, id, wedBy(f)) })).filter(t => t.k).sort((a, b) => near(a.k) - near(b.k));
       for (const { o, k } of ties) {
-        const alone = !/\bthey\b/.test(s) && here.length === 1 && here[0] === o; /* "her husband" when only she has been named so far in the sentence */
+        const seg = all.slice(all.slice(0, at).lastIndexOf('. ') + 1, at), ids = new Set([...seg.matchAll(MARK)].map(z => z[1]));
+        const alone = (!/\bthey\b/.test(s) && here.length === 1 && here[0] === o) || (f.want && ids.size === 1 && ids.has(o)); /* "her husband" when only she has been named so far in the sentence */
         tie = alone ? (P(o).sex === 'F' ? 'her ' : 'his ') + k : (double(o) ? cast.get(o) : given(o)) + "'s " + k; break; }
       const sn = f.snap && ['actor', 'target', 'other'].map(r => f[r] === id && f.snap[r]).find(Boolean);
       cast.set(id, name); said.add(id); out.news.push({ id, tie });
@@ -199,7 +205,7 @@ function teller(W, h) {
       if (!s) continue; ctx.news = [];
       told.fresh = !!(i && F[i - 1].id === f.cause);
       const why = reason(f, told, s), had = new Set(cast.keys()); if (why) s = why[0] === '<' ? CAP(why.slice(1)) + ', ' + s : s.replace(/\.$/, '') + why + '.';
-      const plainStart = f.want && !/^\u0001/.test(s) && !/^[^ ]*\u0001/.test(s); /* a want's sentence opening on a reason, not on a name */
+      const plainStart = /^wonder(Came|Ended)$/.test(f.verb) || f.want && !/^\u0001/.test(s) && !/^[^ ]*\u0001/.test(s); /* a want's sentence opening on a reason, not on a name */
       s = people(s, f, cast, ctx); if (f.want) s = s.replace(/([.!?] )([a-zʻ])/g, (m, a, b) => a + b.toUpperCase());
       for (const id of cast.keys()) for (const nme of names.all(id)) if (nme !== cast.get(id) || had.has(id)) /* names written inside older words */
         if (had.has(id) && nme !== given(id) && !(f.epithet && nme.endsWith(f.epithet))) s = s.replace(new RegExp(esc(nme) + '(?! House)', 'g'), x => s.includes('now ' + x) ? x : given(id));
@@ -209,9 +215,11 @@ function teller(W, h) {
       for (const id of had) s = s.replace(new RegExp(esc(given(id)) + " \\((?:the [^)]*|[^)]*'s (?:mother|father|son|daughter|sister|brother|wife|husband))\\)", 'g'), given(id));
       s = second(number(s).replace(/^By now /, ''), things);
       const c = W.facts[f.cause], sides = c ? [c.fac, c.tfac, c.ofac].filter(Boolean) : [];
-      const known = !out.length || sides.includes(f.fac) || sides.includes(f.tfac) || peopleOf(f).some(id => had.has(id)) || ctx.news.some(x => x.tie) || !peopleOf(f).length;
+      const known = !out.length || (f.want && /Wanted$/.test(f.verb)) || sides.includes(f.fac) || sides.includes(f.tfac) || peopleOf(f).some(id => had.has(id)) || ctx.news.some(x => x.tie) ||
+        !peopleOf(f).length;
       if (c && hidden(c) && !told.has(c.id) && !(chosen && !out.length)) s += ' Nobody knew why.';
-      const back = y != null && f.want && /^(clearDebt|beBest|keepQuiet|leaveMarriage)Wanted$/.test(f.verb); /* these look back at the event just told */
+      const back = y != null && f.want && (/^(clearDebt|beBest|keepQuiet|leaveMarriage|magic|setRight|getMade|wonder)Wanted$/.test(f.verb) || (f.verb === 'magicPrice' && !f.waited)); /* these look
+         back at the event just told */
       const when = back ? '' : y == null ? `In ${f.y}, ` : f.y === y ? '' : f.y === y + 1 ? (turn++ % 2 ? 'A year later, ' : 'The next year, ') : `In ${f.y}, `;
       const where = c && !known && f.place && !s.includes(f.place) ? (f.place === place ? `also at ${f.place}, ` : `over at ${f.place}, `) : '';
       const lead = when + where + (!out.length && f.place && !s.includes(f.place) ? `at ${f.place}, ` : ''), low = LOWER.test(s) || plainStart ? s[0].toLowerCase() + s.slice(1) : s;

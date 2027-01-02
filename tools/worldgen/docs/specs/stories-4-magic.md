@@ -8,11 +8,13 @@ Brief: "Gahturiyu magic for the history generator" (claude.ai artifact 1MSe7eFcX
 - Each gets a worth. A minor one draws little attention; a powerful one makes people seek it for themselves.
 - Some hold the essence of a person: an ancestor, willing or not, or somebody killed for it. That gives the thing or place a character.
 ## Steps
-1. **The maker** (`peoplesim/made.js`, `made_data.js`, `harness/made_sample.js`): done, in no history yet.
-2. Lasting marks on people, places and things, each with its cause, its end and what it changes.
-3. The workings as a data table, first four: question the dead, make a deed forgotten, trade an illness, kill a rival's fields.
-4. The maker in the histories: a want leads to it, the price is really paid by a named person, a killing for it is a real killing, and word of it spreads. Worth and who has heard decide who comes for it. A bound person's wish can become somebody's want.
-5. The rest of the brief: the other workings, the town jobs, the odds, the places.
+1. **The maker**: things and places put together from parts (`made.js`, `made_data.js`), and getting one (`wants_made.js`), what it does (`goals_made.js`), how it was to live with (`made_life.js`).
+2. **Marks** (`goals_marks.js`): one list, each with its cause, its end and what it does.
+3. **Workings** (`workings_private/rivals/kin/flight/lords/towns/trade.js`): a row each, read by one want (`wants_magic.js`). Breaking a curse, and what else people do about what was done to them, is the want `setRight`. Barring those who mean harm is the maker's "turns away" and the guild's ward.
+4. **Odds**: never less than one in twelve goes wrong; practice and ground that suits the work help.
+5. **Town jobs** (`workings_jobs.js`) and **what one house hires the mages to do to another** (`contracts_data.js`): every one has a price that falls on somebody with a name.
+6. **Places that suit one kind of magic**: `EXT.groundSuits`. The old general bonus is gone from everyday workings.
+7. **Wonders** (`wonders_data.js`): once or twice in a history, no cause given. Each people's account of it is different and none is marked as right.
 ## Done when
 Each step passes docs/grading/stories.md with a fresh blind reviewer before it goes to main. Laz gets three stories to read and isn't waited on.
 ## Same-world or world-changing?
@@ -21,6 +23,7 @@ Step 1 changes nothing. The rest change worlds and reach Sellswords only as a ne
 Causes, not targets. No gameplay rules. What would let a bound person go comes from Laz's culture sheets: laid under the family house (Roduro), burned on a temple summit (Qotiro), given to the sea (Horaro), written down truthfully (Tadoro).
 ## Out of scope
 What the things do in a game.
-## State, 2027-01-01 (paused)
-Step 4 is half built on the branch, not graded, not on main: a want gets a thing made (`wants_made.js`: pay a mage, alone, a willing elder, an ancestor called back, a killing); `goals_made.js` lets it act. Everything else asks one question, `EXT.madeStops(kind, ...)`: raids, sieges, killings, theft, floods, sickness, beasts; harvests ask `EXT.madeHarvest`. What each quality does is data in `made_acts.js`; a quality not listed there can't be made in a history. Not read yet: finds, calls, opens.
-To fix before grading: the fact "a wounded description in the present tense", "his father his father", a cause without its own sentence (banditRaid), a thing that never does anything.
+## How a working runs
+want -> an ordinary try (most, not all) -> a mage, or alone -> it works or goes wrong -> the price, always -> what those it fell on want about it. The same row is less likely each time in one world (strange ones much less). Whether the mage said what it would cost is on the fact (`warned`).
+## Not done
+Qualities of made things not read yet: finds, calls, opens (so they aren't made in histories).

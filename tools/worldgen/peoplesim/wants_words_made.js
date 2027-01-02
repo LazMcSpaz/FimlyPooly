@@ -1,5 +1,5 @@
 /* wants_words_made.js: the sentences for magical things and places (wants_made.js, goals_made.js). Read by wants_words.js, which hands over its own small helpers. */
-const { MANNER } = require('./made_data.js');
+const { MANNER } = require('./made_data.js'), LIFE = require('./made_life.js');
 module.exports = ({ CAP, any, num }) => {
 const OFF = { drowned: 'the water', flood: 'the water', diedOfSickness: 'sickness', sicknessCame: 'sickness', banditRaid: 'outlaws', raid: 'raiders', townSacked: 'any army', diedInSiege: 'any army',
   theft: 'thieves', beastKill: 'the beasts' };
@@ -13,13 +13,35 @@ const WHY = { killHidden: f => 'had nobody to blame for it', theft: () => 'had c
   followedVentureLost: () => 'had been careful, and it had made no difference' };
 const AFTERM = { Hire: () => `with the coin spent and nothing to show,`, Elder: n => `refused by ${n.a.his} own family,`, Call: () => `when nobody answered,`,
   Alone: () => `with nothing but burns to show for it,`, Take: () => '' };
+/* the parts in made_data.js speak in the present, for whoever finds the thing; a story tells it as it was then */
+const WAS = { is: 'was', are: 'were', has: 'had', have: 'had', does: 'did', do: 'did', can: 'could', will: 'would', dares: 'dared', "can't": "couldn't", "won't": "wouldn't", "don't": "didn't",
+  "doesn't": "didn't",
+  "isn't": "wasn't", goes: 'went', go: 'went', comes: 'came', come: 'came', keeps: 'kept', gives: 'gave', feel: 'felt', feels: 'felt', finds: 'found', sleeps: 'slept', loses: 'lost',
+    takes: 'took', sees: 'saw', hears: 'heard',
+  means: 'meant', makes: 'made', falls: 'fell', dies: 'died', wins: 'won', swore: 'had sworn', bears: 'bore', bear: 'bore', says: 'said',  hurt: 'hurt', stays: 'stayed', knows: 'knew',
+    shakes: 'shook',
+  rings: 'rang', bends: 'bent', wears: 'wore', holds: 'held', lies: 'lied', tells: 'told', eats: 'ate', lights: 'lit', drinks: 'drank', sits: 'sat', stands: 'stood', runs: 'ran', turns: 'turned',
+    grows: 'grew', needs: 'needed',
+  quarrels: 'quarrelled', stops: 'stopped', stop: 'stopped', passes: 'passed', touches: 'touched', bruises: 'bruised', blushes: 'blushed', remembers: 'remembered', lives: 'lived',
+    dreams: 'dreamed', thinks: 'thought',
+  starts: 'started', covers: 'covered', brings: 'brought', calls: 'called', opens: 'opened', warns: 'warned', counts: 'counted', lands: 'landed', tastes: 'tasted', fail: 'failed', fails: 'failed',
+    starves: 'starved', forget: 'forgot',
+  hates: 'hated', forgets: 'forgot', works: 'worked', wants: 'wanted', falters: 'faltered', heals: 'healed', forgives: 'forgave', learns: 'learned', wakes: 'woke', walks: 'walked',
+    carries: 'carried', looks: 'looked', moves: 'moved', rises: 'rose', pulls: 'pulled', sweats: 'sweated', spends: 'spent', shows: 'showed', strains: 'strained', swings: 'swung', weeps: 'wept',
+      hums: 'hummed', burns: 'burned', fills: 'filled',
+  climbs: 'climbed', sails: 'sailed', lays: 'laid', crosses: 'crossed', writes: 'wrote', trembles: 'trembled', spills: 'spilled', groans: 'groaned', sounds: 'sounded', swims: 'swam',
+    lower: 'lowered', drops: 'dropped',
+  stay: 'stayed', live: 'lived', must: 'had to', tightens: 'tightened', reads: 'read', sticks: 'stuck', warms: 'warmed', lasts: 'lasted', clicks: 'clicked', clear: 'cleared', mocks: 'mocked',
+    ails: 'ailed', run: 'ran', promise: 'promised' };
+const past = s => s && s.replace(/(^|[\s(])(to |could |would |will |can |can't |won't |must |dares )?([a-zA-Z']+)(?=[\s,.;:)]|$)/g, (m, a, aux, w) => (aux ? a + (WAS[aux.trim()] ?
+  WAS[aux.trim()] + ' ' : aux) + w : WAS[w] ? a + WAS[w] : WAS[w.toLowerCase()] && /^[A-Z]/.test(w)
+  ? a + CAP(WAS[w.toLowerCase()]) : m));
 const led = (f, n) => (f.after && AFTERM[f.after] ? AFTERM[f.after](n) + ' ' : f.lack === 'Hire' ? `with no mage in reach who could be paid, ` : '');
 const it = f => (f.isPlace ? `what came of it was ${f.thing}` : `what came of it was ${f.thing}`);
 /* what it is, what it does, what it takes; and who is in it */
-const made = (f, n) => `${CAP(it(f))}. ${f.does} But there was a price: ${f.costs[0].toLowerCase()}${f.costs.slice(1)}${f.goneWrong
-  ? ` And something had gone wrong in the making: ${f.goneWrong[0].toLowerCase()}${
-  f.goneWrong.slice(1)}` : ''}`;
-const soul = f => { const m = f.manner && MANNER[f.manner][f.high ? 'hi' : 'lo']; return m ? ` It was ${m.way} from then on: ${m.no}.` : ''; };
+const made = (f, n) => `${CAP(it(f))}. ${past(f.does)} But there was a price: ${past(f.costs[0].toLowerCase() + f.costs.slice(1))}${f.goneWrong
+  ? ` And something had gone wrong in the making: ${past(f.goneWrong[0].toLowerCase() + f.goneWrong.slice(1))}` : ''}`;
+const soul = f => { const m = f.manner && MANNER[f.manner][f.high ? 'hi' : 'lo']; return m ? ` It was ${m.way} from then on: ${past(m.no)}.` : ''; };
 const CAME = { raid: (f, n) => `${f.foe || 'outlaws'} came to raid ${n.P}`, siege: (f, n) => `${f.foe || 'an army'} came to take ${n.P}`, theft: (f, n) => `${f.foe
   || 'a thief'} came to rob ${f.target ? n.T : n.P}`,
   kill: (f, n) => `${f.foe || 'someone'} came to kill ${n.T}`, flood: (f, n) => `the water rose at ${n.P}`, sickness: (f, n) => `${f.sick || 'a sickness'} came to ${n.P}`, beast: (f,
@@ -48,7 +70,7 @@ const PAID = { kin: (f, n) => `the price fell on ${n.T}, who was found dead in t
   quarrel: (f, n) => `${n.A} had grown hard to live with since ${f.thing} came into the house, and that year ${n.a.he} and ${n.T} stopped speaking.`,
   fields: (f, n) => `the fields failed at ${n.to}${f.price === 'dry' ? ', and the wells with them' : ''}. ${CAP(f.thing)} was feeding ${n.P} out of somebody else's ground${f.harmFaction
     ? `, and at ${n.to} they worked out whose` : ''}.` };
-return {
+const api = {
   getMadeWanted: (f, n) => `${n.A} ${WHY[f.reason] ? WHY[f.reason](f) + ', and ' : ''}wanted ${WISH[f.q](f, n)}. ${any(n, ['It was not a thing a smith could make.',
     `${CAP(n.a.he)} did not care what it took.`, 'Only magic would do it.',
     `People told ${n.a.him} to let it be.`])}`,
@@ -69,6 +91,9 @@ return {
   getMadeTakeOk: (f, n) => `${led(f, n)}${n.A} had learned that a life would do it. ${CAP(n.a.he)} chose ${n.o}, whom nobody would look for, and killed ${n.ob.him}. ${made(f, n)}${soul(f)}`,
   getMadeTakeNo: (f, n) => `${led(f, n)}${n.A} had learned that a life would do it. ${CAP(n.a.he)} chose ${n.o}, and ${n.o} got away, and knew who it had been.`,
   getMadeGaveUp: (f, n) => any(n, [`${n.A} let it be, in the end.`, `${n.A} could think of no other way to get it.`]), getMadeCutShort: (f, n) => `${n.A} died without it.`,
+  getMadeLife: (f, n) => `${LIFE.USE[f.quality](n)}. But ${LIFE.PAYS[f.price](n)}.`,
   getMadeWorked: (f, n) => DID(f, n), getMadePaid: (f, n) => PAID[f.how](f, n),
   getMadeTruth: (f, n) => `${f.thing} brought it out that ${f.deed === 'theft' ? `it was ${n.T} who had robbed ${n.o}` : `it was ${n.T} who had killed ${n.o}`}. By evening everyone at ${n.P} knew.` };
+api.past = undefined; Object.defineProperty(api, 'past', { value: past, enumerable: false });
+return api;
 };

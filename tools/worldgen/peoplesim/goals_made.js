@@ -36,7 +36,7 @@
     if (o.quality === 'turnsAway' && o.size < 5 && (o.foeFac || o.foeId) && ![x.fac, x.actor].some(z => z && (z === o.foeFac || z === o.foeId))) return 0;
     return t[o.size - 1] * mood(o, x.victim, o.quality === 'strikes') * (o.wrong ? .6 : 1); }
 
-  EXT.madeStops = (kind, x) => {
+  EXT.madeStops = (kind, x) => { const g = EXT.markStops(kind, x); if (g) return g;
     for (const o of MADE) { if (o.y === W.year || o.gone) continue; const c = guards(o, kind, x); if (!c || mr() >= c) continue;
       o.uses++; const again = o.toldY && W.year - o.toldY < 6, k = keeper(o); /* it goes on working; the record doesn't repeat itself */
       const f = again ? null : tell(o, 'getMadeWorked', { trouble: kind, target: x.victim ? x.victim.id : undefined, foe: x.fac || (P(x.actor) || {}).name || x.beast || null,
@@ -73,7 +73,7 @@
       f.id); } }
 
   /* ---- the harvest asks here too (sim.js) ---- */
-  EXT.madeHarvest = (pl, v) => { if ((W.madeBlight || {})[pl.name] === W.year) v = Math.min(v, .6);
+  EXT.madeHarvest = (pl, v) => { v = EXT.blightAt(pl, v); if ((W.madeBlight || {})[pl.name] === W.year) v = Math.min(v, .6);
     for (const o of MADE) if (o.quality === 'feeds' && !o.gone && where(o) === pl.name && o.size >= 4) { const floor = A.FEEDS[o.size - 1] * Math.min(1, mood(o));
       if (v >= floor) continue; v = floor; if (v < 1 && v > .8 && o.toldY && W.year - o.toldY < 8) continue; o.uses++; o.toldY = W.year; tell(o, 'getMadeWorked', { trouble: 'hunger',
         quiet: o.uses > 2 || undefined }); spread(o); }
@@ -89,6 +89,10 @@
         || folkAt(o.place).filter(q => age(q) > 14)[0]; /* somebody has to tend it */
         if (h) o.keeper = h.id; else continue; }
       const k = keeper(o); if (!k) continue;
+      if (!o.lived && k.id === o.who && W.year - o.y >= 1 + (o.id % 2)) { o.lived = true; /* how it was to live with, and who it was hard on */
+        const us = kin(k).filter(q => !q.died && q.place === k.place && age(q) > 12), q = us[Math.floor(mr() * us.length)] || folkAt(k.place).filter(x => x.id !== k.id && age(x) > 12)[0];
+        if (q) { const f = tell(o, 'getMadeLife', { target: q.id, price: o.cost }); L(q.id, k.id).griev = Math.min(10, L(q.id, k.id).griev + 2); (q.grudgeFact = q.grudgeFact || {})[k.id] = f.id;
+          q.coin *= .85; } }
       if (o.quality === 'luck') k.coin += DAY * A.LUCK[o.size - 1] * Math.min(1.2, mood(o));
       const t = A.TRUTH[o.quality], know = t || (o.quality === 'remembers' && o.size >= 4);
       if (know) { const f = W.facts.find(g => /^(killHidden|theft)$/.test(g.verb) && !g.revealed && P(g.actor) && !P(g.actor).died && g.actor !== k.id && (t ? g.place === pl.name

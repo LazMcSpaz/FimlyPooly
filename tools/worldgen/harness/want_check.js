@@ -17,8 +17,8 @@ for (const [, G] of roots) {
     if (f.fatal) dead.set(f.actor, f.y); if (/TooLate$/.test(v)) dead.set(f.target, f.y);
     if (!f.quiet && f.say == null) say(f, 'has no sentence');
     if (f.say && /undefined|null|NaN|\bthem them\b/.test(f.say)) say(f, 'broken sentence: ' + f.say); } }
-const END = F[F.length - 1].y, OVER = /(GaveUp|CutShort|SetAside|Worked|Truth|Home|Left|Widowed|Paid|Seized|Forgotten|Won|Alone|Out|Safe|Else|Left|Late|Wed|Taken|Grown|Hanged|Lost|Moved|Stands|Fell|TooLate|Came|Never)$/;
+const END = F[F.length - 1].y, OVER = /(GaveUp|Life|Turned|Price|Dead|Guarded|BeastDied|Worn|CutShort|SetAside|Worked|Truth|Home|Left|Widowed|Paid|Seized|Forgotten|Won|Alone|Out|Safe|Else|Left|Late|Wed|Taken|Grown|Hanged|Lost|Moved|Stands|Fell|TooLate|Came|Never)$/;
 const ids = new Map(); for (const f of F) if (f.want) (ids.get(f.want) || ids.set(f.want, []).get(f.want)).push(f);
 for (const [, G] of ids) { const z = G[G.length - 1], v = z.tells || z.verb; /* every want ends, or is still open when the history stops */
-  const steps = /^build|^believed(Market|Fast|Leader|Family|Sect)/.test(v); if (!OVER.test(v) && (!z.ok || steps) && !z.fatal && END - z.y > (v.startsWith('believed') ? 24 : 6)) say(z, 'stops without an ending'); }
+  const steps = /^build|^believed(Market|Fast|Leader|Family|Sect)/.test(v); if (!roots.get(z.wantOf).some(g => g.id > z.id) /* an heir took it up */ && !OVER.test(v) && (!z.ok || steps) && !z.fatal && END - z.y > (v.startsWith('believed') ? 24 : 6)) say(z, 'stops without an ending'); }
 console.log(`${roots.size} wants, ${bad.length} contradictions`); bad.slice(0, 20).forEach(b => console.log('  ' + b)); process.exit(bad.length ? 1 : 0);

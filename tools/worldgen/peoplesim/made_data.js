@@ -64,7 +64,7 @@ const QUALITIES = {
     x => `comes out at ${x.far} the same evening`,
     x => `comes out at ${x.far} with the next step`] },
   strikes: { mode: 'use', wide: 1, does: [() => `never has to sharpen or mend it`, () => `finds the gap in any armour`, x => `can't miss ${x.foe.replace(/^the people/,
-    'one of the people')}`, () => `leaves wounds that never close`,
+    'one of the people')}`, () => `makes wounds that never close`,
     () => `can break a line of armed men alone`] },
   luck: { mode: 'use', wide: 1.1, does: [() => `wins at dice a little more often than is natural`, () => `is never without a buyer`, () => `never comes off worse in a bargain`,
     () => `sees everything they begin that year turn out well`, x => `brings ${x.place} good fortune in everything for as long as they stay there`] },
@@ -141,7 +141,7 @@ const MANNER = {
     no: 'it does more harm than it was asked to' } },
   fair: { hi: { way: 'even-handed, and impossible to bribe', no: 'it does for an enemy whatever it does for a friend' }, lo: { way: 'grasping', no: 'it wants something given to it first' } },
   piety: { hi: { way: 'solemn', no: 'it won\'t work on a holy day, or for anyone who mocks the gods' }, lo: { way: 'mocking, most of all about the gods', no: 'it falls silent near a shrine' } },
-  kin: { hi: { way: 'fond of its own family, and jealous for them', no: 'it does twice as much for its own blood, and next to nothing for strangers' },
+  kin: { hi: { way: 'fond of its own family, and jealous for them', no: 'it works gladly for its own blood, and hardly at all for strangers' },
     lo: { way: 'bitter about its own family', no: 'it will work for anyone but its own blood' } },
   outsiders: { hi: { way: 'curious, and pleased by strangers', no: 'it does its best work for people from far away' }, lo: { way: 'suspicious of strangers',
     no: 'it does nothing for anyone of another people' } } };

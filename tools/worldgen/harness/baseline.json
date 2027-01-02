@@ -38,7 +38,6 @@
   "peoplesim/variety.js has 3 case(s) of long-line (over 200 characters). Break the line up.",
   "peoplesim/words.js has 1 case(s) of raw-leader (standard 2: use leaderOf(), which checks the leader is alive).",
   "peoplesim/words.js has 20 case(s) of long-line (over 200 characters). Break the line up.",
-  "peoplesim/words_more.js has 59 case(s) of long-line (over 200 characters). Break the line up.",
   "peoplesim/words_more.js is too long (limit 400). Split it along one clear responsibility.",
   "worldmap/broad.js has 112 case(s) of long-line (over 200 characters). Break the line up.",
   "worldmap/broad.js is too long (limit 400). Split it along one clear responsibility."
