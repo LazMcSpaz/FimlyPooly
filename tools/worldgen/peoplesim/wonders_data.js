@@ -3,7 +3,8 @@
 const WHAT = [
   { key: 'noDeath', came: p => `nobody died at ${p}. The old did not, and the sick did not, and a man who fell from the wall got up and was surprised`, ended: (p,
     y) => `people began to die at ${p} again, the oldest first, all in one week`,
-    stops: (e, t) => { const q = e.alive().filter(x => x.place === t.name && !x.captive).sort((a, b) => a.born - b.born)[0]; if (q) { q.diedOf = 'a death that was late'; e.kill(q, null);
+    stops: (e, t) => { const s = e.story && e.P(e.story.other), q = s && !s.died ? s : e.alive().filter(x => x.place === t.name && !x.captive).sort((a, b) => a.born - b.born)[0];
+      if (q) { q.diedOf = 'a death that was late'; e.kill(q, null);
       return { target: q.id }; } } },
   { key: 'sameDream', came: p => `everyone at ${p} dreamed the same dream every night: a stair going down, and somebody at the bottom holding a lamp`, ended: p => `people at ${p} went back to ` +
     `their own dreams, and some of them were sorry` },

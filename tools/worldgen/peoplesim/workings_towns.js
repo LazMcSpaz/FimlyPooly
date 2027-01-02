@@ -18,7 +18,8 @@ module.exports = {
     didText: (f, n) => `people got up off their beds that evening. Outside the wall a field of grain went black from one end to the other, with a noise like rain`, wrongText: (f,
       n) => `people got up off their beds that evening, and a field outside the wall went black. So did half of the one beside it, and nobody noticed that in time${f.dead ?
         `. ${n.s(f.dead)} ate bread from it and was dead by the end of the week` : ''}`,
-    priceText: (f, n) => (f.target ? `the field was ${n.T}'s. Nothing would come up in it for seven years, and ${n.T} asked at every meeting who had chosen it` : `nothing would come up in that ` +
+    priceText: (f, n) => (f.target ? `the field belonged to ${n.T}. Nothing would come up in it for seven years, and ${n.T} asked at every meeting who had chosen it` : `nothing would come up in ` +
+      `that ` +
       `field for seven years, and the families who had lived from it moved away`) },
 
   mendWall: { verb: 'Mend', ground: 'stone', ruler: true, lean: ['Roduro', 'Qotiro'],
@@ -85,7 +86,8 @@ module.exports = {
     didText: (f, n) => `${n.A} went to bed at ${f.old} and got up at ${f.to}. ${one(n, ['Not a cup had been broken', 'The soup was still warm',
       'It had been put down a little crooked, and doors swung open by themselves from then on'])}`, wrongText: (f, n) => `${n.A} went to bed at ${f.old} and got up at ${f.to}, in the middle ` +
       `of ${f.owner ? `${n.s(f.owner)}'s` : 'somebody\'s'} standing grain`,
-    priceText: (f, n) => `${f.owner ? `${n.s(f.owner)} wanted the field back, or the house in place of it. ` : ''}${f.grave ? `${n.A} went out to tend the grave of ${n.a.his} ${f.tie ||
+    priceText: (f, n) => `${f.owner ? `${n.s(f.owner)} wanted to be paid for the field, and was, and then wanted to be paid for the view. ` : ''}${f.grave ? `${n.A} went out to tend the grave of ` +
+      `${n.a.his} ${f.tie ||
       'kin'} ${n.s(f.grave)}, as on every feast day, and stood there with the lamp in ${n.a.his} hand. The grave was still at ${f.old}` : `the graves were still at ${f.old}, and nobody was left ` +
         `there to tend them`}` },
 

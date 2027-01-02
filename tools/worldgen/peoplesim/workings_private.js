@@ -26,14 +26,18 @@ const ROWS = {
     didText: (f, n) => `the ghost of ${n.o} came on the third night, and said the house was for ${n.s(f.heir)}. ${n.s(f.loser)} moved out within the week`,
     wrongText: (f, n) => (f.ghost ? `it was not ${n.o} who came but ${n.s(f.ghost)}, ${f.years} years dead, who knew nothing about it and would not leave` : `somebody came who would not say who ` +
       `they were, and would not leave`),
-    priceText: (f, n) => ({ killHidden: `before it went, the ghost said one thing more: that ${n.T} had killed ${n.o}`, theft: `before it went, the ghost said one thing more: that it was ${n.T} ` +
+    priceText: (f, n) => ({ killHidden: `${f.bad ? 'the ghost' : 'before it went, the ghost'} said one thing more: that ${n.T} had killed ${n.o}`, theft: `${f.bad ?
+      'the ghost' : 'before it went, the ghost'} said one thing more: that it was ${n.T} ` +
       `who had robbed ${n.o}`,
-      secretAffairBegan: `before it went, the ghost said one thing more, in front of everyone: what there was between ${n.T} and ${n.o}`, debt: `before it went, the ghost said one thing more: ` +
+      secretAffairBegan: `${f.bad ? 'the ghost' : 'before it went, the ghost'} said one thing more, in front of everyone: what there was between ${n.T} and ${n.o}`, debt: `${f.bad ?
+        'the ghost' : 'before it went, the ghost'} said one thing more: ` +
         `whom the coin in the wall belonged to. ${n.A} had to give it back`,
-      blood: `before it went, the ghost said one thing more: that ${n.T} was no child of its own. ${f.goes ? `${n.T} went to live at ${f.goes}, and would not be called by the family ` +
+      blood: `${f.bad ? 'the ghost' : 'before it went, the ghost'} said one thing more: that ${n.T} was no child of its own. ${f.goes ? `${n.T} went to live at ${f.goes}, and would not be called ` +
+        `by the family ` +
         `name` : `${n.T} went on living in the same street, and would not be called by the family name`}`,
-      wish: `before it went, the ghost said one thing more: where it had wanted to be buried. It was not where they had buried it, and they had to dig`,
-      love: `before it went, the ghost said one thing more: that of the two it had never much liked either. They didn't speak of it, or of much else, afterwards` }[f.deed]) },
+      wish: `${f.bad ? 'the ghost' : 'before it went, the ghost'} said one thing more: where it had wanted to be buried. It was not where they had buried it, and they had to dig`,
+      love: `${f.bad ? 'the ghost' : 'before it went, the ghost'} said one thing more: that of the two it had never much liked either. They didn't speak of it, or of much else, ` +
+        `afterwards` }[f.deed]) },
 
   /* ---- Hide ---- */
   forgetDeed: { verb: 'Hide', ground: 'bog', lean: ['Roduro', 'Horaro'],

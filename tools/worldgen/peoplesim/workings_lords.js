@@ -10,7 +10,7 @@ module.exports = {
       d.id : undefined }; }, wrong: c => { c.blight(c.a.place, 2, .6); return { to: c.w.info.to, home: true }; },
     price: c => { const q = c.loves(c.a)[0] || c.poor(c.a), dies = c.wr() < .4; return { say: { target: q ? q.id : undefined, tie: c.tie(c.a, q), dies }, fx: f => { if (q && dies) c.dies(q,
       'the sea'); else c.a.coin *= .75; },
-      follows: () => { const z = c.resident(c.w.info.to); return z ? [c.right(z, c.a, 'drowned', null, 2.4 + V(z, 'kin'), { hit: c.w.info.to, secret: true })] : []; } }; },
+      follows: () => { const z = c.resident(c.w.info.to); return z && !c.w.info.bad ? [c.right(z, c.a, 'drowned', null, 2.4 + V(z, 'kin'), { hit: c.w.info.to, secret: true })] : []; } }; },
     want: (f, n) => `${n.A} had no ships to send against ${f.to}, and wanted theirs at the bottom`, no: (f, n) => `${n.A} sent to other houses for ships. They wished ${n.a.him} well`, yes: (f,
       n) => `${n.A} sent to other houses for ships, and got four, and that was enough to be asked what ${n.a.he} wanted`,
     didText: (f, n) => `the boats of ${f.to} went out on a flat sea, and the storm came up in the middle of them and nowhere else.${f.drowned ? ` ${n.s(f.drowned)} was one of eleven who did not ` +
@@ -70,11 +70,11 @@ module.exports = {
 
   bindOath: { verb: 'Bind', ground: 'temple', ruler: true, lean: ['Qotiro', 'Roduro'],
     from: (f, c) => { if (!/^(alliance|peaceMade|bondSworn|friendshipSworn)$/.test(f.verb)) return []; const p = c.P(f.actor), t = c.P(f.target); return p && t && c.free(p) && c.free(t) && V(p,
-      'order') > 1.1 ? [{ p: p.id, about: t.id, reason: f.verb, pull: .05 }] : []; },
+      'order') > 1.1 && t.children.some(i => c.P(i) && !c.P(i).died && c.grown(c.P(i))) ?[{ p: p.id, about: t.id, reason: f.verb, pull: .05 }] : []; },
     plain: .35, tell: () => `that an oath like that would hold the heirs as well`, ask: () => `to bind it, so that whoever broke it would lose their voice`,
     did: c => { c.mark(c.a.id, 'oathbound', { with: c.t.id }); c.mark(c.t.id, 'oathbound', { with: c.a.id }); return {}; }, wrong: c => { c.mark(c.a.id, 'mute'); c.mark(c.t.id, 'oathbound',
       { with: c.a.id }); return {}; },
-    price: c => { const q = c.t.children.map(c.P).find(k => k && !k.died && c.grown(k)) || c.loves(c.t)[0], bad = c.w.info.bad; return { say: { kid: q ? q.id : undefined, tie: c.tie(c.t, q),
+    price: c => { const q = c.t.children.map(c.P).find(k => k && !k.died && c.grown(k)), bad = c.w.info.bad; return { say: { kid: q ? q.id : undefined, tie: c.tie(c.t, q),
       bad }, fx: f => { if (q) { c.mark(q.id, bad ? 'oathbound' : 'mute', { cause: f.id, with: c.a.id }); c.grudge(q, c.a, 3, f); } },
       follows: () => (q && !bad ? [c.right(c.t, c.a, 'mute', q, 2.6 + V(c.t, 'kin'))] : []) }; },
     want: (f, n) => `${n.A} and ${n.T} had sworn to stand by each other. ${n.A} had heard oaths before, and wanted this one to hold`, no: (f, n) => `they wrote it down, and both signed it, and ` +
@@ -121,7 +121,7 @@ module.exports = {
       ...d.parents].map(c.P).find(q => c.ok(q) && V(q, 'mercy') < 1), t = f.verb === 'killOpen' ? c.P(f.actor) : boss(c, f.tfac === d.faction ? f.fac : f.tfac);
       return p && t && !t.died && t.id !== p.id && !c.HELP.family(p, t) ? [{ p: p.id, about: t.id, other: d.id, reason: 'avenge', pull: .14 }] : []; },
     plain: .1, tell: () => `that hunger would be the last thing to leave`, ask: () => `to be made into something with teeth, for one season`,
-    did: c => { c.killBy(c.t, c.a); c.t.diedOf = 'a beast'; return {}; }, wrong: c => { c.killBy(c.t, c.a); c.t.diedOf = 'a beast'; c.a.away = true; return {}; },
+    did: c => { c.killBy(c.t, c.a); c.t.diedOf = 'a beast'; return {}; }, wrong: c => { c.killBy(c.t, c.a); c.t.diedOf = 'a beast'; return {};},
     price: c => { const bad = c.w.info.bad, q = bad ? c.P(c.near(c.a.id, null)) : c.loves(c.a)[0]; return { say: { hunter: q ? q.id : undefined, tie: c.tie(c.a, q), bad }, late: true, fx: f => {
       c.a.away = false; if (bad) c.dies(c.a, 'the spears of their own people'); else { c.mark(c.a.id, 'hungry', { cause: f.id }); if (q) c.grudge(q, c.a, 2, f); } } }; },
     want: (f, n) => `${n.A} was not strong enough to do to ${n.T} what had been done to ${n.o}, and wanted to be`, no: (f, n) => `${n.A} practised with a spear every morning for a year, and was ` +

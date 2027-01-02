@@ -9,7 +9,8 @@
   const where = o => (o.isPlace ? o.place : o.object != null && W.objects[o.object].lostIn ? null : (keeper(o) || {}).place || (W.objects[o.object] || {}).place);
   const near = (p, q) => !!(p && q && (p.id === q.id || p.spouse === q.id || HELP.kin(p, q)));
   /* a step in the life of the thing, told as part of the story of whoever wanted it */
-  const tell = (o, verb, more) => { const k = keeper(o), f = fact({ verb, place: where(o) || o.place, size: 3, life: 'getMade', want: o.want, wantOf: o.root, because: o.fact, cause: o.last,
+     const tell = (o, verb, more) => { const k = keeper(o), at = where(o) || o.place, moved = at !== (o.lastAt || o.place); o.lastAt = at;
+    const f = fact({ verb, moved: moved || undefined, place: at,size: 3, life: 'getMade', want: o.want, wantOf: o.root, because: o.fact, cause: o.last,
     thing: o.name,
     form: o.form, isPlace: o.isPlace, quality: o.quality, strength: o.size, actor: k ? k.id : o.who, ...more }); o.last = f.id; return f; };
 
@@ -55,7 +56,8 @@
     /* three dead, and somebody in the family has had enough of it */
     if (o.dead < 3 || o.gone) return; const k = keeper(o), q = (k ? kin(k) : []).find(x => !x.died && x.place === where(o) && age(x) > 14) || k; if (!q) return;
     tell(o, 'getMadeBroken', { actor: q.id, target: k && k.id !== q.id ? k.id : undefined }); o.gone = W.year; if (o.object != null) { W.objects[o.object].lost = true;
-      W.objects[o.object].real = false; } };function price(o, k, saved) {
+      W.objects[o.object].real = false; } };
+  function price(o, k, saved) {
     if (!k) return;
     if (o.cost === 'blows') return dies(o, kin(k).filter(q => !q.died && q.id !== (saved || {}).id).sort(() => mr() - .5)[0], 'kin');
     if (o.cost === 'passes') return dies(o, o.heavy === 2 ? folkAt(k.place).filter(q => !near(k, q)).sort(() => mr() - .5)[0] : kin(k).filter(q => !q.died && q.id !== (saved || {}).id)[0],
@@ -74,7 +76,10 @@
     const pl = W.places[where(o)], out = pl && Object.values(W.places).filter(q => q.holder && q.name !== pl.name && !q.swallowed && EXT.placeDist(pl.name,
       q.name) <= 1).sort(() => mr() - .5)[0]; if (!out) return;
     (W.madeBlight = W.madeBlight || {})[out.name] = W.year + 1; const other = out.holder !== pl.holder ? out.holder : null;
-    const f = tell(o, 'getMadePaid', { price: o.cost, how: 'fields', to: out.name, tfac: pl.holder, harmFaction: other
+    o.bled = (o.bled || 0) + 1;
+    if (o.bled > 2) { const z = folkAt(out.name).filter(q => age(q) > 20).sort((x, y) => y.vals.honour - x.vals.honour)[0]; /* the third time, somebody from there comes and sees to it */
+      if (z) { tell(o, 'getMadeBroken', { actor: z.id, from: out.name }); if (k) L(k.id, z.id).griev += 3; return lose(o); } }
+    const f = tell(o, 'getMadePaid', { price: o.cost, how: 'fields', to: out.name,tfac: pl.holder, harmFaction: other
       || undefined }); if (other) { o.heard.add(other); addWrongDirect(other, pl.holder, 'harm', 3,
       f.id); } }
 
@@ -84,22 +89,31 @@
       if (v >= floor) continue; v = floor; if (v < 1 && v > .8 && o.toldY && W.year - o.toldY < 8) continue; o.uses++; o.toldY = W.year; tell(o, 'getMadeWorked', { trouble: 'hunger',
         quiet: o.uses > 2 || undefined }); spread(o); }
     return v; };
-  const births = EXT.birthMult; EXT.birthMult = p => (p.noMore || (P(p.spouse) || {}).noMore ? 0 : births ? births(p) : 1);
+  const births = EXT.birthMult; EXT.birthMult = p => (p.noMore || (P(p.spouse) || {}).noMore ? 0 : births ? births(p) : 1);  const lose = o => { o.gone = W.year; if (o.object != null) {
+    W.objects[o.object].lost = true; W.objects[o.object].real = false; } };
+  /* the one it was hard on, or the thing. Whoever cares most for their own gives it up; the more it does, the harder that is */
+  function choose(o, k, q) { if (!q || q.died || q.place !== k.place) return; const keep = mr() > .55 * k.vals.kin - .07 * o.size + (near(k, q) ? .08 : -.2), t = keep && mr() < .45 &&
+    age(q) >= PEOPLES[q.people].adult
+      && !(W.factions[q.faction] && HELP.leaderOf(W.factions[q.faction]) === q) ? HELP.liveTowns().find(x => x.name !== k.place && EXT.placeDist(x.name, k.place) <= 2) : null;
+    tell(o, 'getMadeChose', { target: q.id, kept: keep || undefined, was: q.id === o.dear || undefined,to: t ? t.name : undefined, kind: o.kind }); if (!keep) return lose(o);
+    if (t) { endOffices(q); q.place = t.name; q.faction = t.holder; q.movedY = W.year; ALIVE = null; } L(q.id, k.id).griev = Math.min(10, L(q.id, k.id).griev + (t ? 4 : 1)); }
 
   /* ---- each year ---- */
   HOOKS.economy.push(() => {
     if (W.season !== 1) return;
     for (const o of MADE) { if (o.gone || o.y === W.year) continue; const pl = W.places[where(o)];
-      if (!pl || pl.swallowed) { o.gone = W.year; continue; }
+      if (!pl || pl.swallowed) { o.gone = o.lostY = W.year; continue; }
       if (o.isPlace && !keeper(o)) { const old = P(o.keeper), h = (old ? kin(old) : []).find(q => !q.died && q.place === o.place && age(q) > 14)
         || folkAt(o.place).filter(q => age(q) > 14)[0]; /* somebody has to tend it */
         if (h) o.keeper = h.id; else continue; }
       const k = keeper(o); if (!k) continue;
       if (!o.lived && k.id === o.who && W.year - o.y >= 1 + (o.id % 2)) { o.lived = true; /* how it was to live with, and who it was hard on */
-        const us = kin(k).filter(q => !q.died && q.place === k.place && age(q) > 12), q = us[Math.floor(mr() * us.length)] || folkAt(k.place).filter(x => x.id !== k.id && age(x) > 12)[0];
+        const us = kin(k).filter(q => !q.died && q.place === k.place && age(q) > 12), q = (/^(barren|dry|fortune)$/.test(o.cost) ? folkAt(k.place).filter(x => !near(k, x) && age(x) > 16 &&
+          !(x.offices || []).length)[0] : us.find(x => x.id === o.dear)) || us[Math.floor(mr() * us.length)] ||
+          folkAt(k.place).filter(x => x.id !== k.id && age(x) > 12)[0];
         if (q) { const f = tell(o, 'getMadeLife', { target: q.id, price: o.cost, kind: o.kind }); L(q.id, k.id).griev = Math.min(10, L(q.id, k.id).griev + 2); (q.grudgeFact = q.grudgeFact || {
-          })[k.id] = f.id;
-          q.coin *= .85; } }
+          })[k.id] = f.id;          q.coin *= .85; o.hardOn = q.id; o.chooseY = W.year + 1 + Math.floor(mr() * 2); } }
+      if (o.chooseY && W.year >= o.chooseY && k.id === o.who) { o.chooseY = null; choose(o, k, P(o.hardOn)); if (o.gone) continue; }
       if (o.quality === 'luck') k.coin += DAY * A.LUCK[o.size - 1] * Math.min(1.2, mood(o));
       const t = A.TRUTH[o.quality], know = t || (o.quality === 'remembers' && o.size >= 4);
       if (know) { const f = W.facts.find(g => /^(killHidden|theft)$/.test(g.verb) && !g.revealed && P(g.actor) && !P(g.actor).died && g.actor !== k.id && (t ? g.place === pl.name

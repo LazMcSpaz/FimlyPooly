@@ -52,7 +52,7 @@ function second(s, seen) {
 
 /* houses named in the plural take plural words: "the Hearths of Ironden were at fault" */
 const MANY = '(the (?:[\\w-]+ )?[\\w-]*(?:s|Folk|Kin)(?: of [A-Z][\\wʻ-]+)?)';
-const number = s => s.replace(new RegExp(MANY + ' was\\b', 'gi'), (m, a) => (/(sickness|illness|ness|class)$/.test(a) ?
+const number = s => s.replace(new RegExp(MANY + ' was\\b', 'gi'), (m, a) => (/(ss|flux)$/.test(a) ?
   m : a + ' were')).replace(new RegExp(MANY + ' (withdrew|sent|kept|lost|held|called|took) its\\b', 'gi'), '$1 $2 their')
   .replace(new RegExp('((?:land|waters) ' + MANY + ') claims\\b', 'gi'), '$1 claim')
   .replace(/\bTadoro\b/g, 'Ṭaḍoro');
@@ -97,7 +97,7 @@ function teller(W, h) {
     if (still && P(still.who) && !P(still.who).died) return `In ${W.year}, ${given(still.who)} had still not given up.`;
     const o = first && first.life === 'getMade' && (W.made || []).find(m => m.root === first.wantOf); /* what became of a magical thing */
     if (o) { const more = o.uses - F.filter(f => f.verb === 'getMadeWorked').length;
-      return (more > 0 ? `It did the same ${more === 1 ? 'once more' : more === 2 ? 'twice more' : `${more} more times`}. ` : '') + (o.gone ? `It was lost with ${o.place} in ${o.gone}.`
+      return (more > 0 ? `It did the same ${more === 1 ? 'once more' : more === 2 ? 'twice more' : `${more} more times`}. ` : '') + (o.lostY ? `It was lost with ${o.place} in ${o.lostY}.`
         : '') || null; }
     if (!first || first.life !== 'leaveMarriage') return null;
     const last = F[F.length - 1], out = F.find(f => f.life === 'leaveMarriage' && f.ok && !f.mended);

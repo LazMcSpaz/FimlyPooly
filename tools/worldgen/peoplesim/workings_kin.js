@@ -51,9 +51,11 @@ module.exports = {
       } }; },
     want: (f, n) => `${n.A} went on laying two places at the table after ${n.o} was buried. ${lead(n.a.he)} wanted it to stop hurting`, no: (f, n) => one(n, [`people told ${n.A} that it would ` +
       `pass. It did not`, `${n.A} put ${n.o}'s things away in a box, and then took them out again`]), yes: (f, n) => `it took a long time. One morning ${n.A} noticed that ${n.a.he} had been singing`,
-    didText: (f, n) => `${n.A} slept well that night and ate a good breakfast`, wrongText: (f, n) => `it stopped hurting. So did everything else. ${n.A} watched a neighbour's house burn that ` +
-      `winter, and remarked on the colour`,
-    priceText: (f, n) => (f.cold ? `${f.target ? `${n.a.his} ${f.tie || 'kin'} ${n.T} fell ill that year, and ${n.A} went out and left the door open` : `nobody came to ${n.A}'s door by the end of ` +
+    didText: (f, n) => `${n.A} slept well that night and ate a good breakfast`, wrongText: (f, n) => `it stopped hurting. So did everything else. ${one(n, [`${n.A} watched a neighbour's house ` +
+      `burn that winter, and remarked on the colour`, `${n.A} was told a joke that week, and was told that somebody had drowned, and nodded at both`, `${n.A} gave away the cradle, and the good ` +
+        `cups, and would have given away the door`])}`,
+    priceText: (f, n) => (f.cold ? `${f.target ? `${n.a.his} ${f.tie || 'kin'} ${n.T} ${one(n, [`fell ill that year, and ${n.A} went out and left the door open`,
+      `came to say goodbye, and ${n.A} asked whether it was raining`, `wept at the table, and ${n.A} moved the bread out of the way`])}` : `nobody came to ${n.A}'s door by the end of ` +
       `that year`}` : `${f.target ? `${n.a.his} ${f.tie || 'kin'} ${n.T} spoke of ${n.o} at supper, and ${n.A} asked who that was` : `a neighbour spoke of ${n.o}, and ${n.A} asked who that was`}. ` +
         `There was still a second place laid at the table. ${lead(n.a.he)} could not have said why`) },
 

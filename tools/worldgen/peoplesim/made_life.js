@@ -23,7 +23,7 @@ const USE = {
   luck: [n => `${n.A} won a field at dice, and did not quite like the way it had been won`, n => `${n.A} could not lose at anything, and people stopped playing`] };
 const PAYS = {
   sleep: (n, k) => [`${n.A} walked about half the night because of it, and ${n.T}, who had to be up before dawn, went to sleep somewhere else`, `${n.A} fell asleep at the reins in the autumn, and ` +
-    `it was ${n.T} who was thrown out of the cart`][k % 2], hearing: (n, k) => [`${n.T} called from the yard with one leg ` +
+    `it was ${n.T} who was thrown out of the cart. ${n.T} lived, and was never again quite steady on ${n.t.his} feet`][k % 2], hearing: (n, k) => [`${n.T} called from the yard with one leg ` +
     `under a cart, and ${n.A} did not hear`, `${n.T} told ${n.A} something, once, in a low voice, that had taken a year to get up the courage for, and ${n.A} said: what?`][k % 2],
   sight: (n, k) => [`${n.A} passed ${n.T} in the street, close enough to touch, and did not know ${n.t.him}. ${n.T} took it badly`, `${n.A} poured lamp oil on the stew, and ${n.T} ate it sooner ` +
     `than say so`][k % 2], ownLies: n => `${n.T} asked ${n.A} whether ${n.t.he} had been missed, ` +
@@ -46,6 +46,19 @@ const PAYS = {
     `over a spoon, and the two of them did not speak for a year`,
   promise: n => `${n.A} had once told ${n.T}, as a joke, that ${n.t.he} could have the good bed. ${n.A} slept on the floor from then on`, fortune: n => `${n.T} had a barn burn down, and then a ` +
     `cart go over, and then a tooth go bad, all in one season. ${n.T} was the best friend that ${n.A} had` };
+/* a year or two on: they give it up for the sake of the one it was hard on, or they keep it */
+const BACK = { flood: 'lay awake listening to the rain again', sickness: 'went back to counting coughs', beast: 'went back to counting the herd at night', raid: 'barred the door again',
+  siege: 'packed the bag again, and stood it by the door', kill: 'sat facing the door again',
+  theft: 'bought another lock', hunger: 'went back to counting the sacks' };
+const chose = (f, n) => { const k = f.id % 3, rid = f.isPlace ? `pulled ${f.thing} down` : [`threw ${f.thing} in the river`, `buried ${f.thing} under the road`,
+  `put ${f.thing} in the fire`][k];
+  if (!f.kept) return [`${n.T} did not ask for anything. ${n.A} ${rid} all the same, and ${BACK[f.kind] || 'went back to how things had been'}.`, `${n.T} asked ${n.A}, once, to be rid of it. ` +
+    `${n.A} ${rid} that same day. After that ${n.a.he} ${BACK[f.kind] || 'had to manage without'}, and said that it was the better bargain.`,
+    `${n.A} ${rid}. ${n.T} asked why, and ${n.A} said that it had stopped working. It had not.`][f.id % 3];
+  if (f.to) return `${n.T} asked ${n.A} to choose. ${n.A} thought about it for a week, and kept ${f.thing}, and ${n.T} went to live at ${f.to}.`;
+  return [`${n.T} asked ${n.A} to be rid of it. ${n.A} said that ${n.T} had forgotten what it was like before. They went on eating at the same table, and did not look up.`,
+    `${n.T} told ${n.A} to keep it. They both knew what it was for, and ${n.T} had been there too.`,
+    `${n.A} offered to be rid of it. ${n.T} thought about it, and said no, and did not say it kindly.`].filter((x, i) => i !== 1 || f.was)[f.id % (f.was ? 3 : 2)]; };
 /* the sentence: n the names, f the fact, k which of the wordings */
 const lived = (f, n, k) => { const u = USE[f.quality], l = Array.isArray(u) ? u : u[f.kind] || u.raid; return `${l[k % l.length](n)}. But ${PAYS[f.price](n, k)}.`; };
-module.exports = { lived };
+module.exports = { lived, chose };

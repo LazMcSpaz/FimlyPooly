@@ -9,8 +9,18 @@ const WISH = { warns: f => `something that would give warning before it happened
     hides: () => `never to be found by anyone with a knife`,
   holds: () => `something no thief could get past`, reveals: () => `something that would show who did such things`, compels: () => `something that would make people tell the truth`,
   remembers: (f, n) => `to hear ${n.o} speak again`, luck: () => `to have luck that could be counted on` };
+/* what it was to them: with somebody of their own in it (D), or alone */
 const WHY = { killHidden: f => 'had nobody to blame for it', theft: () => 'had changed the lock twice and still lay awake',
-  followedVentureLost: () => 'had been careful, and it had made no difference' };
+  followedVentureLost: () => 'had been careful, and it had made no difference',
+  flood: (f, n, D) => (D ? `had carried ${D} out through it, chest deep, and did not think that it could be done twice` : 'had sat on the roof until the boats came'),
+  raid: (f, n, D) => (D ? `had lain on the cellar floor with a hand over ${D}'s mouth while they went through the house` : 'had watched from the loft while they went through the house'),
+  townSacked: (f, n, D) => (D ? `had got ${D} out by the drain, and had seen what was done to people who went by the gate` : 'had got out by the drain'),
+  badHarvest: (f, n, D) => (D ? `had given ${D} the last of it, and said that ${n.a.he} had eaten already` : 'had boiled a belt that winter'),
+  sicknessCame: (f, n, D) => (D ? `had sat up eleven nights listening to ${D} breathe` : 'had carried out the neighbours, one after another'),
+  beastKill: (f, n) => `had been the one who found ${n.o}`, drowned: (f, n) => `had stood on the shore until it got light, calling for ${n.o}`, diedOfSickness: (f,
+    n) => `had been told that ${n.o} was mending`,
+  diedInSiege: (f, n) => `had been given ${n.o}'s belt, and told that it had been quick`, killOpen: (f, n) => `had washed ${n.o}'s coat, and did not know what to do with it now` };
+WHY.banditRaid = WHY.raid;
 const AFTERM = { Hire: () => `with the coin spent and nothing to show,`, Elder: n => `refused by ${n.a.his} own family,`, Call: () => `when nobody answered,`,
   Alone: () => `with nothing but burns to show for it,`, Take: () => '' };
 /* the parts in made_data.js speak in the present, for whoever finds the thing; a story tells it as it was then */
@@ -31,7 +41,8 @@ const WAS = { is: 'was', are: 'were', has: 'had', have: 'had', does: 'did', do: 
       hums: 'hummed', burns: 'burned', fills: 'filled',
   climbs: 'climbed', sails: 'sailed', lays: 'laid', crosses: 'crossed', writes: 'wrote', trembles: 'trembled', spills: 'spilled', groans: 'groaned', sounds: 'sounded', swims: 'swam',
     lower: 'lowered', drops: 'dropped',
-  stay: 'stayed', live: 'lived', must: 'had to', tightens: 'tightened', reads: 'read', sticks: 'stuck', warms: 'warmed', lasts: 'lasted', clicks: 'clicked', clear: 'cleared', mocks: 'mocked',
+  stay: 'stayed', live: 'lived', must: 'had to', close: 'closed', tightens: 'tightened', reads: 'read', sticks: 'stuck', warms: 'warmed', lasts: 'lasted', clicks: 'clicked', clear: 'cleared',
+    mocks: 'mocked',
     ails: 'ailed', run: 'ran', promise: 'promised' };
 const past = s => s && s.replace(/(^|[\s(])(to |could |would |will |can |can't |won't |must |dares )?([a-zA-Z']+)(?=[\s,.;:)]|$)/g, (m, a, aux, w) => (aux ? a + (WAS[aux.trim()] ?
   WAS[aux.trim()] + ' ' : aux) + w : WAS[w] ? a + WAS[w] : WAS[w.toLowerCase()] && /^[A-Z]/.test(w)
@@ -64,6 +75,7 @@ const DID = (f, n) => { const q = f.quality, k = f.trouble, t = (THEN[q] || {})[
     : `${came}, and ${f.thing} cured most of those who had it.`;
   if (q === 'holds') return `${came}, and was found in the morning, held fast by ${f.thing}.`; if (q === 'hides') return `${came}, and walked past ${n.t.him} twice. ${CAP(n.t.he)} had ${f.thing}.`;
   return `${came}. ${f.target && f.target !== f.actor ? n.A : f.target ? n.T : n.A} had ${f.thing}, and it was over very quickly.`; };
+const MOVED = (f, n) => (f.moved ? `${f.thing} was at ${n.P} by then, in the keeping of ${n.A}. ` : ''); /* it goes where its keeper goes */
 const PAID = { kin: (f, n) => (f.again ? `the price fell on ${n.T} next. By then they knew what it was, and did not say so to each other.` : `the price fell on ${n.T}, who was found dead in the ` +
   `morning, with nothing to show why.`), stranger: (f,
   n) => `the price fell on ${n.T}, who had no part in it, and died of what somebody else had been cured of.`,
@@ -73,7 +85,8 @@ const PAID = { kin: (f, n) => (f.again ? `the price fell on ${n.T} next. By then
   fields: (f, n) => `the fields failed at ${n.to}${f.price === 'dry' ? ', and the wells with them' : ''}. ${CAP(f.thing)} was feeding ${n.P} out of somebody else's ground${f.harmFaction
     ? `, and at ${n.to} they worked out whose` : ''}.` };
 const api = {
-  getMadeWanted: (f, n) => `${n.A} ${WHY[f.reason] ? WHY[f.reason](f) + ', and ' : ''}wanted ${WISH[f.q](f, n)}. ${any(n, ['It was not a thing a smith could make.',
+  getMadeWanted: (f, n) => `${n.A} ${WHY[f.reason] ? WHY[f.reason](f, n, f.dear && n.s(f.dear)) + '. ' + CAP(n.a.he) + ' ' : ''}wanted ${WISH[f.q](f, n)}. ${any(n,
+    ['It was not a thing a smith could make.',
     `${CAP(n.a.he)} did not care what it took.`, 'Only magic would do it.',
     `People told ${n.a.him} to let it be.`])}`,
   getMadeHireOk: (f, n) => `${led(f, n)}${n.A} paid ${n.o} ${num(f.amount)} coin to make it. ${made(f, n)}`,
@@ -94,8 +107,9 @@ const api = {
   getMadeTakeNo: (f, n) => `${led(f, n)}${n.A} had learned that a life would do it. ${CAP(n.a.he)} chose ${n.o}, and ${n.o} got away, and knew who it had been.`,
   getMadeGaveUp: (f, n) => any(n, [`${n.A} let it be, in the end.`, `${n.A} could think of no other way to get it.`]), getMadeCutShort: (f, n) => `${n.A} died without it.`,
   getMadeLife: (f, n) => LIFE.lived(f, n, f.id),
-  getMadeWorked: (f, n) => DID(f, n), getMadePaid: (f, n) => PAID[f.how](f, n),
-  getMadeBroken: (f, n) => `three people were dead of it by then, and everyone in the house could count. ${n.A} ${f.isPlace ? `pulled ${f.thing} down` : `broke up ${f.thing} with an axe`}, and ` +
+  getMadeWorked: (f, n) => MOVED(f, n) + DID(f, n), getMadePaid: (f, n) => MOVED(f, n) + PAID[f.how](f, n),  getMadeChose: (f, n) => LIFE.chose(f, n),
+  getMadeBroken: (f, n) => f.from ? `${n.A} came over from ${f.from} by night, and ${f.isPlace ? `pulled ${f.thing} down` : `found ${f.thing}, and broke it`}, and left a handful of dust on the ` +
+    `step.` : `three people were dead of it by then, and everyone in the house could count. ${n.A} ${f.isPlace ? `pulled ${f.thing} down` : `broke up ${f.thing} with an axe`}, and ` +
     `${f.target ? `did not ask ${n.T} first` : 'burned what would burn'}.`,
   getMadeTruth: (f, n) => `${f.thing} brought it out that ${f.deed === 'theft' ? `it was ${n.T} who had robbed ${n.o}` : `it was ${n.T} who had killed ${n.o}`}. By evening everyone at ${n.P} knew.` };
 api.past = undefined; Object.defineProperty(api, 'past', { value: past, enumerable: false });

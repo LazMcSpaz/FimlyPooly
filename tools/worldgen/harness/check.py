@@ -135,6 +135,7 @@ NOT_FACTS = {"missed"}  # verb-shaped values that are never written as facts
 ps = ROOT / "peoplesim"
 if (ps / "words.js").exists():
     wt = (ps / "words.js").read_text(encoding="utf-8") + (ps / "words_more.js").read_text(encoding="utf-8")
+    wt += "".join(q.read_text(encoding="utf-8") for q in sorted(ps.glob("wants_words*.js")))  # words_more.js takes these in
     have = set(re.findall(r"case '(\w+)'", wt)) | set(re.findall(r"\b(\w+): (?:f\b|\(f\b|\(\) =>)", wt)) | set(re.findall(r"\bM\.(\w+) = ", wt))
     for p in sorted(list(ps.glob("goals_*.js")) + [ps / "sim.js"]):
         for v in sorted(set(re.findall(r"verb: '(\w+)'", p.read_text(encoding="utf-8"))) - have - NOT_FACTS):

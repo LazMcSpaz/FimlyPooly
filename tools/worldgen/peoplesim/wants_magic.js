@@ -73,7 +73,8 @@ const setRight = {hush: /Wanted|Who|Ask|Break|Tell|Again|GaveUp|CutShort|SetAsid
     { id: 'Again', can: cold, score: () => 1.2, plan: () => ({}), chance: c => .3 + .15 * V(c.t, 'kin'), onOk: (c, f) => { c.join(c.a, c.t); undo(c, f); return { wed: c.a.spouse === c.t.id }; } },
     { id: 'Ask', can: c => knows(c) && !cold(c) && c.t.id !== c.w.other, score: c => .9 * V(c.a, 'mercy'), plan: () => ({}), chance: c => .08 + .22 * V(c.t, 'fair'),
       onOk: (c, f) => { undo(c, f); c.calm(c.a, c.t); const m = kit({ ...c }); return { amount: m.pay(c.t, c.a, .2) }; } },
-    { id: 'Break', can: c => c.a.coin > c.DAY * 90 && !!mages(c, c.a), lack: false, score: c => .8 * V(c.a, 'order'), plan: c => { const m = mages(c, c.a); return m && { m, say: { mage: m.id } }; },
+    { id: 'Break', can: c => !/^(drowned|beast|owed|named|field)$/.test(c.w.info.mark) && c.a.coin > c.DAY * 90 && !!mages(c, c.a), lack: false, score: c => .8 * V(c.a, 'order'), plan: c => {
+      const m = mages(c, c.a); return m && { m, say: { mage: m.id } }; },
       chance: (c, p) => .4 + .04 * Math.min(5, p.m.workings || 0), onOk: (c, f, p) => { const k = kit(c), key = c.w.info.mark, back = knows(c) && !cold(c) && c.wr() < .5; undo(c, f);
         const n = k.pay(c.a, p.m, .2);
         const mk = key === 'forgets' ? 'cold' : TAKEN.has(key) ? key : 'unlucky'; k.mark(back ? c.t.id : p.m.id, mk, { cause: f.id, until: c.W.year + 9 }); return { amount: n, back, took: mk }; } },

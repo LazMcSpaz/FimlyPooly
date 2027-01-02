@@ -29,8 +29,8 @@ function finish(c, f, maker, e, how) {
     far: null, maker: { name: maker.name, people: maker.people }, skill: Math.min(1, .25 + (maker.workings || 0) * .1), essence: e ? { id: e.id, name: e.name, people: e.people,
       vals: e.vals, temper: e.temper,
       tie: 'kin', how, willing: f.willing !== false, years: e.died ? c.W.year - e.died : 0 } : null });
-  if (!o) return {}; Object.assign(o, { fact: f.id, last: f.id, want: c.w.id, root: c.w.root, about: c.w.info.about });
-  return { made: o.id, thing: o.name, form: o.form, isPlace: o.isPlace, strength: o.size, tier: o.tier, does: o.says.does, costs: o.says.cost, goneWrong: o.says.wrong || undefined, soul: e
+  if (!o) return {}; Object.assign(o, { fact: f.id, last: f.id, want: c.w.id, root: c.w.root, about: c.w.info.about, dear: c.w.info.dear });return { made: o.id, thing: o.name, form: o.form,
+    isPlace: o.isPlace, strength: o.size, tier: o.tier, does: o.says.does, costs: o.says.cost, goneWrong: o.says.wrong || undefined, soul: e
     ? e.id : undefined,
     manner: o.essence ? o.essence.manner : undefined, high: o.essence ? o.essence.high : undefined, size: o.size >= 4 ? 5 : 3 }; }
 
@@ -39,8 +39,11 @@ const getMade = {
   from: (f, c) => { const need = D.NEEDS[f.verb], pull = PULL[f.verb]; if (!need || !pull || !f.place || f.want || !c.W.places[f.place] || (f.verb === 'banditRaid' && !f.first && !f.big)) return [];
     const w = touched(f, c), ps = w && w.ps.filter(p => !c.leaderish(p)); if (!ps || !ps.length) return []; const p = ps[Math.floor(c.wr() * ps.length)];
     const qs = words(need.q).filter(q => A.READ.has(q) && (q !== 'remembers' || w.lost)); if (!qs.length) return [];
-    const foeFac = f.fac && f.fac !== p.faction && /raid|townSacked|diedInSiege/.test(f.verb) ? f.fac : null;
-    return [{ p: p.id, about: null, other: w.lost ? w.lost.id : undefined, reason: f.verb, pull: pull * .5,info: { q: qs[Math.floor(c.wr() * c.wr() * qs.length)], about: f.id, lost: w.lost ?
+    const foeFac = f.fac && f.fac !== p.faction && /raid|townSacked|diedInSiege/.test(f.verb) ? f.fac : null;    /* who in their own house it came close to */
+    const near = [p.spouse, ...p.parents, ...p.children].map(c.P).filter(q => q && !q.died && !q.captive && q.place === p.place && c.age(q) > 12 && (q.id !== p.spouse || c.HELP.married(p)));
+    const dear = near[Math.floor(c.wr() * near.length)];
+    return [{ p: p.id, about: null, other: w.lost ? w.lost.id : undefined, reason: f.verb, pull: pull * .5,info: { dear: dear ? dear.id : undefined, killer: f.verb === 'killOpen' ?
+      f.actor : undefined, q: qs[Math.floor(c.wr() * c.wr() * qs.length)],about: f.id, lost: w.lost ?
       w.lost.id : undefined, foeFac: foeFac || undefined, foeId: w.foe ? w.foe.id : undefined } }]; },
   ready: (a, t, c) => !!c.EXT.addMade,
   ways: [
