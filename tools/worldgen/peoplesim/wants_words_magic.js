@@ -1,12 +1,15 @@
 /* wants_words_magic.js: the sentences for workings (wants_magic.js) and for the marks they leave (goals_marks.js). What each working says of itself is in its row in workings_*.js;
    here is what is common to all of them. Read by wants_words.js, which hands over its own small helpers. */
 module.exports = ({ CAP, any, num }) => {
-const TOUCH = require('./wonders_people.js'), { ACCOUNTS } = require('./wonders_data.js'), { ROWS } = require('./wants_magic.js'), { kinWord } = require('./chains.js');
+const MORE = require('./workings_more.js'), TOUCH = require('./wonders_people.js'), { ACCOUNTS } = require('./wonders_data.js'), { ROWS } = require('./wants_magic.js'),
+  { kinWord } = require('./chains.js');
 /* a few more words for who people are to each other */
 const more = (f, n, x) => { const word = (p, q) => kinWord(x.P, p, q) || 'kin'; return { ...n, wordOf: word, wordFor: q => word(f.actor, q), tkin2: f.target ? word(f.actor, f.target) : 'kin',
-  M: f.mage ? n.s(f.mage)
+  v: k => (f.nth || 0) % k, M: f.mage ? n.s(f.mage)
   : 'the mage' }; };
-const R = (key, end = '.') => (f, n, x) => { const t = ROWS[f.row][key](f, more(f, n, x)); return t && t + (/[.?!]$/.test(t) ? '' : end); };
+/* each row counts through its ways of telling, so a world has used them all before it repeats one */
+const R = (key, end = '.') => (f, n, x) => { const all = [ROWS[f.row][key], ...((MORE[f.row] || {})[key] || [])], t = all[(f.nth || 0) % all.length](f, more(f, n, x));
+  return t && t + (/[.?!]$/.test(t) ? '' : end); };
 const AFTER = { Plain: () => '', Mage: n => any(n, [`with the coin gone and nothing to show for it, `, `after that, `]), Self: () => `with a burnt hand and nothing else to show for it, ` };
 const led = (f, n) => (f.after && AFTER[f.after] ? AFTER[f.after](n) : f.lack === 'Mage' ? any(n, [`no mage would come for what ${n.A} could pay, so `, `there was no mage in reach who could be ` +
   `paid, so `]) : '');
@@ -79,7 +82,8 @@ return {
   magicSetAside: (f, n) => `${n.A} had other things to think about by then.`,
 
   setRightWanted: (f, n, x) => `${WANT[f.reason](f, n, x)}.`,
-  setRightWhoOk: (f, n) => `${n.A} asked ${any(n, ['every mage within two days\' walk', 'in every tavern on the road', `everyone who had been near ${n.P} that year`])}, and found out that it was ` +
+  setRightWhoOk: (f, n) => `${n.A} asked ${any(n, ['every mage within two days\' walk', 'in every tavern on the road', `everyone who had come in by the gate at ${n.P} that year`])}, and found out ` +
+    `that it was ` +
     `${n.T} who had paid for it.${f.feud ? ' The two houses had hated each other for years.' : ''}`,
   setRightWhoNo: (f, n) => `${n.A} asked everyone, and the ones who knew said they did not.`,
   setRightAskOk: (f, n, x) => `${lead(f, n)}${n.A} went to ${n.T} and asked for it to be undone. ${n.T} had not slept well over it either, and had it undone, and paid ${num(f.amount)} coin ` +
@@ -103,7 +107,7 @@ return {
     `about by then.`,
 
   wonderWanted: (f, n) => `${TOUCH[f.key].want(f, n)}.`, wonderOwnNo: (f, n) => `${TOUCH[f.key].tried(f, n)}.`, wonderOwnOk: (f, n) => `${TOUCH[f.key].tried(f, n)}.`, wonderClose: (f,
-    n) => `${TOUCH[f.key].close(f, n)}.`,
+    n) => (f.moved ? `${n.A} was living at ${n.P} by then, and heard from a carter that it was over.` : `${TOUCH[f.key].close(f, n)}.`),
   wonderSeekOk: (f, n, x) => `${n.A} walked ${f.to ? `to ${f.to} and back, ` : 'from town to town, '}asking everyone who was said to be wise. ${CAP(n.a.he)} came home with four answers, all ` +
     `different. ${CAP(n.a.his)} own people said that ${ACCOUNTS[(x.P(f.actor) || {}).people] || 'nobody would ever know'}, and ${n.A} decided that it would have to do.`,
   wonderSeekNo: (f, n) => `${n.A} ${any(n, ['measured it, and wrote down the measurements, and they did not add up', 'sat up with it for a season, and it did nothing that could be learned from',

@@ -1,6 +1,7 @@
 /* made_life.js: how it was to live with a magical thing or place, a year or two after it was made (goals_made.js tells it once, as getMadeLife). USE: by what it does. PAYS: by what it costs, and
    always
    somebody near with a name, n.T. A is whoever keeps it. */
+const { lead } = require('./magic_kit.js');
 const BY = { flood: [n => `${n.A} slept through the next storm`, n => `${n.A} moved the bed back down to the ground floor`], sickness: [n => `${n.A} let the children play with whoever they liked`,
   n => `${n.A} went in and out of sick houses without a thought`],
   beast: [n => `${n.A} left the herd out at night`, n => `${n.A} took the long way home through the trees, because it was prettier`], raid: [n => `${n.A} stopped barring the door at night`,
@@ -9,7 +10,7 @@ const BY = { flood: [n => `${n.A} slept through the next storm`, n => `${n.A} mo
     n => `${n.A} sat with ${n.a.his} back to the window`], theft: [n => `${n.A} gave the second lock to a neighbour`,
     n => `${n.A} told people where the coin was kept, and enjoyed their faces`] };
 const USE = {
-  warns: [n => `${n.A} learned to sleep with one ear open for it`, n => `${n.A} put it where it could be seen from every room`], turnsAway: BY,
+  warns: [n => `${n.A} learned to sleep with one ear open for it`, n => `${n.A} looked at it first thing every morning, before looking at anything else`], turnsAway: BY,
   heals: [n => `people began to come to ${n.A} with their sick, at all hours`, n => `${n.A} used it for everything, down to splinters`], feeds: [n => `${n.A} always had something to put on the ` +
     `table, and the neighbours noticed`, n => `${n.A} stopped counting the sacks`],
   strikes: [n => `${n.A} took to carrying it on market days, where everyone could see`, n => `people began to agree with ${n.A} about things`], hides: [n => `${n.A} walked through the whole ` +
@@ -23,9 +24,12 @@ const USE = {
   luck: [n => `${n.A} won a field at dice, and did not quite like the way it had been won`, n => `${n.A} could not lose at anything, and people stopped playing`] };
 const PAYS = {
   sleep: (n, k) => [`${n.A} walked about half the night because of it, and ${n.T}, who had to be up before dawn, went to sleep somewhere else`, `${n.A} fell asleep at the reins in the autumn, and ` +
-    `it was ${n.T} who was thrown out of the cart. ${n.T} lived, and was never again quite steady on ${n.t.his} feet`][k % 2], hearing: (n, k) => [`${n.T} called from the yard with one leg ` +
-    `under a cart, and ${n.A} did not hear`, `${n.T} told ${n.A} something, once, in a low voice, that had taken a year to get up the courage for, and ${n.A} said: what?`][k % 2],
-  sight: (n, k) => [`${n.A} passed ${n.T} in the street, close enough to touch, and did not know ${n.t.him}. ${n.T} took it badly`, `${n.A} poured lamp oil on the stew, and ${n.T} ate it sooner ` +
+    `it was ${n.T} who was thrown out of the cart. ${n.T} lived, and was never again quite steady on ${n.t.his} feet`][k % 2], hearing: (n, k) => [`${n.A} was going deaf from it. ${n.T} called ` +
+      `from the yard with one leg ` +
+    `under a cart, and ${n.A} did not hear`, `${n.A} was going deaf from it. ${n.T} told ${n.a.him} something, once, in a low voice, that had taken a year to get up the courage for, and ${n.A} ` +
+      `said: what?`][k % 2],
+  sight: (n, k) => [`${n.A} saw less every month. ${lead(n.a.he)} passed ${n.T} in the street, close enough to touch, and did not know ${n.t.him}. ${n.T} took it badly`,
+    `${n.A} saw less every month. ${lead(n.a.he)} poured lamp oil on the stew, and ${n.T} ate it sooner ` +
     `than say so`][k % 2], ownLies: n => `${n.T} asked ${n.A} whether ${n.t.he} had been missed, ` +
     `and ${n.A} had to say`,
   forgotten: n => `${n.T} had to be told twice who ${n.A} was`, years: n => `strangers began to take ${n.A} for somebody of an age to have raised ${n.T}, and to say so`,
@@ -35,9 +39,10 @@ const PAYS = {
   hunger: (n, k) => [`${n.A} got up at night and ate what had been put by for the winter, and it was ${n.T} who went short`, `${n.T} noticed that ${n.A} looked at other people's plates, and began ` +
     `to eat standing up, in the yard`][k % 2], blows: (n, k) => [`${n.T} woke with bruises that nobody had given ` +
     `${n.t.him}`, `${n.T} came in from the yard with a split lip, and had been alone out there`, `${n.T} broke two fingers that winter, asleep`][k % 3],
-  stay: (n, k) => [`${n.T} broke a leg on the far side of the bridge, and called. ${n.A} got as far as the bridge, and stood there, and went for somebody else`,
-    `the whole family went to see ${n.T} married in the next valley, and ${n.A} said that somebody had to stay with the house`,
-    `${n.T} asked ${n.A} to come away and live by the sea, as they had always said they would, and ${n.A} found one reason after another`][k % 3], lostWay: n => `${n.A} went out to meet ` +
+  stay: (n, k) => [`it could not be left for a night. ${n.T} broke a leg on the far side of the bridge, and called. ${n.A} got as far as the bridge, and stood there, and went for somebody else`,
+    `it could not be left for a night. The whole family went to see ${n.T} married in the next valley, and ${n.A} said that somebody had to stay with the house`,
+    `it could not be left for a night. ${n.T} asked ${n.A} to come away and live by the sea, as they had always said they would, and ${n.A} found one reason after another`][k % 3],
+      lostWay: n => `it had begun to cost ${n.a.him} the way home. ${n.A} went out to meet ` +
     `${n.T} on the road, and was found two days later in the wrong ` +
     `valley, still going`,
   othersCome: n => `a stranger came to the door, quite sure that he lived there. ${n.T} gave him supper to be rid of him, and he came every week after that`, noOther: n => `${n.A} would not put ` +
@@ -56,9 +61,13 @@ const chose = (f, n) => { const k = f.id % 3, rid = f.isPlace ? `pulled ${f.thin
     `${n.A} ${rid} that same day. After that ${n.a.he} ${BACK[f.kind] || 'had to manage without'}, and said that it was the better bargain.`,
     `${n.A} ${rid}. ${n.T} asked why, and ${n.A} said that it had stopped working. It had not.`][f.id % 3];
   if (f.to) return `${n.T} asked ${n.A} to choose. ${n.A} thought about it for a week, and kept ${f.thing}, and ${n.T} went to live at ${f.to}.`;
-  return [`${n.T} asked ${n.A} to be rid of it. ${n.A} said that ${n.T} had forgotten what it was like before. They went on eating at the same table, and did not look up.`,
+  return [`${n.T} asked ${n.A} to be rid of it. ${n.A} said that ${n.T} had forgotten what it was like before. ${f.kin ? 'They went on eating at the same table, and did not look up' : `They had ` +
+    `been neighbours for a long time, and that was the last that they said to each other about anything`}.`,
     `${n.T} told ${n.A} to keep it. They both knew what it was for, and ${n.T} had been there too.`,
     `${n.A} offered to be rid of it. ${n.T} thought about it, and said no, and did not say it kindly.`].filter((x, i) => i !== 1 || f.was)[f.id % (f.was ? 3 : 2)]; };
 /* the sentence: n the names, f the fact, k which of the wordings */
-const lived = (f, n, k) => { const u = USE[f.quality], l = Array.isArray(u) ? u : u[f.kind] || u.raid; return `${l[k % l.length](n)}. But ${PAYS[f.price](n, k)}.`; };
+const PLACE = [n => `${n.A} took to going there every evening, and stayed longer each time`, n => `${n.A} swept round it every morning, and would let nobody else do it`,
+  n => `people began to come from other towns to see it, and ${n.A} had to put up a gate`];
+const lived = (f, n, k) => { const u = f.isPlace && !/^(turnsAway|warns|feeds|heals)$/.test(f.quality) ? PLACE : USE[f.quality], l = Array.isArray(u) ? u : u[f.kind] || u.raid;
+  return `${l[k % l.length](n)}. But ${PAYS[f.price](n, k)}.`; };
 module.exports = { lived, chose };

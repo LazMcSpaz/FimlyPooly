@@ -122,7 +122,7 @@ module.exports = {goodMetal: { verb: 'Transform', ground: 'stone', lean: ['Qotir
         `, and ${n.s(f.whose)}, who had a scar just like it, kept both hands in a coat when ${n.A} came by` : ''}`,
     priceText: (f, n) => `${n.a.his} ${f.tie || 'kin'} ${n.T} dropped a jug that week, and then a knife. By the end of the month ${n.t.he} could not close ${n.t.his} right hand at all` },
 
-  hallStep: { verb: 'Move', quick: true,lean: ['Tadoro', 'Qotiro'],
+  hallStep: { verb: 'Move', ends: true,quick: true,lean: ['Tadoro', 'Qotiro'],
     from: (f, c) => { if (!/^(sicknessCame|sicknessSpread|siegeFailed|flood)$/.test(f.verb) || !f.place) return []; const t = c.alive().find(q => q.place === f.place && c.ok(q) &&
       !c.leaderish(q) && c.kin(q).some(k => k.place !== f.place && c.grown(k) && k.coin > c.DAY * 100)), p = t && c.kin(t).find(k => k.place !== f.place && c.grown(k) && k.coin > c.DAY * 100);
       return p ? [{ p: p.id, about: t.id, reason: f.verb, pull: .35, info: { to: f.place } }] : []; },

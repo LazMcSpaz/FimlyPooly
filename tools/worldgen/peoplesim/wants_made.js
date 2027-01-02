@@ -29,7 +29,8 @@ function finish(c, f, maker, e, how) {
     far: null, maker: { name: maker.name, people: maker.people }, skill: Math.min(1, .25 + (maker.workings || 0) * .1), essence: e ? { id: e.id, name: e.name, people: e.people,
       vals: e.vals, temper: e.temper,
       tie: 'kin', how, willing: f.willing !== false, years: e.died ? c.W.year - e.died : 0 } : null });
-  if (!o) return {}; Object.assign(o, { fact: f.id, last: f.id, want: c.w.id, root: c.w.root, about: c.w.info.about, dear: c.w.info.dear });return { made: o.id, thing: o.name, form: o.form,
+  if (!o) return {}; Object.assign(o, { fact: f.id, last: f.id, want: c.w.id, root: c.w.root, about: c.w.info.about, dear: c.w.info.dear, madeBy: maker.id });return { made: o.id, thing: o.name,
+    form: o.form,
     isPlace: o.isPlace, strength: o.size, tier: o.tier, does: o.says.does, costs: o.says.cost, goneWrong: o.says.wrong || undefined, soul: e
     ? e.id : undefined,
     manner: o.essence ? o.essence.manner : undefined, high: o.essence ? o.essence.high : undefined, size: o.size >= 4 ? 5 : 3 }; }

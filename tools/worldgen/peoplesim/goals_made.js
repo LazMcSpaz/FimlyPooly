@@ -95,7 +95,8 @@
   function choose(o, k, q) { if (!q || q.died || q.place !== k.place) return; const keep = mr() > .55 * k.vals.kin - .07 * o.size + (near(k, q) ? .08 : -.2), t = keep && mr() < .45 &&
     age(q) >= PEOPLES[q.people].adult
       && !(W.factions[q.faction] && HELP.leaderOf(W.factions[q.faction]) === q) ? HELP.liveTowns().find(x => x.name !== k.place && EXT.placeDist(x.name, k.place) <= 2) : null;
-    tell(o, 'getMadeChose', { target: q.id, kept: keep || undefined, was: q.id === o.dear || undefined,to: t ? t.name : undefined, kind: o.kind }); if (!keep) return lose(o);
+    tell(o, 'getMadeChose', { target: q.id, kept: keep || undefined, was: q.id === o.dear || undefined, kin: near(k, q) || undefined,to: t ? t.name : undefined, kind: o.kind });
+      if (!keep) return lose(o);
     if (t) { endOffices(q); q.place = t.name; q.faction = t.holder; q.movedY = W.year; ALIVE = null; } L(q.id, k.id).griev = Math.min(10, L(q.id, k.id).griev + (t ? 4 : 1)); }
 
   /* ---- each year ---- */
@@ -108,7 +109,8 @@
         if (h) o.keeper = h.id; else continue; }
       const k = keeper(o); if (!k) continue;
       if (!o.lived && k.id === o.who && W.year - o.y >= 1 + (o.id % 2)) { o.lived = true; /* how it was to live with, and who it was hard on */
-        const us = kin(k).filter(q => !q.died && q.place === k.place && age(q) > 12), q = (/^(barren|dry|fortune)$/.test(o.cost) ? folkAt(k.place).filter(x => !near(k, x) && age(x) > 16 &&
+        const us = kin(k).filter(q => !q.died && q.place === k.place && age(q) > 12), q = (/^(barren|dry|fortune)$/.test(o.cost) ? folkAt(k.place).filter(x => !near(k, x) && x.id !== o.madeBy &&
+          age(x) > 16 &&
           !(x.offices || []).length)[0] : us.find(x => x.id === o.dear)) || us[Math.floor(mr() * us.length)] ||
           folkAt(k.place).filter(x => x.id !== k.id && age(x) > 12)[0];
         if (q) { const f = tell(o, 'getMadeLife', { target: q.id, price: o.cost, kind: o.kind }); L(q.id, k.id).griev = Math.min(10, L(q.id, k.id).griev + 2); (q.grudgeFact = q.grudgeFact || {

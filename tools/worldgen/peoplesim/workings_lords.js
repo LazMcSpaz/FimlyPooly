@@ -50,8 +50,8 @@ module.exports = {
     didText: (f, n) => `soldiers came down the road to ${f.to} that year, and stopped at the second bend, and could not be got to go on by shouting or by pay`, wrongText: (f,
       n) => `soldiers would not come down the road to ${f.to} after that. Nor would anyone else, and ${num(f.left)} people who lived along it packed up and left`,
     priceText: (f, n) => (f.home ? `${n.A} could hold ${f.to} now, and could not leave it. ${lead(n.a.he)} got as far as the second bend, and was sick in the ditch` : `${n.A} set out to see ` +
-      `${f.to} ${n.a.self}, and turned back at the second bend with ${n.a.his} teeth chattering${f.target ? `. ${n.T} had been waiting at the gate to meet ${n.a.him}, and drew ${n.t.his} own ` +
-        `conclusions` : ''}`) },
+      `${f.to} ${n.a.self}, and turned back at the second bend with ${n.a.his} teeth chattering${f.target ? `. There was a crowd at the gate to meet ${n.a.him}, and it was ${n.T} who said aloud ` +
+        `what the rest of them were thinking` : ''}`) },
 
   coolFeud: { verb: 'Sway', ruler: true, lean: ['Horaro', 'Tadoro'],
     from: (f, c) => { if (!/^(peaceRefused|apologyRefused|claimRefused)$/.test(f.verb)) return []; const p = c.P(f.actor), t = c.P(f.target); return p && t && c.free(p) && c.free(t) &&
@@ -105,7 +105,7 @@ module.exports = {
     from: (f, c) => { const p = f.verb === 'attackFail' || f.verb === 'duelWon' ? c.P(f.target) : null; return p && c.free(p) && c.loves(p).length ? [{ p: p.id, about: null, reason: 'attacked',
       pull: .12 }] : []; },
     plain: .2, tell: () => `that a blow turned aside still has to land`, ask: (f, n) => `to turn blades away from ${n.a.him}`,
-    did: c => { c.mark(c.a.id, 'unhurt'); return {}; }, wrong: c => { c.mark(c.a.id, 'unhurt'); return {}; }, delay: () => 1,
+    did: c => { c.mark(c.a.id, 'unhurt'); return {}; }, wrong: c => { c.mark(c.a.id, 'unhurt'); return {}; }, 
     price: c => { const q = c.loves(c.a)[0] || c.poor(c.a), bad = c.w.info.bad; return { say: { target: q ? q.id : undefined, tie: c.tie(c.a, q), bad }, fx: f => { if (bad) c.mark(c.a.id, 'ill',
       { cause: f.id }); else if (q) { c.dies(q, 'a blow meant for somebody else'); c.mark(c.a.id, 'cold', { cause: f.id }); } } }; },
     want: (f, n) => `there was a cut in ${n.A}'s coat where the knife had gone through. ${lead(n.a.he)} wanted the next one not to`, no: (f, n) => `${n.A} took to wearing mail under ${n.a.his} ` +
@@ -116,7 +116,7 @@ module.exports = {
       `on the night of the fight in the tavern ${n.a.his} ${f.tie || 'kin'} ${n.T} had been at home, sewing. They found ${n.t.him} with the wound that ${n.A} had not got` : `it was ${n.A}'s own ` +
         `shadow that bled, and it never stopped`) },
 
-  fighterBeast: { verb: 'Transform', ground: 'temple', lean: ['Qotiro', 'Roduro'],
+  fighterBeast: { verb: 'Transform', ends: true,ground: 'temple', lean: ['Qotiro', 'Roduro'],
     from: (f, c) => { const d = f.verb === 'killOpen' || f.verb === 'diedInSiege' ? c.P(f.verb === 'killOpen' ? f.target : f.actor) : null; if (!d) return []; const p = [d.spouse, ...d.children,
       ...d.parents].map(c.P).find(q => c.ok(q) && V(q, 'mercy') < 1), t = f.verb === 'killOpen' ? c.P(f.actor) : boss(c, f.tfac === d.faction ? f.fac : f.tfac);
       return p && t && !t.died && t.id !== p.id && !c.HELP.family(p, t) ? [{ p: p.id, about: t.id, other: d.id, reason: 'avenge', pull: .14 }] : []; },

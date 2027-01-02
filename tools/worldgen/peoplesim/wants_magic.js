@@ -7,7 +7,7 @@ const kit = require('./magic_kit.js');
 const ROWS = { ...require('./workings_private.js'), ...require('./workings_rivals.js'), ...require('./workings_kin.js'), ...require('./workings_flight.js'), ...require('./workings_lords.js'),
   ...require('./workings_towns.js'),
   ...require('./workings_trade.js') };
-const USED = {}; /* how often each has been asked for in this world: the one seen least is likelier, and a strange one soon becomes very unlikely */
+const BEGUN = {}, USED = {};/* how often each has been asked for in this world: the one seen least is likelier, and a strange one soon becomes very unlikely */
 const RATE = .07; /* magic stays a minority of what people do */
 const V = kit.V, row = c => ROWS[c.w.info.row];
 const rare = (k, r) => 1 / (1 + (USED[k] || 0) * (r.strange ? 4 : 1.2));
@@ -24,7 +24,7 @@ function worked(c, f, m, alone) {
 }
 const quiet = (c, say) => (row(c).secret ? { ...say, vis: 'hidden' } : say);
 
-const magic = {
+const magic = {  starts: (w, c) => { const k = w.info.row; w.info.nth = (BEGUN[k] = (BEGUN[k] || 0) + 1) + c.seed; },
   quick: w => !!ROWS[w.info.row].quick, /* some things can't wait a season */hush: /Wanted|Plain|Mage|Self|Price|GaveUp|CutShort|SetAside|Else/,
   from: (f, c) => { if (!f.place && !f.actor) return []; const k = kit(c), out = [];
     for (const [id, r] of Object.entries(ROWS)) for (const z of r.from(f, k) || []) { const p = c.P(z.p); if (!p || (p.wanted || []).includes('magic') || (c.leaderish(p) && !r.ruler)) continue;
@@ -47,8 +47,8 @@ const magic = {
   next: (c, now) => (c.w.info.due && !row(c).delay ? now : null), /* most prices fall at once */
   wait: c => (c.w.info.due && row(c).delay ? row(c).delay(kit(c)) : 0), /* some prices take years to fall due */
   /* the price, which always falls, and always on somebody or somewhere with a name */
-  fate: c => { if (!c.w.info.due) return null; const k = kit(c), gone = c.w.about && (!c.t || c.t.died);
-    if (gone) return { id: 'Price', say: { late: true }, fx: () => { k.mark(c.a.id, 'unlucky'); } };
+  fate: c => { if (!c.w.info.due) return null; const k = kit(c), gone = c.w.about && (!c.t || c.t.died) && !row(c).ends; /* some workings are the death of them
+     */if (gone) return { id: 'Price', say: { late: true }, fx: () => { k.mark(c.a.id, 'unlucky'); } };
     const z = row(c).price(k); return { id: 'Price', say: { ...z.say, waited: row(c).delay ? true : undefined }, fx: f => { if (z.fx) z.fx(f); }, follows: () => (z.follows ? z.follows() : []) }; },
 };
 

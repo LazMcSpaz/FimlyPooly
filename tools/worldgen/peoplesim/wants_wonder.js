@@ -15,6 +15,7 @@ const wonder = {
     return [{ p: z.p.id, about: null, other: same ? undefined : z.o.id, reason: 'why', pull: 9, info: { key: f.key, at0: f.place, other: same ? undefined : z.o.id, ago: z.o.died ?
       c.W.year - z.o.died : undefined } }]; },
   starts: (w, c) => { const o = c.EXT.wonderAt(w.info.at0, w.info.key); if (o) o.story = { want: w.id, root: w.root, who: w.who, other: w.info.other }; }, /* so that its end can be told to them */
+     hushOver: true, /* how it stopped is told already */
   over: (a, t, w, c) => (c.EXT.wonderAt(w.info.at0, w.info.key) ? null : 'Over'),
   ways: [
     { id: 'Own', can: () => true, score: () => 2, plan: () => ({}), chance: () => 0 },

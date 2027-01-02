@@ -18,8 +18,9 @@
       alive, age, kill, vr }, t, o) || {} : {};
       fact({ verb: 'wonderEnded', place: o.place, key: o.key, years: o.years, size: 4, cause: o.fact, ...more });
       const s = o.story, a = s && P(s.who), q = s && s.other && P(s.other); /* and how it was for the one it had meant something to */
-      if (a && !a.died && a.place === o.place && (!s.other || q)) { fact({ verb: 'wonderClose', actor: a.id, other: s.other, place: o.place, key: o.key, size: 3, life: 'wonder', want: s.want,
+      if (a && !a.died && a.place && (!s.other || q)) {fact({ verb: 'wonderClose', actor: a.id, other: s.other, place: a.place, at0: o.place, moved: a.place !== o.place || undefined, key: o.key,
+        size: 3, life: 'wonder', want: s.want,
         wantOf: s.root, because: o.fact, cause: o.fact });
-        if (o.key === 'oneVoice') L(a.id, s.other).griev = Math.min(10, L(a.id, s.other).griev + 5); }}
+        if (o.key === 'oneVoice' && a.place === o.place) L(a.id, s.other).griev = Math.min(10, L(a.id, s.other).griev + 5); }}
   });
 })();

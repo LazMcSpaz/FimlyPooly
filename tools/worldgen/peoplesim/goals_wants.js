@@ -15,7 +15,7 @@
   const hasMagic = p => !!(p.guild && (W.guilds || []).some(g => g.name === p.guild && g.kind === 'magic'));
   const clampP = n => Math.max(.04, Math.min(.96, n)); /* nothing is ever certain, either way */
   const kidsOf = (a, b) => a.children.map(P).filter(k => k && !k.died && (!b || k.parents.includes(b.id)));
-  const c0 = { W, P, V, L, hasMagic, kill: p => kill(p, null), killBy: (p, by) => kill(p, by.id), fact: o => fact(o), EXT, reveal, know: (p,
+  const c0 = { seed: SEED, W,P, V, L, hasMagic, kill: p => kill(p, null), killBy: (p, by) => kill(p, by.id), fact: o => fact(o), EXT, reveal, know: (p,
     f) => { f.knowers.add(p.id); f.truthKnowers.add(p.id); p.knows.add(f.id); }, wr, age, grown, free,
     leaderish, kidsOf, alive, DAY, HELP, PEOPLES, fac: full2,
     small: (a, b) => kidsOf(a, b).filter(k => !grown(k) && !k.away && !k.captive),
@@ -63,7 +63,7 @@
       w.key + 'CutShort', /* unless the last step has said so */
       { size: 1 }); return; } if (!free(a) || (t && !t.died && (t.captive || t.away))) {
       if ((w.held = (w.held || 0) + 1) < 8) return (w.next = now() + 2); write(w, w.key + 'SetAside', { size: 1 }); return end(w); } w.held = 0; /* in a cell or over the sea too long */
-    const over = d.over && d.over(a, t, w, c0); if (over) { write(w, w.key + (over === true ? 'Else' : over), { size: 2, lives: a.place }); return end(w); }
+    const over = d.over && d.over(a, t, w, c0); if (over) { write(w, w.key + (over === true ? 'Else' : over), { size: 2, lives: a.place, quiet: d.hushOver || undefined });return end(w); }
     const c = { ...c0, a, t, w, o: P(w.other), kids: t ? c0.small(a, t) : [], reason: w.reason };
     const kidIds = w.info.kids ? w.info.kids.filter(i => P(i) && !P(i).died && !grown(P(i))) : c.kids.map(k => k.id);
     const fate = d.fate && d.fate(c); if (fate) { const f = write(w, w.key + fate.id, fate.say); if (fate.fx) Object.assign(f, fate.fx(f) || {}); end(w); react(fate.follows
