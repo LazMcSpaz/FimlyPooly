@@ -62,8 +62,8 @@ const STUCK = {
     `not go that way again`,
   drowned: (f, n) => `${n.A} took to going down to the beach at ${f.hit} on the day it had happened, and throwing one stone at the sea`, barren: (f, n) => `${n.A} gave the cradle to a neighbour, ` +
     `and would not ` +
-    `go in to see it used`,
-  any: (f, n) => any(n, [`${n.A} learned to live with it, and told the children never to buy anything from ${n.T}`, `${n.A} gave it up, and crossed the street whenever ${n.T} came by`]) };
+    `go in to see it used`,  any: (f, n) => f.secret && !f.known ? `${n.A} never did find out` : any(n, [`${n.A} learned to live with it, and told the children never to buy anything from ${n.T}`,
+      `${n.A} gave it up, and crossed the street whenever ${n.T} came by`]) };
 const LED2 = { Who: () => '', Again: () => 'since that had not helped, ', Ask: n => `sent away from ${n.T}'s door, `, Break: () => 'when that did not work either, ',
   Tell: () => 'since nobody had listened, ', Blade: () => '' };
 const lead = (f, n) => (f.after && LED2[f.after] ? LED2[f.after](n) : '');
