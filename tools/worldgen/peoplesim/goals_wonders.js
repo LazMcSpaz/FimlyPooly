@@ -10,7 +10,7 @@
   HOOKS.economy.push(() => {
     if (W.season !== 2) return;
     for (const y of when) if (y === W.year) { const ts = HELP.liveTowns().filter(t => (t.size || 0) > 300); if (!ts.length) continue; const t = pick1(ts);
-      const left = D.WHAT.filter(w => !ALL.some(o => o.key === w.key) && (!w.coast || t.coast)), w = pick1(left), years = pick1([1, 1, 2, 3, 7]);
+      const left = D.WHAT.filter(w => !ALL.some(o => o.key === w.key) && (!w.coast || t.coast)), w = pick1(left), years = pick1([2, 3, 3, 5, 9]);
       const o = { id: ALL.length, key: w.key, place: t.name, y: W.year, until: W.year + years, years, ended: null }; ALL.push(o);
       o.fact = fact({ verb: 'wonderCame', place: t.name, key: w.key, size: 5, fac: t.holder }).id; if (w.does) w.does({ W, HELP, EXT, P, alive, age, kill, vr }, t, o); }
     for (const o of ALL) if (!o.ended && W.year >= o.until) { o.ended = W.year; const w = D.WHAT.find(z => z.key === o.key), t = W.places[o.place], more = w.stops ? w.stops({ W, HELP, EXT, P,

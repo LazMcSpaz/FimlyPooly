@@ -58,13 +58,14 @@ const TAKEN = new Set(['mute', 'sleepless', 'soured', 'aged', 'handless', 'charm
 const undo = (c, f) => { const k = c.w.info.mark; if (k === 'fields') c.EXT.blight(c.w.info.hit, 0, 1, f.id); else { const m = gone(c, k); if (m) c.EXT.liftMark(m, f.id); const o = c.P(c.w.other);
   if (k === 'held' && o && !o.died) { o.diedOf = 'a death put off'; c.kill(o); } } };
 const knows = c => !c.w.info.secret || c.w.info.known, cold = c => c.w.info.mark === 'forgets';
-const setRight = {
-  hush: /Wanted|Who|Ask|Break|Tell|Again|GaveUp|CutShort|SetAside|Else|Dead/,
+const feud = (c, f) => c.L(f.fac, f.tfac).griev > 3 || c.L(f.tfac, f.fac).griev > 3;
+const setRight = {hush: /Wanted|Who|Ask|Break|Tell|Again|GaveUp|CutShort|SetAside|Else|Dead/,
   /* and what the guild did for one house to another (goals_contracts.js) */
   from: (f, c) => { if (f.verb !== 'contractDone' || f.wrong || !f.payer) return []; const k = kit(c), pay = c.P(f.payer); if (!pay || pay.died) return [];
-    if (f.job === 'curse') { const z = k.resident(f.to); return z ? [{ p: z.id, about: pay.id, reason: 'fields', pull: .3, info: { mark: 'fields', hit: f.to, secret: true } }] : []; }
-    const v = f.job === 'haunt' && c.P(f.target), q = v && k.loves(v).find(x => c.grown(x)); return q ? [{ p: q.id, about: pay.id, other: v.id, reason: 'sleepless', pull: .4,
-      info: { mark: 'sleepless', other: v.id, secret: true } }] : []; },
+    if (f.job === 'curse') { const z = k.resident(f.to); return z ? [{ p: z.id, about: pay.id, reason: 'fields', pull: .3, info: { feud: feud(c, f) || undefined,mark: 'fields', hit: f.to,
+      secret: true } }] : []; }
+    const v = f.job === 'haunt' && c.P(f.target), q = v && k.loves(v).find(x => c.grown(x)); return q ? [{ p: q.id, about: pay.id, other: v.id, reason: 'sleepless', pull: .4, info: { feud: feud(c,
+      f) || undefined,mark: 'sleepless', other: v.id, secret: true } }] : []; },
   ready: (a, t, c) => !!t && !t.died && !c.leaderish(a),
   over: (a, t, w, c) => { const o = c.P(w.other); return o && o.died && o.id !== a.id ? 'Dead' : null; },
   ways: [

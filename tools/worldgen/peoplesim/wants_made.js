@@ -40,8 +40,8 @@ const getMade = {
     const w = touched(f, c), ps = w && w.ps.filter(p => !c.leaderish(p)); if (!ps || !ps.length) return []; const p = ps[Math.floor(c.wr() * ps.length)];
     const qs = words(need.q).filter(q => A.READ.has(q) && (q !== 'remembers' || w.lost)); if (!qs.length) return [];
     const foeFac = f.fac && f.fac !== p.faction && /raid|townSacked|diedInSiege/.test(f.verb) ? f.fac : null;
-    return [{ p: p.id, about: null, other: w.lost ? w.lost.id : undefined, reason: f.verb, pull,
-      info: { q: qs[Math.floor(c.wr() * c.wr() * qs.length)], about: f.id, lost: w.lost ? w.lost.id : undefined, foeFac: foeFac || undefined, foeId: w.foe ? w.foe.id : undefined } }]; },
+    return [{ p: p.id, about: null, other: w.lost ? w.lost.id : undefined, reason: f.verb, pull: pull * .5,info: { q: qs[Math.floor(c.wr() * c.wr() * qs.length)], about: f.id, lost: w.lost ?
+      w.lost.id : undefined, foeFac: foeFac || undefined, foeId: w.foe ? w.foe.id : undefined } }]; },
   ready: (a, t, c) => !!c.EXT.addMade,
   ways: [
     { id: 'Hire', can: c => c.a.coin > c.DAY * 120 && !!mageFor(c), lack: true, score: c => .75 * c.V(c.a, 'order') + .1, plan: c => { const m = mageFor(c), n = Math.round(c.a.coin * .3 / 10) * 10;

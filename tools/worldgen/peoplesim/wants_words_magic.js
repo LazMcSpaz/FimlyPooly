@@ -30,8 +30,8 @@ const WANT = { mute: (f, n, x) => `the house was very quiet. ${n.A} wanted ${n.o
   sleepless: (f, n) => (f.other === f.actor ? `${n.A} had not slept since, and could think of nothing else. ${CAP(n.a.he)} wanted it lifted` : `${n.o} sat up every night with all the lamps lit. ` +
     `${n.A} wanted whatever it was to stop, and to know who had sent it`),
   soured: (f, n) => any(n, [`${n.A} had sold everything that would sell, and wanted to know whose doing it was`, `by then nobody would so much as lend ${n.A} a cart. ${CAP(n.a.he)} wanted to know ` +
-    `who had done it`]),
-  fields: (f, n) => `${n.A}, at ${f.hit}, dug up the dead seed and looked at it, and wanted to know who had done it`,
+    `who had done it`]),  fields: (f, n) => !f.secret ? `${n.A}, at ${f.hit}, could see the dust blowing off the fields from the door. ${CAP(n.a.he)} wanted ${n.T} to put it back as it had ` +
+      `been` : `${n.A}, at ${f.hit},walked the fields from one end to the other, and knew that it was not the weather. ${CAP(n.a.he)} wanted to know who had done it`,
   field: (f, n) => `${n.T} was the head of things, and it had been done for everyone's good, and ${n.A} had paid for it alone. ${CAP(n.a.he)} wanted that put right`, drowned: (f,
     n) => `${n.A} had helped carry them up from the beach at ${f.hit}. ${CAP(n.a.he)} knew weather, and that had not been weather, and ${n.a.he} wanted to know whose it was`,
   beast: (f, n) => `a Cragmaw does not come through a gate in the snow for no reason. ${n.A}, at ${f.hit}, wanted to know who had sent it`, metal: (f, n) => `${n.A} laid everything that had bent ` +
@@ -45,6 +45,21 @@ const WANT = { mute: (f, n, x) => `the house was very quiet. ${n.A} wanted ${n.o
   craftless: (f, n) => `${n.A} had been a mage since before ${n.T} could walk, and wanted it back`, named: (f, n) => `${n.A} knew what had and had not been in that chest, and wanted ${n.a.his} ` +
     `name cleared`, held: (f, n) => `${n.A} wanted ${n.o} either well or buried, and it was ${n.T} who had done this`,
   forgets: (f, n, x) => `${n.A} could have borne it from anyone else. ${CAP(n.a.he)} wanted ${n.T} to know ${n.a.him} again` };
+/* how it is to live with, when nothing could be done */
+const STUCK = {
+  held: (f, n) => `one night ${n.A} went out there alone with a lamp, and came back without it, and said that ${n.o} could be buried now. Nobody asked`,
+  mute: (f, n) => `${n.A} and ${n.o} worked out signs for most things, with their hands. There was one for ${n.T}, and it was not polite`,
+  sleepless: (f, n) => (f.other === f.actor || !f.other ? `${n.A} took work as a night watchman, since ${n.a.he} would be up` : `${n.A} moved a chair into the room, and sat up as well, so that ` +
+    `${n.o} would not be alone with it`),
+  soured: (f, n) => `${n.A} shut up shop and worked for other people, and never again put ${n.a.his} name to anything`, fields: (f, n) => `${n.A} sowed the high ground instead, where nobody had ` +
+    `ever thought it worth the climb. It was enough for half of them`,
+  aged: (f, n) => (f.other === f.actor ? `${n.A} went to ${n.T}'s table every feast day and sat down across from ${n.T}, so that ${n.T} would have to look` : `${n.A} was still young when ` +
+    `${n.a.he} buried ${n.o} of old age`),
+  handless: (f, n) => `${n.A} swept the floor of another workshop, and could not look at the benches`, charmed: (f, n) => `${n.A} left a bag with ${n.o}'s clothes in it at ${n.T}'s gate, and did ` +
+    `not go that way again`,
+  drowned: (f, n) => `${n.A} went down to the beach at ${f.hit} on the same day every year, and threw a stone at the sea`, barren: (f, n) => `${n.A} gave the cradle to a neighbour, and would not ` +
+    `go in to see it used`,
+  any: (f, n) => any(n, [`${n.A} learned to live with it, and told the children never to buy anything from ${n.T}`, `${n.A} gave it up, and crossed the street whenever ${n.T} came by`]) };
 const LED2 = { Who: () => '', Again: () => 'since that had not helped, ', Ask: n => `sent away from ${n.T}'s door, `, Break: () => 'when that did not work either, ',
   Tell: () => 'since nobody had listened, ', Blade: () => '' };
 const lead = (f, n) => (f.after && LED2[f.after] ? LED2[f.after](n) : '');
@@ -56,14 +71,15 @@ return {
   magicSelfOk: (f, n, x) => `${led(f, n)}${n.A} ${any(n, [`found somebody who knew how it was done, and did it ${n.a.self}`, `heard from somebody how it was done, and tried it alone`])}. ` +
     `${CAP(R(f.wrong ?
     'wrongText' : 'didText')(f, n, x))}`,
-  magicSelfNo: (f, n) => `${led(f, n)}${n.A} ${any(n, [`heard from somebody how it was done, and tried it alone`, `tried it alone, at night, with what ${n.a.he} had been told`])}. ${FAIL(f, n)}.`,
+  magicSelfNo: (f, n) => `${led(f, n)}${n.A} ${any(n, [`heard from somebody how it was done, and tried it alone`, `tried it alone, at night, from what people said about such things`])}. ${FAIL(f,
+    n)}.`,
   magicPrice: (f, n, x) => (f.late ? `${n.T} died before the rest of the price fell due, and so it fell on ${n.A}. Nothing ${n.a.he} put a hand to went right after that.` : R('priceText')(f, n, x)),
   magicGaveUp: (f, n) => any(n, [`${n.A} let it be.`, `${n.A} tried to stop thinking about it.`, `${n.A} did not try again.`]), magicCutShort: (f, n) => `${n.A} died before anything more came of it.`,
   magicSetAside: (f, n) => `${n.A} had other things to think about by then.`,
 
   setRightWanted: (f, n, x) => `${WANT[f.reason](f, n, x)}.`,
   setRightWhoOk: (f, n) => `${n.A} asked ${any(n, ['every mage within two days\' walk', 'in every tavern on the road', `everyone who had been near ${n.P} that year`])}, and found out that it was ` +
-    `${n.T} who had paid for it.`,
+    `${n.T} who had paid for it.${f.feud ? ' The two houses had hated each other for years.' : ''}`,
   setRightWhoNo: (f, n) => `${n.A} asked everyone, and the ones who knew said they did not.`,
   setRightAskOk: (f, n, x) => `${lead(f, n)}${n.A} went to ${n.T} and asked for it to be undone. ${n.T} had not slept well over it either, and had it undone, and paid ${num(f.amount)} coin ` +
     `besides. ${BACK[f.mark](f, n, x)}.`,
@@ -80,12 +96,13 @@ return {
     `out.` : `After that nobody would sit down at a table with ${n.T}.`}`,
   setRightTellNo: (f, n) => `${lead(f, n)}${n.A} stood up in the market at ${n.P} and told everyone what ${n.T} had paid for. People asked what proof ${n.a.he} had, and ${n.a.he} had none.`,
   setRightBladeOk: (f, n) => `${lead(f, n)}${n.A} went to ${n.T}'s house after dark with a knife. ${n.T} was found in the morning.`,
-  setRightBladeNo: (f, n) => `${lead(f, n)}${n.A} went to ${n.T}'s house after dark with a knife. ${n.T} was awake, and got away over the roof.`,
-  setRightGaveUp: (f, n) => any(n, [`${n.A} learned to live with it.`, `${n.A} gave it up, and did not forgive it.`]), setRightCutShort: (f, n) => `${n.A} died without seeing it put right.`,
+  setRightBladeNo: (f, n) => `${lead(f, n)}${n.A} went to ${n.T}'s house after dark with a knife. ${n.T} was awake, and got away over the roof.`,  setRightGaveUp: (f, n) => `${(STUCK[f.mark] ||
+    STUCK.any)(f, n)}.`,setRightCutShort: (f, n) => `${n.A} died without seeing it put right.`,
   setRightDead: (f, n) => `${n.o} did not live to see it put right.`, setRightElse: (f, n) => `after that it no longer mattered.`, setRightSetAside: (f, n) => `${n.A} had other things to think ` +
     `about by then.`,
 
-  wonderWanted: (f, n) => `most people got used to it. ${n.A} did not, and wanted to know what had caused it.`,
+  wonderWanted: (f, n) => any(n, [`most people got used to it. ${n.A} did not, and wanted to know what had caused it.`, `${n.A} could not sleep for wondering about it, and wanted it explained.`,
+    `people stopped talking about it after the first month. ${n.A} went on, and wanted somebody to say what it meant.`]),
   wonderSeekOk: (f, n, x) => `${n.A} walked ${f.to ? `to ${f.to} and back, ` : 'from town to town, '}asking everyone who was said to be wise. ${CAP(n.a.he)} came home with four answers, all ` +
     `different. ${CAP(n.a.his)} own people said that ${ACCOUNTS[(x.P(f.actor) || {}).people] || 'nobody would ever know'}, and ${n.A} decided that it would have to do.`,
   wonderSeekNo: (f, n) => `${n.A} ${any(n, ['measured it, and wrote down the measurements, and they did not add up', 'sat up with it for a season, and it did nothing that could be learned from',
@@ -94,12 +111,14 @@ return {
     `${n.A} lit a lamp for it at ${n.P}, and kept it filled. By the end of the year there were forty lamps, and an argument about who was in charge of them.`,
     `${n.A} began to speak to it in the evenings, politely, as if it could hear. Other people at ${n.P} came and stood behind ${n.a.him}, and after a time somebody built a roof over the place.`]),
   wonderShrineNo: (f, n) => `${n.A} tried to set up a stone for it at ${n.P}. The priests asked whose it was, and ${n.A} could not tell them, and it was taken down.`,  wonderShowOk: (f,
-    n) => any(n, [`people came from other towns to see it, and ${n.A} let out beds to them, and then sold them little clay models of it. ${CAP(n.a.he)} never did find out what it was, and stopped ` +
+    n) => any(n, [`people came from other towns to see it, and ${n.A} let out beds to them, and then sold them cups with the name of the town on. ${CAP(n.a.he)} never did find out what it was, ` +
+      `and stopped ` +
       `minding.`,
     `${n.A} charged strangers a coin to be taken round and shown it. ${CAP(n.a.he)} told each of them a different reason for it, and they all went home satisfied.`]),
   wonderShowNo: (f, n) => `${n.A} tried to charge strangers a coin to be shown it. They could see it perfectly well from the road.`,
   wonderLeaveOk: (f, n) => `${n.A} did not like it, whatever it was. ${CAP(n.a.he)} locked the house and went to live at ${f.to}, and would not be told how it ended.`,
-  wonderLeaveNo: (f, n) => `${n.A} packed to leave, and stood in the street with the cart loaded, and could not do it.`,
+  wonderLeaveNo: (f, n) => `${n.A} packed to leave, and stood in the street with the cart loaded, and could not do it.`,  wonderOver: (f, n) => `it was gone before ${n.A} had made anything of it, ` +
+    `and ${n.a.he} went on asking people about it for the rest of ${n.a.his} life.`,
   wonderGaveUp: (f, n) => `${n.A} stopped asking.`, wonderCutShort: (f, n) => `${n.A} died without finding out.`, wonderSetAside: (f, n) => `${n.A} had other things to think about by then.`,
     wonderElse: (f, n) => `${n.A} stopped asking.`,
 

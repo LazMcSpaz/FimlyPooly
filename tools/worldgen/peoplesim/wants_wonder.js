@@ -1,7 +1,7 @@
 /* wants_wonder.js: what people do about a wonder (goals_wonders.js): go looking for the cause, raise a shrine to it, or leave. Read by wants_data.js. Nobody ever finds out. */
 const wonder = {
   from: (f, c) => { if (f.verb !== 'wonderCame') return []; const ps = c.alive().filter(p => c.free(p) && c.grown(p) && !c.leaderish(p) && p.place === f.place), a = ps[Math.floor(c.wr() * ps.length)];
-    return a ? [{ p: a.id, about: null, reason: 'why', pull: 2, info: { key: f.key } }] : []; },
+    return a ? [{ p: a.id, about: null, reason: 'why', pull: 2, info: { key: f.key, at0: f.place } }] : []; },  over: (a, t, w, c) => (c.EXT.wonderAt(w.info.at0, w.info.key) ? null : 'Over'),
   ways: [
     { id: 'Seek', can: () => true, score: c => .9 * c.V(c.a, 'order'), plan: c => { const t = c.town(c.a); return { say: { to: t ? t.name : undefined } }; }, chance: () => .35, onOk: () => ({
       people: undefined }) },

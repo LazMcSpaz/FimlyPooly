@@ -34,9 +34,9 @@ module.exports = {
     did: c => { const l = c.HELP.leaderOf(c.b); if (!l) return null; c.EXT.mark(l.id, 'sleepless', { cause: c.f, until: c.W.year + 3 }); return { target: l.id }; }, wrong: c => {
       const l = c.HELP.leaderOf(c.a); if (!l) return null; c.EXT.mark(l.id, 'sleepless', { cause: c.f, until: c.W.year + 3 }); return { target: l.id }; },
     price: c => { if (c.mage.died) return null; c.EXT.mark(c.mage.id, 'sleepless', { cause: c.f, until: c.W.year + 3 }); return { target: c.mage.id }; },
-    didText: (f, h) => [`Something walked up and down every night for three years outside the door of ${h.s(f.target)}.`, `For three years ${h.s(f.target)} could not shut an eye without being ` +
-      `called by name.`, `For three years there was a cold place in the bed beside ${h.s(f.target)}, and the shape of somebody in it.`][f.v], wrongText: (f, h) => `Something walked up and down ` +
-        `every night for three years outside the door of ${h.s(f.target)}, who had paid for it.`,
+    didText: (f, h) => [`Something began to walk up and down every night outside the door of ${h.s(f.target)}.`, `${h.s(f.target)} could no longer shut an eye without being called by name.`,
+      `A cold place came into the bed beside ${h.s(f.target)}, in the shape of somebody, and stayed there.`][f.v], wrongText: (f, h) => `Something began to walk up and down every night outside ` +
+        `the door of ${h.s(f.target)}, who had paid for it.`,
     priceText: (f, h) => [`${h.s(f.target)}, who had sent it, could hear it too, from any distance.`, `It came home to ${h.s(f.target)}, who had sent it, at dawn, and wanted to be let in.`,
-      `${h.s(f.target)}, who had sent it, did not sleep through a night in those years either.`][f.v] },
+      `${h.s(f.target)}, who had sent it, did not sleep through a night after that either.`][f.v] },
 };

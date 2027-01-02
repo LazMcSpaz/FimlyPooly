@@ -1,7 +1,7 @@
 /* workings_trade.js: workings over work, coin, standing and the rest of ordinary life. Rows as in workings_private.js. */
 const { V, lead, num, one } = require('./magic_kit.js');
-module.exports = {
-  goodMetal: { verb: 'Transform', ground: 'stone', lean: ['Qotiro', 'Tadoro'],
+const DID = { killHidden: 'killed', theft: 'robbed', killOpen: 'killed' };
+module.exports = {goodMetal: { verb: 'Transform', ground: 'stone', lean: ['Qotiro', 'Tadoro'],
     from: (f, c) => { const p = /^(ventureLost|followedVentureLost|tradeRouteRobbed|debtCalled|clearDebtWanted)$/.test(f.verb) ? c.P(f.verb === 'debtCalled' ? f.target : f.actor) : null;
       return p && c.ok(p) ? [{ p: p.id, about: null, reason: 'coin', pull: .3 }] : []; },
     plain: .2, tell: () => `that there was only so much good metal in any town`, ask: () => `to turn poor iron into good`,
@@ -119,7 +119,7 @@ module.exports = {
     price: c => ({ say: { target: c.t.id, tie: c.tie(c.a, c.t) }, fx: f => { c.mark(c.t.id, 'handless', { cause: f.id }); c.a.coin *= .7; c.grudge(c.t, c.a, 2, f); } }),
     want: (f, n) => `the sword hand had been taken off at the wrist, and ${n.A} woke every night to close it`, no: () => '', yes: () => '', didText: (f, n) => `it grew in nine days, and it ` +
       `itched. ${lead(n.a.he)} could hold a cup on the tenth`, wrongText: (f, n) => `it grew in nine days. It was a smaller hand than the other, with a scar across the knuckles${f.whose ?
-        `, and ${n.s(f.whose)}, who had been dead fond of a scar like that, hid both hands when ${n.A} came by` : ''}`,
+        `, and ${n.s(f.whose)}, who had a scar just like it, kept both hands in a coat when ${n.A} came by` : ''}`,
     priceText: (f, n) => `${n.a.his} ${f.tie || 'kin'} ${n.T} dropped a jug that week, and then a knife. By the end of the month ${n.t.he} could not close ${n.t.his} right hand at all` },
 
   hallStep: { verb: 'Move', quick: true,lean: ['Tadoro', 'Qotiro'],
@@ -156,15 +156,17 @@ module.exports = {
       `tell the family` : `${n.A} could hear ${n.t.him} calling, and ${n.o} held on to ${n.a.his} sleeve`}` },
 
   lockedRoom: { verb: 'Move', secret: true, strange: true, lean: ['Tadoro'],
-    from: (f, c) => { if (f.verb !== 'keepQuietWanted' && f.verb !== 'hushThreat') return []; const p = c.P(f.verb === 'hushThreat' ? f.target : f.actor), t = c.P(f.verb === 'hushThreat' ?
-      f.actor : f.target); return p && t && c.ok(p) && !t.died && p.id !== t.id && !c.HELP.family(p, t) ? [{ p: p.id, about: t.id, reason: 'threat', pull: .25 }] : []; },
+    from: (f, c) => { if (f.verb !== 'hushThreat') return []; const p = c.P(f.target), t = c.P(f.actor), d = c.W.facts[f.about];
+      if (!d || d.actor !== f.actor || !DID[d.verb] || !d.target) return []; /* they know what was done, and have been told to keep quiet about it
+         */return p && t && c.ok(p) && !t.died && p.id !== t.id && !c.HELP.family(p, t) ? [{ p: p.id, about: t.id, reason: 'threat', pull: .6, info: { deed: d.verb, hurt: d.target } }] : []; },
     plain: .15, tell: () => `that a room was like a pair of scales, and something would have to come out of it`, ask: (f, n) => `to put a stolen seal inside ${n.T}'s locked chest, where it would ` +
       `be found`,
     did: c => { c.fame(c.t, -5); const to = !c.leaderish(c.t) && c.town(c.t); if (to) c.move(c.t, to.name, to.holder); return { to: to ? to.name : undefined }; }, wrong: c => {
       const k = c.loves(c.t)[0] || c.t; c.fame(k, -5); return { kid: k.id, tie: c.tie(c.t, k) }; },
     price: c => { const q = c.loves(c.a)[0]; return { say: { kin1: q ? q.id : undefined, tie2: c.tie(c.a, q) }, fx: f => { c.mark(c.a.id, 'haunted', { cause: f.id }); if (q) c.grudge(q, c.a, 1,
       f); }, follows: () => [c.right(c.t, c.a, 'named', c.t, 2.3 + V(c.t, 'honour'), { secret: true })] }; },
-    want: (f, n) => `${n.T} knew something about ${n.A}, and had let ${n.a.him} know it. ${n.A} wanted nobody ever to believe ${n.T} again`, no: (f, n) => `${n.A} went about saying that ${n.T} ` +
+    want: (f, n) => `${n.A} knew that ${n.T} had ${DID[f.deed]} ${n.s(f.hurt)}, and ${n.T} had told ${n.a.him} what happened to people who talked. ${n.A} did not dare to talk. ${lead(n.a.he)} ` +
+      `wanted ${n.T} brought down by something else`, no: (f, n) => `${n.A} went about saying that ${n.T} ` +
       `drank. People said that everybody drank`, yes: (f, n) => `${n.A} went about saying that ${n.T} drank. ${n.T} heard of it at the tavern, loudly`,
     didText: (f, n) => `they opened the chest before witnesses, and there lay the seal. ${f.to ? `${n.T} was sent away to ${f.to}, still saying that the key had never left ${n.t.his} ` +
       `neck` : `${n.T} said that the key had never left ${n.t.his} neck, and nobody listened`}`, wrongText: (f, n) => (f.kid !== f.target ? `it was not ${n.T} who opened the chest. It was ` +

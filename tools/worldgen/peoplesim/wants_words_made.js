@@ -39,7 +39,8 @@ const past = s => s && s.replace(/(^|[\s(])(to |could |would |will |can |can't |
 const led = (f, n) => (f.after && AFTERM[f.after] ? AFTERM[f.after](n) + ' ' : f.lack === 'Hire' ? `with no mage in reach who could be paid, ` : '');
 const it = f => (f.isPlace ? `what came of it was ${f.thing}` : `what came of it was ${f.thing}`);
 /* what it is, what it does, what it takes; and who is in it */
-const made = (f, n) => `${CAP(it(f))}. ${past(f.does)} But there was a price: ${past(f.costs[0].toLowerCase() + f.costs.slice(1))}${f.goneWrong
+const made = (f, n) => `${CAP(it(f))}. ${past(f.does)}${f.strength <= 2 ? any(n, [` It was a good deal less than ${n.A} had wanted.`, ` ${n.A} had hoped for more.`,
+  '']) : ''} But there was a price: ${past(f.costs[0].toLowerCase() + f.costs.slice(1))}${f.goneWrong
   ? ` And something had gone wrong in the making: ${past(f.goneWrong[0].toLowerCase() + f.goneWrong.slice(1))}` : ''}`;
 const soul = f => { const m = f.manner && MANNER[f.manner][f.high ? 'hi' : 'lo']; return m ? ` It was ${m.way} from then on: ${past(m.no)}.` : ''; };
 const CAME = { raid: (f, n) => `${f.foe || 'outlaws'} came to raid ${n.P}`, siege: (f, n) => `${f.foe || 'an army'} came to take ${n.P}`, theft: (f, n) => `${f.foe
@@ -63,7 +64,8 @@ const DID = (f, n) => { const q = f.quality, k = f.trouble, t = (THEN[q] || {})[
     : `${came}, and ${f.thing} cured most of those who had it.`;
   if (q === 'holds') return `${came}, and was found in the morning, held fast by ${f.thing}.`; if (q === 'hides') return `${came}, and walked past ${n.t.him} twice. ${CAP(n.t.he)} had ${f.thing}.`;
   return `${came}. ${f.target && f.target !== f.actor ? n.A : f.target ? n.T : n.A} had ${f.thing}, and it was over very quickly.`; };
-const PAID = { kin: (f, n) => `the price fell on ${n.T}, who was found dead in the morning without a mark on ${n.t.him}.`, stranger: (f,
+const PAID = { kin: (f, n) => (f.again ? `the price fell on ${n.T} next. By then they knew what it was, and did not say so to each other.` : `the price fell on ${n.T}, who was found dead in the ` +
+  `morning, with nothing to show why.`), stranger: (f,
   n) => `the price fell on ${n.T}, who had no part in it, and died of what somebody else had been cured of.`,
   years: (f, n) => `${n.A} died old, and was not. ${CAP(f.thing)} had taken the years.`, hunger: (f, n) => `${n.A} starved to death at a full table. That was the price of ${f.thing}.`,
   struck: (f, n) => `${f.thing} had not been used for too long, and ${n.A} could not hold it back. It was ${n.T} who was standing there.`,
@@ -91,8 +93,10 @@ const api = {
   getMadeTakeOk: (f, n) => `${led(f, n)}${n.A} had learned that a life would do it. ${CAP(n.a.he)} chose ${n.o}, whom nobody would look for, and killed ${n.ob.him}. ${made(f, n)}${soul(f)}`,
   getMadeTakeNo: (f, n) => `${led(f, n)}${n.A} had learned that a life would do it. ${CAP(n.a.he)} chose ${n.o}, and ${n.o} got away, and knew who it had been.`,
   getMadeGaveUp: (f, n) => any(n, [`${n.A} let it be, in the end.`, `${n.A} could think of no other way to get it.`]), getMadeCutShort: (f, n) => `${n.A} died without it.`,
-  getMadeLife: (f, n) => `${LIFE.USE[f.quality](n)}. But ${LIFE.PAYS[f.price](n)}.`,
+  getMadeLife: (f, n) => LIFE.lived(f, n, f.id),
   getMadeWorked: (f, n) => DID(f, n), getMadePaid: (f, n) => PAID[f.how](f, n),
+  getMadeBroken: (f, n) => `three people were dead of it by then, and everyone in the house could count. ${n.A} ${f.isPlace ? `pulled ${f.thing} down` : `broke up ${f.thing} with an axe`}, and ` +
+    `${f.target ? `did not ask ${n.T} first` : 'burned what would burn'}.`,
   getMadeTruth: (f, n) => `${f.thing} brought it out that ${f.deed === 'theft' ? `it was ${n.T} who had robbed ${n.o}` : `it was ${n.T} who had killed ${n.o}`}. By evening everyone at ${n.P} knew.` };
 api.past = undefined; Object.defineProperty(api, 'past', { value: past, enumerable: false });
 return api;

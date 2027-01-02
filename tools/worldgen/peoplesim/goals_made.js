@@ -11,12 +11,12 @@
   /* a step in the life of the thing, told as part of the story of whoever wanted it */
   const tell = (o, verb, more) => { const k = keeper(o), f = fact({ verb, place: where(o) || o.place, size: 3, life: 'getMade', want: o.want, wantOf: o.root, because: o.fact, cause: o.last,
     thing: o.name,
-    form: o.form, quality: o.quality, strength: o.size, actor: k ? k.id : o.who, ...more }); o.last = f.id; return f; };
+    form: o.form, isPlace: o.isPlace, quality: o.quality, strength: o.size, actor: k ? k.id : o.who, ...more }); o.last = f.id; return f; };
 
   EXT.addMade = s => {
     const m = make(s, mr, seen); if (!m) return null;
     const o = { id: MADE.length, ...m, y: W.year, place: s.place, who: s.whoId, keeper: s.whoId, kind: A.KIND[s.verb], foeFac: s.foeFac || null, foeId: s.foeId || null, deadId: s.deadId || null,
-      inside: s.essence ? s.essence.id : null, heard: new Set(), uses: 0 };
+      facNow: P(s.whoId).faction, inside: s.essence ? s.essence.id : null,heard: new Set(), uses: 0 };
     const p = P(s.whoId); MADE.push(o);
     if (!o.isPlace) { o.object = W.objects.length; W.objects.push({ id: o.object, name: o.name, kind: 'made', made: o.id, people: p.people, origin: p.faction, holder: p.id,
       holderFac: p.faction, place: s.place,
@@ -50,8 +50,12 @@
 
   /* ---- the price falls due ---- */
   const folkAt = pl => alive().filter(p => p.place === pl && !p.captive && age(p) > 5);
-  const dies = (o, v, how) => { if (!v || v.died) return; v.diedOf = 'the price of ' + o.name; tell(o, 'getMadePaid', { target: v.id, price: o.cost, how }); kill(v, null); };
-  function price(o, k, saved) {
+  const dies = (o, v, how) => { if (!v || v.died) return; v.diedOf = 'the price of ' + o.name; o.dead = (o.dead || 0) + 1; tell(o, 'getMadePaid', { target: v.id, price: o.cost, how,
+    again: o.dead > 1 || undefined, quiet: o.dead > 2 || undefined }); kill(v, null);
+    /* three dead, and somebody in the family has had enough of it */
+    if (o.dead < 3 || o.gone) return; const k = keeper(o), q = (k ? kin(k) : []).find(x => !x.died && x.place === where(o) && age(x) > 14) || k; if (!q) return;
+    tell(o, 'getMadeBroken', { actor: q.id, target: k && k.id !== q.id ? k.id : undefined }); o.gone = W.year; if (o.object != null) { W.objects[o.object].lost = true;
+      W.objects[o.object].real = false; } };function price(o, k, saved) {
     if (!k) return;
     if (o.cost === 'blows') return dies(o, kin(k).filter(q => !q.died && q.id !== (saved || {}).id).sort(() => mr() - .5)[0], 'kin');
     if (o.cost === 'passes') return dies(o, o.heavy === 2 ? folkAt(k.place).filter(q => !near(k, q)).sort(() => mr() - .5)[0] : kin(k).filter(q => !q.died && q.id !== (saved || {}).id)[0],
@@ -59,12 +63,14 @@
       ? 'stranger' : 'kin');
     if (o.cost === 'years' || o.cost === 'hunger') { dies(o, k, o.cost); return; }
     if (o.cost === 'noOther') { const v = folkAt(k.place).filter(q => q.id !== k.id).sort(() => mr() - .5)[0]; if (!v) return; /* it has to be used once in a while, on somebody */
-      const f = tell(o, 'getMadePaid', { target: v.id, price: 'noOther', how: 'struck' }); v.diedOf = 'a wound from ' + o.name; kill(v, k.id); for (const q of kin(v)) { L(q.id,
+      const f = tell(o, 'getMadePaid', { target: v.id, price: 'noOther', how: 'struck', quiet: (o.struck = (o.struck || 0) + 1) > 2 || undefined }); v.diedOf = 'a wound from ' + o.name; kill(v,
+        k.id); for (const q of kin(v)) { L(q.id,
         k.id).griev = Math.min(10,
         L(q.id, k.id).griev + 6); (q.grudgeFact = q.grudgeFact || {})[k.id] = f.id; } return; }
     if (o.cost === 'temper') { const q = HELP.married(k) ? HELP.spouseOf(k) : kin(k).find(z => !z.died && z.place === k.place); if (!q) return; const f = tell(o, 'getMadePaid',
       { target: q.id,
-      price: 'temper', how: 'quarrel' }); L(q.id, k.id).griev = Math.min(10, L(q.id, k.id).griev + 4); (q.grudgeFact = q.grudgeFact || {})[k.id] = f.id; return; }
+      price: 'temper', how: 'quarrel', quiet: (o.quarrels = (o.quarrels || 0) + 1) > 2 || undefined }); L(q.id, k.id).griev = Math.min(10, L(q.id, k.id).griev + 4); (q.grudgeFact = q.grudgeFact ||
+        {})[k.id] = f.id; return; }
     const pl = W.places[where(o)], out = pl && Object.values(W.places).filter(q => q.holder && q.name !== pl.name && !q.swallowed && EXT.placeDist(pl.name,
       q.name) <= 1).sort(() => mr() - .5)[0]; if (!out) return;
     (W.madeBlight = W.madeBlight || {})[out.name] = W.year + 1; const other = out.holder !== pl.holder ? out.holder : null;
@@ -91,7 +97,8 @@
       const k = keeper(o); if (!k) continue;
       if (!o.lived && k.id === o.who && W.year - o.y >= 1 + (o.id % 2)) { o.lived = true; /* how it was to live with, and who it was hard on */
         const us = kin(k).filter(q => !q.died && q.place === k.place && age(q) > 12), q = us[Math.floor(mr() * us.length)] || folkAt(k.place).filter(x => x.id !== k.id && age(x) > 12)[0];
-        if (q) { const f = tell(o, 'getMadeLife', { target: q.id, price: o.cost }); L(q.id, k.id).griev = Math.min(10, L(q.id, k.id).griev + 2); (q.grudgeFact = q.grudgeFact || {})[k.id] = f.id;
+        if (q) { const f = tell(o, 'getMadeLife', { target: q.id, price: o.cost, kind: o.kind }); L(q.id, k.id).griev = Math.min(10, L(q.id, k.id).griev + 2); (q.grudgeFact = q.grudgeFact || {
+          })[k.id] = f.id;
           q.coin *= .85; } }
       if (o.quality === 'luck') k.coin += DAY * A.LUCK[o.size - 1] * Math.min(1.2, mood(o));
       const t = A.TRUTH[o.quality], know = t || (o.quality === 'remembers' && o.size >= 4);
@@ -110,5 +117,8 @@
   /* each time it changes hands by force or for coin, that is part of its story */
   const fresh = HELP.cursor();
   HOOKS.economy.push(() => { for (const f of fresh()) { if (!/^(objectStolen|objectTaken|objectSold)$/.test(f.verb)) continue; const o = MADE.find(m => m.name === f.what && !m.gone); if (!o
-    || f.want) continue; f.want = o.want; f.wantOf = o.root; f.life = 'getMade'; f.because = o.fact; f.cause = f.cause != null ? f.cause : o.last; o.last = f.id; } });
+    || f.want) continue;
+    /* only while it is still part of the same story: with the one who wanted it, or not long after */
+    const was = o.facNow, now = f.verb === 'objectSold' ? f.tfac || f.fac : f.fac; o.facNow = now; if (W.year - W.facts[o.last].y > 30 || (was && f.tfac && ![f.fac, f.tfac].includes(was))) continue;
+    f.want = o.want;f.wantOf = o.root; f.life = 'getMade'; f.because = o.fact; f.cause = f.cause != null ? f.cause : o.last; o.last = f.id; } });
 })();

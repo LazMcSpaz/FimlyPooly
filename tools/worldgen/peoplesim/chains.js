@@ -156,9 +156,11 @@ function teller(W, h) {
         return double(id) ? name : given(id); }
       const before = all.slice(0, at); /* the sentence may have said who they are already */
       if (/\b(children|child) (\u0001[^\u0002]+\u0002(, | and ))*$/.test(before)) { cast.set(id, name); said.add(id); out.news.push({ id, tie: 'child' }); return given(id); }
-      if (/(?:\b(his|her|their|whose)|\u0002['’]s) (?:new )?(mother|father|sister|brother|daughter|son|wife|husband|kin) $|\bmarried to $/i.test(before)) { cast.set(id, name); said.add(id);
-        out.news.push({ id,
-        tie: 'kin' }); return name; }
+      if (/(?:\b(his|her|their|whose)|\u0002['’]s) (?:new )?(mother|father|sister|brother|daughter|son|wife|husband|kin) $|\bmarried to $/i.test(before)) { 
+        /* married again since: say so, if the one before is in the story too */
+        const w = before.match(/(wife|husband) $/), earlier = w && f.want && [...cast.keys()].some(q => q !== id && q !== f.actor && WED.has(pair(q, f.actor)) && WED.has(pair(id, f.actor)));
+        cast.set(id, name); said.add(id); if (earlier) out.again = [w[1] + ' ' + name, 'second ' + w[1] + ' ' + name];
+        out.news.push({ id, tie: 'kin' }); return name; }
       let tie = null; /* the closest tie wins: "Lihuna's daughter" before "Liwoa's sister" */
       const near = k => /^(mother|father|daughter|son|wife|husband)$/.test(k) ? 0 : /^(sister|brother)$/.test(k) ? 1 : 2;
       const ties = [...cast.keys()].reverse().map(o => ({ o, k: kinWord(P, o, id, wedBy(f)) })).filter(t => t.k).sort((a, b) => near(a.k) - near(b.k));
@@ -204,9 +206,10 @@ function teller(W, h) {
         } }
       if (!s) continue; ctx.news = [];
       told.fresh = !!(i && F[i - 1].id === f.cause);
-      const why = reason(f, told, s), had = new Set(cast.keys()); if (why) s = why[0] === '<' ? CAP(why.slice(1)) + ', ' + s : s.replace(/\.$/, '') + why + '.';
+      const why = reason(f, told, s), had = new Set(cast.keys()); if (why) s = why[0] === '<' ? CAP(why.slice(1)) + ', ' + (/^The /.test(s) ? 't' + s.slice(1) : s) : s.replace(/\.$/, '') + why + '.';
       const plainStart = /^wonder(Came|Ended)$/.test(f.verb) || f.want && !/^\u0001/.test(s) && !/^[^ ]*\u0001/.test(s); /* a want's sentence opening on a reason, not on a name */
-      s = people(s, f, cast, ctx); if (f.want) s = s.replace(/([.!?] )([a-zʻ])/g, (m, a, b) => a + b.toUpperCase());
+      ctx.again = null; s = people(s, f, cast, ctx); if (ctx.again) s = s.replace(ctx.again[0], ctx.again[1]);
+      if (f.want) s = s.replace(/([.!?] )([a-zʻ])/g, (m, a, b) => a + b.toUpperCase());
       for (const id of cast.keys()) for (const nme of names.all(id)) if (nme !== cast.get(id) || had.has(id)) /* names written inside older words */
         if (had.has(id) && nme !== given(id) && !(f.epithet && nme.endsWith(f.epithet))) s = s.replace(new RegExp(esc(nme) + '(?! House)', 'g'), x => s.includes('now ' + x) ? x : given(id));
       if (f.verb === 'killHidden') s += f.shown && f.shown !== f.actor && P(f.shown)
@@ -234,7 +237,8 @@ function teller(W, h) {
     const plain = W.facts.filter(f => f.cause == null && !f.want && kids[f.id] && size(f.id) >= least).map(f => tell(f.id, kids));
     const roots = [...new Set(W.facts.filter(f => f.want).map(f => f.wantOf))];
     return plain.concat(roots.map(w => wantSteps(w, kids)).filter(F => F.length >= Math.max(least,
-      4)) /* a want cut off before it got anywhere is a fact, not a story */.map(F => ({ ...tell(F[0].id, kids, F), want: F.find(f => f.want).life })))
+      4)) .filter(F => !F.some(f => /^(magic|setRight|getMade)$/.test(f.life)) || F.some(f => f.ok)) /* a want cut off before it got anywhere is a fact, not a story
+         */.map(F => ({ ...tell(F[0].id, kids, F), want: F.find(f => f.want).life })))
       .sort((a, b) => a.root - b.root); };
   return { tell: root => tell(root, kidsNow()), all };
 }

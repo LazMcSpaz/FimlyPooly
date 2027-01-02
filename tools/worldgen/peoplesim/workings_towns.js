@@ -82,7 +82,8 @@ module.exports = {
     want: (f, n) => `${n.A} did not want to spend another winter in that place, and did not want to leave the house either. ${n.a.his} grandfather had built it`, no: (f,
       n) => `${n.A} tried to sell it. People came and looked at the walls, and at where the town stood, and went away`, yes: (f, n) => `${n.A} sold it for less than the doors were worth, and ` +
         `slept better than ${n.a.he} had expected to`,
-    didText: (f, n) => `${n.A} went to bed at ${f.old} and got up at ${f.to}. Not a cup had been broken`, wrongText: (f, n) => `${n.A} went to bed at ${f.old} and got up at ${f.to}, in the middle ` +
+    didText: (f, n) => `${n.A} went to bed at ${f.old} and got up at ${f.to}. ${one(n, ['Not a cup had been broken', 'The soup was still warm',
+      'It had been put down a little crooked, and doors swung open by themselves from then on'])}`, wrongText: (f, n) => `${n.A} went to bed at ${f.old} and got up at ${f.to}, in the middle ` +
       `of ${f.owner ? `${n.s(f.owner)}'s` : 'somebody\'s'} standing grain`,
     priceText: (f, n) => `${f.owner ? `${n.s(f.owner)} wanted the field back, or the house in place of it. ` : ''}${f.grave ? `${n.A} went out to tend the grave of ${n.a.his} ${f.tie ||
       'kin'} ${n.s(f.grave)}, as on every feast day, and stood there with the lamp in ${n.a.his} hand. The grave was still at ${f.old}` : `the graves were still at ${f.old}, and nobody was left ` +

@@ -85,11 +85,13 @@ module.exports = {
       until: c.W.year + 1 }); c.a.coin *= .8; } }; },
     want: (f, n) => `no word had come of ${n.o}, and ${n.A} wanted to know, whatever the answer was`, no: (f, n) => `${n.A} stopped every carter who came through. One of them remembered a hat`,
       yes: (f, n) => `${n.A} stopped every carter who came through, and one of them had a letter`,
-    didText: (f, n) => (f.dead ? `it showed a place ${n.a.he} did not know, and some stones, and a boot` : `it showed ${n.o} alive, in a room with a window, mending something`), wrongText: (f,
+    didText: (f, n) => (f.dead ? one(n, [`it showed a place ${n.a.he} did not know, and some stones, and a boot`, `it showed the bottom of a cliff, and ${n.ob.his} coat, with nobody in ` +
+      `it`]) : one(n, [`it showed ${n.o} alive, in a room with a window, mending something`, `it showed ${n.o} alive, asleep on a deck among coils of rope, a good deal thinner`,
+        `it showed ${n.o} at the edge of a wood, alive, listening to somebody who could not be seen`])), wrongText: (f,
       n) => (f.dead ? `it showed ${n.o} as ${n.ob.he} had been as a child, and nothing more, however it was asked` : `it showed ${n.o} alive and laughing, with other people. ${n.o} looked up, ` +
         `straight at ${n.A}, and got up and shut the window`),
-    priceText: (f, n) => `${n.A} went out for water and was gone for a year. ${lead(n.a.he)} had only missed the turning. ${f.target ? `${n.a.his} ${f.tie || 'kin'} ${n.T} did not run to meet ` +
-      `${n.a.him}` : 'Somebody else was living in the house'}` },
+    priceText: (f, n) => `${n.A} went out for water and was gone for a year. ${lead(n.a.he)} had only missed the turning. ${f.target ? `${n.a.his} ${f.tie || 'kin'} ${n.T} ${one(n,
+      [`did not run to meet ${n.a.him}`, `had sold the table and the beds`, `asked whether ${n.a.he} had got the water`])}` : 'Somebody else was living in the house'}` },
 
   wearFace: { verb: 'Transform', strange: true, lean: ['Tadoro', 'Horaro'],
     from: (f, c) => { if (f.verb !== 'exiled' || !f.place) return []; const p = c.P(f.target); if (!p || !c.free(p)) return []; const t = c.at(f.place, q => q.sex === p.sex && !c.leaderish(q) &&
