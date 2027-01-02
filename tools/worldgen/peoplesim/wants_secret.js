@@ -37,7 +37,7 @@ const keepQuiet = {
   fate: c => { if (!c.w.out && (!c.w.failed.length || c.wr() > .1 + .1 * c.w.failed.length)) return null;
     return { id: 'Out', say: { other: c.w.other, paid: !!c.w.paid, size: 4 }, fx: f => { const deed = c.W.facts[c.w.info.fid], k = c.w.reason; c.reveal(deed, c.t); c.grudge(c.o, c.a,
       k === 'kill' ? 8 : 4, f);
-      if (k === 'theft') { f.back = Math.round(Math.min(deed.amount || 1e9, c.a.coin * .7) / 10) * 10; c.a.coin -= f.back; c.o.coin += f.back; }
+      if (k === 'theft') { f.back = Math.round(Math.min(deed.lootCoin || deed.amount || 0,c.a.coin * .7) / 10) * 10; c.a.coin -= f.back; c.o.coin += f.back; }
       const to = k === 'kill' && !c.leaderish(c.a) && c.wr() < .5 ? c.town(c.a) : null; if (to) { f.driven = to.name; c.move(c.a, to.name, to.holder); } },
       follows: () => (c.w.reason === 'affair' && c.o ? [{ key: 'leaveMarriage', p: c.o.id, about: c.a.id, other: c.w.info.victim, reason: 'affair', heat: 2 + 2 * c.V(c.o, 'honour') }] : []) }; },
   giveUp: c => .22 * c.w.failed.length,

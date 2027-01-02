@@ -40,7 +40,8 @@ module.exports = c => {
   /* what it makes somebody else want: another working, or to have this one put right */
   K.wants = (row, p, heat, o = {}) => ({ key: 'magic', p: p.id, about: o.about || null, other: o.other, reason: o.reason || 'after', heat, info: { ...(o.info || {}), row, other: o.other } });
   K.right = (p, about, key, victim, heat, more = {}) => ({ key: 'setRight', p: p.id, about: about.id, other: victim ? victim.id : undefined, reason: key, heat,
-    info: { mark: key, other: victim ? victim.id : undefined, hit: more.hit, secret: more.secret || undefined, row: info().row, mage0: info().mage /* they won't go back to the mage who did it */ } });
+    info: { mark: key, other: victim ? victim.id : undefined, hit: more.hit, secret: more.secret || undefined, row: info().row, self: info().self || (info().due && !info().mage) || undefined,
+      mage0: info().mage /* they won't go back to the mage who did it */ } });
   return K;};
 /* small helpers the rows' sentences share */
 Object.assign(module.exports, { V: (p, k) => (p && p.vals && p.vals[k]) || 1, lead: s => s[0].toUpperCase() + s.slice(1), num: n => Number(n).toLocaleString('en-US'), one: (n,

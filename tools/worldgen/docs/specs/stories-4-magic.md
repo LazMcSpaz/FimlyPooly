@@ -27,3 +27,13 @@ What the things do in a game.
 want -> an ordinary try (most, not all) -> a mage, or alone -> it works or goes wrong -> the price, always -> what those it fell on want about it. The same row is less likely each time in one world (strange ones much less). Whether the mage said what it would cost is on the fact (`warned`).
 ## Not done
 Qualities of made things not read yet: finds, calls, opens (so they aren't made in histories).
+## Grading (blind, docs/grading/stories.md)
+| Round | Magic | Old | Stories | Gate fails | Variety |
+|---|---|---|---|---|---|
+| 9, magic only | 5.8 | 3.5 | 4 of 12 | 4 of 12 | 2 |
+| 10, magic only | 7.5 | 3.1 | 5 of 12 | 2 of 12 | 2 |
+| 11, magic only | 8.0 | 2.3 | 8 of 12 | 2 of 12 | 1 |
+| 12, with ordinary stories beside them | 8.9 | 2.1 | 6 of 9 | 1 of 9 | 2 |
+
+Round 12 passed, just: one in nine against a bar of one in ten, and that fault (a spell done alone said to have been "paid for") was fixed afterwards, ungraded. What changed the result after round 10 was structure, not wording: a wonder now touches one person, and a made thing is kept or given up.
+In round 12 the ordinary stories from stage 3 did worse than in their own round (6.1; 3 of 9 failed the gate): money handed back that was never taken, a wife "free" with nothing said, a gift spoken of as bought. Those three are fixed, ungraded.

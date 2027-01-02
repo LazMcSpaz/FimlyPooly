@@ -86,7 +86,8 @@ const leaveMarriage = {
     if (f.taken && f.taken.length) out.push({ key: 'getChildren', p: t.id, about: a.id, reason: 'taken', info: { kids: f.taken }, heat: 2.2 + 1.6 * V(t, 'kin') + f.taken.length * .3 });
     if (f.keeps && f.keeps.length) out.push({ key: 'getChildren', p: t.id, about: a.id, reason: 'kept', info: { kids: f.keeps }, heat: 2 + 1.6 * V(t, 'kin') });
     if (f.left && f.left.length && f.way !== 'Love') out.push({ key: 'getChildren', p: a.id, about: t.id, reason: 'left', info: { kids: f.left }, heat: 1.6 + 1.5 * V(a, 'kin') + f.left.length * .3 });
-    if (c.reason === 'love' && f.way !== 'Love' && c.o && !c.o.died) out.push({ key: 'goToLove', p: a.id, about: c.o.id, reason: 'free', heat: 9 });
+    if (c.reason === 'love' && f.way !== 'Love' && c.o && !c.o.died) out.push({ key: 'goToLove', p: a.id, about: c.o.id, reason: 'free', heat: 9, info: { refused: c.w.failed.includes('Love') ||
+      undefined } });
     if (c.reason !== 'love' && f.way !== 'Street') out.push({ key: 'winBackSpouse', p: t.id, about: a.id,
       reason: /exile|outlaw/.test(c.reason) ? c.reason : 'misses', heat: (c.reason === 'outlaw' ? 1.2
       : 1.9) + 1.6 * V(t, 'mercy') });

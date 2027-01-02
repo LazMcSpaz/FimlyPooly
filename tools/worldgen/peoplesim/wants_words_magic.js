@@ -84,7 +84,7 @@ return {
   setRightWanted: (f, n, x) => `${WANT[f.reason](f, n, x)}.`,
   setRightWhoOk: (f, n) => `${n.A} asked ${any(n, ['every mage within two days\' walk', 'in every tavern on the road', `everyone who had come in by the gate at ${n.P} that year`])}, and found out ` +
     `that it was ` +
-    `${n.T} who had paid for it.${f.feud ? ' The two houses had hated each other for years.' : ''}`,
+    `${n.T} who had ${f.self ? 'done it' : 'paid for it'}.${f.feud ? ' The two houses had hated each other for years.' : ''}`,
   setRightWhoNo: (f, n) => `${n.A} asked everyone, and the ones who knew said they did not.`,
   setRightAskOk: (f, n, x) => `${lead(f, n)}${n.A} went to ${n.T} and asked for it to be undone. ${n.T} had not slept well over it either, and had it undone, and paid ${num(f.amount)} coin ` +
     `besides. ${BACK[f.mark](f, n, x)}.`,
@@ -97,9 +97,11 @@ return {
     `back to ${n.T}` : `into ${n.s(f.mage)}`}, who ${TOOK[f.took]}.`,
   setRightBreakNo: (f, n) => `${lead(f, n)}${n.A} asked the mage ${n.s(f.mage)} to break it. ${any(n, ['It would not break.', `${n.s(f.mage)} looked at it for a long time, and gave the coin ` +
     `back.`])}`,
-  setRightTellOk: (f, n) => `${lead(f, n)}${n.A} stood up in the market at ${n.P} and told everyone what ${n.T} had paid for. ${f.went ? `${n.T} went to live at ${f.went} before the month was ` +
+  setRightTellOk: (f, n) => `${lead(f, n)}${n.A} stood up in the market at ${n.P} and told everyone what ${n.T} had ${f.self ? 'done' : 'paid for'}. ${f.went ? `${n.T} went to live at ${f.went} ` +
+    `before the month was ` +
     `out.` : `After that nobody would sit down at a table with ${n.T}.`}`,
-  setRightTellNo: (f, n) => `${lead(f, n)}${n.A} stood up in the market at ${n.P} and told everyone what ${n.T} had paid for. People asked what proof ${n.a.he} had, and ${n.a.he} had none.`,
+  setRightTellNo: (f, n) => `${lead(f, n)}${n.A} stood up in the market at ${n.P} and told everyone what ${n.T} had ${f.self ? 'done' : 'paid for'}. People asked what proof ${n.a.he} had, and ` +
+    `${n.a.he} had none.`,
   setRightBladeOk: (f, n) => `${lead(f, n)}${n.A} went to ${n.T}'s house after dark with a knife. ${n.T} was found in the morning.`,
   setRightBladeNo: (f, n) => `${lead(f, n)}${n.A} went to ${n.T}'s house after dark with a knife. ${n.T} was awake, and got away over the roof.`,  setRightGaveUp: (f, n) => `${(STUCK[f.mark] ||
     STUCK.any)(f, n)}.`,setRightCutShort: (f, n) => `${n.A} died without seeing it put right.`,

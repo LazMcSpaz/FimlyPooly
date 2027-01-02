@@ -69,7 +69,7 @@ return {
       `had`])}. ${CAP(n.ob.he)} chose ${n.A}'s. ${f.near
     ? `${n.T} asked to see how it was done, and by spring they were sharing a workshop.` : `${n.T} went home without a word.`}`,
   beBestLost: (f, n) => `${any(n, [`the two pieces were laid side by side on market day, and ${n.o} was asked to choose. ${CAP(n.ob.he)} took a long time over it, and chose ${n.T}'s`,
-    `${n.A} brought the finished piece to ${n.o}, who turned it over, praised it, and bought ${n.T}'s`])}.`,
+    `${n.A} brought the finished piece to ${n.o}, who turned it over, praised it, and put it on the shelf behind ${n.T}'s`])}.`,
   beBestGaveUp: (f, n) => any(n, [`${n.A} went back to making plain things that sold.`, `${n.A} put the tools away, and was easier to live with.`]),
   beBestAlone: (f, n) => `${n.T} died. ${n.A} found that there was nobody left to show it to.`, beBestCutShort: (f, n) => `${n.A} died with the thing half made on the bench.`,
 

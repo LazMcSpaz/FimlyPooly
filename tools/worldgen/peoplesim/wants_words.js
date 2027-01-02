@@ -130,8 +130,10 @@ const W = {
   winBackSpouseLate: (f, n) => `${n.T} died with nothing settled between them.`,
   winBackSpouseWed: (f, n) => `${n.T} married again, and ${n.A} stopped hoping.`,
 
-  goToLoveWanted: (f, n) => `${n.A} was free to go to ${n.T}.`,
-  goToLoveAskOk: (f, n) => [`${n.A} went to ${n.T} at ${n.to}, and they were married before the season was out.`, `${n.T} had waited. They were married at ${n.to}.`][n.v(2)],
+  goToLoveWanted: (f, n) => (f.refused ? `nobody came after ${n.A}, and ${n.a.he} called ${n.a.self} free. ${n.T} had said no once. ${n.A} thought that it might have been the marriage that ${n.T} ` +
+    `was refusing.` : `nobody came after ${n.A}, and ${n.a.he} called ${n.a.self} free to go to ${n.T}.`),
+  goToLoveAskOk: (f, n) => [`${n.A} went to ${n.T} at ${n.to}, and they were married before the season was out.`, f.refused ? `${n.T} opened the door before ${n.A} had knocked, and said that ` +
+    `${n.t.he} had been wrong. They were married at ${n.to}.` : `${n.T} had waited. They were married at ${n.to}.`][f.refused ? 1 : n.v(2)],
   goToLoveAskNo: (f, n) => `${n.A} went to ${n.T} at ${n.to}. Too much time had gone by, ${n.T} said, and would not have ${n.a.him}.`,
   goToLoveGaveUp: (f, n) => `${n.A} did not ask twice.`,
   goToLoveTaken: (f, n) => `${n.A} found ${n.T} married to someone else. ${CAP(n.a.he)} had left for nothing.`,
